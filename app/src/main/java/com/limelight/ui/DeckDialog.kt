@@ -253,7 +253,7 @@ object DeckDialog {
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.crown_config_panel_bg)
-            setPadding(dp(context, 14f), dp(context, 14f), dp(context, 14f), dp(context, 12f))
+            setPadding(dp(context, 14f), dp(context, 14f), dp(context, 14f), dp(context, 14f))
         }
 
         // Header: the deck title row with the menu mark
@@ -296,12 +296,12 @@ object DeckDialog {
                 }
                 bar.addView(TextView(context).apply {
                     text = b.label
-                    textSize = 14f
+                    textSize = 13f
                     typeface = Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
-                    minWidth = dp(context, 72f)
-                    minHeight = dp(context, 40f)
-                    setPadding(dp(context, 16f), 0, dp(context, 16f), 0)
+                    minWidth = dp(context, 80f)
+                    minHeight = dp(context, 44f)
+                    setPadding(dp(context, 20f), 0, dp(context, 20f), 0)
                     isFocusable = true
                     isClickable = true
                     if (b.primary) {
