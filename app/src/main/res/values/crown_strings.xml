@@ -161,7 +161,7 @@
     <string name="delete_success">Deleted</string>
     <string name="layout_page_invisible_analog_stick_text_5e3cb">Type: Hidden Analog Stick</string>
     <string name="layout_page_invisible_digital_stick_text_e60ec">Type: Hidden Digital Stick</string>
-    <string name="crown_performance_default">Bandwidth: ##Bandwidth##    Host/Network/Decode: ##Host Latency## / ##Net Latency## / ##Decode Time##    FPS: ##FPS##    Loss: ##Drop Rate##    Render: ##Render Latency##    Time: HH:MM:SS</string>
+    <string name="crown_performance_default">Bandwidth: ##Bandwidth##    Host/Network/Decode: ##Host Latency## / ##Net Latency## / ##Decode Time##    FPS: ##FPS##    Loss: ##Drop Rate##    Time: HH:MM:SS</string>
     <string name="layout_page_simplify_performance_text_58923">Type: Stream Info</string>
     <string name="crown_preview">Preview</string>
     <string name="layout_page_wheel_pad_text_57047">Type: Wheel Button</string>
@@ -353,7 +353,7 @@
     <string name="page_section_text_config">Text</string>
     <string name="layout_page_simplify_performance_text_1673c">Display Text (supports line breaks)</string>
     <string name="layout_page_simplify_performance_text_4b9c3">Reset</string>
-    <string name="layout_page_simplify_performance_text_98e2e">Decoder:      ##Decoder## \nResolution:   ##Resolution## \nDrop Rate:    ##Drop Rate##\nHost Latency: ##Host Latency##\nNet Latency:  ##Net Latency##\nDecode Time:  ##Decode Time##\nBandwidth:    ##Bandwidth## \nFPS:          ##FPS## \nRender:       ##Render Latency## \nTime:         HH:MM:SS \n</string>
+    <string name="layout_page_simplify_performance_text_98e2e">Decoder:      ##Decoder## \nResolution:   ##Resolution## \nDrop Rate:    ##Drop Rate##\nHost Latency: ##Host Latency##\nNet Latency:  ##Net Latency##\nDecode Time:  ##Decode Time##\nBandwidth:    ##Bandwidth## \nFPS:          ##FPS## \nTime:         HH:MM:SS \n</string>
     <string name="page_section_wheel_basic">Basic Settings</string>
     <string name="layout_page_wheel_pad_text_c814c">Popup Label</string>
     <string name="layout_page_wheel_pad_hint_84265">Leave empty for direct mode</string>

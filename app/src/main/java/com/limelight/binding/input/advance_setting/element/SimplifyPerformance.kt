@@ -34,7 +34,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
                           controller: ElementController,
                           context: Context) : Element(attributesMap, controller, context) {
     companion object {
-        private const val SIMPLIFY_PERFORMANCE_TEXT_DEFAULT = "  带宽: ##带宽##    主机/网络/解码: ##主机延时## / ##网络延时## / ##解码时间##    帧率: ##帧率##    丢帧: ##丢帧率##    渲染:##渲染延迟##    时间:HH:MM:SS"
+        private const val SIMPLIFY_PERFORMANCE_TEXT_DEFAULT = "FPS: ##FPS##   RTT: ##Network RTT##   Decode: ##Decode Time##   Loss: ##Frame Loss##"
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE = Element.COLUMN_INT_ELEMENT_THICK
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR = Element.COLUMN_INT_ELEMENT_NORMAL_COLOR
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_PRE_PARSE_TEXT = Element.COLUMN_STRING_ELEMENT_TEXT
