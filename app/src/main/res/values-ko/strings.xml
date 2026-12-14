@@ -929,4 +929,12 @@
     <string name="crown_profile_list_hint">누르면 바로 바뀝니다. 터치와 진동 설정도 함께 바뀝니다.</string>
     <string name="crown_profile_new">새 프로필</string>
     <string name="crown_profile_more">%1$s 더보기</string>
+    <string name="conn_stage_platform">준비하는 중</string>
+    <string name="conn_stage_name_resolution">PC 주소를 찾는 중</string>
+    <string name="conn_stage_rtsp">PC와 연결 설정을 맞추는 중</string>
+    <string name="conn_stage_microphone">마이크 연결 중</string>
+    <string name="conn_stage_control">제어 채널 연결 중</string>
+    <string name="conn_stage_video">화면 연결 중</string>
+    <string name="conn_stage_audio">소리 연결 중</string>
+    <string name="conn_stage_input">입력 연결 중</string>
 </resources>

@@ -3456,7 +3456,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             @Override
             public void run() {
                 if (spinner != null) {
-                    spinner.setMessage(getResources().getString(R.string.conn_starting) + " " + stage);
+                    spinner.setMessage(com.limelight.ui.StreamLoadingOverlay.stageLabel(Game.this, stage));
                     spinner.setStage(stage);
                 }
             }

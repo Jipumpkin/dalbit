@@ -147,6 +147,25 @@ class StreamLoadingOverlay(private val activity: Activity) {
     }
 
     companion object {
+        /** moonlight-common-c's stage names ("video stream establishment", ...) in plain words. */
+        @JvmStatic
+        fun stageLabel(context: android.content.Context, stage: String): String {
+            val name = stage.lowercase(Locale.ROOT)
+            val res = when {
+                name.contains("platform") -> R.string.conn_stage_platform
+                name.contains("name resolution") -> R.string.conn_stage_name_resolution
+                name.contains("rtsp") -> R.string.conn_stage_rtsp
+                name.contains("microphone") -> R.string.conn_stage_microphone
+                name.contains("control stream") -> R.string.conn_stage_control
+                name.contains("video stream") -> R.string.conn_stage_video
+                name.contains("audio stream") -> R.string.conn_stage_audio
+                name.contains("input stream") -> R.string.conn_stage_input
+                else -> 0
+            }
+            return if (res != 0) context.getString(res)
+                else context.getString(R.string.conn_starting) + " " + stage
+        }
+
         private var pendingNote: String? = null
         private var pendingNoteAt = 0L
 
