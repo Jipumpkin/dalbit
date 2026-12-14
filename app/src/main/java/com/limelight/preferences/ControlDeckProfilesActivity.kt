@@ -175,7 +175,7 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
         menu.add(0, 4, 3, R.string.deck_profile_duplicate)
         menu.add(0, 5, 4, R.string.deck_profile_export)
         menu.add(0, 6, 5, R.string.deck_profile_share)
-        if (profile.id != 0L) menu.add(0, 7, 6, R.string.deck_profile_delete)
+        if (profile.id != 0L) menu.add(0, 7, 6, com.limelight.utils.DangerStyle.menuTitle(this, R.string.deck_profile_delete))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> useProfile(profile)
@@ -240,6 +240,7 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .also { com.limelight.utils.DangerStyle.markPositive(it) }
     }
 
     private fun askName(titleRes: Int, initial: String, onName: (String) -> Unit) {

@@ -36,7 +36,7 @@ object DeckDialog {
     const val TONE_DANGER = 2
 
     class Button @JvmOverloads constructor(val label: String, val primary: Boolean, val action: Runnable?,
-                                           val alignStart: Boolean = false)
+                                           val alignStart: Boolean = false, val danger: Boolean = false)
 
     private const val CHECK_PREFIX = "✓ "
 
@@ -272,9 +272,13 @@ object DeckDialog {
             body.addView(TextView(context).apply {
                 text = message
                 textSize = 14f
-                setLineSpacing(0f, 1.15f)
+                setLineSpacing(0f, 1.3f)
                 setTextColor(ContextCompat.getColor(context, R.color.crown_text_secondary))
-                setPadding(dp(context, 4f), 0, dp(context, 4f), dp(context, 6f))
+                // Starts in line with the title mark; Korean breaks between words, not inside them
+                setPadding(0, 0, 0, dp(context, 4f))
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
+                }
             })
         }
         if (content != null) body.addView(content)
@@ -321,7 +325,7 @@ object DeckDialog {
                     isFocusable = true
                     isClickable = true
                     if (b.primary) {
-                        setBackgroundResource(R.drawable.deck_menu_button_bg)
+                        setBackgroundResource(if (b.danger) R.drawable.deck_danger_button_bg else R.drawable.deck_menu_button_bg)
                         setTextColor(ContextCompat.getColor(context, R.color.crown_on_accent))
                     } else {
                         setBackgroundResource(R.drawable.deck_menu_row_bg)

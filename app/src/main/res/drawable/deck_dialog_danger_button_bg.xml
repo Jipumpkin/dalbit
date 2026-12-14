@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- deck_danger_button_bg with the dialog buttons' 8dp bottom inset -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/deck_danger_button_bg"
+    android:insetBottom="8dp" />

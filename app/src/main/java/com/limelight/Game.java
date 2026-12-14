@@ -4561,11 +4561,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 getString(R.string.game_dialog_title_quit_confirm),
                 getString(R.string.game_dialog_message_quit_confirm),
                 Arrays.asList(
-                        new com.limelight.ui.DeckDialog.Button(getString(R.string.no), false, null),
-                        new com.limelight.ui.DeckDialog.Button(getString(R.string.yes), true, () -> {
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.cancel), false, null),
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.action_quit), true, () -> {
                             quitOnStop = true;
                             finish();
-                        })),
+                        }, false, true)),
                 null).show();
     }
 
@@ -4580,11 +4580,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 getString(R.string.pc_sleep_confirm_title),
                 getString(R.string.pc_sleep_confirm_message_quit),
                 Arrays.asList(
-                        new com.limelight.ui.DeckDialog.Button(getString(R.string.no), false, null),
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.cancel), false, null),
                         new com.limelight.ui.DeckDialog.Button(getString(R.string.pc_sleep_confirm_button), true, () -> {
                             sleepOnStop = true;
                             finish();
-                        })),
+                        }, false, true)),
                 null).show();
     }
 

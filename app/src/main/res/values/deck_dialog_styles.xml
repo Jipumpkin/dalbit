@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Standard dialogs and ⋮ menus in the same look as the Control Deck pop-ups (DeckDialog) -->
 <resources>
+    <!-- Deletes or ends something -->
+    <color name="deck_danger">#FFFF8787</color>
+
     <style name="DeckAlertDialog" parent="ThemeOverlay.Material3.Dialog.Alert">
         <item name="android:windowBackground">@drawable/deck_alert_window_bg</item>
         <item name="colorPrimary">@color/ui_shell_accent</item>

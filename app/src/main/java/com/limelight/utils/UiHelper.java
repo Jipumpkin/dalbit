@@ -244,6 +244,11 @@ public class UiHelper {
     }
 
     public static <T> void displayConfirmationDialog(Activity parent, String title, String message, String btnYesText, String btnNoText, final Runnable onYes, final Runnable onNo) {
+        displayConfirmationDialog(parent, title, message, btnYesText, btnNoText, onYes, onNo, false);
+    }
+
+    /** With [danger], the yes button is red: the action deletes or ends something. */
+    public static <T> void displayConfirmationDialog(Activity parent, String title, String message, String btnYesText, String btnNoText, final Runnable onYes, final Runnable onNo, boolean danger) {
         DialogInterface.OnClickListener dialogClickListener = (dialog, which) -> {
             switch (which){
                 case DialogInterface.BUTTON_POSITIVE:
@@ -273,6 +278,7 @@ public class UiHelper {
         }
         AlertDialog dialog = builder.create();
         dialog.show();
+        if (danger) DangerStyle.markPositive(dialog);
         ((TextView)dialog.findViewById(android.R.id.message)).setMovementMethod(LinkMovementMethod.getInstance());
     }
 
@@ -296,10 +302,11 @@ public class UiHelper {
                 parent,
                 null,
                 parent.getResources().getString(R.string.applist_quit_confirmation),
-                parent.getResources().getString(R.string.yes),
-                parent.getResources().getString(R.string.no),
+                parent.getResources().getString(R.string.action_quit),
+                parent.getResources().getString(R.string.cancel),
                 onYes,
-                onNo
+                onNo,
+                true
         );
     }
 
@@ -308,10 +315,11 @@ public class UiHelper {
                 parent,
                 computer.name,
                 parent.getResources().getString(R.string.delete_pc_msg),
-                parent.getResources().getString(R.string.yes),
-                parent.getResources().getString(R.string.no),
+                parent.getResources().getString(R.string.action_delete),
+                parent.getResources().getString(R.string.cancel),
                 onYes,
-                onNo
+                onNo,
+                true
         );
     }
 

@@ -73,7 +73,7 @@
     <string name="applist_quit_app">종료중</string>
     <string name="applist_quit_success">종료됨</string>
     <string name="applist_quit_fail">종료 실패</string>
-    <string name="applist_quit_confirmation">실행되고 있는 앱을 종료하길 원하시나요\? 모든 저장되지 않은 데이터가 삭제됩니다.</string>
+    <string name="applist_quit_confirmation">실행 중인 앱을 종료할까요\?\n저장하지 않은 진행 상황은 사라집니다.</string>
     <!-- Add computer manually activity -->
     <string name="title_add_pc">수동으로 PC 추가</string>
     <string name="msg_add_pc">PC에 연결 중…</string>
@@ -147,7 +147,7 @@
     <string name="poor_connection_msg">PC와의 연결이 불안정함</string>
     <string name="slow_connection_msg">PC와의 연결이 불안정합니다.
 \n비트레이트를 줄이세요</string>
-    <string name="delete_pc_msg">이 PC를 삭제 하시겠습니까\?</string>
+    <string name="delete_pc_msg">이 PC를 목록에서 삭제할까요\?</string>
     <string name="title_details">세부정보</string>
     <string name="check_ports_msg">다음 포트의 방화벽 및 포트 포워딩 설정을 확인하십시오:</string>
     <string name="early_termination_error">스트림을 시작할 때 호스트 PC에서 문제가 발생했습니다.
@@ -606,8 +606,8 @@
     <string name="pref_error_occurred">오류가 발생했습니다:</string>
     <string name="pref_save_keyboard_profile">화면 키보드 프로필 저장</string>
     <string name="game_menu_advanced">고급 메뉴</string>
-    <string name="game_dialog_title_quit_confirm">정말 종료하시겠습니까?</string>
-    <string name="game_dialog_message_quit_confirm">저장하지 않은 진행 상황이 없는지 확인하세요.\n세션을 종료하면 실행 중인 애플리케이션도 종료됩니다.</string>
+    <string name="game_dialog_title_quit_confirm">세션을 종료할까요?</string>
+    <string name="game_dialog_message_quit_confirm">PC에서 실행 중인 앱도 함께 종료됩니다.\n저장하지 않은 진행 상황은 사라집니다.</string>
     <string name="game_menu_quit_session">세션 종료</string>
     <string name="game_menu_server_cmd">서버 명령</string>
     <string name="game_menu_fetch_clipboard">클립보드 가져오기</string>
@@ -880,7 +880,7 @@
     <string name="pc_sleep_confirm_title">PC 절전</string>
     <string name="pc_sleep_confirm_button">절전</string>
     <string name="pc_sleep_confirm_message">PC를 절전 모드로 전환할까요?\n다시 켜려면 \"Wake-On-LAN request 보내기\"를 사용하세요.</string>
-    <string name="pc_sleep_confirm_message_quit">실행 중인 세션을 종료한 뒤 PC를 절전 모드로 전환할까요?\n저장하지 않은 진행 상황이 없는지 확인하세요.</string>
+    <string name="pc_sleep_confirm_message_quit">세션을 종료하고 PC를 절전 모드로 전환합니다.\n저장하지 않은 진행 상황은 사라집니다.</string>
     <string name="pc_sleep_requesting">PC 절전 요청 중...</string>
     <string name="pc_sleep_success">PC를 절전 모드로 전환했습니다.</string>
     <string name="pc_sleep_error_unsupported">이 호스트는 원격 절전을 지원하지 않습니다.\nVibepollo가 필요합니다.</string>
@@ -918,4 +918,6 @@
     <string name="settings_screen_title">설정</string>
     <string name="network_profiles_screen_title">네트워크 프로필</string>
     <string name="game_menu_close">닫기</string>
+    <string name="action_quit">종료</string>
+    <string name="action_delete">삭제</string>
 </resources>

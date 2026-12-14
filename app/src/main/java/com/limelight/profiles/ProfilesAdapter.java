@@ -340,7 +340,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             popup.getMenu().add(0, idSelect, 0, R.string.profiles_menu_set_default).setEnabled(!selected && !groupOff);
         }
         popup.getMenu().add(0, idEdit, 1, R.string.profiles_menu_edit);
-        popup.getMenu().add(0, idDelete, 2, R.string.profiles_menu_delete);
+        popup.getMenu().add(0, idDelete, 2, com.limelight.utils.DangerStyle.menuTitle(context, R.string.profiles_menu_delete));
         popup.setOnMenuItemClickListener(menuItem -> {
             switch (menuItem.getItemId()) {
                 case idSelect:
@@ -360,7 +360,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     edit(profile);
                     return true;
                 case idDelete:
-                    new AlertDialog.Builder(context)
+                    AlertDialog deleteDialog = new AlertDialog.Builder(context)
                             .setTitle(R.string.profile_manager_delete_profile)
                             .setMessage(context.getString(R.string.profile_manager_confirm_profile_deleteion, profile.getName()))
                             .setPositiveButton(R.string.profile_manager_delete, (dialog, which) -> {
@@ -370,6 +370,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                             })
                             .setNegativeButton(context.getString(R.string.cancel), null)
                             .show();
+                    com.limelight.utils.DangerStyle.markPositive(deleteDialog);
                     return true;
                 default:
                     return false;

@@ -140,7 +140,7 @@
     <string name="lost_connection">Lost connection to PC</string>
     <string name="title_details">Details</string>
     <string name="help">Help</string>
-    <string name="delete_pc_msg">Are you sure you want to delete this PC?</string>
+    <string name="delete_pc_msg">Remove this PC from the list\?</string>
     <string name="slow_connection_msg">Slow connection to PC\nReduce your bitrate</string>
     <string name="poor_connection_msg">Poor connection to PC</string>
     <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
@@ -188,7 +188,7 @@
     <string name="applist_quit_app">Quitting</string>
     <string name="applist_quit_success">Successfully quit</string>
     <string name="applist_quit_fail">Failed to quit</string>
-    <string name="applist_quit_confirmation">Are you sure you want to quit the running app? All unsaved data will be lost.</string>
+    <string name="applist_quit_confirmation">Quit the running app\?\nUnsaved progress will be lost.</string>
     <string name="applist_details_id">App ID:</string>
 
     <!-- Add computer manually activity -->
@@ -644,8 +644,8 @@
     <string name="pref_error_occurred">An error occurred: </string>
     <string name="pref_save_keyboard_profile">Save OSK profile</string>
     <string name="game_menu_advanced">Advanced Menu</string>
-    <string name="game_dialog_title_quit_confirm">Really want to quit?</string>
-    <string name="game_dialog_message_quit_confirm">Please make sure you have no unsaved progress.\nQuitting the session will terminate your current running application.</string>
+    <string name="game_dialog_title_quit_confirm">Quit the session?</string>
+    <string name="game_dialog_message_quit_confirm">The app running on the PC quits too.\nUnsaved progress will be lost.</string>
     <string name="game_menu_quit_session">Quit Session</string>
     <string name="game_menu_server_cmd">Server Commands</string>
     <string name="game_menu_fetch_clipboard">Fetch Clipboard</string>
@@ -935,7 +935,7 @@
     <string name="pc_sleep_confirm_title">Sleep PC</string>
     <string name="pc_sleep_confirm_button">Sleep</string>
     <string name="pc_sleep_confirm_message">Put the PC to sleep?\nUse \"Send Wake-On-LAN request\" to wake it again.</string>
-    <string name="pc_sleep_confirm_message_quit">Quit the running session and put the PC to sleep?\nPlease make sure you have no unsaved progress.</string>
+    <string name="pc_sleep_confirm_message_quit">Quits the session and puts the PC to sleep.\nUnsaved progress will be lost.</string>
     <string name="pc_sleep_requesting">Requesting PC sleep...</string>
     <string name="pc_sleep_success">The PC is going to sleep.</string>
     <string name="pc_sleep_error_unsupported">This host does not support remote sleep.\nVibepollo is required.</string>
@@ -973,4 +973,6 @@
     <string name="settings_screen_title">Settings</string>
     <string name="network_profiles_screen_title">Network profiles</string>
     <string name="game_menu_close">Close</string>
+    <string name="action_quit">Quit</string>
+    <string name="action_delete">Delete</string>
 </resources>

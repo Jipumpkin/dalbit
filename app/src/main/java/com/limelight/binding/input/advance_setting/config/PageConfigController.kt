@@ -74,6 +74,11 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                 val titleString = context.getString(R.string.crown_delete_prefix) + configNames[configIds.indexOf(currentConfigId)]
                 title.text = getCrownDialogTitle(titleString)
                 pageWindow.findViewById<View>(R.id.window_edittext).visibility = View.GONE
+                // Deleting: the confirm button is red, as everywhere else
+                pageWindow.findViewById<TextView>(R.id.window_confirm).apply {
+                    setBackgroundResource(R.drawable.deck_danger_button_bg)
+                    setTextColor(context.getColor(R.color.crown_on_accent))
+                }
                 //窗口确认按钮
                 pageWindow.findViewById<View>(R.id.window_confirm).setOnClickListener(object : View.OnClickListener {
                     override fun onClick(v: View) {
