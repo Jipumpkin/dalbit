@@ -144,7 +144,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         configNames.clear()
         for (configId in configIds) {
             val name = controllerManager.superConfigDatabaseHelper!!.queryConfigAttribute(configId, COLUMN_STRING_CONFIG_NAME, "default") as String
-            configNames.add(name)
+            configNames.add(displayName(context, name))
         }
     }
 
@@ -319,6 +319,8 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             pageConfig.findViewById<View>(R.id.rename_config_button).setVisibility(View.VISIBLE)
             pageConfig.findViewById<View>(R.id.delete_config_button).setVisibility(View.VISIBLE)
         }
+        // Keep the main panel's profile card in step with the switch
+        controllerManager.pageSuperMenuController?.refresh()
     }
 
     private fun loadMouseEnable() {
@@ -518,8 +520,8 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
 
     /** Returns the profile name used by the Crown panel header. */
     fun getCurrentConfigName(): String {
-        return controllerManager.superConfigDatabaseHelper!!
-            .queryConfigAttribute(currentConfigId, COLUMN_STRING_CONFIG_NAME, "default") as String
+        return displayName(context, controllerManager.superConfigDatabaseHelper!!
+            .queryConfigAttribute(currentConfigId, COLUMN_STRING_CONFIG_NAME, "default") as String)
     }
 
     /** Returns the number of controls in the profile used by the Crown panel header. */
@@ -624,6 +626,11 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     fun hasNavigationFocus(): Boolean = pageConfig.hasFocus() && pageConfig.isShown
 
     companion object {
+        /** The built-in profile is stored as "default"; show it as "Default" in every language. */
+        @JvmStatic
+        fun displayName(context: Context, name: String?): String =
+            if (name == null || name == "default") context.getString(R.string.deck_profile_default_name) else name
+
         private val PROFILE_NAME_PATTERN = Regex("^.{1,10}$")
         private const val CURRENT_CONFIG_KEY = "current_config_id"
         const val COLUMN_STRING_CONFIG_NAME = CrownProfileSchema.CONFIG_NAME_KEY

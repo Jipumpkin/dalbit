@@ -98,6 +98,9 @@ class PageSuperMenuController(
         listLayout.addView(itemPageSuperMenu.getView(), listLayout.childCount - 1)
     }
 
+    /** Re-reads the current profile, e.g. after a switch on the profile page. */
+    fun refresh() = refreshSummary()
+
     private fun refreshSummary() {
         val configController = controllerManager.pageConfigController ?: return
         val profileName = configController.getCurrentConfigName()

@@ -126,7 +126,7 @@ class PageDeviceController(
                 name == null -> context.getString(R.string.crown_direct_config_unavailable)
                 id == controllerManager.pageConfigController!!.currentConfigId ->
                     context.getString(R.string.crown_direct_config_self)
-                else -> context.getString(R.string.crown_direct_config_target, name)
+                else -> context.getString(R.string.crown_direct_config_target, PageConfigController.displayName(context, name))
             }
         }
         // 1. 预处理无效的输入值

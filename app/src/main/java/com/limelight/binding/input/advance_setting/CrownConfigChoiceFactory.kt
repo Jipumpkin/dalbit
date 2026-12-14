@@ -23,12 +23,14 @@ object CrownConfigChoiceFactory {
                 CrownProfileSchema.CONFIG_NAME_KEY,
                 "default"
             ) as? String ?: "default"
+            // The built-in profile reads "Default" in every language
+            val shownName = if (name == "default") "Default" else name
             val preview = runCatching {
                 CrownProfileShareManager.parsePreview(database.exportConfig(configId))
             }.getOrNull()
 
             CrownConfigChoice(
-                name = name,
+                name = shownName,
                 elementCount = database.queryAllElementIds(configId).size,
                 preview = preview,
                 configId = configId,

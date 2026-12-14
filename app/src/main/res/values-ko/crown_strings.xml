@@ -56,7 +56,7 @@
     <string name="category_control_deck">Control Deck</string>
     <string name="deck_profiles_title">Control Deck 프로필</string>
     <string name="deck_profiles_summary">사용할 프로필 선택, PC 없이 배치 편집, 가져오기와 내보내기</string>
-    <string name="deck_profile_default_name">기본</string>
+    <string name="deck_profile_default_name">Default</string>
     <string name="deck_profile_use">이 프로필 사용</string>
     <string name="deck_profile_used">다음 스트리밍부터 %1$s 프로필을 사용합니다</string>
     <string name="deck_profile_rename">이름 변경</string>
