@@ -26,7 +26,8 @@ import com.limelight.R
 object DeckDialog {
     /** A row. A label starting with "✓ " shows as the selected choice. */
     class Item @JvmOverloads constructor(val label: String, val action: Runnable?, val section: String? = null,
-                                         val highlight: Boolean = false, val tone: Int = TONE_NORMAL)
+                                         val highlight: Boolean = false, val tone: Int = TONE_NORMAL,
+                                         val icon: Int = 0)
 
     const val TONE_NORMAL = 0
     /** Orange: leaves the stream but keeps the session. */
@@ -131,6 +132,8 @@ object DeckDialog {
                 isFocusable = true
                 isClickable = true
             }
+            if (item.icon != 0) row.addView(iconView(context, item.icon,
+                ContextCompat.getColor(context, R.color.crown_text_secondary)))
             row.addView(TextView(context).apply {
                 this.text = text
                 textSize = 15f
@@ -155,6 +158,16 @@ object DeckDialog {
         return container
     }
 
+    private fun iconView(context: Context, icon: Int, color: Int): View =
+        android.widget.ImageView(context).apply {
+            setImageResource(icon)
+            imageTintList = android.content.res.ColorStateList.valueOf(color)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            layoutParams = LinearLayout.LayoutParams(dp(context, 20f), dp(context, 20f)).apply {
+                marginEnd = dp(context, 14f)
+            }
+        }
+
     /** A whole row filled with its tone: orange (leave stream) or red (end session). */
     private fun tonedRow(context: Context, item: Item, owner: Array<Dialog?>): View {
         val warning = item.tone == TONE_WARNING
@@ -172,13 +185,10 @@ object DeckDialog {
             addState(intArrayOf(android.R.attr.state_focused), shape(fill, true))
             addState(intArrayOf(), shape(fill, false))
         }
-        val row = TextView(context).apply {
-            text = item.label
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(ink)
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minHeight = dp(context, 46f)
+            minimumHeight = dp(context, 46f)
             setPadding(dp(context, 16f), 0, dp(context, 16f), 0)
             background = bg
             isFocusable = true
@@ -188,6 +198,13 @@ object DeckDialog {
                 item.action?.run()
             }
         }
+        if (item.icon != 0) row.addView(iconView(context, item.icon, ink))
+        row.addView(TextView(context).apply {
+            text = item.label
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(ink)
+        })
         val wrap = FrameLayout(context).apply { setPadding(0, dp(context, 3f), 0, dp(context, 3f)) }
         wrap.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return wrap

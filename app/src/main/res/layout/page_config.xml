@@ -411,39 +411,34 @@
             android:paddingTop="10dp"
             android:paddingBottom="14dp">
 
-            <!-- Back to the Control Deck main panel, when the page was opened from it -->
+            <!-- Back to the Control Deck main panel -->
             <ImageButton
                 android:id="@+id/config_back_to_panel_button"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_marginEnd="8dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/crown_action_icon_button_bg"
                 android:contentDescription="@string/deck_back_to_panel"
                 android:padding="10dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/phc_action_back"
-                android:tint="@color/crown_text_primary"
-                android:visibility="gone" />
+                android:tint="@color/crown_text_primary" />
 
-            <LinearLayout
-                android:id="@+id/exit_crown_config_button"
+            <Space
                 android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="42dp"
-                android:background="@drawable/crown_primary_button_bg"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:orientation="horizontal">
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/crown_edit_done"
-                    android:textColor="@color/crown_on_accent"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+            <!-- Leaves the Control Deck panel -->
+            <ImageButton
+                android:id="@+id/exit_crown_config_button"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/crown_action_icon_button_bg"
+                android:contentDescription="@string/deck_close_panel"
+                android:padding="10dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/phc_action_exit"
+                android:tint="@color/crown_text_primary" />
         </LinearLayout>
     </LinearLayout>
 </com.limelight.binding.input.advance_setting.superpage.SuperPageLayout>

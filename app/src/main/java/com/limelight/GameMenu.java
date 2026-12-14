@@ -47,6 +47,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         private String section;
         private boolean highlight;
         private int tone = com.limelight.ui.DeckDialog.TONE_NORMAL;
+        private int icon;
 
         public MenuOption(String label, boolean withGameFocus, Runnable runnable) {
             this.label = label;
@@ -61,6 +62,11 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         public MenuOption withTone(int tone) {
             this.tone = tone;
+            return this;
+        }
+
+        public MenuOption withIcon(int icon) {
+            this.icon = icon;
             return this;
         }
 
@@ -136,7 +142,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         List<com.limelight.ui.DeckDialog.Item> items = new ArrayList<>();
         for (MenuOption option : options) {
             items.add(new com.limelight.ui.DeckDialog.Item(option.label,
-                    option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone));
+                    option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone, option.icon));
         }
         if (currentDialog != null) {
             currentDialog.dismiss();
@@ -235,7 +241,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 Toast.makeText(game,getString(R.string.wrong_import_format),Toast.LENGTH_SHORT).show();
             }
         }
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.game_menu_send_keys), options.toArray(new MenuOption[options.size()]),
                 getString(R.string.game_menu_advanced), () -> showAdvancedMenu(lastDevice));
@@ -244,25 +250,25 @@ public class GameMenu implements Game.GameMenuCallbacks {
     private void showAdvancedMenu(GameInputDevice device) {
         List<MenuOption> options = new ArrayList<>();
         if (game.allowChangeMouseMode) {
-            options.add(new MenuOption(getString(R.string.game_menu_select_mouse_mode), true, () -> game.selectMouseMode(dialogScreenContext)));
+            options.add(new MenuOption(getString(R.string.game_menu_select_mouse_mode), true, () -> game.selectMouseMode(dialogScreenContext)).withIcon(R.drawable.deck_ic_mouse));
         }
         
-        options.add(new MenuOption(getString(R.string.game_menu_toggle_hud), true, game::toggleHUD));
-        options.add(new MenuOption(getString(R.string.game_menu_toggle_floating_button), true, game::toggleFloatingButtonVisibility));
-        options.add(new MenuOption(getString(R.string.game_menu_toggle_virtual_keyboard_model), true, game::toggleFullKeyboard));
-        options.add(new MenuOption(getString(R.string.game_menu_task_manager), true, () -> sendKeys(new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_ESCAPE})));
+        options.add(new MenuOption(getString(R.string.game_menu_toggle_hud), true, game::toggleHUD).withIcon(R.drawable.phc_info));
+        options.add(new MenuOption(getString(R.string.game_menu_toggle_floating_button), true, game::toggleFloatingButtonVisibility).withIcon(R.drawable.ic_floating_menu));
+        options.add(new MenuOption(getString(R.string.game_menu_toggle_virtual_keyboard_model), true, game::toggleFullKeyboard).withIcon(R.drawable.ic_fullscreen_keyboard));
+        options.add(new MenuOption(getString(R.string.game_menu_task_manager), true, () -> sendKeys(new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_ESCAPE})).withIcon(R.drawable.deck_ic_task));
 
         // **FIXED:** This is a UI navigation action, so it should not use withGameFocus.
         options.add(new MenuOption(getString(R.string.game_menu_send_keys), () -> {
             hideMenu();
             showSpecialKeysMenu();
-        }));
+        }).withIcon(R.drawable.phc_key));
 
-        options.add(new MenuOption(getString(R.string.game_menu_switch_touch_sensitivity_model), true, game::switchTouchSensitivity));
+        options.add(new MenuOption(getString(R.string.game_menu_switch_touch_sensitivity_model), true, game::switchTouchSensitivity).withIcon(R.drawable.phc_hand_tap));
         if (device != null) {
             options.addAll(device.getGameMenuOptions());
         }
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.game_menu_advanced), options.toArray(new MenuOption[options.size()]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
     }
@@ -276,7 +282,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             options.add(new MenuOption("> " + str, true, () -> game.sendExecServerCmd(finalI)));
         };
 
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.game_menu_server_cmd), options.toArray(new MenuOption[options.size()]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
@@ -286,20 +292,20 @@ public class GameMenu implements Game.GameMenuCallbacks {
         lastDevice = device;
         List<MenuOption> options = new ArrayList<>();
 
-        options.add(new MenuOption(getString(R.string.game_menu_disconnect), game::disconnect)
+        options.add(new MenuOption(getString(R.string.game_menu_disconnect), game::disconnect).withIcon(R.drawable.phc_action_disconnect)
                 .withTone(com.limelight.ui.DeckDialog.TONE_WARNING));
 
-        options.add(new MenuOption(getString(R.string.game_menu_quit_session), game::quit)
+        options.add(new MenuOption(getString(R.string.game_menu_quit_session), game::quit).withIcon(R.drawable.ic_pc_power)
                 .withTone(com.limelight.ui.DeckDialog.TONE_DANGER));
 
-        options.add(new MenuOption(getString(R.string.game_menu_quit_and_sleep), game::quitAndSleep)
+        options.add(new MenuOption(getString(R.string.game_menu_quit_and_sleep), game::quitAndSleep).withIcon(R.drawable.ic_pc_sleep)
                 .withTone(com.limelight.ui.DeckDialog.TONE_DANGER));
 
         options.add(new MenuOption(getString(R.string.game_menu_upload_clipboard), true,
-                () -> game.sendClipboard(true)));
+                () -> game.sendClipboard(true)).withIcon(R.drawable.deck_ic_clipboard_up));
 
         options.add(new MenuOption(getString(R.string.game_menu_fetch_clipboard), true,
-                () -> game.getClipboard(0)));
+                () -> game.getClipboard(0)).withIcon(R.drawable.deck_ic_clipboard_down));
 
         options.add(new MenuOption(getString(R.string.game_menu_server_cmd), true,
                 () -> {
@@ -315,32 +321,32 @@ public class GameMenu implements Game.GameMenuCallbacks {
                         hideMenu();
                         this.showServerCmd(serverCmds);
                     }
-                }));
+                }).withIcon(R.drawable.deck_ic_terminal));
 
         options.add(new MenuOption(getString(R.string.game_menu_toggle_keyboard), true,
-                game::toggleKeyboard));
+                game::toggleKeyboard).withIcon(R.drawable.ic_android_keyboard));
 
         options.add(new MenuOption(getString(game.isZoomModeEnabled() ? R.string.game_menu_disable_zoom_mode : R.string.game_menu_enable_zoom_mode), true,
-                game::toggleZoomMode));
+                game::toggleZoomMode).withIcon(R.drawable.ic_zoom_toggle));
 
         if (dialogScreenContext == game) {
             options.add(new MenuOption(getString(R.string.game_menu_rotate_screen), true,
-                    game::rotateScreen));
+                    game::rotateScreen).withIcon(R.drawable.deck_ic_rotate));
         }
 
         options.add(new MenuOption(getString(R.string.gyro_menu_title), () -> {
             hideMenu();
             showGyroMenu();
-        }));
+        }).withIcon(R.drawable.deck_ic_gyro));
 
         options.add(new MenuOption(getString(R.string.game_menu_advanced), true,
-                () -> showAdvancedMenu(device)));
+                () -> showAdvancedMenu(device)).withIcon(R.drawable.ic_advanced_settings));
 
         // Control Deck: one highlighted button to its panel at the bottom
         options.add(new MenuOption(getString(R.string.game_menu_crown_function_title), game::openDeckPanel)
                 .highlighted());
 
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.quick_menu_title), options.toArray(new MenuOption[options.size()]));
     }
@@ -348,7 +354,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
     /** The Control Deck (Crown touch controls from Moonlight V+) page of the game menu. */
     public void showCrownMenu() {
         List<MenuOption> options = buildDeckOptions(true);
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.game_menu_crown_function_title), options.toArray(new MenuOption[0]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
     }
@@ -476,7 +482,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             gyro.setInvertY(!gyro.getInvertY());
             showGyroMenu();
         }));
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
     }

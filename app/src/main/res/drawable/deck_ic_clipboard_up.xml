@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artemis KR line icon, tinted in code -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M9,4H7.5A1.5,1.5 0,0 0,6 5.5V19.5A1.5,1.5 0,0 0,7.5 21H16.5A1.5,1.5 0,0 0,18 19.5V5.5A1.5,1.5 0,0 0,16.5 4H15M9,3H15V6H9ZM12,17V10M9,13L12,10L15,13"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.9" />
+</vector>

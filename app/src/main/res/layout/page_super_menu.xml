@@ -207,6 +207,55 @@
                         android:layout_height="wrap_content"
                         android:checked="true" />
                 </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/ui_shell_outline" />
+
+                <LinearLayout
+                    style="@style/CrownSwitchRow.Descriptive">
+
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:layout_marginEnd="10dp"
+                        android:background="@drawable/crown_config_input_bg"
+                        android:padding="7dp"
+                        android:src="@drawable/phc_action_back"
+                        app:tint="@color/crown_text_secondary" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center_vertical"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:labelFor="@id/page_super_menu_back_mode_switch"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/crown_menu_exit_crown"
+                            android:textColor="@color/crown_text_primary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/deck_back_mode_summary"
+                            android:textColor="@color/crown_text_secondary"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+
+                    <com.limelight.utils.AppSwitchView
+                        style="@style/CrownSwitchRowControl"
+                        android:id="@+id/page_super_menu_back_mode_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="false" />
+                </LinearLayout>
             </LinearLayout>
 
             <TextView
@@ -284,44 +333,11 @@
         android:paddingTop="10dp"
         android:paddingBottom="14dp">
 
-        <!-- Toggle: Back opens this panel (on) or the quick menu (off) -->
-        <LinearLayout
-            android:id="@+id/page_super_menu_toggle_normal_mode"
-            android:layout_width="0dp"
-            android:layout_height="46dp"
-            android:layout_weight="1"
-            android:background="@drawable/crown_ghost_button_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingHorizontal="6dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/crown_menu_exit_crown"
-                android:textColor="@color/crown_text_secondary"
-                android:textSize="11sp" />
-
-            <TextView
-                android:id="@+id/page_super_menu_back_mode_state"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:textColor="@color/crown_text_secondary"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
         <LinearLayout
             android:id="@+id/page_super_menu_edit_mode"
             android:layout_width="0dp"
             android:layout_height="46dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1.4"
+            android:layout_weight="1"
             android:background="@drawable/crown_primary_button_bg"
             android:clickable="true"
             android:focusable="true"
@@ -347,12 +363,12 @@
             android:id="@+id/page_super_menu_close"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="12dp"
             android:background="@drawable/crown_action_icon_button_bg"
             android:contentDescription="@string/deck_close_panel"
             android:padding="10dp"
             android:scaleType="centerInside"
-            android:src="@drawable/phc_action_close"
+            android:src="@drawable/phc_action_exit"
             android:tint="@color/crown_text_primary" />
     </LinearLayout>
     </LinearLayout>

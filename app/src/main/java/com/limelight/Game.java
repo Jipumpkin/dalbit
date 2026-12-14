@@ -4739,11 +4739,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public void setBackOpensDeckPanel(boolean enabled) {
+        setBackOpensDeckPanel(enabled, true);
+    }
+
+    public void setBackOpensDeckPanel(boolean enabled, boolean showToast) {
         PreferenceManager.getDefaultSharedPreferences(this).edit()
                 .putBoolean(BACK_OPENS_DECK_PANEL_PREF, enabled).apply();
         setcurrentBackKeyMenu(BackKeyMenuMode.GAME_MENU);
-        Toast.makeText(this, enabled ? R.string.toast_back_key_menu_switch_2 : R.string.toast_back_key_menu_switch_1,
-                Toast.LENGTH_SHORT).show();
+        if (showToast) {
+            Toast.makeText(this, enabled ? R.string.toast_back_key_menu_switch_2 : R.string.toast_back_key_menu_switch_1,
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     public boolean areCrownElementsVisible() {

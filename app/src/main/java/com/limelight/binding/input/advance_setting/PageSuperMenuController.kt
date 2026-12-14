@@ -59,13 +59,6 @@ class PageSuperMenuController(
         }
 
         // 添加切换到普通模式的点击事件
-        superMenuPage.findViewById<View>(R.id.page_super_menu_toggle_normal_mode).setOnClickListener {
-            // Artemis KR: toggles "Back opens this panel"; off means Back opens the quick menu
-            val game = context as Game
-            game.setBackOpensDeckPanel(!game.isBackOpensDeckPanel())
-            refreshBackModeState()
-        }
-        refreshBackModeState()
         superMenuPage.findViewById<View>(R.id.page_super_menu_close).setOnClickListener {
             // Closes the panel, like Back on it
             superPagesController.returnOperation()
@@ -73,18 +66,15 @@ class PageSuperMenuController(
         bindQuickControls()
     }
 
-    private fun refreshBackModeState() {
-        val on = (context as Game).isBackOpensDeckPanel()
-        superMenuPage.findViewById<android.widget.TextView>(R.id.page_super_menu_back_mode_state)?.apply {
-            setText(if (on) R.string.deck_back_mode_on else R.string.deck_back_mode_off)
-            setTextColor(androidx.core.content.ContextCompat.getColor(context,
-                if (on) R.color.crown_section_label else R.color.crown_text_secondary))
-        }
+    /** Opens the main panel directly, e.g. from the profile page's back arrow. */
+    fun showPanel() {
+        refreshSummary()
+        bindQuickControls()
+        superPagesController.openNewPage(superMenuPage)
     }
 
     fun open() {
         refreshSummary()
-        refreshBackModeState()
         bindQuickControls()
         superPagesController.openNewPage(pageNull)
         pageNull.setPageReturnListener(object : SuperPageLayout.ReturnListener {
@@ -140,5 +130,13 @@ class PageSuperMenuController(
         vibrationSwitch.setOnCheckedChangeListener(null)
         vibrationSwitch.isChecked = configController.isVibrationEnabled()
         vibrationSwitch.setOnCheckedChangeListener { _, checked -> configController.setVibrationEnabled(checked) }
+
+        // Artemis KR: on, Back opens this panel; off, Back opens the quick menu
+        val game = context as Game
+        val backSwitch = superMenuPage.findViewById<SwitchCompat>(R.id.page_super_menu_back_mode_switch)
+        AppSwitchStyle.apply(backSwitch)
+        backSwitch.setOnCheckedChangeListener(null)
+        backSwitch.isChecked = game.isBackOpensDeckPanel()
+        backSwitch.setOnCheckedChangeListener { _, checked -> game.setBackOpensDeckPanel(checked, false) }
     }
 }

@@ -202,6 +202,54 @@
                             android:textOn="" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/ui_shell_outline" />
+
+                    <LinearLayout
+                        android:id="@+id/page_edit_auto_color_all"
+                        style="@style/CrownSwitchRow.Descriptive"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:contentDescription="@string/crown_auto_color_all_action"
+                        android:focusable="true">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/crown_auto_color_all_action"
+                                android:textColor="@color/crown_text_primary"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/crown_auto_color_all_summary"
+                                android:textColor="@color/crown_text_secondary"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="12dp"
+                            android:background="@drawable/crown_action_icon_button_bg"
+                            android:importantForAccessibility="no"
+                            android:padding="9dp"
+                            android:scaleType="centerInside"
+                            android:src="@drawable/phc_action_auto_color"
+                            android:tint="@color/crown_text_primary" />
+                    </LinearLayout>
+
                     <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                         android:id="@+id/page_edit_edit_grid_width"
                         android:layout_width="match_parent"
@@ -404,18 +452,6 @@
             android:orientation="horizontal"
             android:paddingHorizontal="14dp"
             android:paddingVertical="8dp">
-
-            <ImageButton
-                android:id="@+id/page_edit_auto_color_all"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/crown_action_icon_button_bg"
-                android:contentDescription="@string/crown_auto_color_all_action"
-                android:padding="10dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/phc_action_auto_color"
-                android:tint="@color/crown_text_primary" />
 
             <ImageButton
                 android:id="@+id/page_edit_exit_edit_mode"

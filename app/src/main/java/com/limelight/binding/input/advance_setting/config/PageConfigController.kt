@@ -596,8 +596,10 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         // Opened from the main panel: Back and "‹ Panel" return to it
         val parent = pages.pageNow.takeIf { it !== pages.pageNull && it !== pageConfig }
         val backButton = pageConfig.findViewById<View>(R.id.config_back_to_panel_button)
-        backButton.visibility = if (parent != null) View.VISIBLE else View.GONE
-        backButton.setOnClickListener { pages.returnOperation() }
+        backButton.setOnClickListener {
+            if (parent != null) pages.returnOperation()
+            else controllerManager.pageSuperMenuController?.showPanel()
+        }
         showConfigSection(CONFIG_SECTION_LAYOUT)
         controllerManager.superPagesController!!.openNewPage(pageConfig, fitToViewport = true)
         pageConfig.post {
