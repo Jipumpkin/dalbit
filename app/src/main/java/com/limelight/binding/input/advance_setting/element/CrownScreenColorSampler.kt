@@ -36,7 +36,7 @@ object CrownScreenColorSampler {
             return
         }
 
-        val streamView: StreamView = game.streamView
+        val streamView: android.view.SurfaceView? = game.streamView
         if (streamView == null || streamView.holder == null || !streamView.holder.surface.isValid) {
             callback.onError(game.getString(com.limelight.R.string.crown_auto_color_no_frame))
             return

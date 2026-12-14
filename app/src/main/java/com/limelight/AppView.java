@@ -807,8 +807,12 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         });
         UiHelper.applyStatusBarPadding(listView);
         com.limelight.utils.CardMenu.attach(this, listView);
-        appGridAdapter.setOnMoreClickListener((view, position) ->
-                com.limelight.utils.CardMenu.open(this, view, position, position));
+        // A fragment restored by the system can arrive before the service binds and
+        // creates the adapter; a fresh fragment replaces it once the adapter exists.
+        if (appGridAdapter != null) {
+            appGridAdapter.setOnMoreClickListener((view, position) ->
+                    com.limelight.utils.CardMenu.open(this, view, position, position));
+        }
         listView.requestFocus();
     }
 

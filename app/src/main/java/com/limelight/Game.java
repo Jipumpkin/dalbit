@@ -4769,9 +4769,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     /** The video surface, or null before the stream view exists. */
-    public com.limelight.ui.StreamView getStreamView() {
-        SurfaceView view = streamContainer != null ? streamContainer.getSurfaceView() : null;
-        return view instanceof com.limelight.ui.StreamView ? (com.limelight.ui.StreamView) view : null;
+    /** The video surface; Artemis renders into a plain SurfaceView inside StreamContainer. */
+    public SurfaceView getStreamView() {
+        return streamContainer != null ? streamContainer.getSurfaceView() : null;
     }
 
     public void setcurrentBackKeyMenu(BackKeyMenuMode mode) {
