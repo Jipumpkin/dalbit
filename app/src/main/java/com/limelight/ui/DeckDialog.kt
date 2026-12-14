@@ -36,7 +36,9 @@ object DeckDialog {
     const val TONE_DANGER = 2
 
     class Button @JvmOverloads constructor(val label: String, val primary: Boolean, val action: Runnable?,
-                                           val alignStart: Boolean = false, val danger: Boolean = false)
+                                           val alignStart: Boolean = false, val danger: Boolean = false,
+                                           /** Leaves the dialog open: the action dismisses it itself, e.g. after validation. */
+                                           val keepOpen: Boolean = false)
 
     private const val CHECK_PREFIX = "✓ "
 
@@ -322,9 +324,13 @@ object DeckDialog {
                     isFocusable = true
                     isClickable = true
                     setOnClickListener {
-                        dialog.setOnCancelListener(null)
-                        dialog.dismiss()
-                        b.action?.run()
+                        if (b.keepOpen) {
+                            b.action?.run()
+                        } else {
+                            dialog.setOnCancelListener(null)
+                            dialog.dismiss()
+                            b.action?.run()
+                        }
                     }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     if (!b.alignStart) marginStart = dp(context, 8f)
