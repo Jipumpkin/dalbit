@@ -4348,6 +4348,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void onBackPressed() {
+        // Crown's back-key mode only takes over the Back key; the floating button,
+        // five-finger tap and gamepad shortcuts always open the game menu.
+        if (handleCrownBackKeyMenu()) {
+            return;
+        }
         if(prefConfig.enableBackMenu){
             showGameMenu(null);
             return;
@@ -4638,9 +4643,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void showGameMenu(GameInputDevice device) {
-        if (handleCrownBackKeyMenu()) {
-            return;
-        }
         if(isOnExternalDisplay()) {
             ExternalDisplayControlActivity.toggleGameMenu();
         } else {
