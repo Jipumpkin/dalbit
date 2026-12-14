@@ -455,6 +455,11 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             // Sleep is the power button of the card
         }
 
+        // Wake-on-LAN is always offered: a sleeping PC can still look online or be under check
+        if (computer.details.macAddress != null) {
+            menu.add(Menu.NONE, WOL_ID, 4, getResources().getString(R.string.pcview_menu_send_wol));
+        }
+
         menu.add(Menu.NONE, TEST_NETWORK_ID, 5, getResources().getString(R.string.pcview_menu_test_network));
         com.limelight.utils.CardMenu.setDanger(
                 menu.add(Menu.NONE, DELETE_ID, 6, getResources().getString(R.string.pcview_menu_delete_pc)));
@@ -634,7 +639,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
      */
     private void onPowerButton(ComputerObject computer) {
         ComputerDetails details = computer.details;
-        if (details.state == ComputerDetails.State.OFFLINE) {
+        if (details.state == ComputerDetails.State.OFFLINE || details.state == ComputerDetails.State.UNKNOWN) {
             confirmPowerAction(R.string.pc_wake_confirm_title, R.string.pc_wake_confirm_message,
                     R.string.pc_wake_confirm_button, () -> doWakeOnLan(details));
         }
@@ -669,11 +674,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
     }
 
     private void doWakeOnLan(final ComputerDetails computer) {
-        if (computer.state == ComputerDetails.State.ONLINE) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.wol_pc_online), Toast.LENGTH_SHORT).show();
-            return;
-        }
-
         if (computer.macAddress == null) {
             Toast.makeText(PcView.this, getResources().getString(R.string.wol_no_mac), Toast.LENGTH_SHORT).show();
             return;

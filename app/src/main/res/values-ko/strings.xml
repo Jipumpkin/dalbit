@@ -10,7 +10,7 @@
     <string name="pcview_menu_app_list">모든 게임 보기</string>
     <string name="pcview_menu_pair_pc">PC와 페어링</string>
     <string name="pcview_menu_unpair_pc">페어링 해제</string>
-    <string name="pcview_menu_send_wol">Wake-On-LAN request 보내기</string>
+    <string name="pcview_menu_send_wol">PC 깨우기 (Wake-on-LAN)</string>
     <string name="pcview_menu_delete_pc">PC 삭제</string>
     <!-- Pair messages -->
     <string name="pairing">페어링 중…</string>

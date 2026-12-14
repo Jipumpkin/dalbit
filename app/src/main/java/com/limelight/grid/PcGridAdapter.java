@@ -27,6 +27,22 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
 
     private OnPowerClickListener powerClickListener;
 
+    // What each card's power button does, and when that last changed. A tap that lands right
+    // after the button turned into the sleep button (the PC was just found online) is ignored,
+    // so a wake tap aimed at a PC still being checked can never put it to sleep.
+    private static final int MODE_WAKE = 1, MODE_PAIR = 2, MODE_SLEEP = 3;
+    private static final long SLEEP_ARM_DELAY_MS = 1500;
+    private final java.util.Map<String, long[]> powerModes = new java.util.HashMap<>();
+
+    private boolean noteMode(PcView.ComputerObject obj, int mode) {
+        long now = android.os.SystemClock.uptimeMillis();
+        long[] entry = powerModes.get(obj.details.uuid);
+        if (entry == null || entry[0] != mode) {
+            powerModes.put(obj.details.uuid, entry = new long[] {mode, now});
+        }
+        return mode != MODE_SLEEP || now - entry[1] >= SLEEP_ARM_DELAY_MS;
+    }
+
     public void setOnPowerClickListener(OnPowerClickListener listener) {
         powerClickListener = listener;
         notifyDataSetChanged();
@@ -91,27 +107,41 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         ImageView power = parentView.findViewById(R.id.pc_power_button);
         if (power != null) {
             boolean shown = true;
-            if (obj.details.state == ComputerDetails.State.OFFLINE) {
+            int mode = 0;
+            if (obj.details.state == ComputerDetails.State.OFFLINE
+                    || obj.details.state == ComputerDetails.State.UNKNOWN) {
+                mode = MODE_WAKE;
+                // Wake is also offered while the PC is still being checked
                 setPowerButton(power, R.drawable.ic_pc_power, 0xFF97C459, 0xFF173404);
                 power.setContentDescription(parentView.getContext().getString(R.string.pcview_menu_send_wol));
             }
             else if (obj.details.state == ComputerDetails.State.ONLINE
                     && obj.details.pairState != PairingManager.PairState.PAIRED) {
+                mode = MODE_PAIR;
                 setPowerButton(power, R.drawable.ic_lock, 0x1FFFFFFF, 0xFFD3D1C7);
                 power.setContentDescription(parentView.getContext().getString(R.string.pcview_menu_pair_pc));
             }
             else if (obj.details.state == ComputerDetails.State.ONLINE && !obj.details.nvidiaServer) {
+                mode = MODE_SLEEP;
                 setPowerButton(power, R.drawable.ic_pc_sleep, 0xFFFAC775, 0xFF633806);
                 power.setContentDescription(parentView.getContext().getString(R.string.pcview_menu_sleep_pc));
             }
             else {
-                // Still checking the PC, or a host without sleep support
+                // A host without sleep support
                 shown = false;
             }
             boolean active = shown && powerClickListener != null;
             power.setVisibility(active ? View.VISIBLE : View.INVISIBLE);
+            if (shown) {
+                noteMode(obj, mode);
+            }
             if (active) {
-                power.setOnClickListener(v -> powerClickListener.onPowerClick(obj));
+                final int tapMode = mode;
+                power.setOnClickListener(v -> {
+                    if (noteMode(obj, tapMode)) {
+                        powerClickListener.onPowerClick(obj);
+                    }
+                });
                 expandTouchArea(power);
             }
             else {
