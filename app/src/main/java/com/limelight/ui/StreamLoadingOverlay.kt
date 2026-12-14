@@ -40,9 +40,8 @@ class StreamLoadingOverlay(private val activity: Activity) {
         message.text = messageText
         val tips = activity.resources.getStringArray(R.array.stream_loading_tips)
         tip.text = tips[Random().nextInt(tips.size)]
-        val pendingNote = takePendingNote()
-        note.text = pendingNote
-        note.visibility = if (pendingNote != null) View.VISIBLE else View.GONE
+        note.text = ""
+        note.visibility = View.GONE
         // Above the floating button (elevation 9999dp)
         view.elevation = 10000f * activity.resources.displayMetrics.density
         if (view.parent == null) root.addView(view)
@@ -171,23 +170,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
             }
             return if (res != 0) context.getString(res)
                 else context.getString(R.string.conn_starting) + " " + stage
-        }
-
-        private var pendingNote: String? = null
-        private var pendingNoteAt = 0L
-
-        /** A line for the next loading screen, instead of a toast that outlives it. */
-        @JvmStatic
-        fun setPendingNote(text: String) {
-            pendingNote = text
-            pendingNoteAt = android.os.SystemClock.elapsedRealtime()
-        }
-
-        private fun takePendingNote(): String? {
-            val text = pendingNote
-            pendingNote = null
-            // A note left from a start that never reached the loading screen is stale
-            return if (android.os.SystemClock.elapsedRealtime() - pendingNoteAt < 30_000) text else null
         }
     }
 }

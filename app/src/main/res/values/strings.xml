@@ -776,7 +776,6 @@
     <string name="network_preset_picker_title">%1$s profile</string>
     <string name="network_preset_none">Connect without a profile (default settings)</string>
     <string name="network_preset_connect_default">Default (%1$d)</string>
-    <string name="network_preset_resume_kept">Resuming with previous profile \'%1$s\'</string>
     <string name="network_preset_resume_warning">This app is still running.\nChoosing a profile with a different resolution may not change the host display as expected.</string>
     <string name="network_tags_menu">Assign networks</string>
     <string name="network_tags_title">Profile category</string>

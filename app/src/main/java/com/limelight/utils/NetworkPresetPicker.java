@@ -153,10 +153,6 @@ public class NetworkPresetPicker {
                 if (parts.length == 2 && String.valueOf(network).equals(parts[1])) {
                     SettingsProfile lastPreset = parseProfile(parts[0]);
                     if (lastPreset != null || parts[0].isEmpty()) {
-                        if (lastPreset != null) {
-                            com.limelight.ui.StreamLoadingOverlay.setPendingNote(parent.getString(
-                                    R.string.network_preset_resume_kept, lastPreset.getName()));
-                        }
                         start(parent, computer, network, lastPreset, callback);
                         return;
                     }
