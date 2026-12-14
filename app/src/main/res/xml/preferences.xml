@@ -729,6 +729,12 @@
         app:iconSpaceReserved="false">
         <CheckBoxPreference
             android:defaultValue="false"
+            android:key="checkbox_enable_crown"
+            android:summary="@string/summary_crown_super_features"
+            android:title="@string/title_crown_enable"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
             android:key="checkbox_show_onscreen_controls"
             android:summary="@string/summary_checkbox_show_onscreen_controls"
             android:title="@string/title_checkbox_show_onscreen_controls"

@@ -891,6 +891,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             initKeyboardController();
         }
 
+        if (prefConfig.enableCrownFeatures) {
+            initializeControllerManager();
+            controllerManager.show();
+        }
+
         if (!decoderRenderer.isAvcSupported()) {
             if (spinner != null) {
                 spinner.dismiss();
@@ -1246,6 +1251,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             keyBoardLayoutController.refreshLayout();
         }
 
+        if (controllerManager != null) {
+            controllerManager.refreshLayout();
+        }
+
         // Hide on-screen overlays in PiP mode
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (isInPictureInPictureMode()) {
@@ -1265,6 +1274,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 if (virtualController != null) {
                     virtualController.hide();
+                }
+
+                if (controllerManager != null) {
+                    crownShownBeforePip = controllerManager.isVisible();
+                    controllerManager.hide();
                 }
 
                 if (keyBoardController != null && keyBoardController.shown) {
@@ -1301,6 +1315,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 if (virtualController != null) {
                     virtualController.show();
+                }
+
+                if (controllerManager != null && crownShownBeforePip) {
+                    controllerManager.show();
                 }
 
                 if (keyBoardController != null && keyBoardController.shown) {
@@ -1743,6 +1761,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     @Override
     protected void onDestroy() {
         super.onDestroy();
+
+        if (crownConfigPicker != null) {
+            crownConfigPicker.dismiss();
+        }
+        if (controllerManager != null && controllerManager.getElementController() != null) {
+            controllerManager.getElementController().cancelDirectConfigSwitch();
+        }
 
         instance = null;
         timerHandler.removeCallbacksAndMessages(null);
@@ -4091,6 +4116,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (prefConfig.enableRumble) {
             LimeLog.info(String.format((Locale)null, "Rumble on gamepad %d: %04x %04x", controllerNumber, lowFreqMotor, highFreqMotor));
             controllerHandler.handleRumble(controllerNumber, lowFreqMotor, highFreqMotor);
+            if (controllerManager != null && controllerManager.getElementController() != null) {
+                controllerManager.getElementController().gameVibrator(lowFreqMotor, highFreqMotor);
+            }
         }
     }
 
@@ -4603,6 +4631,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void showGameMenu(GameInputDevice device) {
+        if (handleCrownBackKeyMenu()) {
+            return;
+        }
         if(isOnExternalDisplay()) {
             ExternalDisplayControlActivity.toggleGameMenu();
         } else {
@@ -4745,11 +4776,114 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public void toggleBackKeyMenuType() {
-        if (crownBackKeyMenuMode == BackKeyMenuMode.NO_MENU_LOCKED) {
+        switch (crownBackKeyMenuMode) {
+            case GAME_MENU:
+                crownBackKeyMenuMode = BackKeyMenuMode.CROWN_MODE;
+                crownElementsVisible = true;
+                if (controllerManager != null && controllerManager.getElementController() != null) {
+                    controllerManager.getElementController().showAllElementsForTest();
+                }
+                Toast.makeText(this, R.string.toast_back_key_menu_switch_2, Toast.LENGTH_SHORT).show();
+                break;
+            case CROWN_MODE:
+                crownBackKeyMenuMode = BackKeyMenuMode.GAME_MENU;
+                Toast.makeText(this, R.string.toast_back_key_menu_switch_1, Toast.LENGTH_SHORT).show();
+                break;
+            default:
+                crownBackKeyMenuMode = BackKeyMenuMode.GAME_MENU;
+                break;
+        }
+    }
+
+    public com.limelight.binding.input.advance_setting.ControllerManager controllerManager;
+    private boolean crownElementsVisible = true;
+    private boolean crownShownBeforePip;
+
+    public void initializeControllerManager() {
+        if (controllerManager == null) {
+            controllerManager = new com.limelight.binding.input.advance_setting.ControllerManager(
+                    (FrameLayout) rootView, this);
+        }
+        controllerManager.refreshLayout();
+    }
+
+    public boolean isCrownFeatureEnabled() {
+        return prefConfig.enableCrownFeatures;
+    }
+
+    /** Turns Crown on or off for this session and remembers the choice. */
+    public void setCrownFeatureEnabled(boolean enabled) {
+        prefConfig.enableCrownFeatures = enabled;
+        PreferenceManager.getDefaultSharedPreferences(this).edit()
+                .putBoolean(PreferenceConfiguration.CROWN_PREF_STRING, enabled).apply();
+        if (enabled) {
+            initializeControllerManager();
+            controllerManager.show();
+        } else if (controllerManager != null) {
+            controllerManager.hide();
+        }
+    }
+
+    public void toggleCrownElementsVisibility() {
+        if (controllerManager == null || controllerManager.getElementController() == null) {
             return;
         }
-        crownBackKeyMenuMode = crownBackKeyMenuMode == BackKeyMenuMode.GAME_MENU
-                ? BackKeyMenuMode.CROWN_MODE : BackKeyMenuMode.GAME_MENU;
+        crownElementsVisible = !crownElementsVisible;
+        if (crownElementsVisible) {
+            controllerManager.getElementController().showAllElementsForTest();
+            Toast.makeText(this, R.string.toast_elements_visible, Toast.LENGTH_SHORT).show();
+        } else {
+            controllerManager.getElementController().hideAllElementsForTest();
+            Toast.makeText(this, R.string.toast_elements_hidden, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Back key while Crown owns it: close the open Crown page instead of the game menu. */
+    private boolean handleCrownBackKeyMenu() {
+        switch (crownBackKeyMenuMode) {
+            case CROWN_MODE:
+            case NO_MENU:
+                if (controllerManager != null && prefConfig.enableCrownFeatures
+                        && controllerManager.getSuperPagesController() != null) {
+                    controllerManager.getSuperPagesController().returnOperation();
+                }
+                return true;
+            case NO_MENU_LOCKED:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** Called when the Crown layout editor closes: reopen the game menu on the Crown page. */
+    public void reopenCrownGameMenu() {
+        if (isFinishing() || isDestroyed() || gameMenuCallbacks == null) {
+            return;
+        }
+        if (gameMenuCallbacks instanceof GameMenu) {
+            ((GameMenu) gameMenuCallbacks).showCrownMenu();
+        } else {
+            gameMenuCallbacks.showMenu(null);
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (controllerManager == null || controllerManager.getElementController() == null) {
+            return super.dispatchTouchEvent(event);
+        }
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            controllerManager.getElementController().cancelDirectConfigSwitch();
+        }
+        try {
+            return super.dispatchTouchEvent(event);
+        } finally {
+            // The final UP reaches all old input receivers before a Crown layout is replaced
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                controllerManager.getElementController().finishStreamTouch(action);
+            }
+        }
     }
 
     public void addPerformanceInfoDisplay(PerformanceInfoDisplay display) {
@@ -4776,20 +4910,30 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         crownMouseMoveOnly = !crownMouseMoveOnly;
     }
 
-    // TODO(crown phase 2): wire these to the touch handling
+    /** Crown profile: trackpad sensitivity in percent (100 = default). */
     public void updateTouchpadSensitivity(int percent) {
+        int value = Math.max(1, Math.min(1000, percent));
+        prefConfig.touchPadSensitivity = value;
+        prefConfig.touchPadYSensitity = value;
     }
 
+    /** Crown profile: mouse-wheel button repeat speed (1-100). */
     public void updateCrownWheelSpeed(int speed) {
+        com.limelight.binding.input.advance_setting.element.ElementController.Companion
+                .setMouseScrollRepeatInterval(120 - Math.max(1, Math.min(100, speed)));
     }
 
     public boolean shouldApplyCrownInputProfile(long profileId) {
         return true;
     }
 
+    /** Crown profile: relative (trackpad) or direct mouse touch. */
     public void setTouchMode(boolean enableRelativeTouch) {
+        // 3 = trackpad (gaming, relative), 1 = normal mouse (absolute)
+        applyMouseMode(enableRelativeTouch ? 3 : 1);
     }
 
+    /** Crown "enhanced touch" has no counterpart in Artemis touch handling. */
     public void setEnhancedTouch(boolean enableEnhancedTouch) {
     }
 

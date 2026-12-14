@@ -46,3 +46,6 @@
 # MPAndroidChart
 -keep class com.github.mikephil.charting.** { *; }
 -dontwarn com.github.mikephil.charting.**
+# Crown touch controls (Moonlight V+): profiles are saved and shared as JSON via Gson,
+# so the field names must stay stable for import/export.
+-keep class com.limelight.binding.input.advance_setting.** { <fields>; }

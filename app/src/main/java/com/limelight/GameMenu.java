@@ -327,12 +327,66 @@ public class GameMenu implements Game.GameMenuCallbacks {
                     game::rotateScreen));
         }
 
+        options.add(new MenuOption(getString(R.string.game_menu_crown_function_title), () -> {
+            hideMenu();
+            showCrownMenu();
+        }));
+
         options.add(new MenuOption(getString(R.string.game_menu_advanced), true,
                 () -> showAdvancedMenu(device)));
 
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
 
         showMenuDialog(getString(R.string.quick_menu_title), options.toArray(new MenuOption[options.size()]));
+    }
+
+    /** The Crown (touch controls from Moonlight V+) page of the game menu. */
+    public void showCrownMenu() {
+        List<MenuOption> options = new ArrayList<>();
+        boolean enabled = game.isCrownFeatureEnabled();
+        options.add(new MenuOption(getString(enabled ? R.string.crown_switch_to_normal : R.string.crown_switch_to_crown), () -> {
+            game.setCrownFeatureEnabled(!enabled);
+            Toast.makeText(game, enabled ? R.string.crown_mode_normal : R.string.crown_mode_crown, Toast.LENGTH_SHORT).show();
+        }));
+
+        com.limelight.binding.input.advance_setting.ControllerManager cm = game.controllerManager;
+        if (enabled && cm != null) {
+            options.add(new MenuOption(getString(R.string.game_menu_edit_mode), () -> {
+                game.toggleBackKeyMenuType();
+                game.setcurrentBackKeyMenu(Game.BackKeyMenuMode.NO_MENU);
+                if (cm.getElementController() != null) {
+                    cm.getElementController().enterEditMode(() -> {
+                        game.reopenCrownGameMenu();
+                        return kotlin.Unit.INSTANCE;
+                    });
+                }
+                if (cm.getSuperPagesController() != null
+                        && cm.getSuperPagesController().getPageNow() == cm.getSuperPagesController().getPageNull()) {
+                    cm.getSuperPagesController().returnOperation();
+                }
+            }));
+            options.add(new MenuOption(getString(R.string.game_menu_configure_settings), () -> {
+                game.setcurrentBackKeyMenu(Game.BackKeyMenuMode.NO_MENU_LOCKED);
+                if (cm.getPageConfigController() != null) {
+                    cm.getPageConfigController().open();
+                }
+            }));
+            options.add(new MenuOption(getString(R.string.game_menu_toggle_elements_visibility),
+                    game::toggleCrownElementsVisibility));
+            options.add(new MenuOption(getString(R.string.game_menu_toggle_touch), () -> {
+                if (cm.getPageConfigController() == null) {
+                    return;
+                }
+                boolean touch = cm.getPageConfigController().toggleTouchEnabled();
+                Toast.makeText(game, touch ? R.string.toast_touch_enabled : R.string.toast_touch_disabled,
+                        Toast.LENGTH_SHORT).show();
+            }));
+            options.add(new MenuOption(getString(R.string.game_menu_configure_crown_function),
+                    game::toggleBackKeyMenuType));
+        }
+
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        showMenuDialog(getString(R.string.game_menu_crown_function_title), options.toArray(new MenuOption[0]));
     }
 
     @Override

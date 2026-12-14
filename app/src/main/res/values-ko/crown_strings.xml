@@ -32,4 +32,7 @@
     <string name="direction_left">왼쪽</string>
     <string name="direction_right">오른쪽</string>
     <string name="direction_down">아래</string>
+    <string name="game_menu_configure_settings">구성 전환</string>
+    <string name="title_crown_enable">크라운 터치 버튼 사용</string>
+    <string name="game_menu_crown_function_title">♛ 크라운</string>
 </resources>

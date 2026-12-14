@@ -386,4 +386,27 @@
     <string name="keyboard_picker_num">Numpad</string>
     <string name="keyboard_key_right_win" translatable="false">R-Win</string>
     <string name="keyboard_key_menu" translatable="false">Menu</string>
+    <string name="game_menu_crown_function_title">♛ Crown</string>
+    <string name="game_menu_toggle_elements_visibility">Button Visibility</string>
+    <string name="game_menu_toggle_touch">Touch Input</string>
+    <string name="game_menu_configure_settings">Switch Config</string>
+    <string name="game_menu_configure_crown_function">Open Crown with Back</string>
+    <string name="crown_switch_to_normal">Disable Crown</string>
+    <string name="crown_switch_to_crown">Enable Crown</string>
+    <string name="crown_mode_crown">Crown On</string>
+    <string name="crown_mode_normal">Crown Off</string>
+    <string name="toast_elements_visible">Buttons shown</string>
+    <string name="toast_elements_hidden">Buttons hidden</string>
+    <string name="toast_back_key_menu_switch_2">Entered Crown configuration</string>
+    <string name="toast_touch_enabled">Touch enabled</string>
+    <string name="toast_touch_disabled">Touch disabled</string>
+    <string name="title_crown_super_features">Crown profiles enabled</string>
+    <string name="summary_crown_super_features">A virtual on-screen button solution. Switch on-screen buttons, quick actions, touch mode, and vibration feedback settings together as named profiles.</string>
+    <string name="category_crown_features">Crown</string>
+    <string name="crown_control_visibility_subtitle">Keep the on-screen buttons out of the way</string>
+    <string name="crown_control_touch_subtitle">Pause or resume touch input</string>
+    <string name="crown_control_profiles_subtitle">Switch the current button, touch, and vibration feedback profile</string>
+    <string name="crown_control_layout_subtitle">Move and resize the on-screen buttons</string>
+    <string name="crown_control_back_key_subtitle">Use Back to reopen this Crown panel</string>
+    <string name="title_crown_enable">Use Crown touch controls</string>
 </resources>
