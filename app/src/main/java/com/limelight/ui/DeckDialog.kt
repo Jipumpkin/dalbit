@@ -51,7 +51,7 @@ object DeckDialog {
         val closeItem = items.lastOrNull { it.action == null }
         val rows = items.filter { it.action != null }
         val footer = ArrayList<Button>()
-        if (backLabel != null && onBack != null) footer.add(Button("\u2039 $backLabel", false, onBack, true))
+        if (backLabel != null && onBack != null) footer.add(Button(backLabel, false, onBack, true))
         if (closeItem != null) footer.add(Button(closeItem.label, false, null))
         val owner = arrayOfNulls<Dialog>(1)
         val dialog = build(context, title, null, rowsView(context, rows, owner), footer, onCancel)
@@ -299,9 +299,23 @@ object DeckDialog {
                     textSize = 13f
                     typeface = Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
-                    minWidth = dp(context, 80f)
                     minHeight = dp(context, 44f)
-                    setPadding(dp(context, 20f), 0, dp(context, 20f), 0)
+                    if (b.primary) {
+                        minWidth = dp(context, 80f)
+                        setPadding(dp(context, 20f), 0, dp(context, 20f), 0)
+                    } else {
+                        // Text buttons: less side padding, so the label sits closer to the pop-up's edge
+                        setPadding(dp(context, 12f), 0, dp(context, 12f), 0)
+                    }
+                    if (b.alignStart) {
+                        // The back button: an arrow in front of the parent menu's name
+                        val arrow = ContextCompat.getDrawable(context, R.drawable.phc_action_back)!!.mutate()
+                        arrow.setTint(ContextCompat.getColor(context, R.color.crown_section_label))
+                        arrow.setBounds(0, 0, dp(context, 18f), dp(context, 18f))
+                        setCompoundDrawablesRelative(arrow, null, null, null)
+                        compoundDrawablePadding = dp(context, 6f)
+                        setPadding(dp(context, 8f), 0, dp(context, 12f), 0)
+                    }
                     isFocusable = true
                     isClickable = true
                     if (b.primary) {

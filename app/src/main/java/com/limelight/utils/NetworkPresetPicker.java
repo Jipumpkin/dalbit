@@ -229,6 +229,9 @@ public class NetworkPresetPicker {
             positiveButton.setBackground(new android.graphics.drawable.InsetDrawable(new RippleDrawable(
                     ColorStateList.valueOf(0x33000000), fill, null), 0, 0, 0, Math.round(8 * density)));
             positiveButton.setTextColor(androidx.core.content.ContextCompat.getColor(parent, R.color.crown_on_accent));
+            // Its label is long ("Default profile (5)"): more room on the sides
+            int side = Math.round(28 * density);
+            positiveButton.setPadding(side, positiveButton.getPaddingTop(), side, positiveButton.getPaddingBottom());
         }
 
         if (target != null) {

@@ -32,9 +32,9 @@
     <style name="DeckAlertDialog.TextButton" parent="Widget.Material3.Button.TextButton.Dialog">
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">52dp</item>
-        <item name="android:minWidth">80dp</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">8dp</item>
         <item name="cornerRadius">12dp</item>
@@ -69,9 +69,9 @@
     <style name="DeckAlertDialog.Framework.TextButton" parent="android:Widget.Material.Button.Borderless.Colored">
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">52dp</item>
-        <item name="android:minWidth">80dp</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
         <item name="android:background">@drawable/deck_dialog_text_button_bg</item>
         <item name="android:textColor">@color/crown_section_label</item>
         <item name="android:textStyle">bold</item>
