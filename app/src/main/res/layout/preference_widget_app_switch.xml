@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings on/off rows show the app's switch instead of a checkbox. The id is the one
+     CheckBoxPreference binds, so the preference keys and code stay as they are. -->
+<com.limelight.utils.PreferenceSwitchView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/checkbox"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center_vertical"
+    android:background="@null"
+    android:clickable="false"
+    android:focusable="false" />

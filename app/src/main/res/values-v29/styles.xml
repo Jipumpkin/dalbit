@@ -39,5 +39,6 @@
     </style>
 
     <style name="SettingsTheme" parent="AppTheme">
+        <item name="preferenceTheme">@style/AppPreferenceTheme</item>
     </style>
 </resources>
