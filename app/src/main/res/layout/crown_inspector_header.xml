@@ -22,7 +22,7 @@
             android:layout_height="20dp"
             android:layout_gravity="center"
             android:importantForAccessibility="no"
-            android:src="@drawable/phc_crown"
+            android:src="@drawable/phc_control_deck"
             app:tint="@color/crown_section_label" />
     </FrameLayout>
 

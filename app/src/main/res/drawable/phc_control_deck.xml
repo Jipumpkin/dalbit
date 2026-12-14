@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Control Deck mark: a controller deck with a d-pad and two buttons (drawn for Artemis KR) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256"
+    android:tint="?attr/colorControlNormal">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M56,56H200A36,36 0,0 1,236 92V164A36,36 0,0 1,200 200H56A36,36 0,0 1,20 164V92A36,36 0,0 1,56 56Z M60,76H196A20,20 0,0 1,216 96V160A20,20 0,0 1,196 180H60A20,20 0,0 1,40 160V96A20,20 0,0 1,60 76Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M76,100H92V120H112V136H92V156H76V136H56V120H76Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M152,112a12,12 0,1 0,24 0a12,12 0,1 0,-24 0Z M176,144a12,12 0,1 0,24 0a12,12 0,1 0,-24 0Z" />
+</vector>

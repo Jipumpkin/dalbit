@@ -23,7 +23,7 @@ object CrownScreenColorSampler {
     private const val SAMPLE_COUNT = 300
     private const val CLUSTER_COUNT = 5
     private const val KMEANS_MAX_ITERATIONS = 20
-    private const val FALLBACK_ACCENT = 0xFFE65A9C.toInt()
+    private const val FALLBACK_ACCENT = 0xFFA78BFA.toInt()
     private const val CENTER_START_X = 0.20f
     private const val CENTER_END_X = 0.80f
     private const val CENTER_START_Y = 0.15f
