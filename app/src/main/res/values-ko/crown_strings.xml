@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ported from Moonlight V+ (GPL-3.0) for the Crown touch controls -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="crown_direct_config_action">구성 바로 전환</string>
+    <string name="crown_direct_config_action">프로필로 전환</string>
     <string name="keyboard_tab_main">메인</string>
     <string name="keyboard_tab_num">숫자</string>
     <string name="keyboard_tab_nav">내비</string>
     <string name="keyboard_opacity">불투명도</string>
-    <string name="crown_direct_config_unavailable">구성을 사용할 수 없음 (동작 비활성화됨)</string>
-    <string name="crown_direct_config_self">현재 구성입니다. 전환할 필요가 없습니다</string>
+    <string name="crown_direct_config_unavailable">프로필을 사용할 수 없음 (꺼짐)</string>
+    <string name="crown_direct_config_self">현재 프로필이라 전환할 필요가 없습니다</string>
     <string name="crown_direct_config_target">%1$s(으)로 전환</string>
     <string name="crown_direct_config_no_other">다른 구성이 없습니다</string>
     <string name="crown_delete_prefix">"삭제: "</string>
@@ -78,4 +78,19 @@
         <item quantity="other">버튼 %d개</item>
     </plurals>
     <string name="deck_profile_badge_undeletable">삭제 불가</string>
+    <string name="layout_page_super_menu_text_899a4">프로필 설정</string>
+    <string name="config_save_failed">프로필을 저장하지 못했습니다</string>
+    <string name="page_section_color_config">색상</string>
+    <string name="layout_page_device_text_34842">프로필 전환</string>
+    <string name="page_section_dpad_config">방향키</string>
+    <string name="page_section_stick_config">스틱</string>
+    <string name="page_section_text_config">글자</string>
+    <string name="page_section_wheel_config">휠 메뉴</string>
+    <string name="game_menu_crown_function">Control Deck</string>
+    <string name="game_menu_configure_crown_function">뒤로가기로 패널 열기</string>
+    <string name="crown_switch_to_normal">Control Deck 끄기</string>
+    <string name="crown_switch_to_crown">Control Deck 켜기</string>
+    <string name="title_crown_super_features">Control Deck 프로필 사용</string>
+    <string name="category_crown_features">Control Deck</string>
+    <string name="crown_control_back_key_subtitle">뒤로가기로 이 Control Deck 패널을 다시 엽니다</string>
 </resources>

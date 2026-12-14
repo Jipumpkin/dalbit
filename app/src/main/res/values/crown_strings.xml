@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ported from Moonlight V+ (GPL-3.0) for the Crown touch controls -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="crown_direct_config_action">Switch directly to config</string>
+    <string name="crown_direct_config_action">Switch to profile</string>
     <string name="crown_direct_config_subtitle">Switching applies immediately; touch and vibration settings switch along with it.</string>
     <string name="crown_menu_change_profile">Switch</string>
     <string name="crown_store_detail_element_count">%1$d controls</string>
@@ -19,18 +19,18 @@
     <string name="keyboard_resize">Key height</string>
     <string name="keyboard_opacity_title">Opacity</string>
     <string name="keyboard_opacity">Opacity</string>
-    <string name="crown_direct_config_unavailable">Config unavailable (disabled)</string>
-    <string name="crown_direct_config_self">Current config; no switch needed</string>
+    <string name="crown_direct_config_unavailable">Profile unavailable (disabled)</string>
+    <string name="crown_direct_config_self">Current profile; no switch needed</string>
     <string name="crown_direct_config_target">Switch to %1$s</string>
     <string name="empty_value">None</string>
     <string name="crown_direct_config_no_other">No other configs available</string>
     <string name="toast_back_key_menu_switch_1">Back now opens the game menu</string>
     <string name="crown_menu_profile_summary">%1$s · %2$d controls</string>
-    <string name="layout_page_super_menu_text_899a4">Configuration Settings</string>
+    <string name="layout_page_super_menu_text_899a4">Profile settings</string>
     <string name="crown_delete_prefix">"Delete: "</string>
     <string name="crown_profile_name_title">Profile Name</string>
     <string name="crown_profile_name_error">Profile name must be 1-10 characters</string>
-    <string name="config_save_failed">Configuration save failed</string>
+    <string name="config_save_failed">Could not save the profile</string>
     <string name="crown_profile_created">Created %1$s. Select it to switch profiles.</string>
     <string name="layout_page_analog_stick_text_dedb8">Type: Analog Stick</string>
     <string name="crown_multi_count">%1$d selected</string>
@@ -124,7 +124,7 @@
     <string name="crown_bundle_added">Added %1$s</string>
     <string name="crown_inspector_apply_same_type">Apply Style to Same Type</string>
     <string name="crown_inspector_apply_all">Apply Style to All</string>
-    <string name="page_section_color_config">Color Config</string>
+    <string name="page_section_color_config">Colors</string>
     <string name="page_section_border_color">Border Color</string>
     <string name="crown_inspector_advanced">Advanced Appearance &amp; Coords</string>
     <string name="crown_auto_color_action">Auto color from screen</string>
@@ -201,7 +201,7 @@
     <string name="layout_page_device_text_1a70f">Touch Toggle</string>
     <string name="layout_page_device_text_1e243">PC Keyboard</string>
     <string name="layout_page_device_text_42968">Android Keyboard</string>
-    <string name="layout_page_device_text_34842">Switch Config</string>
+    <string name="layout_page_device_text_34842">Switch profile</string>
     <string name="layout_page_device_text_6c15c">Pan/Zoom</string>
     <string name="layout_page_device_text_104a1">Open GAME MENU</string>
     <string name="layout_page_device_text_mmo">Move Only</string>
@@ -295,12 +295,12 @@
     <string name="layout_page_digital_common_button_text_577e6">Key Value</string>
     <string name="layout_page_digital_movable_button_text_3d9c9">Send touch events from screen center\notherwise send mouse move events</string>
     <string name="apptext_pg_digital_movable_button_e12e7">Mouse Passthrough Sensitivity</string>
-    <string name="page_section_dpad_config">D-Pad Config</string>
+    <string name="page_section_dpad_config">D-pad</string>
     <string name="direction_up_label">↑ UP</string>
     <string name="direction_left_label">← LEFT</string>
     <string name="direction_right_label">RIGHT →</string>
     <string name="direction_down_label">↓ DOWN</string>
-    <string name="page_section_stick_config">Stick Config</string>
+    <string name="page_section_stick_config">Stick</string>
     <string name="layout_page_digital_stick_text_6c35d">Stick Key Value</string>
     <string name="crown_edit_section_canvas">Canvas</string>
     <string name="layout_page_edit_text_e8341">Long press to move button</string>
@@ -350,7 +350,7 @@
     <string name="apptext_pg_simplify_performance_0103e">Corner Radius</string>
     <string name="page_section_appearance_settings">Appearance Settings</string>
     <string name="layout_page_simplify_performance_text_7ec90">Text Color</string>
-    <string name="page_section_text_config">Text Config</string>
+    <string name="page_section_text_config">Text</string>
     <string name="layout_page_simplify_performance_text_1673c">Display Text (supports line breaks)</string>
     <string name="layout_page_simplify_performance_text_4b9c3">Reset</string>
     <string name="layout_page_simplify_performance_text_98e2e">Decoder:      ##Decoder## \nResolution:   ##Resolution## \nDrop Rate:    ##Drop Rate##\nHost Latency: ##Host Latency##\nNet Latency:  ##Net Latency##\nDecode Time:  ##Decode Time##\nBandwidth:    ##Bandwidth## \nFPS:          ##FPS## \nRender:       ##Render Latency## \nTime:         HH:MM:SS \n</string>
@@ -360,7 +360,7 @@
     <string name="layout_page_wheel_pad_text_43868">Show wheel at screen center</string>
     <string name="layout_page_wheel_pad_text_91286">Preview group buttons on hover</string>
     <string name="wheel_trigger_size">Trigger Button Size</string>
-    <string name="page_section_wheel_config">Wheel Config</string>
+    <string name="page_section_wheel_config">Wheel menu</string>
     <string name="apptext_pg_wheel_pad_163a1">Section Count</string>
     <string name="wheel_alignment_title">Alignment</string>
     <string name="apptext_pg_wheel_pad_4b2d6">Size (Diameter)</string>
@@ -377,7 +377,7 @@
     <string name="layout_item_key_value_text_0952a">Section 1</string>
     <string name="layout_item_key_value_hint_dd44f">Section name, defaults to key name if empty</string>
     <string name="layout_number_seekbar_text_e12e7">Mouse Passthrough Sensitivity</string>
-    <string name="game_menu_crown_function">Crown</string>
+    <string name="game_menu_crown_function">Control Deck</string>
     <string name="keyboard_picker_main_description">Main keyboard keys</string>
     <string name="keyboard_picker_main">Main</string>
     <string name="keyboard_picker_nav_description">Function and navigation keys</string>
@@ -390,9 +390,9 @@
     <string name="game_menu_toggle_elements_visibility">Button Visibility</string>
     <string name="game_menu_toggle_touch">Touch Input</string>
     <string name="game_menu_configure_settings">Switch profile</string>
-    <string name="game_menu_configure_crown_function">Open Crown with Back</string>
-    <string name="crown_switch_to_normal">Disable Crown</string>
-    <string name="crown_switch_to_crown">Enable Crown</string>
+    <string name="game_menu_configure_crown_function">Back opens the panel</string>
+    <string name="crown_switch_to_normal">Turn off Control Deck</string>
+    <string name="crown_switch_to_crown">Turn on Control Deck</string>
     <string name="crown_mode_crown">Control Deck on</string>
     <string name="crown_mode_normal">Control Deck off</string>
     <string name="toast_elements_visible">Buttons shown</string>
@@ -400,14 +400,14 @@
     <string name="toast_back_key_menu_switch_2">Back now opens the Control Deck panel</string>
     <string name="toast_touch_enabled">Touch input on</string>
     <string name="toast_touch_disabled">Touch input off</string>
-    <string name="title_crown_super_features">Crown profiles enabled</string>
+    <string name="title_crown_super_features">Control Deck profiles enabled</string>
     <string name="summary_crown_super_features">Place gamepad, keyboard and mouse buttons anywhere on the screen. Layouts are saved as profiles you can switch while streaming. Based on Crown from Moonlight V+.</string>
-    <string name="category_crown_features">Crown</string>
+    <string name="category_crown_features">Control Deck</string>
     <string name="crown_control_visibility_subtitle">Keep the on-screen buttons out of the way</string>
     <string name="crown_control_touch_subtitle">Pause or resume touch input</string>
     <string name="crown_control_profiles_subtitle">Switch the current button, touch, and vibration feedback profile</string>
     <string name="crown_control_layout_subtitle">Move and resize the on-screen buttons</string>
-    <string name="crown_control_back_key_subtitle">Use Back to reopen this Crown panel</string>
+    <string name="crown_control_back_key_subtitle">Use Back to reopen this Control Deck panel</string>
     <string name="title_crown_enable">Use Control Deck</string>
     <string name="deck_menu_enable">Turn on Control Deck</string>
     <string name="deck_menu_disable">Turn off Control Deck</string>
