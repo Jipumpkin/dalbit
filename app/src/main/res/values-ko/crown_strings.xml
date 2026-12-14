@@ -50,8 +50,8 @@
     <string name="toast_touch_enabled">터치 입력 켜짐</string>
     <string name="toast_touch_disabled">터치 입력 꺼짐</string>
     <string name="toast_back_key_menu_switch_2">이제 뒤로가기로 Control Deck 패널을 엽니다</string>
-    <string name="toast_back_key_menu_switch_1">이제 뒤로가기로 게임 메뉴를 엽니다</string>
-    <string name="crown_menu_exit_crown">뒤로가기로 게임 메뉴 열기</string>
+    <string name="toast_back_key_menu_switch_1">이제 뒤로가기로 빠른 메뉴를 엽니다</string>
+    <string name="crown_menu_exit_crown">뒤로가기로 패널 열기</string>
     <string name="summary_crown_super_features">화면 위에 게임패드, 키보드, 마우스 버튼을 자유롭게 배치합니다. 배치는 프로필로 저장해 스트리밍 중에도 바꿀 수 있습니다. Moonlight V+의 크라운 기반.</string>
     <string name="category_control_deck">Control Deck</string>
     <string name="deck_profiles_title">Control Deck 프로필</string>
@@ -290,7 +290,7 @@
     <string name="layout_page_device_text_1e243">PC 키보드</string>
     <string name="layout_page_device_text_42968">Android 키보드</string>
     <string name="layout_page_device_text_6c15c">확대/이동</string>
-    <string name="layout_page_device_text_104a1">게임 메뉴 열기</string>
+    <string name="layout_page_device_text_104a1">빠른 메뉴 열기</string>
     <string name="layout_page_device_text_mmo">이동만</string>
     <string name="layout_page_device_text_dsc">DS5 터치패드</string>
     <string name="crown_key_mouse_left_short">좌</string>
@@ -463,16 +463,19 @@
     <string name="title_floating_button_opacity">플로팅 버튼 투명도</string>
     <string name="summary_floating_button_opacity">손대지 않을 때 플로팅 메뉴 버튼이 보이는 정도</string>
     <string-array name="stream_loading_tips">
-        <item>다섯 손가락 탭이나 플로팅 버튼으로 게임 메뉴를 엽니다.</item>
+        <item>다섯 손가락 탭이나 플로팅 버튼으로 빠른 메뉴를 엽니다.</item>
         <item>Control Deck으로 게임패드, 키보드, 마우스 버튼을 화면 어디에나 배치할 수 있습니다.</item>
         <item>Control Deck 프로필마다 배치, 터치, 진동 설정이 따로 저장됩니다.</item>
         <item>5GHz Wi-Fi나 유선으로 연결된 호스트에서 더 매끄럽게 스트리밍됩니다.</item>
         <item>휴대폰의 무거운 앱을 닫으면 디코딩이 더 안정됩니다.</item>
-        <item>게임 메뉴의 자이로 조준으로 휴대폰 기울기를 오른쪽 스틱이나 마우스로 쓸 수 있습니다.</item>
+        <item>빠른 메뉴의 자이로 조준으로 휴대폰 기울기를 오른쪽 스틱이나 마우스로 쓸 수 있습니다.</item>
         <item>확대/이동 모드로 스트리밍 화면의 작은 글씨를 크게 볼 수 있습니다.</item>
         <item>네트워크 프로필이 집, 원격, 모바일 데이터에 맞는 비트레이트와 FPS를 고릅니다.</item>
         <item>성능 오버레이로 플레이 중 지연과 프레임 손실을 볼 수 있습니다.</item>
     </string-array>
     <string name="deck_menu_more">Control Deck 전체 메뉴…</string>
     <string name="deck_menu_open_panel">Control Deck 패널 열기</string>
+    <string name="deck_back_mode_on">켜짐</string>
+    <string name="deck_back_mode_off">꺼짐</string>
+    <string name="deck_back_to_panel">‹ 메인 패널</string>
 </resources>

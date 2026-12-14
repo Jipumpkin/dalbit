@@ -63,15 +63,27 @@ class PageSuperMenuController(
 
         // 添加切换到普通模式的点击事件
         superMenuPage.findViewById<View>(R.id.page_super_menu_toggle_normal_mode).setOnClickListener {
-            // Artemis KR: this button turns off "Back opens the panel" (the toast says so)
-            superPagesController.returnOperation()
-            (context as Game).setBackOpensDeckPanel(false)
+            // Artemis KR: toggles "Back opens this panel"; off means Back opens the quick menu
+            val game = context as Game
+            game.setBackOpensDeckPanel(!game.isBackOpensDeckPanel())
+            refreshBackModeState()
         }
+        refreshBackModeState()
         bindQuickControls()
+    }
+
+    private fun refreshBackModeState() {
+        val on = (context as Game).isBackOpensDeckPanel()
+        superMenuPage.findViewById<android.widget.TextView>(R.id.page_super_menu_back_mode_state)?.apply {
+            setText(if (on) R.string.deck_back_mode_on else R.string.deck_back_mode_off)
+            setTextColor(androidx.core.content.ContextCompat.getColor(context,
+                if (on) R.color.crown_section_label else R.color.crown_text_secondary))
+        }
     }
 
     fun open() {
         refreshSummary()
+        refreshBackModeState()
         bindQuickControls()
         superPagesController.openNewPage(pageNull)
         pageNull.setPageReturnListener(object : SuperPageLayout.ReturnListener {

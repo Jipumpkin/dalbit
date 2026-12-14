@@ -111,8 +111,8 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                     (context as Game).setcurrentBackKeyMenu(Game.BackKeyMenuMode.CROWN_MODE)
                 }
 
-                // 关闭当前的高级设置页面，相当于按返回键
-                controllerManager.superPagesController!!.returnOperation()
+                // Done closes the panel, even when the page was opened from the main panel
+                controllerManager.superPagesController!!.openNewPage(controllerManager.superPagesController!!.pageNull)
             }
         })
     }
@@ -592,6 +592,12 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     }
 
     fun open() {
+        val pages = controllerManager.superPagesController!!
+        // Opened from the main panel: Back and "‹ Panel" return to it
+        val parent = pages.pageNow.takeIf { it !== pages.pageNull && it !== pageConfig }
+        val backButton = pageConfig.findViewById<View>(R.id.config_back_to_panel_button)
+        backButton.visibility = if (parent != null) View.VISIBLE else View.GONE
+        backButton.setOnClickListener { pages.returnOperation() }
         showConfigSection(CONFIG_SECTION_LAYOUT)
         controllerManager.superPagesController!!.openNewPage(pageConfig, fitToViewport = true)
         pageConfig.post {
@@ -608,7 +614,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         }
         pageConfig.setPageReturnListener(object : SuperPageLayout.ReturnListener {
             override fun returnCallBack() {
-                controllerManager.superPagesController!!.openNewPage(controllerManager.superPagesController!!.pageNull)
+                pages.openNewPage(parent ?: pages.pageNull)
             }
         })
     }
