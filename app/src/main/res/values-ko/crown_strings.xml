@@ -473,4 +473,5 @@
         <item>네트워크 프로필이 집, 원격, 모바일 데이터에 맞는 비트레이트와 FPS를 고릅니다.</item>
         <item>성능 오버레이로 플레이 중 지연과 프레임 손실을 볼 수 있습니다.</item>
     </string-array>
+    <string name="deck_menu_more">Control Deck 전체 메뉴…</string>
 </resources>

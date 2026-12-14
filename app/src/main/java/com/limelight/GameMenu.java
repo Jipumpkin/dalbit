@@ -43,11 +43,18 @@ public class GameMenu implements Game.GameMenuCallbacks {
         private final String label;
         private final boolean withGameFocus;
         private final Runnable runnable;
+        // Shown under its own heading at the bottom of the pop-up
+        private String section;
 
         public MenuOption(String label, boolean withGameFocus, Runnable runnable) {
             this.label = label;
             this.withGameFocus = withGameFocus;
             this.runnable = runnable;
+        }
+
+        public MenuOption inSection(String section) {
+            this.section = section;
+            return this;
         }
 
         public MenuOption(String label, Runnable runnable) {
@@ -105,18 +112,30 @@ public class GameMenu implements Game.GameMenuCallbacks {
         }
     }
 
+    private GameInputDevice lastDevice;
+
     private void showMenuDialog(String title, MenuOption[] options) {
+        showMenuDialog(title, options, null, null);
+    }
+
+    /** A sub-page: [backTitle] names the parent menu that "‹ back" reopens. */
+    private void showMenuDialog(String title, MenuOption[] options, String backTitle, Runnable back) {
         // Control Deck style pop-up (white panel, violet accent)
         List<com.limelight.ui.DeckDialog.Item> items = new ArrayList<>();
         for (MenuOption option : options) {
             items.add(new com.limelight.ui.DeckDialog.Item(option.label,
-                    option.runnable == null ? null : () -> run(option)));
+                    option.runnable == null ? null : () -> run(option), option.section));
         }
         if (currentDialog != null) {
             currentDialog.dismiss();
         }
-        currentDialog = com.limelight.ui.DeckDialog.list(dialogScreenContext, title, items, this::hideMenu);
+        currentDialog = com.limelight.ui.DeckDialog.list(dialogScreenContext, title, items, this::hideMenu,
+                backTitle, back);
         currentDialog.show();
+    }
+
+    private void backToQuickMenu() {
+        showMenu(lastDevice);
     }
 
     private void showSpecialKeysMenu() {
@@ -206,7 +225,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
         }
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
 
-        showMenuDialog(getString(R.string.game_menu_send_keys), options.toArray(new MenuOption[options.size()]));
+        showMenuDialog(getString(R.string.game_menu_send_keys), options.toArray(new MenuOption[options.size()]),
+                getString(R.string.game_menu_advanced), () -> showAdvancedMenu(lastDevice));
     }
 
     private void showAdvancedMenu(GameInputDevice device) {
@@ -231,7 +251,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
             options.addAll(device.getGameMenuOptions());
         }
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
-        showMenuDialog(getString(R.string.game_menu_advanced), options.toArray(new MenuOption[options.size()]));
+        showMenuDialog(getString(R.string.game_menu_advanced), options.toArray(new MenuOption[options.size()]),
+                getString(R.string.quick_menu_title), this::backToQuickMenu);
     }
 
     private void showServerCmd(ArrayList<String> serverCmds) {
@@ -245,10 +266,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
 
-        showMenuDialog(getString(R.string.game_menu_server_cmd), options.toArray(new MenuOption[options.size()]));
+        showMenuDialog(getString(R.string.game_menu_server_cmd), options.toArray(new MenuOption[options.size()]),
+                getString(R.string.quick_menu_title), this::backToQuickMenu);
     }
 
     public void showMenu(GameInputDevice device) {
+        lastDevice = device;
         List<MenuOption> options = new ArrayList<>();
 
         options.add(new MenuOption(getString(R.string.game_menu_disconnect), game::disconnect));
@@ -290,11 +313,6 @@ public class GameMenu implements Game.GameMenuCallbacks {
                     game::rotateScreen));
         }
 
-        options.add(new MenuOption(getString(R.string.game_menu_crown_function_title), () -> {
-            hideMenu();
-            showCrownMenu();
-        }));
-
         options.add(new MenuOption(getString(R.string.gyro_menu_title), () -> {
             hideMenu();
             showGyroMenu();
@@ -303,6 +321,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(R.string.game_menu_advanced), true,
                 () -> showAdvancedMenu(device)));
 
+        // Control Deck gets its own section at the bottom
+        String deckSection = getString(R.string.game_menu_crown_function_title);
+        for (MenuOption option : buildDeckOptions(false)) {
+            options.add(option.inSection(deckSection));
+        }
+
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
 
         showMenuDialog(getString(R.string.quick_menu_title), options.toArray(new MenuOption[options.size()]));
@@ -310,6 +334,17 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
     /** The Control Deck (Crown touch controls from Moonlight V+) page of the game menu. */
     public void showCrownMenu() {
+        List<MenuOption> options = buildDeckOptions(true);
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        showMenuDialog(getString(R.string.game_menu_crown_function_title), options.toArray(new MenuOption[0]),
+                getString(R.string.quick_menu_title), this::backToQuickMenu);
+    }
+
+    /**
+     * Control Deck actions. The quick menu's section shows the everyday ones and a row
+     * to the full page; [full] is that page.
+     */
+    private List<MenuOption> buildDeckOptions(boolean full) {
         List<MenuOption> options = new ArrayList<>();
         com.limelight.binding.input.advance_setting.ControllerManager cm = game.controllerManager;
         boolean enabled = game.isCrownFeatureEnabled() && cm != null;
@@ -342,6 +377,10 @@ public class GameMenu implements Game.GameMenuCallbacks {
             options.add(new MenuOption(getString(game.areCrownElementsVisible()
                     ? R.string.deck_menu_hide_buttons : R.string.deck_menu_show_buttons),
                     game::toggleCrownElementsVisibility));
+            if (!full) {
+                options.add(new MenuOption(getString(R.string.deck_menu_more), this::showCrownMenu));
+                return options;
+            }
             if (cm.getPageConfigController() != null) {
                 boolean touch = cm.getPageConfigController().isTouchEnabled();
                 options.add(new MenuOption(getString(touch ? R.string.deck_menu_touch_on : R.string.deck_menu_touch_off), () -> {
@@ -358,9 +397,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 Toast.makeText(game, R.string.crown_mode_normal, Toast.LENGTH_SHORT).show();
             }));
         }
-
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
-        showMenuDialog(getString(R.string.game_menu_crown_function_title), options.toArray(new MenuOption[0]));
+        return options;
     }
 
     private static String gyroModeLabel(Game game, com.limelight.binding.input.GyroAssistant.Mode mode) {
@@ -401,7 +438,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
                     showGyroMenu();
                 }));
             }
-            showMenuDialog(getString(R.string.gyro_menu_title), modes.toArray(new MenuOption[0]));
+            showMenuDialog(getString(R.string.gyro_menu_title), modes.toArray(new MenuOption[0]),
+                    getString(R.string.gyro_menu_title), this::showGyroMenu);
         }));
         options.add(new MenuOption(game.getString(R.string.gyro_menu_activation, gyroActivationLabel(game, gyro.getActivation())), () -> {
             List<MenuOption> items = new ArrayList<>();
@@ -412,7 +450,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
                     showGyroMenu();
                 }));
             }
-            showMenuDialog(getString(R.string.gyro_activation_method), items.toArray(new MenuOption[0]));
+            showMenuDialog(getString(R.string.gyro_activation_method), items.toArray(new MenuOption[0]),
+                    getString(R.string.gyro_menu_title), this::showGyroMenu);
         }));
         options.add(new MenuOption(game.getString(R.string.gyro_sensitivity_format, gyro.getSensitivity()),
                 () -> showGyroSensitivityDialog(gyro)));
@@ -425,7 +464,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
             showGyroMenu();
         }));
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
-        showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]));
+        showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]),
+                getString(R.string.quick_menu_title), this::backToQuickMenu);
     }
 
     private void showGyroSensitivityDialog(com.limelight.binding.input.GyroAssistant gyro) {

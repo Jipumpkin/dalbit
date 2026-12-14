@@ -25,17 +25,26 @@ import com.limelight.R
  */
 object DeckDialog {
     /** A row. A label starting with "✓ " shows as the selected choice. */
-    class Item(val label: String, val action: Runnable?)
+    class Item @JvmOverloads constructor(val label: String, val action: Runnable?, val section: String? = null)
 
-    class Button(val label: String, val primary: Boolean, val action: Runnable?)
+    class Button @JvmOverloads constructor(val label: String, val primary: Boolean, val action: Runnable?,
+                                           val alignStart: Boolean = false)
 
     private const val CHECK_PREFIX = "✓ "
 
     @JvmStatic
-    fun list(context: Context, title: String, items: List<Item>, onCancel: Runnable?): Dialog {
+    fun list(context: Context, title: String, items: List<Item>, onCancel: Runnable?): Dialog =
+        list(context, title, items, onCancel, null, null)
+
+    /** With [backLabel]/[onBack], a "‹ back" button at the footer's start returns to the parent menu. */
+    @JvmStatic
+    fun list(context: Context, title: String, items: List<Item>, onCancel: Runnable?,
+             backLabel: String?, onBack: Runnable?): Dialog {
         val closeItem = items.lastOrNull { it.action == null }
         val rows = items.filter { it.action != null }
-        val footer = if (closeItem != null) listOf(Button(closeItem.label, false, null)) else emptyList()
+        val footer = ArrayList<Button>()
+        if (backLabel != null && onBack != null) footer.add(Button("\u2039 $backLabel", false, onBack, true))
+        if (closeItem != null) footer.add(Button(closeItem.label, false, null))
         val owner = arrayOfNulls<Dialog>(1)
         val dialog = build(context, title, null, rowsView(context, rows, owner), footer, onCancel)
         owner[0] = dialog
@@ -54,13 +63,39 @@ object DeckDialog {
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics).toInt()
 
     private fun rowsView(context: Context, rows: List<Item>, owner: Array<Dialog?>): View {
-        val card = LinearLayout(context).apply {
+        val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fun newCard() = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.crown_config_section_bg)
             setPadding(dp(context, 4f), dp(context, 4f), dp(context, 4f), dp(context, 4f))
         }
-        rows.forEachIndexed { index, item ->
-            if (index > 0) {
+        var card = newCard()
+        container.addView(card)
+        var currentSection: String? = null
+        var indexInCard = 0
+        rows.forEach { item ->
+            if (item.section != currentSection) {
+                // A new section: its label, then its own card
+                currentSection = item.section
+                if (indexInCard > 0 || card.childCount > 0) {
+                    card = newCard()
+                } else {
+                    container.removeView(card)
+                }
+                if (item.section != null) {
+                    container.addView(TextView(context).apply {
+                        text = item.section
+                        textSize = 12f
+                        typeface = Typeface.DEFAULT_BOLD
+                        letterSpacing = 0.04f
+                        setTextColor(ContextCompat.getColor(context, R.color.crown_section_label))
+                        setPadding(dp(context, 6f), dp(context, 14f), dp(context, 6f), dp(context, 6f))
+                    })
+                }
+                container.addView(card)
+                indexInCard = 0
+            }
+            if (indexInCard++ > 0) {
                 card.addView(View(context).apply {
                     setBackgroundColor(ContextCompat.getColor(context, R.color.ui_shell_outline))
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
@@ -99,7 +134,7 @@ object DeckDialog {
             }
             card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        return card
+        return container
     }
 
     private fun build(context: Context, title: String, message: String?, content: View?,
@@ -145,7 +180,12 @@ object DeckDialog {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 setPadding(0, dp(context, 12f), 0, 0)
             }
-            for (b in buttons) {
+            val startButtons = buttons.filter { it.alignStart }
+            val endButtons = buttons.filter { !it.alignStart }
+            for (b in startButtons + endButtons) {
+                if (b === endButtons.firstOrNull() && startButtons.isNotEmpty()) {
+                    bar.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                }
                 bar.addView(TextView(context).apply {
                     text = b.label
                     textSize = 14f
@@ -169,7 +209,7 @@ object DeckDialog {
                         b.action?.run()
                     }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    marginStart = dp(context, 8f)
+                    if (!b.alignStart) marginStart = dp(context, 8f)
                 })
             }
             panel.addView(bar)

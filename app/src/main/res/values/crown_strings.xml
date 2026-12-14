@@ -473,4 +473,5 @@
         <item>Network profiles pick bitrate and frame rate for home, remote or mobile data.</item>
         <item>The performance overlay shows latency and frame drops while you play.</item>
     </string-array>
+    <string name="deck_menu_more">All Control Deck options…</string>
 </resources>
