@@ -154,8 +154,8 @@ public class NetworkPresetPicker {
                     SettingsProfile lastPreset = parseProfile(parts[0]);
                     if (lastPreset != null || parts[0].isEmpty()) {
                         if (lastPreset != null) {
-                            Toast.makeText(parent, parent.getString(R.string.network_preset_resume_kept,
-                                    lastPreset.getName()), Toast.LENGTH_SHORT).show();
+                            com.limelight.ui.StreamLoadingOverlay.setPendingNote(parent.getString(
+                                    R.string.network_preset_resume_kept, lastPreset.getName()));
                         }
                         start(parent, computer, network, lastPreset, callback);
                         return;

@@ -30,7 +30,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private val message: TextView = view.findViewById(R.id.loadingMessage)
     private val tip: TextView = view.findViewById(R.id.loadingTip)
     private val posterBlur: ImageView = view.findViewById(R.id.loadingPosterBlur)
-    private val posterClear: ImageView = view.findViewById(R.id.loadingPosterClear)
+    private val note: TextView = view.findViewById(R.id.loadingNote)
     private var showing = false
 
     fun show(titleText: String, messageText: String, pcUuid: String?, appId: Int) {
@@ -40,6 +40,9 @@ class StreamLoadingOverlay(private val activity: Activity) {
         message.text = messageText
         val tips = activity.resources.getStringArray(R.array.stream_loading_tips)
         tip.text = tips[Random().nextInt(tips.size)]
+        val pendingNote = takePendingNote()
+        note.text = pendingNote
+        note.visibility = if (pendingNote != null) View.VISIBLE else View.GONE
         // Above the floating button (elevation 9999dp)
         view.elevation = 10000f * activity.resources.displayMetrics.density
         if (view.parent == null) root.addView(view)
@@ -93,7 +96,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
             if (showing) return@withEndAction
             view.visibility = View.GONE
             posterBlur.setImageDrawable(null)
-            posterClear.setImageDrawable(null)
             root.removeView(view)
         }.start()
     }
@@ -103,7 +105,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
         moon.alpha = 0f; moon.scaleX = 0.94f; moon.scaleY = 0.94f
         moon.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(520)
             .setInterpolator(DecelerateInterpolator(1.6f)).start()
-        for ((v, delay) in listOf(title to 110L, message to 180L)) {
+        for ((v, delay) in listOf(title to 110L, message to 180L, note to 260L)) {
             v.alpha = 0f
             v.translationY = 8f * density
             v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(420)
@@ -137,10 +139,29 @@ class StreamLoadingOverlay(private val activity: Activity) {
             // No blur API: a tiny copy scaled up reads as a soft backdrop
             posterBlur.setImageBitmap(Bitmap.createScaledBitmap(bitmap, 24, 32, true))
         }
+        // Box art is portrait: only the blurred copy, cropped to the full landscape width.
+        // A sharp copy in the middle drew a narrow column and its title text ran into ours.
         posterBlur.imageAlpha = 150
-        posterClear.setImageBitmap(bitmap)
-        posterClear.imageAlpha = 200
-        posterClear.alpha = 0f
-        posterClear.animate().alpha(1f).setDuration(320).start()
+        posterBlur.alpha = 0f
+        posterBlur.animate().alpha(1f).setDuration(320).start()
+    }
+
+    companion object {
+        private var pendingNote: String? = null
+        private var pendingNoteAt = 0L
+
+        /** A line for the next loading screen, instead of a toast that outlives it. */
+        @JvmStatic
+        fun setPendingNote(text: String) {
+            pendingNote = text
+            pendingNoteAt = android.os.SystemClock.elapsedRealtime()
+        }
+
+        private fun takePendingNote(): String? {
+            val text = pendingNote
+            pendingNote = null
+            // A note left from a start that never reached the loading screen is stale
+            return if (android.os.SystemClock.elapsedRealtime() - pendingNoteAt < 30_000) text else null
+        }
     }
 }

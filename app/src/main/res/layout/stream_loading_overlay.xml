@@ -14,13 +14,6 @@
         android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
 
-    <ImageView
-        android:id="@+id/loadingPosterClear"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no"
-        android:scaleType="fitCenter" />
-
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -78,6 +71,22 @@
             android:shadowRadius="8"
             android:textColor="#A6FFFFFF"
             android:textSize="13sp" />
+
+        <!-- One-off notes for this start, e.g. the profile kept for a resume -->
+        <TextView
+            android:id="@+id/loadingNote"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/loading_note_bg"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="7dp"
+            android:textColor="#E6FFFFFF"
+            android:textSize="13sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView
