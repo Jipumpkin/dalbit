@@ -1196,10 +1196,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
         scrollView.setClipToPadding(false)
         scrollView.setFillViewport(false)
-        val night = isNightMode()
-        if (night) {
-            scrollView.setBackgroundResource(R.drawable.crown_inspector_panel_bg)
-        }
         scrollView.setPadding(
             scrollView.paddingLeft,
             Math.max(scrollView.paddingTop, dp(8)),
@@ -1207,14 +1203,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
             Math.max(scrollView.paddingBottom, dp(82))
         )
         val rootContainer = scrollView.getChildAt(0) as ViewGroup
-        if (night) {
-            for (i in 0 until rootContainer.childCount) {
-                val child = rootContainer.getChildAt(i)
-                if (child.background != null && child.findViewById<View>(R.id.crown_page_title_text) == null) {
-                    child.setBackgroundResource(R.drawable.crown_inspector_card_bg)
-                }
-            }
-        }
         compactNumberSeekbars(rootContainer)
         setupInspectorBatchStyleBar(page, rootContainer)
         setupInspectorL1Tools(page, rootContainer)
@@ -1226,9 +1214,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val owner = getCrownAutoColorOwner(page) ?: selectedElement ?: return
         val quickCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(
-                if (isNightMode()) R.drawable.crown_inspector_card_bg else R.drawable.crown_config_section_bg
-            )
+            setBackgroundResource(R.drawable.crown_config_section_bg)
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
 
@@ -1355,9 +1341,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         row.addView(allBtn, LinearLayout.LayoutParams(0, dp(38), 1f))
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(
-                if (isNightMode()) R.drawable.crown_inspector_card_bg else R.drawable.crown_config_section_bg
-            )
+            setBackgroundResource(R.drawable.crown_config_section_bg)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             addView(row)
         }
@@ -1389,9 +1373,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
         val advancedContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(
-                if (isNightMode()) R.drawable.crown_inspector_card_bg else R.drawable.crown_config_section_bg
-            )
+            setBackgroundResource(R.drawable.crown_config_section_bg)
             setPadding(dp(10), dp(8), dp(10), dp(8))
             visibility = View.GONE
         }
@@ -1441,9 +1423,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(context.resources.getColor(R.color.crown_text_secondary))
-            setBackgroundResource(
-                if (isNightMode()) R.drawable.crown_inspector_card_bg else R.drawable.crown_config_section_bg
-            )
+            setBackgroundResource(R.drawable.crown_config_section_bg)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             isClickable = true
             isFocusable = true
@@ -1697,10 +1677,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
         actionBar.tag = CROWN_DETAIL_ACTION_BAR_TAG
         actionBar.gravity = Gravity.CENTER_VERTICAL
         actionBar.orientation = LinearLayout.HORIZONTAL
-        actionBar.setPadding(dp(12), dp(10), dp(12), dp(14))
-        actionBar.setBackgroundResource(
-            if (isNightMode()) R.drawable.crown_inspector_footer_bg else R.drawable.crown_panel_footer_bg
-        )
+        // Same footer as the other panels: flat, with a line above it
+        actionBar.setPadding(dp(16), dp(10), dp(16), dp(14))
+        actionBar.setBackgroundResource(R.drawable.crown_panel_footer_line_bg)
 
         val detailScroll = findCrownDetailScrollView(page)
         if (detailScroll != null) {
@@ -1718,7 +1697,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM
         )
-        actionBar.elevation = dp(6).toFloat()
+        actionBar.elevation = 0f
 
         if (supportsAutoColor) {
             val autoColorButton = createCrownIconActionButton(
@@ -2057,11 +2036,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 applyCrownDetailStyle(viewGroup.getChildAt(i))
             }
         }
-    }
-
-    private fun isNightMode(): Boolean {
-        return (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
     }
 
     private fun getColorStateList(colorResId: Int): ColorStateList {

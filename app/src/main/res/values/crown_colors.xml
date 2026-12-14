@@ -379,4 +379,5 @@
     <!-- Artemis KR: dark tone for the whole app -->
     <color name="ui_shell_surface_pressed">#33303033</color>
     <color name="appview_panel_surface">#F21A1A1A</color>
+    <color name="crown_panel_footer_solid">#FF1A1A1A</color>
 </resources>
