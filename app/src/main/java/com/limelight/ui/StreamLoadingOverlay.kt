@@ -56,6 +56,13 @@ class StreamLoadingOverlay(private val activity: Activity) {
 
     fun isShowing() = showing
 
+    /** Adds a line to the note under the stage text. */
+    fun addNote(text: String) {
+        if (!showing) return
+        note.text = if (note.visibility == View.VISIBLE && note.text.isNotEmpty()) "${note.text}\n$text" else text
+        note.visibility = View.VISIBLE
+    }
+
     fun setMessage(text: String) = activity.runOnUiThread { setMessageNow(text) }
 
     private fun setMessageNow(text: String) {

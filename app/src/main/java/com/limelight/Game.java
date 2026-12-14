@@ -418,6 +418,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 getResources().getString(R.string.conn_establishing_msg),
                 getIntent().getStringExtra(EXTRA_PC_UUID),
                 getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID));
+        // The network profile in use, on the loading screen rather than a toast over the stream
+        String presetMessage = networkPresetMessage();
+        if (presetMessage != null) {
+            spinner.addNote(presetMessage);
+        }
 
 
         Display currentDisplay = null;
@@ -3890,9 +3895,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }, 1000);
     }
 
-    private void showNetworkBitratePresetMessage() {
+    /** "Local · Balanced: 40.0 Mbps, 1200p, 60 FPS", or null without a network profile. */
+    private String networkPresetMessage() {
         if (networkPreset == null) {
-            return;
+            return null;
         }
 
         int profileNameRes;
@@ -3908,13 +3914,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 break;
             default:
                 // Presets disabled
-                return;
+                return null;
         }
 
-        Toast.makeText(this, getString(R.string.network_bitrate_preset_applied,
+        return getString(R.string.network_bitrate_preset_applied,
                 getString(profileNameRes), networkPreset.getName(),
-                prefConfig.bitrate / 1000f, prefConfig.height, Math.round(prefConfig.fps)),
-                Toast.LENGTH_SHORT).show();
+                prefConfig.bitrate / 1000f, prefConfig.height, Math.round(prefConfig.fps));
     }
 
     @Override
@@ -3955,6 +3960,35 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         });
     }
 
+    private volatile boolean firstFrameRendered;
+
+    @Override
+    public void onFirstFrameRendered() {
+        firstFrameRendered = true;
+        runOnUiThread(this::dismissLoadingNow);
+    }
+
+    private void dismissLoadingNow() {
+        // Before the connection is up a frame is not enough; connectionStarted comes back here
+        if (spinner != null && connected) {
+            spinner.dismiss();
+            spinner = null;
+        }
+    }
+
+    /**
+     * The connection is up, but the first picture may be a moment away: until then the
+     * loading screen stays, so the controls never sit on a black screen. A renderer that
+     * never reports frames still gets the screen after two seconds.
+     */
+    private void dismissLoadingAfterFirstFrame() {
+        if (firstFrameRendered) {
+            dismissLoadingNow();
+        } else {
+            timerHandler.postDelayed(this::dismissLoadingNow, 2000);
+        }
+    }
+
     @Override
     public void connectionStarted() {
         runOnUiThread(new Runnable() {
@@ -3963,16 +3997,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 if (controllerHandler != null) {
                     controllerHandler.getGyroAssistant().start();
                 }
-                if (spinner != null) {
-                    spinner.dismiss();
-                    spinner = null;
-                }
 
                 connected = true;
                 connecting = false;
                 updatePipAutoEnter();
+                dismissLoadingAfterFirstFrame();
 
-                showNetworkBitratePresetMessage();
                 startDataUsageMonitor();
                 checkRuntimeBitrateSupport();
 

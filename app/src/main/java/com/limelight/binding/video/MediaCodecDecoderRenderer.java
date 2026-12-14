@@ -63,8 +63,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     public void setPreferLowerDelaysTimeoutUs(int us) { this.preferLowerDelaysTimeoutUs = Math.max(0, us); }
 
 
+    private volatile boolean firstFrameReported;
+
+    // The loading screen stays until the stream has a picture, not just a connection
+    private void reportFirstFrame() {
+        if (firstFrameReported) return;
+        firstFrameReported = true;
+        if (perfListener != null) perfListener.onFirstFrameRendered();
+    }
+
     // Helper: release with low-latency policy (immediate only when very near to now)
     private void releaseWithPolicy(int bufferIndex, long frameTimeNanos) {
+        reportFirstFrame();
         try {
             long now = System.nanoTime();
             boolean immediate = preferLowerDelays && (frameTimeNanos <= now + 300_000L);
@@ -1131,6 +1141,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             releaseWithPolicy(nextOutputBuffer, System.nanoTime());} else {
                             // Smooth/Balanced: keep timestamp scheduling
                             videoDecoder.releaseOutputBuffer(nextOutputBuffer, frameTimeNanos);
+                            reportFirstFrame();
                         }
 
                     }
@@ -1361,6 +1372,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                             releaseWithPolicy(lastIndex, System.nanoTime());} else {
                                             // Smooth/Balanced: keep timestamp scheduling
                                             videoDecoder.releaseOutputBuffer(lastIndex, nowNs);
+                                            reportFirstFrame();
                                         }
 
                                         lastPresentNs = nowNs;
@@ -1434,6 +1446,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                                             releaseWithPolicy(lastIndex, System.nanoTime());} else {
                                             // Smooth/Balanced: keep timestamp scheduling
                                             videoDecoder.releaseOutputBuffer(lastIndex, nowNs);
+                                            reportFirstFrame();
                                         }
 
                                         lastPresentNs = nowNs;

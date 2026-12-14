@@ -11,4 +11,8 @@ public interface PerfOverlayListener {
     /** Stream stats keyed by the Control Deck template tokens (Decoder, FPS, Network RTT, ...). */
     default void onPerfStats(java.util.Map<String, String> stats) {
     }
+
+    /** The first video frame went to the screen; called once per decoder, off the UI thread. */
+    default void onFirstFrameRendered() {
+    }
 }
