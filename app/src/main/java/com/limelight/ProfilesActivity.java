@@ -25,6 +25,7 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_profiles);
+        com.limelight.utils.ScreenHeader.install(this, R.string.network_profiles_screen_title);
 
         // Setup RecyclerView
         recyclerView = findViewById(R.id.profilesRecyclerView);

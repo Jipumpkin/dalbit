@@ -220,7 +220,13 @@ public class NetworkPresetPicker {
         dialog.show();
         Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         if (positiveButton != null) {
-            positiveButton.setTextColor(color);
+            // Filled in the network's colour, like the highlighted default row above
+            GradientDrawable fill = new GradientDrawable();
+            fill.setColor(color);
+            fill.setCornerRadius(parent.getResources().getDimension(R.dimen.corner_radius_small));
+            positiveButton.setBackground(new RippleDrawable(
+                    ColorStateList.valueOf(0x33000000), fill, null));
+            positiveButton.setTextColor(androidx.core.content.ContextCompat.getColor(parent, R.color.crown_on_accent));
         }
 
         if (target != null) {

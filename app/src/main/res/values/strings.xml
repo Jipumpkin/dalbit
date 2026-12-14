@@ -970,4 +970,6 @@
     <string name="profile_show_other_settings">Show all settings</string>
     <string name="profile_hide_other_settings">Hide other settings</string>
     <string name="profile_other_settings_summary">Settings not added to this profile follow the global settings (the values in the main settings).\nChanging one below saves its value in this profile.\nTo list a setting at the top, use \"Add settings\".</string>
+    <string name="settings_screen_title">Settings</string>
+    <string name="network_profiles_screen_title">Network profiles</string>
 </resources>

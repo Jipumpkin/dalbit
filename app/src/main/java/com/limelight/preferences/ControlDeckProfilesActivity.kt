@@ -58,6 +58,7 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setTitle(R.string.deck_profiles_title)
         setContentView(R.layout.activity_control_deck_profiles)
+        com.limelight.utils.ScreenHeader.install(this, R.string.deck_profiles_title)
         database = SuperConfigDatabaseHelper(this)
 
         val list = findViewById<RecyclerView>(R.id.deckProfilesList)

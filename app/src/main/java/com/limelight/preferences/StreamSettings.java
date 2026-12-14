@@ -110,6 +110,7 @@ public class StreamSettings extends AppCompatActivity {
         UiHelper.setLocale(this);
 
         setContentView(R.layout.activity_stream_settings);
+        com.limelight.utils.ScreenHeader.install(this, R.string.settings_screen_title);
 
 //        UiHelper.notifyNewRootView(this);
     }
