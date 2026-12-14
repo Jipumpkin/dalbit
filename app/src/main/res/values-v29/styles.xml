@@ -1,5 +1,31 @@
 <resources>
     <style name="AppBaseTheme" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Crown touch controls (Moonlight V+) theme colours -->
+        <item name="appAccent">@color/ui_shell_accent</item>
+        <item name="appAccentSoft">@color/ui_shell_accent_soft</item>
+        <item name="appAccentFocus">@color/ui_shell_accent_focus</item>
+        <item name="appAccent10">@color/you_accent_10</item>
+        <item name="appAccent20">@color/you_accent_20</item>
+        <item name="appAccent27">@color/you_accent_27</item>
+        <item name="appAccent40">@color/you_accent_40</item>
+        <item name="appAccent50">@color/you_accent_50</item>
+        <item name="appAccent80">@color/you_accent_80</item>
+        <item name="pcDecorSurfaceDefaultStart">@color/pc_item_surface_default_start</item>
+        <item name="pcDecorSurfaceDefaultCenter">@color/pc_item_surface_default_center</item>
+        <item name="pcDecorSurfaceDefaultEnd">@color/pc_item_surface_default_end</item>
+        <item name="pcDecorSurfacePressedStart">@color/pc_item_surface_pressed_start</item>
+        <item name="pcDecorSurfacePressedCenter">@color/pc_item_surface_pressed_center</item>
+        <item name="pcDecorSurfacePressedEnd">@color/pc_item_surface_pressed_end</item>
+        <item name="pcDecorSurfaceFocusedStart">@color/pc_item_surface_focused_start</item>
+        <item name="pcDecorSurfaceFocusedCenter">@color/pc_item_surface_focused_center</item>
+        <item name="pcDecorSurfaceFocusedEnd">@color/pc_item_surface_focused_end</item>
+        <item name="pcDecorIconGlowStart">@color/pc_item_icon_glow_start</item>
+        <item name="pcDecorIconGlowCenter">@color/pc_item_icon_glow_center</item>
+        <item name="pcDecorIconGlowEnd">@color/pc_item_icon_glow_end</item>
+        <item name="pcDecorIconBgStart">@color/pc_item_icon_bg_start</item>
+        <item name="pcDecorIconBgCenter">@color/pc_item_icon_bg_center</item>
+        <item name="pcDecorIconBgEnd">@color/pc_item_icon_bg_end</item>
+        <item name="pcDecorIconBgStroke">@color/pc_item_icon_bg_stroke</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <!-- Avoid some systems like MIUI which break the visibility of games title -->

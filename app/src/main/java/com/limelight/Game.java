@@ -892,8 +892,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         if (prefConfig.enableCrownFeatures) {
-            initializeControllerManager();
-            controllerManager.show();
+            try {
+                initializeControllerManager();
+                controllerManager.show();
+            } catch (RuntimeException e) {
+                // Never let a Crown failure take the whole stream down
+                LimeLog.severe("Crown failed to start: " + android.util.Log.getStackTraceString(e));
+                controllerManager = null;
+                Toast.makeText(this, "Crown failed to start: " + e, Toast.LENGTH_LONG).show();
+            }
         }
 
         if (!decoderRenderer.isAvcSupported()) {
