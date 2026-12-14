@@ -489,6 +489,8 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     // menu with rename / delete for that row; "New profile" sits under the list. Names and
     // deletions are asked in a centred pop-up.
     private lateinit var profileList: LinearLayout
+    /** A profile just created: its row grows in, then fades in, on the next render. */
+    private var appearingId: Long? = null
 
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
 
@@ -512,9 +514,12 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         val choices = CrownConfigChoiceFactory.create(db, configIds, currentConfigId).associateBy { it.configId }
         for (id in configIds) {
             val choice = choices[id] ?: continue
-            profileList.addView(profileRow(choice), LinearLayout.LayoutParams(
+            val row = profileRow(choice).apply { tag = id }
+            profileList.addView(row, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            if (id == appearingId) growIn(row)
         }
+        appearingId = null
         profileList.addView(newProfileRow(), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(16) })
     }
@@ -573,6 +578,54 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                 setOnClickListener { showRowMenu(this, choice) }
             }, LinearLayout.LayoutParams(dp(40), dp(40)))
         }
+    }
+
+    // Rows grow and shrink by their height and top gap; the card around them follows,
+    // since it wraps its content.
+    private fun animateRowSize(row: View, from: Float, to: Float, end: () -> Unit) {
+        val params = row.layoutParams as LinearLayout.LayoutParams
+        val fullHeight = params.height
+        val fullMargin = dp(6)
+        android.animation.ValueAnimator.ofFloat(from, to).apply {
+            duration = 220
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener {
+                val f = it.animatedValue as Float
+                params.height = (fullHeight * f).toInt()
+                params.topMargin = (fullMargin * f).toInt()
+                row.layoutParams = params
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) = end()
+            })
+            start()
+        }
+    }
+
+    private fun growIn(row: View) {
+        row.alpha = 0f
+        row.isEnabled = false
+        row.layoutParams.height = 0
+        profileList.post {
+            row.measure(View.MeasureSpec.makeMeasureSpec(profileList.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            row.layoutParams.height = row.measuredHeight
+            animateRowSize(row, 0f, 1f) {
+                row.layoutParams.height = LinearLayout.LayoutParams.WRAP_CONTENT
+                row.requestLayout()
+                row.isEnabled = true
+                row.animate().alpha(1f).setDuration(200).start()
+            }
+        }
+    }
+
+    /** Fades the row out, then closes the gap it leaves, then runs [end]. */
+    private fun fadeOutRow(row: View, end: () -> Unit) {
+        row.isEnabled = false
+        row.animate().alpha(0f).setDuration(180).withEndAction {
+            row.layoutParams.height = row.height
+            animateRowSize(row, 1f, 0f, end)
+        }.start()
     }
 
     private fun showRowMenu(anchor: View, choice: CrownConfigChoice) {
@@ -642,7 +695,10 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                         Toast.makeText(context, context.getString(R.string.crown_profile_created, name), Toast.LENGTH_SHORT).show()
                     }
                     holder[0]?.dismiss()
-                    initConfig()
+                    val before = configIds.toSet()
+                    loadAllConfigToSpinner()
+                    if (renameId == null) appearingId = configIds.firstOrNull { it !in before }
+                    loadCurrentConfig()
                 }
             }
         }
@@ -671,15 +727,20 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             listOf(
                 com.limelight.ui.DeckDialog.Button(context.getString(R.string.cancel), false, null),
                 com.limelight.ui.DeckDialog.Button(context.getString(R.string.action_delete), true, Runnable {
-                    controllerManager.superConfigDatabaseHelper!!.deleteConfig(id)
-                    if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == id) {
-                        preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
-                    }
-                    if (sessionConfigId == id) sessionConfigId = null
-                    loadAllConfigToSpinner()
-                    if (id == currentConfigId) loadCurrentConfig() else renderProfileList()
+                    val row = if (::profileList.isInitialized) profileList.findViewWithTag<View>(id) else null
+                    if (row != null) fadeOutRow(row) { deleteProfile(id) } else deleteProfile(id)
                 }, false, true)),
             null).show()
+    }
+
+    private fun deleteProfile(id: Long) {
+        controllerManager.superConfigDatabaseHelper!!.deleteConfig(id)
+        if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == id) {
+            preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
+        }
+        if (sessionConfigId == id) sessionConfigId = null
+        loadAllConfigToSpinner()
+        if (id == currentConfigId) loadCurrentConfig() else renderProfileList()
     }
 
     private fun saveProfileName(name: String, renameId: Long?): Boolean {

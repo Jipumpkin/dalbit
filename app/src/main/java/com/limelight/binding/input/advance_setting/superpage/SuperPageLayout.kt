@@ -130,6 +130,15 @@ open class SuperPageLayout : FrameLayout {
         nextAnimator.start()
     }
 
+    /** Stops the running slide where it is, without its end actions. */
+    fun endAnimatorQuietly() {
+        val currentAnimator = animator ?: return
+        animator = null
+        currentAnimator.removeAllListeners()
+        currentAnimator.cancel()
+        disableTouch = false
+    }
+
     fun endAnimator() {
         val currentAnimator = animator ?: return
         animator = null

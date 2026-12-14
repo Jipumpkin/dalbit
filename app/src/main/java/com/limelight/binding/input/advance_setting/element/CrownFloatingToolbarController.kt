@@ -229,6 +229,7 @@ class CrownFloatingToolbarController(
             }
             setTopBarCollapsed(false)
             refresh()
+            dropInTopBar()
             overlayRoot.doOnLayout {
                 if (overlayRoot.isShown && !elementController.isInfoPageVisible() &&
                     activePopover == null && !overlayRoot.hasFocus()) {
@@ -239,6 +240,19 @@ class CrownFloatingToolbarController(
             dismissPopovers()
             setTopBarCollapsed(false)
             overlayRoot.visibility = View.GONE
+        }
+    }
+
+    /** The floating menu drops in from above when the editor opens. */
+    private fun dropInTopBar() {
+        if (!::topBarScroller.isInitialized) return
+        val bar = topBarScroller
+        bar.animate().cancel()
+        bar.alpha = 0f
+        bar.post {
+            bar.translationY = -(bar.height + dp(16)).toFloat()
+            bar.animate().translationY(topBarOffsetY).alpha(1f).setDuration(280)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         }
     }
 

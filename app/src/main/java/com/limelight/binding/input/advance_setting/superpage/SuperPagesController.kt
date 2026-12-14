@@ -29,7 +29,9 @@ class SuperPagesController(
     var onPageChanged: (() -> Unit)? = null
 
     private var openingPage: SuperPageLayout? = null
-    private var closingPage: SuperPageLayout? = null
+    // Pages still sliding out. Each finishes on its own, so a page that leaves through the
+    // empty page (main panel → layout editor) keeps sliding while the next one comes in.
+    private val closingPages = LinkedHashSet<SuperPageLayout>()
 
     init {
         rightListener = object : SuperPageLayout.DoubleFingerSwipeListener {
@@ -50,7 +52,7 @@ class SuperPagesController(
             if ((right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) &&
                 pageNow.parent === superPagesBox) {
                 openingPage?.endAnimator()
-                closingPage?.endAnimator()
+                closingPages.toList().forEach { it.endAnimator() }
                 pageNow.layoutParams = pageNow.layoutParams.apply {
                     width = resolvePageWidth(pageNow, pageNow.fitToViewport)
                 }
@@ -61,7 +63,7 @@ class SuperPagesController(
 
     fun setPosition(position: BoxPosition) {
         openingPage?.endAnimator()
-        closingPage?.endAnimator()
+        closingPages.toList().forEach { it.endAnimator() }
 
         val previousPosition = getVisiblePosition(pageNow)
         boxPosition = position
@@ -98,17 +100,22 @@ class SuperPagesController(
     ) {
         if (pageNew === pageNow) return
 
-        closingPage?.endAnimator()
+        // A page coming back while it still slides out jumps to its end first
+        if (pageNew in closingPages) pageNew.endAnimator()
+        val leaving = pageNow
+        // The page now leaving starts from where it is, even halfway in
+        val closingPagePreviousPosition = leaving.x
+        leaving.endAnimatorQuietly()
+        if (openingPage === leaving) openingPage = null
         openingPage?.endAnimator()
 
-        closingPage = pageNow
-        val closingPagePreviousPosition = getVisiblePosition(closingPage!!)
-        val closingPageNextPosition = getHidePosition(closingPage!!)
-        closingPage!!.startAnimator(closingPagePreviousPosition.toFloat(), closingPageNextPosition.toFloat(), object : AnimatorListenerAdapter() {
+        val closingPageNextPosition = getHidePosition(leaving)
+        closingPages.add(leaving)
+        leaving.startAnimator(closingPagePreviousPosition, closingPageNextPosition.toFloat(), object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: Animator) {
-                closingPage!!.x = closingPageNextPosition.toFloat()
-                superPagesBox.removeView(closingPage)
-                closingPage = null
+                leaving.x = closingPageNextPosition.toFloat()
+                closingPages.remove(leaving)
+                if (leaving !== pageNow) superPagesBox.removeView(leaving)
             }
         })
 
@@ -121,16 +128,21 @@ class SuperPagesController(
             topMargin = dpToPx(20)
             bottomMargin = dpToPx(20)
         }
-        superPagesBox.addView(openingPage, layoutParams)
+        if (openingPage!!.parent === superPagesBox) {
+            openingPage!!.layoutParams = layoutParams
+        } else {
+            superPagesBox.addView(openingPage, layoutParams)
+        }
         openingPage!!.setDoubleFingerSwipeListener(if (boxPosition == BoxPosition.Right) rightListener else leftListener)
         val previousPosition = getHidePosition(openingPage!!)
         val nextPosition = getVisiblePosition(openingPage!!)
         openingPage!!.x = previousPosition.toFloat()
 
-        openingPage!!.startAnimator(previousPosition.toFloat(), nextPosition.toFloat(), object : AnimatorListenerAdapter() {
+        val opening = openingPage!!
+        opening.startAnimator(previousPosition.toFloat(), nextPosition.toFloat(), object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: Animator) {
-                openingPage!!.x = nextPosition.toFloat()
-                openingPage = null
+                opening.x = nextPosition.toFloat()
+                if (openingPage === opening) openingPage = null
             }
         })
 
