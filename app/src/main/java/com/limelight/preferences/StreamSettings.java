@@ -974,6 +974,14 @@ public class StreamSettings extends AppCompatActivity {
                 });
             }
 
+            _pref = findPreference("control_deck_profiles");
+            if (_pref != null) {
+                _pref.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireActivity(), ControlDeckProfilesActivity.class));
+                    return true;
+                });
+            }
+
             _pref = findPreference("import_special_button_file");
             if (_pref != null) {
                 _pref.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {

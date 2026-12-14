@@ -733,6 +733,12 @@
             android:summary="@string/summary_crown_super_features"
             android:title="@string/title_crown_enable"
             app:iconSpaceReserved="false" />
+        <Preference
+            android:dependency="checkbox_enable_crown"
+            android:key="control_deck_profiles"
+            android:summary="@string/deck_profiles_summary"
+            android:title="@string/deck_profiles_title"
+            app:iconSpaceReserved="false" />
     </com.limelight.preferences.CollapsiblePreferenceCategory>
 
 

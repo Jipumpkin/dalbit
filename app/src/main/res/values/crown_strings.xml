@@ -418,4 +418,28 @@
     <string name="deck_menu_back_panel_on">Back opens the panel: on</string>
     <string name="deck_menu_back_panel_off">Back opens the panel: off</string>
     <string name="category_control_deck">Control Deck</string>
+    <string name="deck_profiles_title">Control Deck profiles</string>
+    <string name="deck_profiles_summary">Choose the profile to use, edit layouts without a PC, import and export</string>
+    <string name="deck_profile_default_name">Default</string>
+    <string name="deck_profile_use">Use this profile</string>
+    <string name="deck_profile_used">Using %1$s from the next stream</string>
+    <string name="deck_profile_rename">Rename</string>
+    <string name="deck_profile_duplicate">Duplicate</string>
+    <string name="deck_profile_copy_name">%1$s copy</string>
+    <string name="deck_profile_export">Save to file</string>
+    <string name="deck_profile_share">Share</string>
+    <string name="deck_profile_delete">Delete</string>
+    <string name="deck_profile_delete_confirm">Delete the profile %1$s and its button layout? This cannot be undone.</string>
+    <string name="deck_profile_new">New profile</string>
+    <string name="deck_profile_import">Import from file</string>
+    <string name="deck_profile_imported">Imported %1$s</string>
+    <string name="deck_profile_import_invalid">This file is not a Control Deck profile or is damaged</string>
+    <string name="deck_profile_import_newer">This profile was made with a newer version</string>
+    <string name="deck_profile_exported">Saved</string>
+    <string name="deck_profile_failed">Something went wrong</string>
+    <string name="deck_profile_summary_current">In use · %1$s</string>
+    <plurals name="deck_profile_button_count">
+        <item quantity="one">%d button</item>
+        <item quantity="other">%d buttons</item>
+    </plurals>
 </resources>

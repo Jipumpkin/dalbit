@@ -54,4 +54,27 @@
     <string name="crown_menu_exit_crown">뒤로가기로 게임 메뉴 열기</string>
     <string name="summary_crown_super_features">화면 위에 게임패드, 키보드, 마우스 버튼을 자유롭게 배치합니다. 배치는 프로필로 저장해 스트리밍 중에도 바꿀 수 있습니다. Moonlight V+의 크라운 기반.</string>
     <string name="category_control_deck">Control Deck</string>
+    <string name="deck_profiles_title">Control Deck 프로필</string>
+    <string name="deck_profiles_summary">사용할 프로필 선택, PC 없이 배치 편집, 가져오기와 내보내기</string>
+    <string name="deck_profile_default_name">기본</string>
+    <string name="deck_profile_use">이 프로필 사용</string>
+    <string name="deck_profile_used">다음 스트리밍부터 %1$s 프로필을 사용합니다</string>
+    <string name="deck_profile_rename">이름 변경</string>
+    <string name="deck_profile_duplicate">복제</string>
+    <string name="deck_profile_copy_name">%1$s 사본</string>
+    <string name="deck_profile_export">파일로 저장</string>
+    <string name="deck_profile_share">공유</string>
+    <string name="deck_profile_delete">삭제</string>
+    <string name="deck_profile_delete_confirm">%1$s 프로필과 버튼 배치를 삭제할까요? 되돌릴 수 없습니다.</string>
+    <string name="deck_profile_new">새 프로필</string>
+    <string name="deck_profile_import">파일에서 가져오기</string>
+    <string name="deck_profile_imported">%1$s 프로필을 가져왔습니다</string>
+    <string name="deck_profile_import_invalid">Control Deck 프로필 파일이 아니거나 손상된 파일입니다</string>
+    <string name="deck_profile_import_newer">더 새로운 버전에서 만든 프로필입니다</string>
+    <string name="deck_profile_exported">저장했습니다</string>
+    <string name="deck_profile_failed">작업을 완료하지 못했습니다</string>
+    <string name="deck_profile_summary_current">사용 중 · %1$s</string>
+    <plurals name="deck_profile_button_count">
+        <item quantity="other">버튼 %d개</item>
+    </plurals>
 </resources>
