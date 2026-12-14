@@ -769,6 +769,9 @@ class CrownFloatingToolbarController(
 
         // Row 2: Corner presets (Sharp / Soft / Round)
         cornerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val cornerChips = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
@@ -777,7 +780,10 @@ class CrownFloatingToolbarController(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(color(R.color.crown_text_secondary))
         }
-        cornerRow.addView(cornerLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        cornerRow.addView(cornerLabel, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(6) })
+        cornerRow.addView(cornerChips)
         val presets = listOf(
             0 to R.string.crown_radius_sharp,
             1 to R.string.crown_radius_pill,
@@ -791,10 +797,14 @@ class CrownFloatingToolbarController(
                 selected.save()
                 elementController.commitElementChange(selected, before)
                 updateTopBarStates()
+            }.apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                gravity = Gravity.CENTER
+                setPadding(dp(6), dp(5), dp(6), dp(5))
             }
-            cornerRow.addView(chip, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(4) })
+            cornerChips.addView(chip, LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { if (presetId > 0) marginStart = dp(6) })
         }
         sizePopover.addView(cornerRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT

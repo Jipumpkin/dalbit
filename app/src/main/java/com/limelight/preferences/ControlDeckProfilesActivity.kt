@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.util.Log
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -22,6 +23,7 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.limelight.BuildConfig
@@ -49,6 +51,7 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
 
     private lateinit var database: SuperConfigDatabaseHelper
     private lateinit var adapter: Adapter
+    private lateinit var touchHelper: ItemTouchHelper
     private var pendingExport: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +64,44 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
         list.layoutManager = LinearLayoutManager(this)
         adapter = Adapter()
         list.adapter = adapter
+        // Drag a profile by its handle (or after a long press) to change the order
+        touchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
+            private var moved = false
+            override fun getMovementFlags(rv: RecyclerView, holder: RecyclerView.ViewHolder) =
+                if (holder.bindingAdapterPosition >= ACTIONS) super.getMovementFlags(rv, holder) else 0
+
+            override fun onMove(rv: RecyclerView, from: RecyclerView.ViewHolder, to: RecyclerView.ViewHolder): Boolean {
+                val a = from.bindingAdapterPosition
+                val b = to.bindingAdapterPosition
+                if (a < ACTIONS || b < ACTIONS) return false
+                adapter.move(a - ACTIONS, b - ACTIONS)
+                moved = true
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+                    viewHolder.itemView.scaleX = 1.02f
+                    viewHolder.itemView.scaleY = 1.02f
+                }
+            }
+
+            override fun clearView(rv: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(rv, viewHolder)
+                viewHolder.itemView.scaleX = 1f
+                viewHolder.itemView.scaleY = 1f
+                if (moved) {
+                    moved = false
+                    PageConfigController.saveUserOrder(this@ControlDeckProfilesActivity, adapter.ids())
+                    // Rebind so the first and last rows get their rounded card corners again
+                    @Suppress("NotifyDataSetChanged")
+                    adapter.notifyDataSetChanged()
+                }
+            }
+        }).also { it.attachToRecyclerView(list) }
         // Same cards as the settings and the settings profiles, in a centered column
         list.addItemDecoration(ProfilesAdapter.CardDecoration(this))
         list.addItemDecoration(object : RecyclerView.ItemDecoration() {
@@ -105,14 +146,14 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
             ids = database.queryAllConfigIds()
         }
         val current = currentId(ids)
-        val profiles = ids.map { id ->
+        val profiles = PageConfigController.sortByUserOrder(this, ids).map { id ->
             Profile(
                 id = id,
                 name = nameOf(id),
                 elementCount = database.queryAllElementIds(id).size,
                 preview = runCatching { CrownProfileShareManager.parsePreview(database.exportConfig(id)) }.getOrNull()
             )
-        }.sortedWith(compareBy<Profile> { it.id != current }.thenBy { it.id })
+        }
         adapter.submit(profiles, current)
     }
 
@@ -333,6 +374,15 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
         private var profiles: List<Profile> = emptyList()
         private var current = 0L
 
+        fun ids() = profiles.map { it.id }
+
+        fun move(from: Int, to: Int) {
+            val list = profiles.toMutableList()
+            list.add(to, list.removeAt(from))
+            profiles = list
+            notifyItemMoved(from + ACTIONS, to + ACTIONS)
+        }
+
         fun submit(items: List<Profile>, currentId: Long) {
             profiles = items
             current = currentId
@@ -377,6 +427,10 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
                 if (isCurrent) getString(R.string.deck_profile_summary_current, count) else count
             val menuButton = view.findViewById<ImageButton>(R.id.deckProfileMenu)
             menuButton.setOnClickListener { showProfileMenu(it, profile, isCurrent) }
+            view.findViewById<View>(R.id.deckProfileDrag).setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) touchHelper.startDrag(holder)
+                false
+            }
             view.setOnClickListener { showProfileMenu(menuButton, profile, isCurrent) }
             val accent = if (isCurrent) ContextCompat.getColor(this@ControlDeckProfilesActivity, R.color.settingsAccent) else 0
             view.setTag(R.id.profile_row_info, intArrayOf(1, accent, if (index == 0) 1 else 0, if (index == profiles.size - 1) 1 else 0))

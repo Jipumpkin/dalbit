@@ -227,7 +227,7 @@ object DeckDialog {
         }
         button.addView(ImageView(context).apply {
             setImageResource(R.drawable.phc_control_deck)
-            setColorFilter(Color.WHITE)
+            setColorFilter(ContextCompat.getColor(context, R.color.crown_on_accent))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(context, 22f), dp(context, 22f)).apply { marginEnd = dp(context, 10f) })
         button.addView(TextView(context).apply {
@@ -235,7 +235,7 @@ object DeckDialog {
             textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.03f
-            setTextColor(Color.WHITE)
+            setTextColor(ContextCompat.getColor(context, R.color.crown_on_accent))
         })
         val wrap = FrameLayout(context).apply {
             setPadding(dp(context, 2f), dp(context, 14f), dp(context, 2f), dp(context, 4f))
@@ -306,7 +306,7 @@ object DeckDialog {
                     isClickable = true
                     if (b.primary) {
                         setBackgroundResource(R.drawable.deck_menu_button_bg)
-                        setTextColor(Color.WHITE)
+                        setTextColor(ContextCompat.getColor(context, R.color.crown_on_accent))
                     } else {
                         setBackgroundResource(R.drawable.deck_menu_row_bg)
                         setTextColor(ContextCompat.getColor(context, R.color.crown_section_label))

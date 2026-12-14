@@ -74,114 +74,26 @@ public final class CardMenu {
         // Same order as the system menu: by order, then as added
         java.util.Collections.sort(items, (a, b) -> Integer.compare(a.order, b.order));
 
-        Context context = activity;
-        boolean dark = SettingsStyler.isDarkTheme(context);
-        int accent = SettingsStyler.getAccentColor(context);
+        // Things that remove something go last, in their own red row
+        List<Item> ordered = new ArrayList<>();
+        for (Item item : items) if (!item.danger) ordered.add(item);
+        for (Item item : items) if (item.danger) ordered.add(item);
 
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(context, 16), dp(context, 20), dp(context, 16), dp(context, 16));
-
-        if (menu.headerTitle != null || menu.headerIcon != null) {
-            LinearLayout header = new LinearLayout(context);
-            header.setOrientation(LinearLayout.HORIZONTAL);
-            header.setGravity(Gravity.CENTER_VERTICAL);
-            header.setPadding(dp(context, 8), 0, dp(context, 8), dp(context, 12));
-            if (menu.headerIcon != null) {
-                ImageView icon = new ImageView(context);
-                icon.setImageDrawable(menu.headerIcon);
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(context, 28), dp(context, 28));
-                params.setMarginEnd(dp(context, 12));
-                header.addView(icon, params);
-            }
-            if (menu.headerTitle != null) {
-                TextView title = new TextView(context);
-                title.setText(menu.headerTitle);
-                title.setTextColor(accent);
-                title.setTypeface(Typeface.DEFAULT_BOLD);
-                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-                header.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            }
-            root.addView(header);
-        }
-
-        LinearLayout card = new LinearLayout(context);
-        card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable cardBackground = new GradientDrawable();
-        cardBackground.setColor(dark ? Color.argb(20, 255, 255, 255) : Color.argb(12, 0, 0, 0));
-        cardBackground.setCornerRadius(dp(context, 16));
-        card.setBackground(cardBackground);
-        card.setClipToOutline(true);
-
-        final AlertDialog[] dialog = new AlertDialog[1];
-        final Item[] chosen = new Item[1];
-        int dividerColor = dark ? Color.argb(22, 255, 255, 255) : Color.argb(20, 0, 0, 0);
-        TypedValue ripple = new TypedValue();
-        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
-        for (int i = 0; i < items.size(); i++) {
-            final Item item = items.get(i);
-            if (i > 0) {
-                View divider = new View(context);
-                divider.setBackgroundColor(dividerColor);
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(context, 1) / 2));
-                params.setMarginStart(dp(context, 16));
-                params.setMarginEnd(dp(context, 16));
-                card.addView(divider, params);
-            }
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight(dp(context, 52));
-            row.setPadding(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 12));
-            row.setBackgroundResource(ripple.resourceId);
-            row.setEnabled(item.enabled);
-
-            TextView text = new TextView(context);
-            text.setText(item.title);
-            text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            if (item.danger) {
-                text.setTextColor(0xFFE5484D);
-            } else {
-                TypedValue primary = new TypedValue();
-                if (context.getTheme().resolveAttribute(android.R.attr.textColorPrimary, primary, true)) {
-                    text.setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, primary.resourceId));
-                }
-            }
-            if (!item.enabled) text.setAlpha(0.4f);
-            row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-
-            if (item.checkable) {
-                ImageView check = new ImageView(context);
-                check.setImageResource(R.drawable.ic_check);
-                check.setImageTintList(android.content.res.ColorStateList.valueOf(accent));
-                check.setVisibility(item.checked ? View.VISIBLE : View.INVISIBLE);
-                row.addView(check, new LinearLayout.LayoutParams(dp(context, 22), dp(context, 22)));
-            }
-
-            row.setOnClickListener(v -> {
-                chosen[0] = item;
-                if (dialog[0] != null) dialog[0].dismiss();
-            });
-            card.addView(row);
-        }
-        root.addView(card);
-
-        ScrollView scroll = new ScrollView(context);
-        scroll.addView(root);
-
-        dialog[0] = new AlertDialog.Builder(activity).setView(scroll).create();
-        dialog[0].setOnDismissListener(d -> {
-            // Like the system menu: the chosen item first, then the menu closes
-            if (chosen[0] != null) {
-                Item item = chosen[0];
+        // Same look as the in-stream menus (DeckDialog)
+        List<com.limelight.ui.DeckDialog.Item> rows = new ArrayList<>();
+        for (Item item : ordered) {
+            if (!item.enabled) continue;
+            String label = (item.checkable && item.checked ? "\u2713 " : "") + item.title;
+            rows.add(new com.limelight.ui.DeckDialog.Item(label, () -> {
                 if (item.clickListener == null || !item.clickListener.onMenuItemClick(item)) {
                     activity.onContextItemSelected(item);
                 }
-            }
-            activity.onContextMenuClosed(menu);
-        });
-        dialog[0].show();
+                activity.onContextMenuClosed(menu);
+            }, null, false, item.danger ? com.limelight.ui.DeckDialog.TONE_DANGER : com.limelight.ui.DeckDialog.TONE_NORMAL));
+        }
+        rows.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.cancel), null));
+        String title = menu.headerTitle != null ? menu.headerTitle.toString() : "";
+        com.limelight.ui.DeckDialog.list(activity, title, rows, () -> activity.onContextMenuClosed(menu)).show();
     }
 
     private static int dp(Context context, float value) {

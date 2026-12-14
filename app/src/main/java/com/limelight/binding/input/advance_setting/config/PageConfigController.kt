@@ -141,6 +141,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             controllerManager.superConfigDatabaseHelper!!.insertConfig(contentValues)
             configIds = controllerManager.superConfigDatabaseHelper!!.queryAllConfigIds()
         }
+        configIds = sortByUserOrder(context, configIds)
         configNames.clear()
         for (configId in configIds) {
             val name = controllerManager.superConfigDatabaseHelper!!.queryConfigAttribute(configId, COLUMN_STRING_CONFIG_NAME, "default") as String
@@ -630,6 +631,24 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         @JvmStatic
         fun displayName(context: Context, name: String?): String =
             if (name == null || name == "default") context.getString(R.string.deck_profile_default_name) else name
+
+        private const val PROFILE_ORDER_KEY = "deck_profile_order"
+
+        /** Profile ids in the order the user arranged them; ids not arranged yet follow, oldest first. */
+        @JvmStatic
+        fun sortByUserOrder(context: Context, ids: List<Long>): MutableList<Long> {
+            val saved = PreferenceManager.getDefaultSharedPreferences(context)
+                .getString(PROFILE_ORDER_KEY, "").orEmpty()
+                .split(',').mapNotNull { it.trim().toLongOrNull() }
+            val rank = saved.withIndex().associate { it.value to it.index }
+            return ids.sortedWith(compareBy<Long> { rank[it] ?: Int.MAX_VALUE }.thenBy { it }).toMutableList()
+        }
+
+        @JvmStatic
+        fun saveUserOrder(context: Context, ids: List<Long>) {
+            PreferenceManager.getDefaultSharedPreferences(context).edit()
+                .putString(PROFILE_ORDER_KEY, ids.joinToString(",")).apply()
+        }
 
         private val PROFILE_NAME_PATTERN = Regex("^.{1,10}$")
         private const val CURRENT_CONFIG_KEY = "current_config_id"

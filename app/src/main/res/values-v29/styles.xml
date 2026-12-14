@@ -30,6 +30,12 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <!-- Avoid some systems like MIUI which break the visibility of games title -->
         <item name="android:forceDarkAllowed">false</item>
+        <!-- Dialogs and ⋮ menus look like the Control Deck pop-ups -->
+        <item name="alertDialogTheme">@style/DeckAlertDialog</item>
+        <item name="materialAlertDialogTheme">@style/DeckAlertDialog</item>
+        <item name="android:alertDialogTheme">@style/DeckAlertDialog.Framework</item>
+        <item name="popupMenuStyle">@style/DeckPopupMenu</item>
+        <item name="android:popupMenuStyle">@style/DeckPopupMenu</item>
     </style>
 
     <style name="SettingsTheme" parent="AppTheme">
