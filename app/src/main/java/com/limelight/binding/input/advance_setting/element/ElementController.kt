@@ -726,12 +726,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val returnMode = if (activeGame.getCurrentBackKeyMenuMode() === Game.BackKeyMenuMode.NO_MENU)
             Game.BackKeyMenuMode.GAME_MENU else Game.BackKeyMenuMode.CROWN_MODE
         activeGame.setcurrentBackKeyMenu(returnMode)
-        if (pages.pageNow === pages.pageNull) {
-            handler.post {
-                if (mode === Mode.Normal && pages.pageNow === pages.pageNull &&
-                    activeGame.getCurrentBackKeyMenuMode() === returnMode) pages.returnOperation()
-            }
-        }
+        // Back arrow: the main panel comes back whatever "Back opens this panel" is set to
+        controllerManager.pageSuperMenuController!!.showPanel()
     }
 
     fun dispose() {
