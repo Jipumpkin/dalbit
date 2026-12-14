@@ -253,10 +253,10 @@ object DeckDialog {
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.crown_config_panel_bg)
-            // A filled button sits as far from the bottom edge as from the side (14dp);
-            // text-only footers (Close) need less room below
+            // A filled button sits 20dp from the bottom and side edges, as in the other
+            // dialogs; text-only footers (Close) need less room below
             setPadding(dp(context, 14f), dp(context, 14f), dp(context, 14f),
-                dp(context, if (buttons.any { it.primary }) 14f else 8f))
+                dp(context, if (buttons.any { it.primary }) 20f else 8f))
         }
 
         // Header: the deck title row with the menu mark
@@ -295,7 +295,9 @@ object DeckDialog {
             val bar = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                setPadding(0, dp(context, 12f), 0, 0)
+                // With a filled button: 6dp more on the end side, 20dp from the edge in all
+                setPaddingRelative(0, dp(context, if (buttons.any { it.primary }) 16f else 12f),
+                    dp(context, if (buttons.any { it.primary }) 6f else 0f), 0)
             }
             val startButtons = buttons.filter { it.alignStart }
             val endButtons = buttons.filter { !it.alignStart }

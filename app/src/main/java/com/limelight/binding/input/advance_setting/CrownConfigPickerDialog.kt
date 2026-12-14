@@ -184,10 +184,11 @@ class CrownConfigPickerDialog(
                 }
             }
             (root.getChildAt(2) as? TextView)?.apply {
-                text = if (choice.isCurrent || selected) "✓" else ""
+                // Only the row picked now has the check; "현재" in the subtitle marks the one in use
+                text = if (selected) "✓" else ""
                 setTextColor(onAccentColor)
-                background = drawable(if (choice.isCurrent || selected) R.drawable.crown_picker_check_on_bg else R.drawable.crown_picker_check_off_bg)
-                visibility = if (choice.isCurrent || selected) View.VISIBLE else View.INVISIBLE
+                background = drawable(if (selected) R.drawable.crown_picker_check_on_bg else R.drawable.crown_picker_check_off_bg)
+                visibility = if (selected) View.VISIBLE else View.INVISIBLE
             }
             root.alpha = if (choice.isSelectable) 1f else 0.72f
             return root
