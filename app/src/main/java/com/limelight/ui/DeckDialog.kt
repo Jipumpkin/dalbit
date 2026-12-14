@@ -26,7 +26,13 @@ import com.limelight.R
 object DeckDialog {
     /** A row. A label starting with "✓ " shows as the selected choice. */
     class Item @JvmOverloads constructor(val label: String, val action: Runnable?, val section: String? = null,
-                                         val highlight: Boolean = false)
+                                         val highlight: Boolean = false, val tone: Int = TONE_NORMAL)
+
+    const val TONE_NORMAL = 0
+    /** Orange: leaves the stream but keeps the session. */
+    const val TONE_WARNING = 1
+    /** Red: ends the session on the host. */
+    const val TONE_DANGER = 2
 
     class Button @JvmOverloads constructor(val label: String, val primary: Boolean, val action: Runnable?,
                                            val alignStart: Boolean = false)
@@ -121,9 +127,13 @@ object DeckDialog {
             row.addView(TextView(context).apply {
                 this.text = text
                 textSize = 15f
-                setTextColor(ContextCompat.getColor(context,
-                    if (checked) R.color.crown_section_label else R.color.crown_text_primary))
-                if (checked) typeface = Typeface.DEFAULT_BOLD
+                setTextColor(when (item.tone) {
+                    TONE_WARNING -> 0xFFE8590C.toInt()
+                    TONE_DANGER -> 0xFFE03131.toInt()
+                    else -> ContextCompat.getColor(context,
+                        if (checked) R.color.crown_section_label else R.color.crown_text_primary)
+                })
+                if (checked || item.tone != TONE_NORMAL) typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (checked) {
                 row.addView(TextView(context).apply {

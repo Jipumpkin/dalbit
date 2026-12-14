@@ -37,7 +37,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="36dp"
                 android:layout_marginBottom="12dp"
-                android:background="@drawable/crown_config_section_bg"
+                android:background="@drawable/deck_segment_track_bg"
                 android:orientation="horizontal"
                 android:padding="3dp">
 

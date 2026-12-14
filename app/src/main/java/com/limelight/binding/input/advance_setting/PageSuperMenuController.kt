@@ -57,9 +57,6 @@ class PageSuperMenuController(
                 }
             }
         }
-        superMenuPage.findViewById<View>(R.id.page_super_menu_disconnect).setOnClickListener {
-            (context as Game).disconnect()
-        }
 
         // 添加切换到普通模式的点击事件
         superMenuPage.findViewById<View>(R.id.page_super_menu_toggle_normal_mode).setOnClickListener {

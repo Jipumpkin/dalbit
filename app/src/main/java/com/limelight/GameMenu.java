@@ -46,6 +46,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         // Shown under its own heading at the bottom of the pop-up
         private String section;
         private boolean highlight;
+        private int tone = com.limelight.ui.DeckDialog.TONE_NORMAL;
 
         public MenuOption(String label, boolean withGameFocus, Runnable runnable) {
             this.label = label;
@@ -55,6 +56,11 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         public MenuOption inSection(String section) {
             this.section = section;
+            return this;
+        }
+
+        public MenuOption withTone(int tone) {
+            this.tone = tone;
             return this;
         }
 
@@ -130,7 +136,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         List<com.limelight.ui.DeckDialog.Item> items = new ArrayList<>();
         for (MenuOption option : options) {
             items.add(new com.limelight.ui.DeckDialog.Item(option.label,
-                    option.runnable == null ? null : () -> run(option), option.section, option.highlight));
+                    option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone));
         }
         if (currentDialog != null) {
             currentDialog.dismiss();
@@ -280,11 +286,14 @@ public class GameMenu implements Game.GameMenuCallbacks {
         lastDevice = device;
         List<MenuOption> options = new ArrayList<>();
 
-        options.add(new MenuOption(getString(R.string.game_menu_disconnect), game::disconnect));
+        options.add(new MenuOption(getString(R.string.game_menu_disconnect), game::disconnect)
+                .withTone(com.limelight.ui.DeckDialog.TONE_WARNING));
 
-        options.add(new MenuOption(getString(R.string.game_menu_quit_session), game::quit));
+        options.add(new MenuOption(getString(R.string.game_menu_quit_session), game::quit)
+                .withTone(com.limelight.ui.DeckDialog.TONE_DANGER));
 
-        options.add(new MenuOption(getString(R.string.game_menu_quit_and_sleep), game::quitAndSleep));
+        options.add(new MenuOption(getString(R.string.game_menu_quit_and_sleep), game::quitAndSleep)
+                .withTone(com.limelight.ui.DeckDialog.TONE_DANGER));
 
         options.add(new MenuOption(getString(R.string.game_menu_upload_clipboard), true,
                 () -> game.sendClipboard(true)));
