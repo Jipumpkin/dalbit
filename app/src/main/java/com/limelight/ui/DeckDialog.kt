@@ -1,0 +1,196 @@
+package com.limelight.ui
+
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import com.limelight.R
+
+/**
+ * Pop-ups of the game menu in the Control Deck panel style: a white rounded panel with
+ * the deck header, rows in a card, violet accent and a footer of buttons.
+ */
+object DeckDialog {
+    /** A row. A label starting with "✓ " shows as the selected choice. */
+    class Item(val label: String, val action: Runnable?)
+
+    class Button(val label: String, val primary: Boolean, val action: Runnable?)
+
+    private const val CHECK_PREFIX = "✓ "
+
+    @JvmStatic
+    fun list(context: Context, title: String, items: List<Item>, onCancel: Runnable?): Dialog {
+        val closeItem = items.lastOrNull { it.action == null }
+        val rows = items.filter { it.action != null }
+        val footer = if (closeItem != null) listOf(Button(closeItem.label, false, null)) else emptyList()
+        val owner = arrayOfNulls<Dialog>(1)
+        val dialog = build(context, title, null, rowsView(context, rows, owner), footer, onCancel)
+        owner[0] = dialog
+        return dialog
+    }
+
+    @JvmStatic
+    fun confirm(context: Context, title: String, message: String?, buttons: List<Button>, onCancel: Runnable?): Dialog =
+        build(context, title, message, null, buttons, onCancel)
+
+    @JvmStatic
+    fun custom(context: Context, title: String, content: View, buttons: List<Button>, onCancel: Runnable?): Dialog =
+        build(context, title, null, content, buttons, onCancel)
+
+    private fun dp(context: Context, v: Float) =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics).toInt()
+
+    private fun rowsView(context: Context, rows: List<Item>, owner: Array<Dialog?>): View {
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.crown_config_section_bg)
+            setPadding(dp(context, 4f), dp(context, 4f), dp(context, 4f), dp(context, 4f))
+        }
+        rows.forEachIndexed { index, item ->
+            if (index > 0) {
+                card.addView(View(context).apply {
+                    setBackgroundColor(ContextCompat.getColor(context, R.color.ui_shell_outline))
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+                    marginStart = dp(context, 12f); marginEnd = dp(context, 12f)
+                })
+            }
+            val checked = item.label.startsWith(CHECK_PREFIX)
+            val text = item.label.removePrefix(CHECK_PREFIX).trimStart()
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(context, 46f)
+                setPadding(dp(context, 14f), 0, dp(context, 14f), 0)
+                setBackgroundResource(R.drawable.deck_menu_row_bg)
+                isFocusable = true
+                isClickable = true
+            }
+            row.addView(TextView(context).apply {
+                this.text = text
+                textSize = 15f
+                setTextColor(ContextCompat.getColor(context,
+                    if (checked) R.color.crown_section_label else R.color.crown_text_primary))
+                if (checked) typeface = Typeface.DEFAULT_BOLD
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (checked) {
+                row.addView(TextView(context).apply {
+                    this.text = "✓"
+                    textSize = 16f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(ContextCompat.getColor(context, R.color.ui_shell_accent))
+                })
+            }
+            row.setOnClickListener {
+                owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
+                item.action?.run()
+            }
+            card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        return card
+    }
+
+    private fun build(context: Context, title: String, message: String?, content: View?,
+                      buttons: List<Button>, onCancel: Runnable?): Dialog {
+        val dialog = Dialog(context)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.crown_config_panel_bg)
+            setPadding(dp(context, 14f), dp(context, 14f), dp(context, 14f), dp(context, 12f))
+        }
+
+        // Header: the deck title row with the menu mark
+        val header = LayoutInflater.from(context).inflate(R.layout.crown_page_title, panel, false)
+        header.findViewById<TextView>(R.id.crown_page_title_text).text = title
+        (header as? ViewGroup)?.let { h ->
+            val mark = h.getChildAt(0) as? FrameLayout
+            (mark?.getChildAt(0) as? ImageView)?.setImageResource(R.drawable.ic_floating_menu)
+        }
+        panel.addView(header)
+
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        if (message != null) {
+            body.addView(TextView(context).apply {
+                text = message
+                textSize = 14f
+                setLineSpacing(0f, 1.15f)
+                setTextColor(ContextCompat.getColor(context, R.color.crown_text_secondary))
+                setPadding(dp(context, 4f), 0, dp(context, 4f), dp(context, 6f))
+            })
+        }
+        if (content != null) body.addView(content)
+        val scroll = ScrollView(context).apply {
+            isFillViewport = false
+            addView(body)
+        }
+        panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        if (buttons.isNotEmpty()) {
+            val bar = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setPadding(0, dp(context, 12f), 0, 0)
+            }
+            for (b in buttons) {
+                bar.addView(TextView(context).apply {
+                    text = b.label
+                    textSize = 14f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    minWidth = dp(context, 72f)
+                    minHeight = dp(context, 40f)
+                    setPadding(dp(context, 16f), 0, dp(context, 16f), 0)
+                    isFocusable = true
+                    isClickable = true
+                    if (b.primary) {
+                        setBackgroundResource(R.drawable.deck_menu_button_bg)
+                        setTextColor(Color.WHITE)
+                    } else {
+                        setBackgroundResource(R.drawable.deck_menu_row_bg)
+                        setTextColor(ContextCompat.getColor(context, R.color.crown_section_label))
+                    }
+                    setOnClickListener {
+                        dialog.setOnCancelListener(null)
+                        dialog.dismiss()
+                        b.action?.run()
+                    }
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = dp(context, 8f)
+                })
+            }
+            panel.addView(bar)
+        }
+
+        dialog.setContentView(panel)
+        dialog.setOnCancelListener { onCancel?.run() }
+        dialog.window?.let { w ->
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val dm = context.resources.displayMetrics
+            val width = minOf(dp(context, 380f), (dm.widthPixels * 0.92f).toInt())
+            w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+            w.setDimAmount(0.45f)
+        }
+        // Keep tall menus inside the screen
+        panel.post {
+            val maxHeight = (context.resources.displayMetrics.heightPixels * 0.88f).toInt()
+            if (panel.height > maxHeight) {
+                dialog.window?.setLayout(dialog.window!!.attributes.width, maxHeight)
+            }
+        }
+        return dialog
+    }
+}

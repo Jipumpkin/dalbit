@@ -58,7 +58,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
     private final Game game;
     private final Context dialogScreenContext;
 
-    private AlertDialog currentDialog;
+    private android.app.Dialog currentDialog;
 
     public GameMenu(Game game, Context dialogScreenContext) {
         this.game = game;
@@ -106,50 +106,17 @@ public class GameMenu implements Game.GameMenuCallbacks {
     }
 
     private void showMenuDialog(String title, MenuOption[] options) {
-        int themeResId = game.getApplicationInfo().theme;
-
-        Context themedContext = new ContextThemeWrapper(dialogScreenContext, themeResId);
-        AlertDialog.Builder builder = new AlertDialog.Builder(themedContext);
-        builder.setTitle(title);
-
-        final ArrayAdapter<String> actions = new ArrayAdapter<>(themedContext, android.R.layout.simple_list_item_1);
-
-        builder.setAdapter(actions, (dialog, which) -> {
-            String label = actions.getItem(which);
-            for (MenuOption option : options) {
-                if (label != null && label.equals(option.label)) {
-                    run(option);
-                    break;
-                }
-            }
-        });
-
-        builder.setOnCancelListener(dialog -> hideMenu());
-
+        // Control Deck style pop-up (white panel, violet accent)
+        List<com.limelight.ui.DeckDialog.Item> items = new ArrayList<>();
+        for (MenuOption option : options) {
+            items.add(new com.limelight.ui.DeckDialog.Item(option.label,
+                    option.runnable == null ? null : () -> run(option)));
+        }
         if (currentDialog != null) {
             currentDialog.dismiss();
         }
-        currentDialog = builder.show();
-
-        Window window = currentDialog.getWindow();
-
-        if (window != null) {
-            View decorView = window.getDecorView();
-            decorView.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-                @Override
-                public void onGlobalLayout() {
-
-                    decorView.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-
-                    new Handler(Looper.getMainLooper()).post(() -> {
-                        for (MenuOption option : options) {
-                            actions.add(option.label);
-                        }
-                        actions.notifyDataSetChanged();
-                    });
-                }
-            });
-        }
+        currentDialog = com.limelight.ui.DeckDialog.list(dialogScreenContext, title, items, this::hideMenu);
+        currentDialog.show();
     }
 
     private void showSpecialKeysMenu() {
@@ -300,12 +267,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 () -> {
                     ArrayList<String> serverCmds = game.getServerCmds();
                     if (serverCmds.isEmpty()) {
-                        int themeResId = game.getApplicationInfo().theme;
-                        Context themedContext = new ContextThemeWrapper(dialogScreenContext, themeResId);
-                        new AlertDialog.Builder(themedContext)
-                                .setTitle(R.string.game_dialog_title_server_cmd_empty)
-                                .setMessage(R.string.game_dialog_message_server_cmd_empty)
-                                .show();
+                        com.limelight.ui.DeckDialog.confirm(dialogScreenContext,
+                                getString(R.string.game_dialog_title_server_cmd_empty),
+                                getString(R.string.game_dialog_message_server_cmd_empty),
+                                java.util.Collections.singletonList(new com.limelight.ui.DeckDialog.Button(
+                                        game.getString(android.R.string.ok), true, null)),
+                                null).show();
                     } else {
                         hideMenu();
                         this.showServerCmd(serverCmds);
@@ -469,6 +436,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         int pad = (int) (20 * density);
         layout.setPadding(pad, pad / 2, pad, 0);
         android.widget.TextView value = new android.widget.TextView(themedContext);
+        value.setTextColor(androidx.core.content.ContextCompat.getColor(game, R.color.crown_text_primary));
         android.widget.SeekBar bar = new android.widget.SeekBar(themedContext);
         // 0.5x .. 10.0x in 0.1 steps
         bar.setMax(95);
@@ -488,12 +456,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
         if (currentDialog != null) {
             currentDialog.dismiss();
         }
-        currentDialog = new AlertDialog.Builder(themedContext)
-                .setTitle(R.string.gyro_sensitivity)
-                .setView(layout)
-                .setPositiveButton(android.R.string.ok, (d, w) -> showGyroMenu())
-                .setOnCancelListener(d -> showGyroMenu())
-                .show();
+        currentDialog = com.limelight.ui.DeckDialog.custom(dialogScreenContext,
+                game.getString(R.string.gyro_sensitivity), layout,
+                java.util.Collections.singletonList(new com.limelight.ui.DeckDialog.Button(
+                        game.getString(android.R.string.ok), true, this::showGyroMenu)),
+                this::showGyroMenu);
+        currentDialog.show();
     }
 
     @Override

@@ -3795,14 +3795,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
 
-        new AlertDialog.Builder(getDialogContext())
-                .setTitle(message)
-                .setItems(new String[]{getString(R.string.runtime_bitrate_lower_now, prefConfig.bitrate / 1000f, lowered / 1000f)},
-                        (dialog, which) -> applyRuntimeBitrate(lowered, () -> Toast.makeText(Game.this,
+        com.limelight.ui.DeckDialog.list(getDialogContext(), message, Arrays.asList(
+                new com.limelight.ui.DeckDialog.Item(getString(R.string.runtime_bitrate_lower_now, prefConfig.bitrate / 1000f, lowered / 1000f),
+                        () -> applyRuntimeBitrate(lowered, () -> Toast.makeText(Game.this,
                                 getString(R.string.runtime_bitrate_lowered, prefConfig.bitrate / 1000f),
-                                Toast.LENGTH_SHORT).show(), null))
-                .setNegativeButton(R.string.network_preset_keep, null)
-                .show();
+                                Toast.LENGTH_SHORT).show(), null)),
+                new com.limelight.ui.DeckDialog.Item(getString(R.string.network_preset_keep), null)), null).show();
     }
 
     private void checkRuntimeBitrateSupport() {
@@ -4449,10 +4447,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         final MouseModeOption[] optionArray = options.toArray(new MouseModeOption[0]);
 
-        new AlertDialog.Builder(context)
-                .setTitle(getString(R.string.game_menu_select_mouse_mode))
-                .setItems(labels, (dialog, which) -> {
-                    dialog.dismiss();
+        List<com.limelight.ui.DeckDialog.Item> deckItems = new ArrayList<>();
+        for (int i = 0; i < optionArray.length; i++) {
+            final int which = i;
+            deckItems.add(new com.limelight.ui.DeckDialog.Item(labels[i], () -> {
                     MouseModeOption selected = optionArray[which];
                     if (selected.index == -1) {
                         toggleMouseLocalCursor();
@@ -4464,9 +4462,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                     "mouse_mode_list", String.valueOf(selected.index));
                         }
                     }
-                })
-                .create()
-                .show();
+            }));
+        }
+        deckItems.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_cancel), null));
+        com.limelight.ui.DeckDialog.list(context, getString(R.string.game_menu_select_mouse_mode), deckItems, null).show();
     }
 
     //本地鼠标光标切换
@@ -4558,20 +4557,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         } else {
             context = this;
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(R.string.game_dialog_title_quit_confirm);
-        builder.setMessage(R.string.game_dialog_message_quit_confirm);
-
-        builder.setPositiveButton(getString(R.string.yes), (dialog, which) -> {
-            quitOnStop = true;
-            dialog.dismiss();
-            finish();
-        });
-
-        builder.setNegativeButton(getString(R.string.no), (dialog, which) -> dialog.dismiss());
-
-        AlertDialog dialog = builder.create();
-        dialog.show();
+        com.limelight.ui.DeckDialog.confirm(context,
+                getString(R.string.game_dialog_title_quit_confirm),
+                getString(R.string.game_dialog_message_quit_confirm),
+                Arrays.asList(
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.no), false, null),
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.yes), true, () -> {
+                            quitOnStop = true;
+                            finish();
+                        })),
+                null).show();
     }
 
     public void quitAndSleep() {
@@ -4581,16 +4576,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         } else {
             context = this;
         }
-        new AlertDialog.Builder(context)
-                .setTitle(R.string.pc_sleep_confirm_title)
-                .setMessage(R.string.pc_sleep_confirm_message_quit)
-                .setPositiveButton(R.string.pc_sleep_confirm_button, (dialog, which) -> {
-                    sleepOnStop = true;
-                    dialog.dismiss();
-                    finish();
-                })
-                .setNegativeButton(R.string.no, (dialog, which) -> dialog.dismiss())
-                .show();
+        com.limelight.ui.DeckDialog.confirm(context,
+                getString(R.string.pc_sleep_confirm_title),
+                getString(R.string.pc_sleep_confirm_message_quit),
+                Arrays.asList(
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.no), false, null),
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.pc_sleep_confirm_button), true, () -> {
+                            sleepOnStop = true;
+                            finish();
+                        })),
+                null).show();
     }
 
     @Override
