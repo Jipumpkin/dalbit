@@ -25,6 +25,9 @@ class SuperPagesController(
     var pageNow: SuperPageLayout
         private set
 
+    /** Called after a page opens or closes, e.g. to restyle the editor toolbar. */
+    var onPageChanged: (() -> Unit)? = null
+
     private var openingPage: SuperPageLayout? = null
     private var closingPage: SuperPageLayout? = null
 
@@ -135,6 +138,7 @@ class SuperPagesController(
             pageNew.lastPage = pageNow
         }
         pageNow = pageNew
+        onPageChanged?.invoke()
     }
 
     fun returnOperation() {

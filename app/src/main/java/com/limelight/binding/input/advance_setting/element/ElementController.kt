@@ -128,6 +128,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     init {
         this.pageEdit = LayoutInflater.from(context).inflate(R.layout.page_edit, null) as SuperPageLayout
+        controllerManager.superPagesController?.onPageChanged = {
+            if (mode === Mode.Edit) floatingToolbarController.refresh()
+        }
         (pageEdit.findViewById<View>(R.id.crown_page_title_text) as TextView)
             .setText(R.string.game_menu_edit_mode)
         (pageEdit.findViewById<View>(R.id.crown_page_subtitle) as TextView)
@@ -387,11 +390,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     private fun initEditPage() {
-        pageEdit.findViewById<View>(R.id.page_edit_exit_edit_mode).setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View) {
-                exitCrownEditMode()
-            }
-        })
+        pageEdit.findViewById<View>(R.id.page_edit_back_to_panel).setOnClickListener {
+            // Back arrow: leave the layout editor for the main panel
+            exitCrownEditMode()
+        }
+        pageEdit.findViewById<View>(R.id.page_edit_exit_edit_mode).setOnClickListener {
+            // Exit: leave the layout editor and close the Control Deck panel
+            exitCrownEditMode(closePanel = true)
+        }
         pageEdit.findViewById<View>(R.id.page_edit_auto_color_all).setOnClickListener(object : View.OnClickListener {
             override fun onClick(v: View) {
                 applyCrownAutoColorsToAll()
@@ -694,7 +700,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         return center
     }
 
-    private fun exitCrownEditMode() {
+    private fun exitCrownEditMode(closePanel: Boolean = false) {
         if (mode !== Mode.Edit) return
         val returnToGameMenu = returnToGameMenuAfterEdit
         returnToGameMenuAfterEdit = null
@@ -704,6 +710,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
             controllerManager.pageSuperMenuController!!.open()
         }
         val pages = controllerManager.superPagesController!!
+        if (closePanel) {
+            // open() above left the panel closed; just restore the Back key
+            activeGame?.setcurrentBackKeyMenu(
+                if (returnToGameMenu != null || activeGame.getCurrentBackKeyMenuMode() === Game.BackKeyMenuMode.NO_MENU)
+                    Game.BackKeyMenuMode.GAME_MENU else Game.BackKeyMenuMode.CROWN_MODE)
+            return
+        }
         if (returnToGameMenu != null) {
             activeGame?.setcurrentBackKeyMenu(Game.BackKeyMenuMode.GAME_MENU)
             returnToGameMenu()
@@ -2295,6 +2308,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         focus?.invalidate()
         floatingToolbarController.refresh()
     }
+
+    fun isEditPanelOpen(): Boolean = controllerManager.superPagesController?.pageNow === pageEdit
 
     fun toggleAddDrawer() {
         val pages = controllerManager.superPagesController ?: return

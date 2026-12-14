@@ -238,17 +238,37 @@
                                 android:textSize="10sp" />
                         </LinearLayout>
 
-                        <ImageView
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="32dp"
                             android:layout_marginStart="12dp"
-                            android:background="@drawable/crown_action_icon_button_bg"
-                            android:importantForAccessibility="no"
-                            android:padding="9dp"
-                            android:scaleType="centerInside"
-                            android:src="@drawable/phc_action_auto_color"
-                            android:tint="@color/crown_text_primary" />
+                            android:background="@drawable/deck_segment_track_bg"
+                            android:gravity="center"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="10dp">
+
+                            <ImageView
+                                android:layout_width="16dp"
+                                android:layout_height="16dp"
+                                android:layout_marginEnd="5dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/phc_action_auto_color"
+                                android:tint="@color/crown_section_label" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/crown_auto_color_apply"
+                                android:textColor="@color/crown_section_label"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/ui_shell_outline" />
 
                     <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                         android:id="@+id/page_edit_edit_grid_width"
@@ -448,10 +468,27 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:gravity="center_vertical|end"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="14dp"
             android:paddingVertical="8dp">
+
+            <!-- Back to the Control Deck main panel -->
+            <ImageButton
+                android:id="@+id/page_edit_back_to_panel"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/crown_action_icon_button_bg"
+                android:contentDescription="@string/deck_back_to_panel"
+                android:padding="10dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/phc_action_back"
+                android:tint="@color/crown_text_primary" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
             <ImageButton
                 android:id="@+id/page_edit_exit_edit_mode"

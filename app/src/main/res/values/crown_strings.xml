@@ -34,7 +34,7 @@
     <string name="crown_profile_created">Created %1$s. Select it to switch profiles.</string>
     <string name="layout_page_analog_stick_text_dedb8">Type: Analog Stick</string>
     <string name="crown_multi_count">%1$d selected</string>
-    <string name="crown_toolbar_add">Add</string>
+    <string name="crown_toolbar_add">Panel</string>
     <string name="crown_toolbar_multiselect">Multi</string>
     <string name="crown_toolbar_tap_bind">Quick Bind</string>
     <string name="crown_toolbar_grid">Grid</string>
@@ -481,4 +481,5 @@
     <string name="deck_close_panel">Close Control Deck panel</string>
     <string name="deck_back_mode_summary">When on, Back opens this panel. When off, Back opens the quick menu.</string>
     <string name="crown_auto_color_all_summary">Reads the colours of the game screen right now and matches every button\'s fill, pressed and text colours to it. Use it while the game is on screen.</string>
+    <string name="crown_auto_color_apply">Apply</string>
 </resources>

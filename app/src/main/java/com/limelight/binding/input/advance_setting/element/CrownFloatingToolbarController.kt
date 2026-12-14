@@ -405,6 +405,10 @@ class CrownFloatingToolbarController(
     }
 
     private fun updateTopBarStates() {
+        // The panel chip is lit only while the layout editor panel is open
+        addChip.setBackgroundResource(
+            if (elementController.isEditPanelOpen()) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
+        )
         multiChip.setBackgroundResource(
             if (elementController.isMultiSelectMode()) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
         )
@@ -520,7 +524,7 @@ class CrownFloatingToolbarController(
             elevation = dp(8).toFloat()
         }
 
-        addChip = createIconTextChip(R.drawable.phc_action_plus, context.getString(R.string.crown_toolbar_add), true) {
+        addChip = createIconTextChip(R.drawable.deck_ic_panel, context.getString(R.string.crown_toolbar_add), false) {
             dismissPopovers()
             elementController.toggleAddDrawer()
         }
