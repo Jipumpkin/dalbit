@@ -24,6 +24,25 @@
     </com.limelight.preferences.CollapsiblePreferenceCategory>
 
     <com.limelight.preferences.CollapsiblePreferenceCategory
+        android:key="category_onscreen_controls"
+        android:title="@string/category_control_deck"
+        app:initialExpandedChildrenCount="1"
+        app:iconSpaceReserved="false">
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_enable_crown"
+            android:summary="@string/summary_crown_super_features"
+            android:title="@string/title_crown_enable"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:dependency="checkbox_enable_crown"
+            android:key="control_deck_profiles"
+            android:summary="@string/deck_profiles_summary"
+            android:title="@string/deck_profiles_title"
+            app:iconSpaceReserved="false" />
+    </com.limelight.preferences.CollapsiblePreferenceCategory>
+
+    <com.limelight.preferences.CollapsiblePreferenceCategory
         android:key="category_video_settings"
         android:title="@string/category_video_settings"
         app:initialExpandedChildrenCount="5"
@@ -625,6 +644,17 @@
             android:summary="@string/summary_floating_button"
             android:title="@string/title_floating_button"
             app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:dependency="checkbox_enable_floating_button"
+            android:defaultValue="70"
+            android:key="seekbar_floating_button_opacity"
+            android:max="100"
+            android:summary="@string/summary_floating_button_opacity"
+            android:text="%"
+            android:title="@string/title_floating_button_opacity"
+            app:iconSpaceReserved="false"
+            seekbar:min="15"
+            seekbar:step="5" />
         <CheckBoxPreference
             android:key="checkbox_full_screen"
             android:title="@string/title_checkbox_full_screen"
@@ -722,24 +752,6 @@
             app:iconSpaceReserved="false" />
     </com.limelight.preferences.CollapsiblePreferenceCategory>
 
-    <com.limelight.preferences.CollapsiblePreferenceCategory
-        android:key="category_onscreen_controls"
-        android:title="@string/category_control_deck"
-        app:initialExpandedChildrenCount="1"
-        app:iconSpaceReserved="false">
-        <CheckBoxPreference
-            android:defaultValue="false"
-            android:key="checkbox_enable_crown"
-            android:summary="@string/summary_crown_super_features"
-            android:title="@string/title_crown_enable"
-            app:iconSpaceReserved="false" />
-        <Preference
-            android:dependency="checkbox_enable_crown"
-            android:key="control_deck_profiles"
-            android:summary="@string/deck_profiles_summary"
-            android:title="@string/deck_profiles_title"
-            app:iconSpaceReserved="false" />
-    </com.limelight.preferences.CollapsiblePreferenceCategory>
 
 
     <com.limelight.preferences.CollapsiblePreferenceCategory

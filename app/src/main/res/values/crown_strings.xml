@@ -460,4 +460,17 @@
     <string name="gyro_invert_y_on">Invert Y: On</string>
     <string name="gyro_invert_y_off">Invert Y: Off</string>
     <string name="gyro_no_sensor">This device has no gyroscope.</string>
+    <string name="title_floating_button_opacity">Floating button opacity</string>
+    <string name="summary_floating_button_opacity">How see-through the floating menu button is while you are not touching it</string>
+    <string-array name="stream_loading_tips">
+        <item>Five-finger tap or the floating button opens the game menu.</item>
+        <item>Control Deck lets you place gamepad, keyboard and mouse buttons anywhere on screen.</item>
+        <item>Each Control Deck profile keeps its own layout, touch and vibration settings.</item>
+        <item>On 5 GHz Wi-Fi or a wired host, streams stay smoother.</item>
+        <item>Close heavy apps on your phone for steadier decoding.</item>
+        <item>Gyro aiming in the game menu turns phone tilt into right-stick or mouse movement.</item>
+        <item>Pan/Zoom mode lets you zoom into small text on the stream.</item>
+        <item>Network profiles pick bitrate and frame rate for home, remote or mobile data.</item>
+        <item>The performance overlay shows latency and frame drops while you play.</item>
+    </string-array>
 </resources>

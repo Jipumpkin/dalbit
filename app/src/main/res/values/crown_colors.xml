@@ -373,4 +373,7 @@
     <color name="app_action_sheet_danger_border">#40B04A5A</color>
     <color name="theme_blue_primary">#3CA4E0</color>
     <color name="crown_preview_border">#1AFFFFFF</color>
+    <color name="loading_moon_light">#FFF8EA</color>
+    <color name="loading_moon_warm">#F8DFD0</color>
+    <color name="loading_moon_crater">#C79A86</color>
 </resources>

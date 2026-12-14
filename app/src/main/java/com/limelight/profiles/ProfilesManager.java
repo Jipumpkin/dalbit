@@ -467,6 +467,38 @@ public class ProfilesManager {
     }
 
     /**
+     * Settings that never come from a settings profile. Control Deck has its own profiles
+     * (button layouts in its database), so its switch and options always follow the main
+     * settings, even for a profile saved with them by an older version.
+     */
+    public static final Set<String> GLOBAL_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "checkbox_enable_crown",
+            "control_deck_profiles",
+            "control_deck_back_opens_panel",
+            "current_config_id",
+            "gyro_assist_mode",
+            "gyro_assist_activation",
+            "gyro_assist_sensitivity",
+            "gyro_assist_invert_x",
+            "gyro_assist_invert_y"));
+
+    private static Map<String, Object> withoutGlobalKeys(Map<String, Object> patch) {
+        boolean any = false;
+        for (String key : GLOBAL_KEYS) {
+            if (patch.containsKey(key)) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return patch;
+        }
+        Map<String, Object> copy = new LinkedHashMap<>(patch);
+        copy.keySet().removeAll(GLOBAL_KEYS);
+        return copy;
+    }
+
+    /**
      * Wraps a SharedPreferences to override and shadow values from a profile's options map.
      */
     private static class OverlaySharedPreferences implements SharedPreferences {
@@ -474,7 +506,7 @@ public class ProfilesManager {
         private final Map<String, Object> patch;
         OverlaySharedPreferences(SharedPreferences base, Map<String, Object> patch) {
             this.base = base;
-            this.patch = patch;
+            this.patch = withoutGlobalKeys(patch);
         }
         @Override public Map<String, ?> getAll() {
             Map<String, Object> combined = new LinkedHashMap<>(base.getAll());

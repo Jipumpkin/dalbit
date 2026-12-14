@@ -184,7 +184,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private int currentOrientation;
 
     public NvConnection conn;
-    private SpinnerDialog spinner;
+    private com.limelight.ui.StreamLoadingOverlay spinner;
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
     public boolean connected = false;
@@ -410,8 +410,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         clipboardManager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
 
         // Start the spinner
-        spinner = SpinnerDialog.displayDialog(this, getResources().getString(R.string.conn_establishing_title),
-                getResources().getString(R.string.conn_establishing_msg), true);
+        // Moonlight V+ style loading screen in place of the old spinner dialog
+        spinner = new com.limelight.ui.StreamLoadingOverlay(this);
+        spinner.show(getIntent().getStringExtra(EXTRA_APP_NAME) != null
+                        ? getIntent().getStringExtra(EXTRA_APP_NAME)
+                        : getResources().getString(R.string.conn_establishing_title),
+                getResources().getString(R.string.conn_establishing_msg),
+                getIntent().getStringExtra(EXTRA_PC_UUID),
+                getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID));
 
 
         Display currentDisplay = null;
@@ -1073,9 +1079,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private void initFloatingButton() {
         // Touch listener for drag and click
         if (floatingMenuButton != null) {
+            final float idleAlpha = PreferenceManager.getDefaultSharedPreferences(this)
+                    .getInt("seekbar_floating_button_opacity", 70) / 100f;
+            floatingMenuButton.setAlpha(idleAlpha);
             floatingMenuButton.setOnTouchListener((view, event) -> {
                 switch (event.getAction()) {
+                    case MotionEvent.ACTION_CANCEL:
+                        view.setAlpha(idleAlpha);
+                        isButtonMoving = false;
+                        return true;
                     case MotionEvent.ACTION_DOWN:
+                        // Fully visible while touched
+                        view.setAlpha(1f);
                         floatingButtonStartX = event.getRawX();
                         floatingButtonStartY = event.getRawY();
                         floatingButtonDX = view.getX() - event.getRawX();
@@ -1110,6 +1125,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         view.setY(newY);
                         return true;
                     case MotionEvent.ACTION_UP:
+                        view.setAlpha(idleAlpha);
                         if (!isButtonMoving) {
                             // It's a click event, show menu
                             showGameMenu(null);
@@ -3441,6 +3457,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             public void run() {
                 if (spinner != null) {
                     spinner.setMessage(getResources().getString(R.string.conn_starting) + " " + stage);
+                    spinner.setStage(stage);
                 }
             }
         });
@@ -4278,6 +4295,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void onBackPressed() {
+        // Back on the loading screen leaves, like the old spinner dialog did
+        if (spinner != null && spinner.isShowing()) {
+            finish();
+            return;
+        }
         // Crown's back-key mode only takes over the Back key; the floating button,
         // five-finger tap and gamepad shortcuts always open the game menu.
         if (handleCrownBackKeyMenu()) {

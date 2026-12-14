@@ -460,4 +460,17 @@
     <string name="crown_control_touch_subtitle">터치 입력을 멈추거나 다시 켭니다</string>
     <string name="crown_control_profiles_subtitle">버튼, 터치, 진동 피드백 프로필을 바꿉니다</string>
     <string name="crown_control_layout_subtitle">화면 버튼을 옮기고 크기를 바꿉니다</string>
+    <string name="title_floating_button_opacity">플로팅 버튼 투명도</string>
+    <string name="summary_floating_button_opacity">손대지 않을 때 플로팅 메뉴 버튼이 보이는 정도</string>
+    <string-array name="stream_loading_tips">
+        <item>다섯 손가락 탭이나 플로팅 버튼으로 게임 메뉴를 엽니다.</item>
+        <item>Control Deck으로 게임패드, 키보드, 마우스 버튼을 화면 어디에나 배치할 수 있습니다.</item>
+        <item>Control Deck 프로필마다 배치, 터치, 진동 설정이 따로 저장됩니다.</item>
+        <item>5GHz Wi-Fi나 유선으로 연결된 호스트에서 더 매끄럽게 스트리밍됩니다.</item>
+        <item>휴대폰의 무거운 앱을 닫으면 디코딩이 더 안정됩니다.</item>
+        <item>게임 메뉴의 자이로 조준으로 휴대폰 기울기를 오른쪽 스틱이나 마우스로 쓸 수 있습니다.</item>
+        <item>확대/이동 모드로 스트리밍 화면의 작은 글씨를 크게 볼 수 있습니다.</item>
+        <item>네트워크 프로필이 집, 원격, 모바일 데이터에 맞는 비트레이트와 FPS를 고릅니다.</item>
+        <item>성능 오버레이로 플레이 중 지연과 프레임 손실을 볼 수 있습니다.</item>
+    </string-array>
 </resources>
