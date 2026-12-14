@@ -212,6 +212,8 @@ class CrownFloatingToolbarController(
 
     fun onModeChanged(mode: ElementController.Mode) {
         if (mode == ElementController.Mode.Edit) {
+            overlayRoot.animate().cancel()
+            overlayRoot.alpha = 1f
             overlayRoot.visibility = View.VISIBLE
             isDraggingElement = false
             contextualOffsetX = 0f
@@ -238,8 +240,18 @@ class CrownFloatingToolbarController(
             }
         } else {
             dismissPopovers()
-            setTopBarCollapsed(false)
-            overlayRoot.visibility = View.GONE
+            // The menu can be anywhere on screen, so it fades out where it is
+            if (overlayRoot.visibility == View.VISIBLE) {
+                overlayRoot.animate().cancel()
+                overlayRoot.animate().alpha(0f).setDuration(200).withEndAction {
+                    overlayRoot.visibility = View.GONE
+                    overlayRoot.alpha = 1f
+                    setTopBarCollapsed(false)
+                }.start()
+            } else {
+                setTopBarCollapsed(false)
+                overlayRoot.visibility = View.GONE
+            }
         }
     }
 
