@@ -61,16 +61,6 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         bindConfigSegments()
 
         buildInlineProfileRows()
-        pageConfig.findViewById<View>(R.id.add_config_button).setOnClickListener { showNameRow(null) }
-        pageConfig.findViewById<View>(R.id.rename_config_button).setOnClickListener {
-            if (currentConfigId != 0L) showNameRow(currentConfigId)
-        }
-        //删除布局按钮
-        pageConfig.findViewById<View>(R.id.delete_config_button).setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View) {
-                if (currentConfigId != 0L) showDeleteRow()
-            }
-        })
 
         // 退出王冠配置按钮
         pageConfig.findViewById<View>(R.id.exit_crown_config_button).setOnClickListener(object : View.OnClickListener {
@@ -283,6 +273,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             pageConfig.findViewById<View>(R.id.rename_config_button).setVisibility(View.VISIBLE)
             pageConfig.findViewById<View>(R.id.delete_config_button).setVisibility(View.VISIBLE)
         }
+        renderProfileList()
         // Keep the main panel's profile card in step with the switch
         controllerManager.pageSuperMenuController?.refresh()
     }
@@ -494,9 +485,9 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             .queryAllElementIds(currentConfigId).size
     }
 
-    // Adding, renaming and deleting happen inside the panel: the icon row under the current
-    // profile turns into a name row or a delete confirmation, and back when done.
-    private lateinit var profileActions: View
+    // The profile section lists every profile. A tap switches at once; the ⋮ of a row opens
+    // rename / delete for that row, right under it; "New profile" sits at the end of the list.
+    private lateinit var profileList: LinearLayout
     private lateinit var nameRow: LinearLayout
     private lateinit var nameLabel: TextView
     private lateinit var nameInput: EditText
@@ -505,6 +496,10 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     private lateinit var deleteMessage: TextView
     private var nameTargetId: Long? = null
     private var deleteTargetId = 0L
+
+    private enum class RowMode { NONE, MENU, RENAME, DELETE, NEW }
+    private var rowMode = RowMode.NONE
+    private var rowTarget = -1L
 
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
 
@@ -538,7 +533,12 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
 
     private fun buildInlineProfileRows() {
         val section = pageConfig.findViewById<LinearLayout>(R.id.crown_config_profile_section)
-        profileActions = pageConfig.findViewById(R.id.config_profile_actions)
+        // The old "current profile" card and its icon row give way to the list
+        pageConfig.findViewById<View>(R.id.config_profile_picker).visibility = View.GONE
+        pageConfig.findViewById<View>(R.id.config_profile_actions).visibility = View.GONE
+        pageConfig.findViewById<TextView>(R.id.config_profile_hint).setText(R.string.crown_profile_list_hint)
+        profileList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        section.addView(profileList, section.indexOfChild(pageConfig.findViewById(R.id.config_profile_picker)))
 
         nameLabel = inlineLabel()
         nameInput = EditText(context).apply {
@@ -563,8 +563,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         }
         nameRow = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            setPadding(0, dp(12), 0, 0)
+            setPadding(dp(4), dp(10), dp(4), dp(6))
             addView(nameLabel)
             addView(nameInput, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)).apply {
                 topMargin = dp(8)
@@ -580,8 +579,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         deleteMessage = inlineLabel()
         deleteRow = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            setPadding(0, dp(12), 0, 0)
+            setPadding(dp(4), dp(10), dp(4), dp(6))
             addView(deleteMessage)
             addView(inlineButtons(
                 inlineButton(R.string.cancel, com.limelight.utils.DialogButtonStyle::secondary) { closeInlineRows() },
@@ -589,19 +587,136 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             ), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         }
-        section.addView(nameRow)
-        section.addView(deleteRow)
     }
 
-    private fun showNameRow(renameId: Long?) {
+    private fun detach(view: View) { (view.parent as? android.view.ViewGroup)?.removeView(view) }
+
+    /** Rebuilds the profile list from configIds; the open row panel follows its row. */
+    private fun renderProfileList() {
+        if (!::profileList.isInitialized) return
+        val db = controllerManager.superConfigDatabaseHelper ?: return
+        pageConfig.findViewById<TextView>(R.id.config_profile_title).text =
+            context.getString(R.string.crown_profile_count, configIds.size)
+        detach(nameRow); detach(deleteRow)
+        profileList.removeAllViews()
+        val choices = CrownConfigChoiceFactory.create(db, configIds, currentConfigId).associateBy { it.configId }
+        for (id in configIds) {
+            val choice = choices[id] ?: continue
+            profileList.addView(profileRow(choice), LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            if (rowTarget == id) addRowPanel(choice)
+        }
+        profileList.addView(newProfileRow(), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(6) })
+        if (rowMode == RowMode.NEW) profileList.addView(nameRow)
+    }
+
+    private fun profileRow(choice: CrownConfigChoice): View = LinearLayout(context).apply {
+        val current = choice.configId == currentConfigId
+        orientation = LinearLayout.HORIZONTAL
+        gravity = android.view.Gravity.CENTER_VERTICAL
+        minimumHeight = dp(52)
+        setPaddingRelative(dp(8), dp(6), dp(4), dp(6))
+        // Each row its own drawable: a shared one shows the wrong row's state
+        background = androidx.core.content.ContextCompat.getDrawable(context,
+            if (current) R.drawable.crown_picker_row_selected_bg else R.drawable.crown_picker_row_normal_bg)
+        isFocusable = true
+        isClickable = true
+        contentDescription = choice.name
+        setOnClickListener {
+            if (!current) {
+                rowMode = RowMode.NONE; rowTarget = -1L
+                hideKeyboard()
+                switchDirectlyToConfig(choice.configId)
+            }
+        }
+        addView(CrownThumbnailView(context).apply { bind(choice.preview) },
+            LinearLayout.LayoutParams(dp(32), dp(32)))
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPaddingRelative(dp(10), 0, dp(6), 0)
+            addView(TextView(context).apply {
+                text = choice.name
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(context.getColor(R.color.crown_text_primary))
+                textSize = 13f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            })
+            addView(TextView(context).apply {
+                val count = context.getString(R.string.crown_store_detail_element_count, choice.elementCount)
+                text = if (current) "$count · ${context.getString(R.string.crown_direct_config_current)}" else count
+                maxLines = 1
+                setTextColor(context.getColor(R.color.crown_text_secondary))
+                textSize = 10f
+            })
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (current) {
+            addView(TextView(context).apply {
+                text = "✓"
+                gravity = android.view.Gravity.CENTER
+                textSize = 10f
+                setTextColor(context.getColor(R.color.crown_on_accent))
+                background = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.crown_picker_check_on_bg)
+            }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(4) })
+        }
+        if (choice.configId != 0L) {
+            addView(android.widget.ImageButton(context).apply {
+                setImageResource(R.drawable.ic_more_vert)
+                imageTintList = android.content.res.ColorStateList.valueOf(context.getColor(R.color.crown_text_secondary))
+                setBackgroundResource(R.drawable.crown_action_icon_button_bg)
+                contentDescription = context.getString(R.string.crown_profile_more, choice.name)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+                setOnClickListener {
+                    val open = rowTarget == choice.configId && rowMode != RowMode.NONE
+                    hideKeyboard()
+                    rowMode = if (open) RowMode.NONE else RowMode.MENU
+                    rowTarget = if (open) -1L else choice.configId
+                    renderProfileList()
+                }
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
+        }
+    }
+
+    private fun addRowPanel(choice: CrownConfigChoice) {
+        when (rowMode) {
+            RowMode.MENU -> profileList.addView(inlineButtons(
+                inlineButton(R.string.crown_profile_rename, com.limelight.utils.DialogButtonStyle::secondary) {
+                    showNameRow(choice.configId, choice.name)
+                },
+                inlineButton(R.string.action_delete, com.limelight.utils.DialogButtonStyle::secondary) {
+                    showDeleteRow(choice.configId, choice.name)
+                }.apply { setTextColor(context.getColor(R.color.deck_danger)) }
+            ), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            RowMode.RENAME -> profileList.addView(nameRow)
+            RowMode.DELETE -> profileList.addView(deleteRow)
+            else -> {}
+        }
+    }
+
+    private fun newProfileRow(): View = TextView(context).apply {
+        text = "+  " + context.getString(R.string.crown_profile_new)
+        gravity = android.view.Gravity.CENTER
+        textSize = 13f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(context.getColor(R.color.crown_section_label))
+        background = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.deck_secondary_button_bg)
+        isFocusable = true
+        isClickable = true
+        setOnClickListener { showNameRow(null, "") }
+    }
+
+    private fun showNameRow(renameId: Long?, currentName: String) {
         nameTargetId = renameId
-        deleteRow.visibility = View.GONE
-        profileActions.visibility = View.GONE
+        rowMode = if (renameId == null) RowMode.NEW else RowMode.RENAME
+        rowTarget = renameId ?: -1L
         nameLabel.setText(if (renameId == null) R.string.crown_profile_new_name else R.string.crown_profile_rename)
-        nameInput.setText(if (renameId != null) getCurrentConfigName() else "")
+        nameInput.setText(currentName)
         nameInput.selectAll()
         nameError.visibility = View.GONE
-        nameRow.visibility = View.VISIBLE
+        renderProfileList()
         nameInput.requestFocus()
         nameInput.post {
             val ime = context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
@@ -609,24 +724,27 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         }
     }
 
-    private fun showDeleteRow() {
-        deleteTargetId = currentConfigId
-        nameRow.visibility = View.GONE
-        profileActions.visibility = View.GONE
-        deleteMessage.text = context.getString(R.string.deck_profile_delete_message,
-            configNames[configIds.indexOf(deleteTargetId)])
-        deleteRow.visibility = View.VISIBLE
+    private fun showDeleteRow(id: Long, name: String) {
+        deleteTargetId = id
+        rowMode = RowMode.DELETE
+        rowTarget = id
+        deleteMessage.text = context.getString(R.string.deck_profile_delete_message, name)
+        renderProfileList()
+    }
+
+    private fun hideKeyboard() {
+        if (!::nameInput.isInitialized || !nameInput.hasFocus()) return
+        val ime = context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        ime.hideSoftInputFromWindow(nameInput.windowToken, 0)
+        nameInput.clearFocus()
     }
 
     private fun closeInlineRows() {
-        if (nameRow.visibility == View.VISIBLE) {
-            val ime = context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-            ime.hideSoftInputFromWindow(nameInput.windowToken, 0)
-            nameInput.clearFocus()
-        }
-        nameRow.visibility = View.GONE
-        deleteRow.visibility = View.GONE
-        profileActions.visibility = View.VISIBLE
+        if (!::profileList.isInitialized) return
+        hideKeyboard()
+        rowMode = RowMode.NONE
+        rowTarget = -1L
+        renderProfileList()
     }
 
     private fun saveNameRow() {
@@ -645,21 +763,24 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         if (renameId == null) {
             Toast.makeText(context, context.getString(R.string.crown_profile_created, name), Toast.LENGTH_SHORT).show()
         }
-        closeInlineRows()
+        hideKeyboard()
+        rowMode = RowMode.NONE
+        rowTarget = -1L
         initConfig()
     }
 
     private fun confirmDeleteRow() {
         val deleteId = deleteTargetId
-        closeInlineRows()
-        if (deleteId == 0L) return
+        rowMode = RowMode.NONE
+        rowTarget = -1L
+        if (deleteId == 0L) { renderProfileList(); return }
         controllerManager.superConfigDatabaseHelper!!.deleteConfig(deleteId)
         if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == deleteId) {
             preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
         }
-        sessionConfigId = null
+        if (sessionConfigId == deleteId) sessionConfigId = null
         loadAllConfigToSpinner()
-        loadCurrentConfig()
+        if (deleteId == currentConfigId) loadCurrentConfig() else renderProfileList()
     }
 
     private fun saveProfileName(name: String, renameId: Long?): Boolean {
@@ -696,7 +817,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             if (controllerManager.superPagesController!!.pageNow !== pageConfig) return@post
             // Give the first direction key to the panel without making a touch on
             // the profile picker spend its first tap acquiring focus.
-            if (!pageConfig.findViewById<View>(R.id.config_profile_picker).requestFocus()) {
+            if (!(::profileList.isInitialized && profileList.childCount > 0 && profileList.getChildAt(0).requestFocus())) {
                 pageConfig.requestFocus()
             }
             val scrollView = pageConfig.findViewById<View>(R.id.crown_config_scroll)

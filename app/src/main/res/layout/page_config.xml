@@ -103,6 +103,7 @@
                     android:padding="12dp">
 
                     <TextView
+                        android:id="@+id/config_profile_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="5dp"
@@ -111,9 +112,10 @@
                         android:textSize="12sp" />
 
                     <TextView
+                        android:id="@+id/config_profile_hint"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
+                        android:layout_marginBottom="2dp"
                         android:text="@string/page_config_profile_hint"
                         android:textColor="@color/crown_text_secondary"
                         android:textSize="10sp" />

@@ -980,4 +980,8 @@
     <string name="crown_profile_save">Save</string>
     <string name="crown_profile_new_name">New profile name</string>
     <string name="crown_profile_rename">Rename</string>
+    <string name="crown_profile_count">%1$d profiles</string>
+    <string name="crown_profile_list_hint">Tap to switch. Touch and vibration settings switch too.</string>
+    <string name="crown_profile_new">New profile</string>
+    <string name="crown_profile_more">More for %1$s</string>
 </resources>
