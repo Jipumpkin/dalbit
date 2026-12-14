@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ported from Moonlight V+ (GPL-3.0) for the Crown touch controls -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <attr name="appAccent" format="color" />
+    <attr name="appAccentSoft" format="color" />
+    <attr name="appAccentFocus" format="color" />
+    <attr name="appAccent20" format="color" />
+    <attr name="appAccent10" format="color" />
+    <attr name="pcDecorSurfaceDefaultStart" format="color" />
+    <attr name="pcDecorSurfaceDefaultCenter" format="color" />
+    <attr name="pcDecorSurfaceDefaultEnd" format="color" />
+    <attr name="pcDecorSurfacePressedStart" format="color" />
+    <attr name="pcDecorSurfacePressedCenter" format="color" />
+    <attr name="pcDecorSurfacePressedEnd" format="color" />
+    <attr name="pcDecorSurfaceFocusedStart" format="color" />
+    <attr name="pcDecorSurfaceFocusedCenter" format="color" />
+    <attr name="pcDecorSurfaceFocusedEnd" format="color" />
+    <attr name="pcDecorIconGlowStart" format="color" />
+    <attr name="pcDecorIconGlowCenter" format="color" />
+    <attr name="pcDecorIconGlowEnd" format="color" />
+    <attr name="pcDecorIconBgStart" format="color" />
+    <attr name="pcDecorIconBgCenter" format="color" />
+    <attr name="pcDecorIconBgEnd" format="color" />
+    <attr name="pcDecorIconBgStroke" format="color" />
+    <attr name="appAccent27" format="color" />
+    <attr name="appAccent40" format="color" />
+    <attr name="appAccent50" format="color" />
+    <attr name="appAccent80" format="color" />
+    <declare-styleable name="CrownSectionTextView">
+        <attr name="crownSectionIcon" format="reference" />
+    </declare-styleable>
+    <declare-styleable name="NumberSeekbar">
+        <attr name="max" format="integer" />
+        <attr name="min" format="integer" />
+        <attr name="text" format="string" />
+        <attr name="progress" format="integer" />
+    </declare-styleable>
+</resources>

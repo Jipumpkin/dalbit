@@ -33,6 +33,32 @@ import java.util.Locale;
 
 public class UiHelper {
 
+    // Theme accent colors used by the Crown touch controls (ported from Moonlight V+)
+    public static int accentColor(Context context) {
+        return resolveThemeColor(context, R.attr.appAccent, R.color.ui_shell_accent);
+    }
+
+    public static int accentSoftColor(Context context) {
+        return resolveThemeColor(context, R.attr.appAccentSoft, R.color.ui_shell_accent_soft);
+    }
+
+    public static int accentFocusColor(Context context) {
+        return resolveThemeColor(context, R.attr.appAccentFocus, R.color.ui_shell_accent_focus);
+    }
+
+    private static int resolveThemeColor(Context context, int attr, int fallback) {
+        TypedValue tv = new TypedValue();
+        if (context.getTheme().resolveAttribute(attr, tv, true)) {
+            if (tv.type == TypedValue.TYPE_REFERENCE) {
+                return androidx.core.content.ContextCompat.getColor(context, tv.resourceId);
+            }
+            if (tv.type >= TypedValue.TYPE_FIRST_COLOR_INT && tv.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                return tv.data;
+            }
+        }
+        return androidx.core.content.ContextCompat.getColor(context, fallback);
+    }
+
     private static final int TV_VERTICAL_PADDING_DP = 15;
     private static final int TV_HORIZONTAL_PADDING_DP = 15;
 

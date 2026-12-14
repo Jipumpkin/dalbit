@@ -2105,6 +2105,17 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         vm.vibrate(combo.combine(), vibrationAttributes.build());
     }
 
+    /** Crown: rumble the device itself (0/0 stops it). */
+    public void submitLegacyDeviceRumble(short lowFreqMotor, short highFreqMotor) {
+        rumbleSingleVibrator(deviceVibrator, lowFreqMotor, highFreqMotor);
+    }
+
+    /** Crown: a short touch haptic on the device. */
+    public void playDeviceTouchHaptic(short lowFreqMotor, short highFreqMotor, int durationMs) {
+        rumbleSingleVibrator(deviceVibrator, lowFreqMotor, highFreqMotor);
+        new Handler(Looper.getMainLooper()).postDelayed(deviceVibrator::cancel, Math.max(1, durationMs));
+    }
+
     private void rumbleSingleVibrator(Vibrator vibrator, short lowFreqMotor, short highFreqMotor) {
         // Since we can only use a single amplitude value, compute the desired amplitude
         // by taking 80% of the big motor and 33% of the small motor, then capping to 255.

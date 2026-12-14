@@ -157,8 +157,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private long fourFingerDownTime = 0;
     private long fiveFingerDownTime = 0;
 
-    private static final int REFERENCE_HORIZ_RES = 1280;
-    private static final int REFERENCE_VERT_RES = 720;
+    public static final int REFERENCE_HORIZ_RES = 1280;
+    public static final int REFERENCE_VERT_RES = 720;
 
     private static final int STYLUS_DOWN_DEAD_ZONE_DELAY = 100;
     private static final int STYLUS_DOWN_DEAD_ZONE_RADIUS = 20;
@@ -4706,4 +4706,142 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return null;
     }
 
+
+    // ---------------------------------------------------------------------------------------
+    // Crown touch controls (ported from Moonlight V+). These are the hooks the Crown code
+    // calls on the stream activity.
+    // ---------------------------------------------------------------------------------------
+
+    public enum BackKeyMenuMode { GAME_MENU, CROWN_MODE, NO_MENU, NO_MENU_LOCKED }
+
+    public interface PerformanceInfoDisplay {
+        void display(java.util.Map<String, String> performanceAttrs);
+    }
+
+    private BackKeyMenuMode crownBackKeyMenuMode = BackKeyMenuMode.GAME_MENU;
+    private final List<PerformanceInfoDisplay> crownPerformanceInfoDisplays =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+    private boolean crownTouchOverride;
+    private boolean crownMouseMoveOnly;
+    private android.app.AlertDialog crownInputDialog;
+    private com.limelight.binding.input.advance_setting.CrownConfigPickerDialog crownConfigPicker;
+
+    public ControllerHandler getControllerHandler() {
+        return controllerHandler;
+    }
+
+    /** The video surface, or null before the stream view exists. */
+    public com.limelight.ui.StreamView getStreamView() {
+        SurfaceView view = streamContainer != null ? streamContainer.getSurfaceView() : null;
+        return view instanceof com.limelight.ui.StreamView ? (com.limelight.ui.StreamView) view : null;
+    }
+
+    public void setcurrentBackKeyMenu(BackKeyMenuMode mode) {
+        crownBackKeyMenuMode = mode;
+    }
+
+    public BackKeyMenuMode getCurrentBackKeyMenuMode() {
+        return crownBackKeyMenuMode;
+    }
+
+    public void toggleBackKeyMenuType() {
+        if (crownBackKeyMenuMode == BackKeyMenuMode.NO_MENU_LOCKED) {
+            return;
+        }
+        crownBackKeyMenuMode = crownBackKeyMenuMode == BackKeyMenuMode.GAME_MENU
+                ? BackKeyMenuMode.CROWN_MODE : BackKeyMenuMode.GAME_MENU;
+    }
+
+    public void addPerformanceInfoDisplay(PerformanceInfoDisplay display) {
+        crownPerformanceInfoDisplays.add(display);
+    }
+
+    public void removePerformanceInfoDisplay(PerformanceInfoDisplay display) {
+        crownPerformanceInfoDisplays.remove(display);
+    }
+
+    public boolean getisTouchOverrideEnabled() {
+        return crownTouchOverride;
+    }
+
+    public void setisTouchOverrideEnabled(boolean enabled) {
+        crownTouchOverride = enabled;
+    }
+
+    public boolean isMouseMoveOnlyEnabled() {
+        return crownMouseMoveOnly;
+    }
+
+    public void toggleMouseMoveOnly() {
+        crownMouseMoveOnly = !crownMouseMoveOnly;
+    }
+
+    // TODO(crown phase 2): wire these to the touch handling
+    public void updateTouchpadSensitivity(int percent) {
+    }
+
+    public void updateCrownWheelSpeed(int speed) {
+    }
+
+    public boolean shouldApplyCrownInputProfile(long profileId) {
+        return true;
+    }
+
+    public void setTouchMode(boolean enableRelativeTouch) {
+    }
+
+    public void setEnhancedTouch(boolean enableEnhancedTouch) {
+    }
+
+    public void toggleVirtualKeyboard() {
+        toggleKeyboard();
+    }
+
+    public boolean getHandleMotionEvent(View view, MotionEvent event) {
+        return handleMotionEvent(view, event);
+    }
+
+    public void showCrownInputDialog(android.app.AlertDialog dialog) {
+        if (isFinishing() || isDestroyed() || crownInputDialog != null) {
+            return;
+        }
+        dialog.setOnDismissListener(d -> {
+            if (crownInputDialog == dialog) {
+                crownInputDialog = null;
+            }
+        });
+        try {
+            dialog.show();
+        } catch (android.view.WindowManager.BadTokenException e) {
+            return;
+        }
+        crownInputDialog = dialog;
+    }
+
+    public void showCrownConfigPicker(
+            List<com.limelight.binding.input.advance_setting.CrownConfigChoice> choices,
+            kotlin.jvm.functions.Function1<com.limelight.binding.input.advance_setting.CrownConfigChoice, kotlin.Unit> onSelected,
+            kotlin.jvm.functions.Function0<kotlin.Unit> onDismiss) {
+        if (isFinishing() || isDestroyed() || choices.isEmpty() || crownConfigPicker != null) {
+            return;
+        }
+        com.limelight.binding.input.advance_setting.CrownConfigPickerDialog picker =
+                new com.limelight.binding.input.advance_setting.CrownConfigPickerDialog(
+                        this, choices,
+                        event -> new kotlin.Pair<>(java.util.Collections.emptyList(), 0f),
+                        () -> kotlin.Unit.INSTANCE,
+                        onSelected);
+        crownConfigPicker = picker;
+        picker.setOnDismissListener(d -> {
+            if (crownConfigPicker == picker) {
+                crownConfigPicker = null;
+                onDismiss.invoke();
+            }
+        });
+        try {
+            picker.show();
+        } catch (android.view.WindowManager.BadTokenException e) {
+            crownConfigPicker = null;
+        }
+    }
 }
