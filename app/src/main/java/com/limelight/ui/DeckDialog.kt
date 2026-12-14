@@ -171,9 +171,9 @@ object DeckDialog {
     /** A whole row filled with its tone: orange (leave stream) or red (end session). */
     private fun tonedRow(context: Context, item: Item, owner: Array<Dialog?>): View {
         val warning = item.tone == TONE_WARNING
-        val fill = if (warning) 0xFFFFF0E3.toInt() else 0xFFFFE9E9.toInt()
-        val pressed = if (warning) 0xFFFFDCC2.toInt() else 0xFFFFCFCF.toInt()
-        val ink = if (warning) 0xFFD9480F.toInt() else 0xFFC92A2A.toInt()
+        val fill = if (warning) 0xFF3A2C1F.toInt() else 0xFF3B2226.toInt()
+        val pressed = if (warning) 0xFF4D3824.toInt() else 0xFF4F2A2F.toInt()
+        val ink = if (warning) 0xFFFFA94D.toInt() else 0xFFFF8787.toInt()
         val radius = dp(context, 12f).toFloat()
         fun shape(color: Int, stroke: Boolean) = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = radius
