@@ -400,7 +400,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
 
         PreferenceConfiguration oscPrefs = PreferenceConfiguration.readPreferences(context);
-        if (oscPrefs.onscreenController || oscPrefs.enableCrownFeatures) {
+        if (oscPrefs.enableCrownFeatures) {
             LimeLog.info("Counting OSC gamepad");
             mask |= 1;
         }
@@ -1076,7 +1076,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
     private short getActiveControllerMask() {
         if (prefConfig.multiController) {
-            return (short)(currentControllers | initialControllers | (prefConfig.onscreenController || prefConfig.enableCrownFeatures ? 1 : 0));
+            return (short)(currentControllers | initialControllers | (prefConfig.enableCrownFeatures ? 1 : 0));
         }
         else {
             // Only Player 1 is active with multi-controller disabled
@@ -2227,13 +2227,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         // We may decide to rumble the device for player 1
         if (controllerNumber == 0) {
-            // If we didn't find a matching device, it must be the on-screen
-            // controls that triggered the rumble. Vibrate the device if
-            // the user has requested that behavior.
-            if (!foundMatchingDevice && prefConfig.onscreenController && !prefConfig.onlyL3R3 && prefConfig.vibrateOsc) {
-                rumbleSingleVibrator(deviceVibrator, lowFreqMotor, highFreqMotor);
-            }
-            else if (foundMatchingDevice && !vibrated && prefConfig.vibrateFallbackToDevice) {
+            // Rumble for Control Deck gamepad buttons is handled by Control Deck itself.
+            if (foundMatchingDevice && !vibrated && prefConfig.vibrateFallbackToDevice) {
                 // We found a device to vibrate but it didn't have rumble support. The user
                 // has requested us to vibrate the device in this case.
 
