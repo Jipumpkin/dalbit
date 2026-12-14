@@ -348,8 +348,9 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         //mouse mode
         val mouseModeSwitch = pageConfig.findViewById<SwitchCompat>(R.id.trackpad_enable_switch)
         AppSwitchStyle.apply(mouseModeSwitch)
-        val mouseMode = java.lang.Boolean.parseBoolean(controllerManager.superConfigDatabaseHelper!!
-            .queryConfigAttribute(currentConfigId, COLUMN_BOOLEAN_TOUCH_MODE, true.toString()) as String?)
+        // Artemis KR: the app's own mouse mode is the source of truth; loading a
+        // profile shows it instead of overriding it.
+        val mouseMode = (context as? Game)?.isCrownTouchTrackpad() ?: false
         if (mouseMode) {
             enhancedTouchLayout.setVisibility(View.GONE) // 如果是触控板模式，隐藏
         } else {
@@ -357,7 +358,6 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         }
         mouseModeSwitch.setOnCheckedChangeListener(null)
         mouseModeSwitch.isChecked = mouseMode
-        controllerManager.touchController!!.setTouchMode(mouseMode)
         mouseModeSwitch.setOnCheckedChangeListener(object : CompoundButton.OnCheckedChangeListener {
             override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
                 if (isChecked) {
@@ -500,11 +500,11 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             COLUMN_BOOLEAN_ENHANCED_TOUCH,
             false.toString()
         ) as String?
-        val isEnabled = java.lang.Boolean.parseBoolean(dbValue)
+        // Artemis KR: reflect the app's multi-touch mode rather than the profile value
+        val isEnabled = (context as? Game)?.isCrownMultiTouch() ?: java.lang.Boolean.parseBoolean(dbValue)
         // 更新 UI，但不触发监听器
         enhancedTouchSwitch.setOnCheckedChangeListener(null)
         enhancedTouchSwitch.isChecked = isEnabled
-        controllerManager.touchController!!.setEnhancedTouch(isEnabled)
         // 重新设置监听器，用于用户手动操作
         enhancedTouchSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
             val contentValues = ContentValues()

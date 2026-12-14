@@ -778,8 +778,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             // of gamepads removed and replugged at runtime.
             gamepadMask = 1;
         }
-        if (prefConfig.onscreenController) {
-            // If we're using OSC, always set at least gamepad 1.
+        if (prefConfig.onscreenController || prefConfig.enableCrownFeatures) {
+            // If we're using OSC (or Crown buttons), always set at least gamepad 1.
             gamepadMask |= 1;
         }
 
@@ -4934,14 +4934,27 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return true;
     }
 
-    /** Crown profile: relative (trackpad) or direct mouse touch. */
+    /**
+     * Crown touch-mode switch (only when the user flips it, not on profile load):
+     * relative = trackpad (gaming); direct = multi-touch if enhanced touch is on, else normal mouse.
+     */
     public void setTouchMode(boolean enableRelativeTouch) {
-        // 3 = trackpad (gaming, relative), 1 = normal mouse (absolute)
-        applyMouseMode(enableRelativeTouch ? 3 : 1);
+        applyMouseMode(enableRelativeTouch ? 3 : (prefConfig.enableMultiTouchScreen ? 0 : 1));
     }
 
-    /** Crown "enhanced touch" has no counterpart in Artemis touch handling. */
+    public boolean isCrownTouchTrackpad() {
+        return prefConfig.touchscreenTrackpad;
+    }
+
+    public boolean isCrownMultiTouch() {
+        return prefConfig.enableMultiTouchScreen;
+    }
+
+    /** Crown "enhanced touch" = Artemis multi-touch, applies only in direct (non-trackpad) mode. */
     public void setEnhancedTouch(boolean enableEnhancedTouch) {
+        if (!prefConfig.touchscreenTrackpad) {
+            applyMouseMode(enableEnhancedTouch ? 0 : 1);
+        }
     }
 
     public void toggleVirtualKeyboard() {
