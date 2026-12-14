@@ -477,5 +477,6 @@
     <string name="deck_menu_open_panel">Open Control Deck panel</string>
     <string name="deck_back_mode_on">On</string>
     <string name="deck_back_mode_off">Off</string>
-    <string name="deck_back_to_panel">‹ Panel</string>
+    <string name="deck_back_to_panel">Back to the main panel</string>
+    <string name="deck_close_panel">Close Control Deck panel</string>
 </resources>

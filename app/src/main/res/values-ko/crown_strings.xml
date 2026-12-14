@@ -477,5 +477,6 @@
     <string name="deck_menu_open_panel">Control Deck 패널 열기</string>
     <string name="deck_back_mode_on">켜짐</string>
     <string name="deck_back_mode_off">꺼짐</string>
-    <string name="deck_back_to_panel">‹ 메인 패널</string>
+    <string name="deck_back_to_panel">메인 패널로 돌아가기</string>
+    <string name="deck_close_panel">Control Deck 패널 닫기</string>
 </resources>

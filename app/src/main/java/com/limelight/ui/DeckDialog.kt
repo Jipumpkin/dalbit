@@ -71,28 +71,36 @@ object DeckDialog {
 
     private fun rowsView(context: Context, rows: List<Item>, owner: Array<Dialog?>): View {
         val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        fun newCard() = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.crown_config_section_bg)
-            setPadding(dp(context, 4f), dp(context, 4f), dp(context, 4f), dp(context, 4f))
-        }
-        var card = newCard()
-        container.addView(card)
+        var card: LinearLayout? = null
         var currentSection: String? = null
-        var indexInCard = 0
+        fun ensureCard(): LinearLayout {
+            card?.let { return it }
+            val c = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.crown_config_section_bg)
+                setPadding(dp(context, 4f), dp(context, 4f), dp(context, 4f), dp(context, 4f))
+            }
+            container.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                if (container.childCount > 0) topMargin = dp(context, 10f)
+            })
+            card = c
+            return c
+        }
         rows.forEach { item ->
             if (item.highlight) {
                 container.addView(highlightButton(context, item, owner))
+                card = null
+                return@forEach
+            }
+            if (item.tone != TONE_NORMAL) {
+                container.addView(tonedRow(context, item, owner))
+                card = null
                 return@forEach
             }
             if (item.section != currentSection) {
-                // A new section: its label, then its own card
                 currentSection = item.section
-                if (indexInCard > 0 || card.childCount > 0) {
-                    card = newCard()
-                } else {
-                    container.removeView(card)
-                }
+                card = null
                 if (item.section != null) {
                     container.addView(TextView(context).apply {
                         text = item.section
@@ -100,14 +108,13 @@ object DeckDialog {
                         typeface = Typeface.DEFAULT_BOLD
                         letterSpacing = 0.04f
                         setTextColor(ContextCompat.getColor(context, R.color.crown_section_label))
-                        setPadding(dp(context, 6f), dp(context, 14f), dp(context, 6f), dp(context, 6f))
+                        setPadding(dp(context, 6f), dp(context, 14f), dp(context, 6f), 0)
                     })
                 }
-                container.addView(card)
-                indexInCard = 0
             }
-            if (indexInCard++ > 0) {
-                card.addView(View(context).apply {
+            val target = ensureCard()
+            if (target.childCount > 0) {
+                target.addView(View(context).apply {
                     setBackgroundColor(ContextCompat.getColor(context, R.color.ui_shell_outline))
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
                     marginStart = dp(context, 12f); marginEnd = dp(context, 12f)
@@ -127,17 +134,13 @@ object DeckDialog {
             row.addView(TextView(context).apply {
                 this.text = text
                 textSize = 15f
-                setTextColor(when (item.tone) {
-                    TONE_WARNING -> 0xFFE8590C.toInt()
-                    TONE_DANGER -> 0xFFE03131.toInt()
-                    else -> ContextCompat.getColor(context,
-                        if (checked) R.color.crown_section_label else R.color.crown_text_primary)
-                })
-                if (checked || item.tone != TONE_NORMAL) typeface = Typeface.DEFAULT_BOLD
+                setTextColor(ContextCompat.getColor(context,
+                    if (checked) R.color.crown_section_label else R.color.crown_text_primary))
+                if (checked) typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (checked) {
                 row.addView(TextView(context).apply {
-                    this.text = "✓"
+                    this.text = "\u2713"
                     textSize = 16f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(ContextCompat.getColor(context, R.color.ui_shell_accent))
@@ -147,9 +150,47 @@ object DeckDialog {
                 owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
                 item.action?.run()
             }
-            card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            target.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         return container
+    }
+
+    /** A whole row filled with its tone: orange (leave stream) or red (end session). */
+    private fun tonedRow(context: Context, item: Item, owner: Array<Dialog?>): View {
+        val warning = item.tone == TONE_WARNING
+        val fill = if (warning) 0xFFFFF0E3.toInt() else 0xFFFFE9E9.toInt()
+        val pressed = if (warning) 0xFFFFDCC2.toInt() else 0xFFFFCFCF.toInt()
+        val ink = if (warning) 0xFFD9480F.toInt() else 0xFFC92A2A.toInt()
+        val radius = dp(context, 12f).toFloat()
+        fun shape(color: Int, stroke: Boolean) = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(color)
+            if (stroke) setStroke(dp(context, 2f), ink)
+        }
+        val bg = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(pressed, false))
+            addState(intArrayOf(android.R.attr.state_focused), shape(fill, true))
+            addState(intArrayOf(), shape(fill, false))
+        }
+        val row = TextView(context).apply {
+            text = item.label
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(ink)
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(context, 46f)
+            setPadding(dp(context, 16f), 0, dp(context, 16f), 0)
+            background = bg
+            isFocusable = true
+            isClickable = true
+            setOnClickListener {
+                owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
+                item.action?.run()
+            }
+        }
+        val wrap = FrameLayout(context).apply { setPadding(0, dp(context, 3f), 0, dp(context, 3f)) }
+        wrap.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return wrap
     }
 
     /** A stand-alone violet button with the Control Deck mark, centred text. */

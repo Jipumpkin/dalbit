@@ -66,6 +66,10 @@ class PageSuperMenuController(
             refreshBackModeState()
         }
         refreshBackModeState()
+        superMenuPage.findViewById<View>(R.id.page_super_menu_close).setOnClickListener {
+            // Closes the panel, like Back on it
+            superPagesController.returnOperation()
+        }
         bindQuickControls()
     }
 

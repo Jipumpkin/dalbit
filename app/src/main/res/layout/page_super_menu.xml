@@ -343,6 +343,17 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
+        <ImageButton
+            android:id="@+id/page_super_menu_close"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/crown_action_icon_button_bg"
+            android:contentDescription="@string/deck_close_panel"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/phc_action_close"
+            android:tint="@color/crown_text_primary" />
     </LinearLayout>
     </LinearLayout>
 </com.limelight.binding.input.advance_setting.superpage.SuperPageLayout>
