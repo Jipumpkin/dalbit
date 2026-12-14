@@ -255,6 +255,35 @@ class CrownFloatingToolbarController(
         }
     }
 
+    private val fadingOut = HashSet<View>()
+    /** The button the contextual bar was last shown for. */
+    private var barElement: Any? = null
+
+    /** Fades [view] in, unless it is already showing. */
+    private fun fadeShow(view: View) {
+        if (view.visibility == View.VISIBLE && view !in fadingOut) return
+        view.animate().cancel()
+        fadingOut.remove(view)
+        if (view.visibility != View.VISIBLE) {
+            view.alpha = 0f
+            view.visibility = View.VISIBLE
+        }
+        view.animate().alpha(1f).setDuration(160).start()
+    }
+
+    /** Fades [view] out where it is, then hides it. */
+    private fun fadeHide(view: View) {
+        if (view.visibility != View.VISIBLE || view in fadingOut) return
+        fadingOut.add(view)
+        view.animate().cancel()
+        view.animate().alpha(0f).setDuration(160).withEndAction {
+            if (fadingOut.remove(view)) {
+                view.visibility = View.GONE
+                view.alpha = 1f
+            }
+        }.start()
+    }
+
     /** The floating menu drops in from above when the editor opens. */
     private fun dropInTopBar() {
         if (!::topBarScroller.isInitialized) return
@@ -380,12 +409,18 @@ class CrownFloatingToolbarController(
         if (elementController.getMode() != ElementController.Mode.Edit) return
         val inspectorOpen = elementController.isInfoPageVisible()
         if (::topBarScroller.isInitialized) {
-            topBarScroller.visibility = if (inspectorOpen) View.GONE else View.VISIBLE
+            // The More panel takes over: the top menu fades out where it is, and drops in
+            // from above again when the panel closes
+            if (inspectorOpen) {
+                fadeHide(topBarScroller)
+            } else if (topBarScroller.visibility != View.VISIBLE || topBarScroller in fadingOut) {
+                fadingOut.remove(topBarScroller)
+                topBarScroller.visibility = View.VISIBLE
+                dropInTopBar()
+            }
         }
-        contextualBar.animate().cancel()
         multiSelectScroller.animate().cancel()
         tapBindBar.animate().cancel()
-        contextualBar.alpha = 1f
         multiSelectScroller.alpha = 1f
         tapBindBar.alpha = 1f
         updateTopBarStates()
@@ -406,10 +441,24 @@ class CrownFloatingToolbarController(
 
         if (selected != null && !multi && !tapBind && !isDraggingElement && !inspectorOpen &&
             !sizePopoverVisible && !iconPopoverVisible) {
-            bindContextualActions(selected)
-            contextualBar.visibility = View.VISIBLE
+            // Another button picked while the bar shows: fade out here, fade in by the new one
+            val switching = contextualBar.visibility == View.VISIBLE && contextualBar !in fadingOut &&
+                barElement != null && barElement !== selected
+            barElement = selected
+            if (switching) {
+                contextualBar.animate().cancel()
+                contextualBar.animate().alpha(0f).setDuration(110).withEndAction {
+                    if (barElement !== selected || contextualBar.visibility != View.VISIBLE) return@withEndAction
+                    bindContextualActions(selected)
+                    repositionContextualBar()
+                    contextualBar.animate().alpha(1f).setDuration(160).start()
+                }.start()
+            } else {
+                bindContextualActions(selected)
+                fadeShow(contextualBar)
+            }
             overlayRoot.post {
-                repositionContextualBar()
+                if (!switching) repositionContextualBar()
                 if (sizePopoverVisible) {
                     repositionSizePopover()
                 }
@@ -418,7 +467,16 @@ class CrownFloatingToolbarController(
                 }
             }
         } else {
-            contextualBar.visibility = View.GONE
+            barElement = null
+            // Popovers and dragging replace the bar at once; otherwise it fades out
+            if (sizePopoverVisible || iconPopoverVisible || isDraggingElement) {
+                contextualBar.animate().cancel()
+                fadingOut.remove(contextualBar)
+                contextualBar.alpha = 1f
+                contextualBar.visibility = View.GONE
+            } else {
+                fadeHide(contextualBar)
+            }
             if ((sizePopoverVisible && (selected !== popoverElement || multi || tapBind || inspectorOpen)) ||
                 (iconPopoverVisible && (selected !== popoverElement || multi || tapBind))) {
                 dismissPopovers()

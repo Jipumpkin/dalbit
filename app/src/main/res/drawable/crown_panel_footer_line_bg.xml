@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Panel footer over scrolling content: the panel surface with the same 1dp line on top
-     that the main panel draws between its list and its footer. -->
+<!-- Footer laid over a panel's scrolling content: the panel's 1dp outline on the sides and
+     bottom, the same 1dp line on top that the main panel draws above its footer, and an
+     opaque fill so the content scrolling under it does not show through. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/crown_section_border" />
+            <solid android:color="@color/crown_panel_border" />
             <corners
                 android:bottomLeftRadius="@dimen/corner_radius_overlay"
                 android:bottomRightRadius="@dimen/corner_radius_overlay" />
         </shape>
     </item>
-    <item android:top="1dp">
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
         <shape android:shape="rectangle">
-            <!-- Opaque: content scrolls under this footer -->
             <solid android:color="@color/crown_panel_footer_solid" />
             <corners
                 android:bottomLeftRadius="@dimen/corner_radius_overlay"

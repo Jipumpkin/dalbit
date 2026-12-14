@@ -411,8 +411,8 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="16dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="14dp">
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp">
 
             <!-- Back to the Control Deck main panel -->
             <ImageButton

@@ -1678,7 +1678,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         actionBar.gravity = Gravity.CENTER_VERTICAL
         actionBar.orientation = LinearLayout.HORIZONTAL
         // Same footer as the other panels: flat, with a line above it
-        actionBar.setPadding(dp(16), dp(10), dp(16), dp(14))
+        // 1dp line on top: 13dp above the buttons matches 12dp + 1dp outline below
+        actionBar.setPadding(dp(16), dp(13), dp(16), dp(13))
         actionBar.setBackgroundResource(R.drawable.crown_panel_footer_line_bg)
 
         val detailScroll = findCrownDetailScrollView(page)
