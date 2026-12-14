@@ -77,4 +77,5 @@
     <plurals name="deck_profile_button_count">
         <item quantity="other">버튼 %d개</item>
     </plurals>
+    <string name="deck_profile_badge_undeletable">삭제 불가</string>
 </resources>

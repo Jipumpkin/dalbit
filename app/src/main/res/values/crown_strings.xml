@@ -442,4 +442,5 @@
         <item quantity="one">%d button</item>
         <item quantity="other">%d buttons</item>
     </plurals>
+    <string name="deck_profile_badge_undeletable">Can\'t delete</string>
 </resources>

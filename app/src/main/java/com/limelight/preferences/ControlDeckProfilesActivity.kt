@@ -370,6 +370,8 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
             val isCurrent = profile.id == current
             view.findViewById<CrownThumbnailView>(R.id.deckProfileThumbnail).bind(profile.preview)
             view.findViewById<TextView>(R.id.deckProfileName).text = profile.name
+            // The default profile cannot be deleted: say so next to its name
+            view.findViewById<TextView>(R.id.deckProfileBadge).visibility = if (profile.id == 0L) View.VISIBLE else View.GONE
             val count = resources.getQuantityString(R.plurals.deck_profile_button_count, profile.elementCount, profile.elementCount)
             view.findViewById<TextView>(R.id.deckProfileSummary).text =
                 if (isCurrent) getString(R.string.deck_profile_summary_current, count) else count
