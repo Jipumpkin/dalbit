@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Secondary button of every pop-up (Cancel, Close, Back): a filled tonal shape, so it reads as
+     a button next to the filled primary one. Same 12dp corners as the primary button. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/ui_shell_accent_focus">
+    <item>
+        <selector>
+            <item android:state_focused="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/deck_secondary_fill" />
+                    <stroke android:width="1dp" android:color="@color/ui_shell_accent" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/deck_secondary_fill" />
+                    <corners android:radius="12dp" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

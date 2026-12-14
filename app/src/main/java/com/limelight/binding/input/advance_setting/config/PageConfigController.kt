@@ -552,6 +552,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             .create()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.setOnShowListener {
+            AppDialogStyler.tintButtons(dialog, context)
             input.requestFocus()
             val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             confirm.setOnClickListener {

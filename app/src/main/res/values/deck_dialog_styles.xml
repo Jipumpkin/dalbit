@@ -3,6 +3,8 @@
 <resources>
     <!-- Deletes or ends something -->
     <color name="deck_danger">#FFFF8787</color>
+    <!-- Secondary buttons (Cancel, Close, Back): a tonal fill on the pop-up surface -->
+    <color name="deck_secondary_fill">#FF36363C</color>
 
     <style name="DeckAlertDialog" parent="ThemeOverlay.Material3.Dialog.Alert">
         <item name="android:windowBackground">@drawable/deck_alert_window_bg</item>
@@ -31,18 +33,22 @@
         <item name="android:textColor">@color/crown_on_accent</item>
         <item name="android:textStyle">bold</item>
         <item name="cornerRadius">12dp</item>
+        <item name="android:layout_marginStart">8dp</item>
     </style>
 
     <style name="DeckAlertDialog.TextButton" parent="Widget.Material3.Button.TextButton.Dialog">
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">52dp</item>
-        <item name="android:minWidth">0dp</item>
-        <item name="android:paddingStart">12dp</item>
-        <item name="android:paddingEnd">12dp</item>
+        <item name="android:minWidth">80dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">8dp</item>
         <item name="cornerRadius">12dp</item>
-        <item name="android:textColor">@color/crown_section_label</item>
+        <item name="backgroundTint">@color/deck_secondary_fill</item>
+        <item name="rippleColor">@color/ui_shell_accent_focus</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:textColor">@color/crown_text_primary</item>
         <item name="android:textStyle">bold</item>
     </style>
 
@@ -67,6 +73,7 @@
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
         <item name="android:background">@drawable/deck_dialog_primary_button_bg</item>
+        <item name="android:layout_marginStart">8dp</item>
         <item name="android:textColor">@color/crown_on_accent</item>
         <item name="android:textStyle">bold</item>
     </style>
@@ -74,11 +81,14 @@
     <style name="DeckAlertDialog.Framework.TextButton" parent="android:Widget.Material.Button.Borderless.Colored">
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">52dp</item>
-        <item name="android:minWidth">0dp</item>
-        <item name="android:paddingStart">12dp</item>
-        <item name="android:paddingEnd">12dp</item>
+        <item name="android:minWidth">80dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
         <item name="android:background">@drawable/deck_dialog_text_button_bg</item>
-        <item name="android:textColor">@color/crown_section_label</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <!-- Under the app theme the button is a MaterialButton: its tint must be the grey too -->
+        <item name="backgroundTint">@color/deck_secondary_fill</item>
+        <item name="android:textColor">@color/crown_text_primary</item>
         <item name="android:textStyle">bold</item>
     </style>
 
@@ -94,6 +104,25 @@
         <item name="android:paddingStart">8dp</item>
         <item name="android:paddingEnd">8dp</item>
         <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <!-- A footer button laid out in XML; DialogButtonStyle does the same in code -->
+    <style name="DeckFooterButton" parent="android:Widget.Material.Button.Borderless">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:minWidth">80dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
     </style>
 
     <style name="DeckPopupMenu" parent="Widget.Material3.PopupMenu">

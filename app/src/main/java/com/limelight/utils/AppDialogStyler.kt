@@ -81,6 +81,24 @@ object AppDialogStyler {
             findButton(dialog, buttonId)?.let { button ->
                 buttonTextColors?.let(button::setTextColor)
                 installItemFeedback(button, context)
+                // The same filled buttons as every other pop-up
+                if (button.visibility == View.VISIBLE) {
+                    if (buttonId == DialogInterface.BUTTON_POSITIVE) DialogButtonStyle.primary(button)
+                    else DialogButtonStyle.secondary(button)
+                    val density = context.resources.displayMetrics.density
+                    (button.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                        lp.marginStart = (8 * density).toInt()
+                        button.layoutParams = lp
+                    }
+                    // The bar keeps 12dp at the end and 4dp below: bring both to 20dp, once
+                    (button.parent as? ViewGroup)?.let { bar ->
+                        if (bar.getTag(R.id.expressive_item_feedback) != true) {
+                            bar.setTag(R.id.expressive_item_feedback, true)
+                            bar.setPaddingRelative(bar.paddingStart, bar.paddingTop,
+                                bar.paddingEnd + (8 * density).toInt(), bar.paddingBottom + (16 * density).toInt())
+                        }
+                    }
+                }
             }
         }
     }

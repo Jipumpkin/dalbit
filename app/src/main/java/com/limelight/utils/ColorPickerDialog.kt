@@ -158,20 +158,18 @@ class ColorPickerDialog(
 
         buttonLayout.addView(Button(context).apply {
             setText(R.string.game_menu_cancel)
-            styleActionButton(this)
+            DialogButtonStyle.secondary(this)
             setOnClickListener { dismiss() }
-        }, LinearLayout.LayoutParams(0, dpToPx(38), 1f).apply {
-            rightMargin = dpToPx(6)
-        })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         buttonLayout.addView(Button(context).apply {
             setText(R.string.game_menu_ok)
-            styleActionButton(this)
+            DialogButtonStyle.primary(this)
             setOnClickListener {
                 listener?.onColorSelected(getColor())
                 dismiss()
             }
-        }, LinearLayout.LayoutParams(0, dpToPx(38), 1f).apply {
-            leftMargin = dpToPx(6)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dpToPx(8)
         })
         controlsLayout.addView(buttonLayout)
 
@@ -405,18 +403,6 @@ class ColorPickerDialog(
         }
     }
 
-    private fun styleActionButton(button: Button) {
-        button.isAllCaps = false
-        button.textSize = 13f
-        button.setTextColor(color(R.color.crown_text_primary))
-        button.background = rounded(
-            color(R.color.crown_input_background),
-            dpToPx(8).toFloat(),
-            color(R.color.crown_input_border)
-        )
-        button.minWidth = 0
-        button.minimumWidth = 0
-    }
 
     private class SaturationValueView(context: Context) : View(context) {
         private val satValPaint = Paint(Paint.ANTI_ALIAS_FLAG)

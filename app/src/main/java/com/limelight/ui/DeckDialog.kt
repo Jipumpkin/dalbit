@@ -253,10 +253,9 @@ object DeckDialog {
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.crown_config_panel_bg)
-            // A filled button sits 20dp from the bottom and side edges, as in the other
-            // dialogs; text-only footers (Close) need less room below
+            // Footer buttons sit 20dp from the bottom and side edges, as in the other dialogs
             setPadding(dp(context, 14f), dp(context, 14f), dp(context, 14f),
-                dp(context, if (buttons.any { it.primary }) 20f else 8f))
+                dp(context, if (buttons.isNotEmpty()) 20f else 14f))
         }
 
         // Header: the deck title row with the menu mark
@@ -295,9 +294,8 @@ object DeckDialog {
             val bar = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                // With a filled button: 6dp more on the end side, 20dp from the edge in all
-                setPaddingRelative(0, dp(context, if (buttons.any { it.primary }) 16f else 12f),
-                    dp(context, if (buttons.any { it.primary }) 6f else 0f), 0)
+                // 6dp more at the sides: 20dp from the edge in all
+                setPaddingRelative(dp(context, 6f), dp(context, 16f), dp(context, 6f), 0)
             }
             val startButtons = buttons.filter { it.alignStart }
             val endButtons = buttons.filter { !it.alignStart }
@@ -307,35 +305,22 @@ object DeckDialog {
                 }
                 bar.addView(TextView(context).apply {
                     text = b.label
-                    textSize = 13f
-                    typeface = Typeface.DEFAULT_BOLD
-                    gravity = Gravity.CENTER
-                    minHeight = dp(context, 44f)
-                    if (b.primary) {
-                        minWidth = dp(context, 80f)
-                        setPadding(dp(context, 20f), 0, dp(context, 20f), 0)
-                    } else {
-                        // Text buttons: less side padding, so the label sits closer to the pop-up's edge
-                        setPadding(dp(context, 12f), 0, dp(context, 12f), 0)
+                    when {
+                        b.primary && b.danger -> com.limelight.utils.DialogButtonStyle.danger(this)
+                        b.primary -> com.limelight.utils.DialogButtonStyle.primary(this)
+                        else -> com.limelight.utils.DialogButtonStyle.secondary(this)
                     }
                     if (b.alignStart) {
                         // The back button: an arrow in front of the parent menu's name
                         val arrow = ContextCompat.getDrawable(context, R.drawable.phc_action_back)!!.mutate()
-                        arrow.setTint(ContextCompat.getColor(context, R.color.crown_section_label))
+                        arrow.setTint(ContextCompat.getColor(context, R.color.crown_text_primary))
                         arrow.setBounds(0, 0, dp(context, 18f), dp(context, 18f))
                         setCompoundDrawablesRelative(arrow, null, null, null)
                         compoundDrawablePadding = dp(context, 6f)
-                        setPadding(dp(context, 8f), 0, dp(context, 12f), 0)
+                        setPaddingRelative(dp(context, 12f), 0, dp(context, 20f), 0)
                     }
                     isFocusable = true
                     isClickable = true
-                    if (b.primary) {
-                        setBackgroundResource(if (b.danger) R.drawable.deck_danger_button_bg else R.drawable.deck_menu_button_bg)
-                        setTextColor(ContextCompat.getColor(context, R.color.crown_on_accent))
-                    } else {
-                        setBackgroundResource(R.drawable.deck_menu_row_bg)
-                        setTextColor(ContextCompat.getColor(context, R.color.crown_section_label))
-                    }
                     setOnClickListener {
                         dialog.setOnCancelListener(null)
                         dialog.dismiss()
