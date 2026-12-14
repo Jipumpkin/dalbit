@@ -278,7 +278,7 @@ public class UiHelper {
         }
         AlertDialog dialog = builder.create();
         dialog.show();
-        if (danger) DangerStyle.markPositive(dialog);
+        DialogButtonStyle.restyle(dialog, danger);
         ((TextView)dialog.findViewById(android.R.id.message)).setMovementMethod(LinkMovementMethod.getInstance());
     }
 

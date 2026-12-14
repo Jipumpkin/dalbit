@@ -24,6 +24,9 @@
     <style name="DeckAlertDialog.PrimaryButton" parent="Widget.Material3.Button.TextButton.Dialog">
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">52dp</item>
+        <!-- The label sits in the middle of the visible 44dp, above the 8dp bottom inset -->
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">8dp</item>
         <item name="android:minWidth">80dp</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
@@ -39,6 +42,9 @@
     <style name="DeckAlertDialog.TextButton" parent="Widget.Material3.Button.TextButton.Dialog">
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">52dp</item>
+        <!-- The label sits in the middle of the visible 44dp, above the 8dp bottom inset -->
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">8dp</item>
         <item name="android:minWidth">80dp</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
@@ -69,6 +75,9 @@
     <style name="DeckAlertDialog.Framework.PrimaryButton" parent="android:Widget.Material.Button.Borderless.Colored">
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">52dp</item>
+        <!-- The label sits in the middle of the visible 44dp, above the 8dp bottom inset -->
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">8dp</item>
         <item name="android:minWidth">80dp</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
@@ -81,6 +90,9 @@
     <style name="DeckAlertDialog.Framework.TextButton" parent="android:Widget.Material.Button.Borderless.Colored">
         <item name="android:textSize">13sp</item>
         <item name="android:minHeight">52dp</item>
+        <!-- The label sits in the middle of the visible 44dp, above the 8dp bottom inset -->
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">8dp</item>
         <item name="android:minWidth">80dp</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>

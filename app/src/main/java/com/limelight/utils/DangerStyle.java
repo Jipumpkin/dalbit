@@ -16,25 +16,9 @@ import com.limelight.R;
 public final class DangerStyle {
     private DangerStyle() {}
 
-    /** Call after show(): fills the dialog's positive button red. */
+    /** Call after show(): restyles the buttons, the positive one filled red. */
     public static void markPositive(Dialog dialog) {
-        Button button = null;
-        if (dialog instanceof android.app.AlertDialog) {
-            button = ((android.app.AlertDialog) dialog).getButton(DialogInterface.BUTTON_POSITIVE);
-        } else if (dialog instanceof androidx.appcompat.app.AlertDialog) {
-            button = ((androidx.appcompat.app.AlertDialog) dialog).getButton(DialogInterface.BUTTON_POSITIVE);
-        }
-        if (button == null) return;
-        // Keep all four paddings: setting a background resets them to the drawable's
-        int paddingStart = button.getPaddingStart();
-        int paddingEnd = button.getPaddingEnd();
-        int paddingTop = button.getPaddingTop();
-        int paddingBottom = button.getPaddingBottom();
-        button.setBackgroundResource(R.drawable.deck_dialog_danger_button_bg);
-        // Under the app theme it is a MaterialButton: its tint would cover the red
-        button.setBackgroundTintList(null);
-        button.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom);
-        button.setTextColor(ContextCompat.getColor(dialog.getContext(), R.color.crown_on_accent));
+        DialogButtonStyle.restyle(dialog, true);
     }
 
     /** A menu item title in red. */

@@ -261,6 +261,7 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+            .also { com.limelight.utils.DialogButtonStyle.restyle(it) }
     }
 
     // ---- files ----

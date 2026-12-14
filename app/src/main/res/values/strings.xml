@@ -975,4 +975,6 @@
     <string name="game_menu_close">Close</string>
     <string name="action_quit">Quit</string>
     <string name="action_delete">Delete</string>
+    <string name="deck_profile_delete_title">Delete this profile\?</string>
+    <string name="deck_profile_delete_message">The profile %1$s and its button layout will be deleted. This cannot be undone.</string>
 </resources>

@@ -99,6 +99,8 @@ class CrownConfigPickerDialog(
         // Design L7: state the consequence up front, before the user picks a row.
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            // Room between the last profile and the buttons
+            setPadding(0, 0, 0, dp(12))
             addView(TextView(context).apply {
                 setPadding(dp(20), dp(2), dp(20), dp(6))
                 setTextColor(context.resources.getColor(R.color.crown_text_secondary))

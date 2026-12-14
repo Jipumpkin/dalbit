@@ -218,6 +218,8 @@ public class NetworkPresetPicker {
         dialogRef[0] = dialog;
         dialog.setOnDismissListener(d -> handler.removeCallbacksAndMessages(null));
         dialog.show();
+        // Same size, inset and grey Cancel as every dialog; the positive one is filled below
+        DialogButtonStyle.restyle(dialog);
         Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         if (positiveButton != null) {
             // Filled in the network's colour, like the highlighted default row above
@@ -233,7 +235,7 @@ public class NetworkPresetPicker {
             positiveButton.setTextColor(androidx.core.content.ContextCompat.getColor(parent, R.color.crown_on_accent));
             // Its label is long ("Default profile (5)"): more room on the sides
             int side = Math.round(28 * density);
-            positiveButton.setPadding(side, positiveButton.getPaddingTop(), side, positiveButton.getPaddingBottom());
+            positiveButton.setPadding(side, 0, side, Math.round(8 * density));
         }
 
         if (target != null) {

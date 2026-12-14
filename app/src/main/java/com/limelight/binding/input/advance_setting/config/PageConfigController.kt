@@ -69,40 +69,25 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         //删除布局按钮
         pageConfig.findViewById<View>(R.id.delete_config_button).setOnClickListener(object : View.OnClickListener {
             override fun onClick(v: View) {
-                val pageWindow = LayoutInflater.from(context).inflate(R.layout.page_window, null) as SuperPageLayout
-                val title = pageWindow.findViewById<TextView>(R.id.window_title)
-                val titleString = context.getString(R.string.crown_delete_prefix) + configNames[configIds.indexOf(currentConfigId)]
-                title.text = getCrownDialogTitle(titleString)
-                pageWindow.findViewById<View>(R.id.window_edittext).visibility = View.GONE
-                // Deleting: the confirm button is red, as everywhere else
-                pageWindow.findViewById<TextView>(R.id.window_confirm).apply {
-                    setBackgroundResource(R.drawable.deck_danger_button_bg)
-                    setTextColor(context.getColor(R.color.crown_on_accent))
-                }
-                //窗口确认按钮
-                pageWindow.findViewById<View>(R.id.window_confirm).setOnClickListener(object : View.OnClickListener {
-                    override fun onClick(v: View) {
-                        if (currentConfigId == 0L) {
-                            controllerManager.superPagesController!!.returnToPreviousPage(pageWindow)
-                            return
-                        }
-                        controllerManager.superConfigDatabaseHelper!!.deleteConfig(currentConfigId)
-                        if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == currentConfigId) {
-                            preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
-                        }
-                        sessionConfigId = null
-                        loadAllConfigToSpinner()
-                        loadCurrentConfig()
-                        controllerManager.superPagesController!!.returnToPreviousPage(pageWindow)
-                    }
-                })
-                //窗口取消按钮
-                pageWindow.findViewById<View>(R.id.window_cancel).setOnClickListener(object : View.OnClickListener {
-                    override fun onClick(v: View) {
-                        controllerManager.superPagesController!!.returnToPreviousPage(pageWindow)
-                    }
-                })
-                controllerManager.superPagesController!!.openNewPage(pageWindow, fitToViewport = true)
+                if (currentConfigId == 0L) return
+                val deleteId = currentConfigId
+                val name = configNames[configIds.indexOf(deleteId)]
+                // The same centred confirmation as deleting from the settings screen
+                com.limelight.ui.DeckDialog.confirm(context,
+                    context.getString(R.string.deck_profile_delete_title),
+                    context.getString(R.string.deck_profile_delete_message, name),
+                    listOf(
+                        com.limelight.ui.DeckDialog.Button(context.getString(R.string.cancel), false, null),
+                        com.limelight.ui.DeckDialog.Button(context.getString(R.string.action_delete), true, Runnable {
+                            controllerManager.superConfigDatabaseHelper!!.deleteConfig(deleteId)
+                            if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == deleteId) {
+                                preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
+                            }
+                            sessionConfigId = null
+                            loadAllConfigToSpinner()
+                            loadCurrentConfig()
+                        }, false, true)),
+                    null).show()
             }
         })
 
@@ -553,6 +538,10 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.setOnShowListener {
             AppDialogStyler.tintButtons(dialog, context)
+            // A name is short: 420dp wide at most, not 60% of a tablet screen
+            val metrics = context.resources.displayMetrics
+            dialog.window?.setLayout(minOf((420 * metrics.density).toInt(), metrics.widthPixels - (32 * metrics.density).toInt()),
+                WindowManager.LayoutParams.WRAP_CONTENT)
             input.requestFocus()
             val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             confirm.setOnClickListener {
