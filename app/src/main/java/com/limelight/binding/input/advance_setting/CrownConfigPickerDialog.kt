@@ -148,11 +148,9 @@ class CrownConfigPickerDialog(
         /** Mirrors the dialog's pending selection so rows can highlight themselves. */
         var highlightedPosition = -1
 
-        // Cached once: getView runs for every visible row on every selection step.
-        private val rowBackground = context.resources.getDrawable(R.drawable.crown_picker_row_normal_bg)
-        private val rowBackgroundSelected = context.resources.getDrawable(R.drawable.crown_picker_row_selected_bg)
-        private val checkOn = context.resources.getDrawable(R.drawable.crown_picker_check_on_bg)
-        private val checkOff = context.resources.getDrawable(R.drawable.crown_picker_check_off_bg)
+        // A drawable can belong to one view only: sharing one instance between rows made
+        // their outlines vanish or take another row's state. Each row gets its own copy.
+        private fun drawable(res: Int) = androidx.core.content.ContextCompat.getDrawable(context, res)
         private val textPrimaryColor = context.resources.getColor(R.color.crown_text_primary)
         private val textSecondaryColor = context.resources.getColor(R.color.crown_text_secondary)
         private val onAccentColor = context.resources.getColor(R.color.crown_on_accent)
@@ -170,7 +168,7 @@ class CrownConfigPickerDialog(
             val root = (convertView as? LinearLayout) ?: createRow()
             val choice = getItem(position)
             val selected = position == highlightedPosition
-            root.background = if (selected) rowBackgroundSelected else rowBackground
+            root.background = drawable(if (selected) R.drawable.crown_picker_row_selected_bg else R.drawable.crown_picker_row_normal_bg)
             (root.getChildAt(0) as? CrownThumbnailView)?.bind(choice.preview)
             (root.getChildAt(1) as? LinearLayout)?.apply {
                 (getChildAt(0) as? TextView)?.text = choice.name
@@ -188,7 +186,7 @@ class CrownConfigPickerDialog(
             (root.getChildAt(2) as? TextView)?.apply {
                 text = if (choice.isCurrent || selected) "✓" else ""
                 setTextColor(onAccentColor)
-                background = if (choice.isCurrent || selected) checkOn else checkOff
+                background = drawable(if (choice.isCurrent || selected) R.drawable.crown_picker_check_on_bg else R.drawable.crown_picker_check_off_bg)
                 visibility = if (choice.isCurrent || selected) View.VISIBLE else View.INVISIBLE
             }
             root.alpha = if (choice.isSelectable) 1f else 0.72f
