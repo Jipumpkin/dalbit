@@ -182,6 +182,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private String minDecodeTimeFullLog = "";
 
     private long lastNetDataNum;
+    private long perfStatsLastNetBytes;
+    private long perfStatsLastNetTime;
     private LinkedBlockingQueue<Integer> outputBufferQueue = new LinkedBlockingQueue<>();
     private static final int OUTPUT_BUFFER_QUEUE_LIMIT = 2;
     private long lastRenderedFrameTimeNanos;
@@ -356,6 +358,40 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         return decoderInfo;
+    }
+
+
+    private java.util.Map<String, String> buildPerfStats(String decoder, VideoStatsFps fps, VideoStats lastTwo,
+                                                         float decodeTimeMs, long rttInfo) {
+        java.util.Map<String, String> stats = new java.util.HashMap<>();
+        java.util.Locale locale = java.util.Locale.getDefault();
+        stats.put("Decoder", decoder);
+        stats.put("Resolution", initialWidth + "x" + initialHeight);
+        stats.put("FPS", String.format(locale, "%.0f", fps.totalFps));
+        stats.put("Rx FPS", String.format(locale, "%.0f", fps.receivedFps));
+        stats.put("Render FPS", String.format(locale, "%.0f", fps.renderedFps));
+        stats.put("Frame Loss", String.format(locale, "%.1f%%",
+                lastTwo.totalFrames > 0 ? (float) lastTwo.framesLost / lastTwo.totalFrames * 100 : 0f));
+        stats.put("Network RTT", String.format(locale, "%d ms", (int) (rttInfo >> 32)));
+        stats.put("Host Latency", lastTwo.framesWithHostProcessingLatency > 0
+                ? String.format(locale, "%.1f ms", (float) lastTwo.totalHostProcessingLatency / 10 / lastTwo.framesWithHostProcessingLatency)
+                : "-");
+        stats.put("Decode Time", String.format(locale, "%.2f ms", decodeTimeMs));
+        stats.put("Render Latency", "-");
+        String bandwidth = "-";
+        if (TrafficStatsHelper.getPackageRxBytes(Process.myUid()) != TrafficStats.UNSUPPORTED) {
+            long bytes = TrafficStatsHelper.getPackageRxBytes(Process.myUid()) + TrafficStatsHelper.getPackageTxBytes(Process.myUid());
+            long now = SystemClock.uptimeMillis();
+            if (perfStatsLastNetTime != 0 && now > perfStatsLastNetTime) {
+                float kbPerSec = (bytes - perfStatsLastNetBytes) / 1024f * 1000f / (now - perfStatsLastNetTime);
+                bandwidth = kbPerSec >= 1000 ? String.format(locale, "%.2f M/s", kbPerSec / 1024f)
+                        : String.format(locale, "%.2f K/s", kbPerSec);
+            }
+            perfStatsLastNetBytes = bytes;
+            perfStatsLastNetTime = now;
+        }
+        stats.put("Bandwidth", bandwidth);
+        return stats;
     }
 
     public void setRenderTarget(Surface renderTarget) {
@@ -1771,7 +1807,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         // Flip stats windows roughly every second
         if (SystemClock.uptimeMillis() >= activeWindowVideoStats.measurementStartTimestamp + 1000) {
-            if (prefs.enablePerfOverlay || prefs.enablePerfLogging) {
+            if (prefs.enablePerfOverlay || prefs.enablePerfLogging || perfListener.wantsPerfStats()) {
                 VideoStats lastTwo = new VideoStats();
                 lastTwo.add(lastWindowVideoStats);
                 lastTwo.add(activeWindowVideoStats);
@@ -1876,6 +1912,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     sb.append(context.getString(R.string.perf_overlay_dectime, decodeTimeMs));
                 }
                 String fullLog = sb.toString();
+                if (perfListener.wantsPerfStats()) {
+                    perfListener.onPerfStats(buildPerfStats(decoder, fps, lastTwo, decodeTimeMs, rttInfo));
+                }
                 if(prefs.enablePerfOverlay) {
                     perfListener.onPerfUpdate(fullLog);
                 }

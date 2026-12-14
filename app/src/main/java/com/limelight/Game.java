@@ -365,6 +365,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     @SuppressLint({"MissingInflatedId", "ClickableViewAccessibility"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        com.limelight.binding.input.touch.RelativeTouchContext.mouseMoveOnly = false;
         super.onCreate(savedInstanceState);
 
         instance = this;
@@ -4230,6 +4231,21 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     @Override
+    public boolean wantsPerfStats() {
+        return controllerManager != null && !crownPerformanceInfoDisplays.isEmpty();
+    }
+
+    @Override
+    public void onPerfStats(java.util.Map<String, String> stats) {
+        runOnUiThread(() -> {
+            com.limelight.utils.PerformanceTemplateTokens.INSTANCE.addCanonicalAliases(stats);
+            for (PerformanceInfoDisplay display : crownPerformanceInfoDisplays) {
+                display.display(stats);
+            }
+        });
+    }
+
+    @Override
     public void onUsbPermissionPromptStarting() {
         // Disable PiP auto-enter while the USB permission prompt is on-screen. This prevents
         // us from entering PiP while the user is interacting with the OS permission dialog.
@@ -4672,8 +4688,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private BackKeyMenuMode crownBackKeyMenuMode = BackKeyMenuMode.GAME_MENU;
     private final List<PerformanceInfoDisplay> crownPerformanceInfoDisplays =
             new java.util.concurrent.CopyOnWriteArrayList<>();
-    private boolean crownTouchOverride;
-    private boolean crownMouseMoveOnly;
     private android.app.AlertDialog crownInputDialog;
     private com.limelight.binding.input.advance_setting.CrownConfigPickerDialog crownConfigPicker;
 
@@ -4827,20 +4841,24 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         crownPerformanceInfoDisplays.remove(display);
     }
 
+    /** Crown "touch override" is pan/zoom of the stream: Artemis's own zoom mode. */
     public boolean getisTouchOverrideEnabled() {
-        return crownTouchOverride;
+        return isPanZoomMode;
     }
 
     public void setisTouchOverrideEnabled(boolean enabled) {
-        crownTouchOverride = enabled;
+        // Crown shows its own toast, so switch without toggleZoomMode()'s toast
+        isPanZoomMode = enabled;
+        updateZoomButtonAppearance();
     }
 
     public boolean isMouseMoveOnlyEnabled() {
-        return crownMouseMoveOnly;
+        return com.limelight.binding.input.touch.RelativeTouchContext.mouseMoveOnly;
     }
 
     public void toggleMouseMoveOnly() {
-        crownMouseMoveOnly = !crownMouseMoveOnly;
+        com.limelight.binding.input.touch.RelativeTouchContext.mouseMoveOnly =
+                !com.limelight.binding.input.touch.RelativeTouchContext.mouseMoveOnly;
     }
 
     /** Crown profile: trackpad sensitivity in percent (100 = default). */
@@ -4883,8 +4901,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    /** Crown keyboard button: Artemis's full on-screen keyboard (Crown's own keyboard pages are not used). */
     public void toggleVirtualKeyboard() {
-        toggleKeyboard();
+        toggleFullKeyboard();
     }
 
     public boolean getHandleMotionEvent(View view, MotionEvent event) {

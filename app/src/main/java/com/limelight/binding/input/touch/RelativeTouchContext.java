@@ -9,6 +9,9 @@ import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.preferences.PreferenceConfiguration;
 
 public class RelativeTouchContext implements TouchContext {
+    /** Control Deck "move only": the trackpad moves the pointer but never clicks. */
+    public static volatile boolean mouseMoveOnly;
+
     private int lastTouchX = 0;
     private int lastTouchY = 0;
     private int originalTouchX = 0;
@@ -45,6 +48,9 @@ public class RelativeTouchContext implements TouchContext {
             }
 
             // We haven't been cancelled before the timer expired so begin dragging
+            if (mouseMoveOnly) {
+                return;
+            }
             confirmedDrag = true;
             conn.sendMouseButtonDown(getMouseButtonIndex());
         }
@@ -186,7 +192,7 @@ public class RelativeTouchContext implements TouchContext {
             // Raise the button after a drag
             conn.sendMouseButtonUp(buttonIndex);
         }
-        else if (isTap(eventTime))
+        else if (isTap(eventTime) && !mouseMoveOnly)
         {
             // Lower the mouse button
             conn.sendMouseButtonDown(buttonIndex);
