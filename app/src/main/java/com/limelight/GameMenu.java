@@ -336,19 +336,19 @@ public class GameMenu implements Game.GameMenuCallbacks {
         showMenuDialog(getString(R.string.quick_menu_title), options.toArray(new MenuOption[options.size()]));
     }
 
-    /** The Crown (touch controls from Moonlight V+) page of the game menu. */
+    /** The Control Deck (Crown touch controls from Moonlight V+) page of the game menu. */
     public void showCrownMenu() {
         List<MenuOption> options = new ArrayList<>();
-        boolean enabled = game.isCrownFeatureEnabled();
-        options.add(new MenuOption(getString(enabled ? R.string.crown_switch_to_normal : R.string.crown_switch_to_crown), () -> {
-            game.setCrownFeatureEnabled(!enabled);
-            Toast.makeText(game, enabled ? R.string.crown_mode_normal : R.string.crown_mode_crown, Toast.LENGTH_SHORT).show();
-        }));
-
         com.limelight.binding.input.advance_setting.ControllerManager cm = game.controllerManager;
-        if (enabled && cm != null) {
+        boolean enabled = game.isCrownFeatureEnabled() && cm != null;
+
+        if (!enabled) {
+            options.add(new MenuOption(getString(R.string.deck_menu_enable), () -> {
+                game.setCrownFeatureEnabled(true);
+                Toast.makeText(game, R.string.crown_mode_crown, Toast.LENGTH_SHORT).show();
+            }));
+        } else {
             options.add(new MenuOption(getString(R.string.game_menu_edit_mode), () -> {
-                game.toggleBackKeyMenuType();
                 game.setcurrentBackKeyMenu(Game.BackKeyMenuMode.NO_MENU);
                 if (cm.getElementController() != null) {
                     cm.getElementController().enterEditMode(() -> {
@@ -367,18 +367,24 @@ public class GameMenu implements Game.GameMenuCallbacks {
                     cm.getPageConfigController().open();
                 }
             }));
-            options.add(new MenuOption(getString(R.string.game_menu_toggle_elements_visibility),
+            options.add(new MenuOption(getString(game.areCrownElementsVisible()
+                    ? R.string.deck_menu_hide_buttons : R.string.deck_menu_show_buttons),
                     game::toggleCrownElementsVisibility));
-            options.add(new MenuOption(getString(R.string.game_menu_toggle_touch), () -> {
-                if (cm.getPageConfigController() == null) {
-                    return;
-                }
-                boolean touch = cm.getPageConfigController().toggleTouchEnabled();
-                Toast.makeText(game, touch ? R.string.toast_touch_enabled : R.string.toast_touch_disabled,
-                        Toast.LENGTH_SHORT).show();
-            }));
-            options.add(new MenuOption(getString(R.string.game_menu_configure_crown_function),
+            if (cm.getPageConfigController() != null) {
+                boolean touch = cm.getPageConfigController().isTouchEnabled();
+                options.add(new MenuOption(getString(touch ? R.string.deck_menu_touch_on : R.string.deck_menu_touch_off), () -> {
+                    boolean now = cm.getPageConfigController().toggleTouchEnabled();
+                    Toast.makeText(game, now ? R.string.toast_touch_enabled : R.string.toast_touch_disabled,
+                            Toast.LENGTH_SHORT).show();
+                }));
+            }
+            options.add(new MenuOption(getString(game.isBackOpensDeckPanel()
+                    ? R.string.deck_menu_back_panel_on : R.string.deck_menu_back_panel_off),
                     game::toggleBackKeyMenuType));
+            options.add(new MenuOption(getString(R.string.deck_menu_disable), () -> {
+                game.setCrownFeatureEnabled(false);
+                Toast.makeText(game, R.string.crown_mode_normal, Toast.LENGTH_SHORT).show();
+            }));
         }
 
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));

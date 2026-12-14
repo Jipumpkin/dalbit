@@ -724,7 +724,7 @@
 
     <com.limelight.preferences.CollapsiblePreferenceCategory
         android:key="category_onscreen_controls"
-        android:title="@string/category_on_screen_controls_settings"
+        android:title="@string/category_control_deck"
         app:initialExpandedChildrenCount="1"
         app:iconSpaceReserved="false">
         <CheckBoxPreference

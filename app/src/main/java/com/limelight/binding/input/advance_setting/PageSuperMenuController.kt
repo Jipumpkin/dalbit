@@ -63,9 +63,9 @@ class PageSuperMenuController(
 
         // 添加切换到普通模式的点击事件
         superMenuPage.findViewById<View>(R.id.page_super_menu_toggle_normal_mode).setOnClickListener {
-            (context as Game).setcurrentBackKeyMenu(Game.BackKeyMenuMode.GAME_MENU)
+            // Artemis KR: this button turns off "Back opens the panel" (the toast says so)
             superPagesController.returnOperation()
-            Toast.makeText(context, context.getString(R.string.toast_back_key_menu_switch_1), Toast.LENGTH_SHORT).show()
+            (context as Game).setBackOpensDeckPanel(false)
         }
         bindQuickControls()
     }

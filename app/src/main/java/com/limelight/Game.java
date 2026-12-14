@@ -4687,8 +4687,33 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return streamContainer != null ? streamContainer.getSurfaceView() : null;
     }
 
+    /**
+     * GAME_MENU and CROWN_MODE both mean "back to the resting state", which follows the
+     * user's "Back opens the Control Deck panel" choice. NO_MENU* are transient (editing).
+     */
     public void setcurrentBackKeyMenu(BackKeyMenuMode mode) {
+        if (mode == BackKeyMenuMode.GAME_MENU || mode == BackKeyMenuMode.CROWN_MODE) {
+            mode = isBackOpensDeckPanel() ? BackKeyMenuMode.CROWN_MODE : BackKeyMenuMode.GAME_MENU;
+        }
         crownBackKeyMenuMode = mode;
+    }
+
+    private static final String BACK_OPENS_DECK_PANEL_PREF = "control_deck_back_opens_panel";
+
+    public boolean isBackOpensDeckPanel() {
+        return PreferenceManager.getDefaultSharedPreferences(this).getBoolean(BACK_OPENS_DECK_PANEL_PREF, false);
+    }
+
+    public void setBackOpensDeckPanel(boolean enabled) {
+        PreferenceManager.getDefaultSharedPreferences(this).edit()
+                .putBoolean(BACK_OPENS_DECK_PANEL_PREF, enabled).apply();
+        setcurrentBackKeyMenu(BackKeyMenuMode.GAME_MENU);
+        Toast.makeText(this, enabled ? R.string.toast_back_key_menu_switch_2 : R.string.toast_back_key_menu_switch_1,
+                Toast.LENGTH_SHORT).show();
+    }
+
+    public boolean areCrownElementsVisible() {
+        return crownElementsVisible;
     }
 
     public BackKeyMenuMode getCurrentBackKeyMenuMode() {
@@ -4696,23 +4721,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public void toggleBackKeyMenuType() {
-        switch (crownBackKeyMenuMode) {
-            case GAME_MENU:
-                crownBackKeyMenuMode = BackKeyMenuMode.CROWN_MODE;
-                crownElementsVisible = true;
-                if (controllerManager != null && controllerManager.getElementController() != null) {
-                    controllerManager.getElementController().showAllElementsForTest();
-                }
-                Toast.makeText(this, R.string.toast_back_key_menu_switch_2, Toast.LENGTH_SHORT).show();
-                break;
-            case CROWN_MODE:
-                crownBackKeyMenuMode = BackKeyMenuMode.GAME_MENU;
-                Toast.makeText(this, R.string.toast_back_key_menu_switch_1, Toast.LENGTH_SHORT).show();
-                break;
-            default:
-                crownBackKeyMenuMode = BackKeyMenuMode.GAME_MENU;
-                break;
-        }
+        setBackOpensDeckPanel(!isBackOpensDeckPanel());
     }
 
     public com.limelight.binding.input.advance_setting.ControllerManager controllerManager;
@@ -4725,6 +4734,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     (FrameLayout) rootView, this);
         }
         controllerManager.refreshLayout();
+        setcurrentBackKeyMenu(BackKeyMenuMode.GAME_MENU);
     }
 
     public boolean isCrownFeatureEnabled() {
@@ -4760,6 +4770,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     /** Back key while Crown owns it: close the open Crown page instead of the game menu. */
     private boolean handleCrownBackKeyMenu() {
+        if (controllerManager == null || !prefConfig.enableCrownFeatures) {
+            return false;
+        }
         switch (crownBackKeyMenuMode) {
             case CROWN_MODE:
             case NO_MENU:
