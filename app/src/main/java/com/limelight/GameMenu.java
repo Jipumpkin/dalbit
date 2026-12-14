@@ -45,6 +45,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         private final Runnable runnable;
         // Shown under its own heading at the bottom of the pop-up
         private String section;
+        private boolean highlight;
 
         public MenuOption(String label, boolean withGameFocus, Runnable runnable) {
             this.label = label;
@@ -54,6 +55,11 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         public MenuOption inSection(String section) {
             this.section = section;
+            return this;
+        }
+
+        public MenuOption highlighted() {
+            this.highlight = true;
             return this;
         }
 
@@ -124,7 +130,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         List<com.limelight.ui.DeckDialog.Item> items = new ArrayList<>();
         for (MenuOption option : options) {
             items.add(new com.limelight.ui.DeckDialog.Item(option.label,
-                    option.runnable == null ? null : () -> run(option), option.section));
+                    option.runnable == null ? null : () -> run(option), option.section, option.highlight));
         }
         if (currentDialog != null) {
             currentDialog.dismiss();
@@ -321,9 +327,9 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(R.string.game_menu_advanced), true,
                 () -> showAdvancedMenu(device)));
 
-        // Control Deck gets its own section at the bottom: one button to its panel
-        options.add(new MenuOption(getString(R.string.deck_menu_open_panel), game::openDeckPanel)
-                .inSection(getString(R.string.game_menu_crown_function_title)));
+        // Control Deck: one highlighted button to its panel at the bottom
+        options.add(new MenuOption(getString(R.string.game_menu_crown_function_title), game::openDeckPanel)
+                .highlighted());
 
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
 

@@ -25,7 +25,8 @@ import com.limelight.R
  */
 object DeckDialog {
     /** A row. A label starting with "✓ " shows as the selected choice. */
-    class Item @JvmOverloads constructor(val label: String, val action: Runnable?, val section: String? = null)
+    class Item @JvmOverloads constructor(val label: String, val action: Runnable?, val section: String? = null,
+                                         val highlight: Boolean = false)
 
     class Button @JvmOverloads constructor(val label: String, val primary: Boolean, val action: Runnable?,
                                            val alignStart: Boolean = false)
@@ -74,6 +75,10 @@ object DeckDialog {
         var currentSection: String? = null
         var indexInCard = 0
         rows.forEach { item ->
+            if (item.highlight) {
+                container.addView(highlightButton(context, item, owner))
+                return@forEach
+            }
             if (item.section != currentSection) {
                 // A new section: its label, then its own card
                 currentSection = item.section
@@ -135,6 +140,41 @@ object DeckDialog {
             card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         return container
+    }
+
+    /** A stand-alone violet button with the Control Deck mark, centred text. */
+    private fun highlightButton(context: Context, item: Item, owner: Array<Dialog?>): View {
+        val button = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            minimumHeight = dp(context, 52f)
+            setBackgroundResource(R.drawable.deck_menu_button_bg)
+            elevation = dp(context, 3f).toFloat()
+            isFocusable = true
+            isClickable = true
+            setOnClickListener {
+                owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
+                item.action?.run()
+            }
+        }
+        button.addView(ImageView(context).apply {
+            setImageResource(R.drawable.phc_control_deck)
+            setColorFilter(Color.WHITE)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(context, 22f), dp(context, 22f)).apply { marginEnd = dp(context, 10f) })
+        button.addView(TextView(context).apply {
+            text = item.label
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.03f
+            setTextColor(Color.WHITE)
+        })
+        val wrap = FrameLayout(context).apply {
+            setPadding(dp(context, 2f), dp(context, 14f), dp(context, 2f), dp(context, 4f))
+            clipToPadding = false
+        }
+        wrap.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return wrap
     }
 
     private fun build(context: Context, title: String, message: String?, content: View?,
