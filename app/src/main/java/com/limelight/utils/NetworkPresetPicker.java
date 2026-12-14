@@ -223,9 +223,11 @@ public class NetworkPresetPicker {
             // Filled in the network's colour, like the highlighted default row above
             GradientDrawable fill = new GradientDrawable();
             fill.setColor(color);
-            fill.setCornerRadius(parent.getResources().getDimension(R.dimen.corner_radius_small));
-            positiveButton.setBackground(new RippleDrawable(
-                    ColorStateList.valueOf(0x33000000), fill, null));
+            float density = parent.getResources().getDisplayMetrics().density;
+            fill.setCornerRadius(12 * density);
+            // Same shape and bottom gap as the other dialog buttons (deck_dialog_primary_button_bg)
+            positiveButton.setBackground(new android.graphics.drawable.InsetDrawable(new RippleDrawable(
+                    ColorStateList.valueOf(0x33000000), fill, null), 0, 0, 0, Math.round(8 * density)));
             positiveButton.setTextColor(androidx.core.content.ContextCompat.getColor(parent, R.color.crown_on_accent));
         }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Primary button of the standard dialogs. The bottom inset gives it the same gap to the
+     dialog's bottom edge as to its right edge; 12dp corners follow the dialog's 20dp corners. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetBottom="8dp">
+    <ripple android:color="#33000000">
+        <item>
+            <shape android:shape="rectangle">
+                <solid android:color="@color/ui_shell_accent" />
+                <corners android:radius="12dp" />
+            </shape>
+        </item>
+    </ripple>
+</inset>
