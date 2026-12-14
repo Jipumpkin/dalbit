@@ -13,6 +13,7 @@
         <item name="buttonBarPositiveButtonStyle">@style/DeckAlertDialog.PrimaryButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/DeckAlertDialog.TextButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/DeckAlertDialog.TextButton</item>
+        <item name="buttonBarStyle">@style/DeckAlertDialog.ButtonBar</item>
     </style>
 
     <style name="DeckAlertDialog.PrimaryButton" parent="Widget.Material3.Button.TextButton.Dialog">
@@ -53,6 +54,7 @@
         <item name="android:buttonBarPositiveButtonStyle">@style/DeckAlertDialog.Framework.PrimaryButton</item>
         <item name="android:buttonBarNegativeButtonStyle">@style/DeckAlertDialog.Framework.TextButton</item>
         <item name="android:buttonBarNeutralButtonStyle">@style/DeckAlertDialog.Framework.TextButton</item>
+        <item name="android:buttonBarStyle">@style/DeckAlertDialog.Framework.ButtonBar</item>
     </style>
 
     <style name="DeckAlertDialog.Framework.PrimaryButton" parent="android:Widget.Material.Button.Borderless.Colored">
@@ -75,6 +77,20 @@
         <item name="android:background">@drawable/deck_dialog_text_button_bg</item>
         <item name="android:textColor">@color/crown_section_label</item>
         <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- The button row sits 20dp from the dialog's sides and bottom, like the content above it.
+         The row's own layout adds 12dp at the sides and 4dp below, the buttons an 8dp bottom inset. -->
+    <style name="DeckAlertDialog.ButtonBar" parent="Widget.AppCompat.ButtonBar.AlertDialog">
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <style name="DeckAlertDialog.Framework.ButtonBar" parent="android:Widget.Material.ButtonBar.AlertDialog">
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
     </style>
 
     <style name="DeckPopupMenu" parent="Widget.Material3.PopupMenu">

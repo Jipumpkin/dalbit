@@ -228,6 +228,8 @@ public class NetworkPresetPicker {
             // Same shape and bottom gap as the other dialog buttons (deck_dialog_primary_button_bg)
             positiveButton.setBackground(new android.graphics.drawable.InsetDrawable(new RippleDrawable(
                     ColorStateList.valueOf(0x33000000), fill, null), 0, 0, 0, Math.round(8 * density)));
+            // The button is a MaterialButton under this theme: drop its violet tint or it covers the fill
+            positiveButton.setBackgroundTintList(null);
             positiveButton.setTextColor(androidx.core.content.ContextCompat.getColor(parent, R.color.crown_on_accent));
             // Its label is long ("Default profile (5)"): more room on the sides
             int side = Math.round(28 * density);
