@@ -474,4 +474,5 @@
         <item>The performance overlay shows latency and frame drops while you play.</item>
     </string-array>
     <string name="deck_menu_more">All Control Deck options…</string>
+    <string name="deck_menu_open_panel">Open Control Deck panel</string>
 </resources>

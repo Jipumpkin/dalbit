@@ -4822,6 +4822,23 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    /** Opens the Control Deck panel, turning Control Deck on first if it is off. */
+    public void openDeckPanel() {
+        if (controllerManager == null || !prefConfig.enableCrownFeatures) {
+            setCrownFeatureEnabled(true);
+        }
+        runOnUiThread(() -> {
+            if (controllerManager == null || controllerManager.getSuperPagesController() == null) {
+                return;
+            }
+            com.limelight.binding.input.advance_setting.superpage.SuperPagesController pages =
+                    controllerManager.getSuperPagesController();
+            if (pages.getPageNow() == pages.getPageNull()) {
+                pages.returnOperation();
+            }
+        });
+    }
+
     /** Called when the Crown layout editor closes: reopen the game menu on the Crown page. */
     public void reopenCrownGameMenu() {
         if (isFinishing() || isDestroyed() || gameMenuCallbacks == null) {

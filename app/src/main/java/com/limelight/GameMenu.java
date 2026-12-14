@@ -321,11 +321,9 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(R.string.game_menu_advanced), true,
                 () -> showAdvancedMenu(device)));
 
-        // Control Deck gets its own section at the bottom
-        String deckSection = getString(R.string.game_menu_crown_function_title);
-        for (MenuOption option : buildDeckOptions(false)) {
-            options.add(option.inSection(deckSection));
-        }
+        // Control Deck gets its own section at the bottom: one button to its panel
+        options.add(new MenuOption(getString(R.string.deck_menu_open_panel), game::openDeckPanel)
+                .inSection(getString(R.string.game_menu_crown_function_title)));
 
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
 
