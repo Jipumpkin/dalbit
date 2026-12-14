@@ -212,7 +212,7 @@
     <string name="title_seekbar_bitrate">Video bitrate</string>
     <string name="summary_seekbar_bitrate">Increase for better image quality.\nDecrease to improve performance on slower connections.</string>
     <string name="title_seekbar_metered_bitrate">Video bitrate on metered networks</string>
-    <string name="summary_seekbar_metered_bitrate">Bitrate used on mobile data when there is no mobile data preset.\nSet 0 for ¼ of the above bitrate.</string>
+    <string name="summary_seekbar_metered_bitrate">Bitrate used on mobile data when there is no mobile data profile.\nSet 0 for ¼ of the above bitrate.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="title_resolution_scale_factor">Resolution Scale Factor</string>
     <string name="summary_resolution_scale_factor">Server side requested virtual screen resolution will be multiplied by this factor.\nStreaming resolution are not affected.\ne.g. 120% will make 2000x1000 become 2400x1200.\nSetting a higher scale factor will improve image quality for some games.\nRequires Apollo to take effect.</string>
@@ -732,7 +732,7 @@
     <string name="profile_manager_edit_profile_with">Edit Profile: %s</string>
     <string name="profile_manager_new_profile_with">New Profile: %s</string>
     <string name="profile_manager_no_profiles_yet">No profiles yet</string>
-    <string name="profile_manager_profiles_description">Each profile stores its own streaming settings.\n• LAN, WAN, mobile data: profiles used when connecting over that network.\nThe starred one is the default; with several, you can choose when connecting.\nWithout a profile, the resolution, FPS and bitrate of the settings (the default preset) are used.\n• Override: the profile chosen here is always used, whatever the network.\nDrag the handle, or long press, to reorder within a group.</string>
+    <string name="profile_manager_profiles_description">Each network profile stores its own streaming settings.\n• LAN, WAN, mobile data: profiles used when connecting over that network.\nThe starred one is the default; with several, you can choose when connecting.\nWithout a profile, the resolution, FPS and bitrate of the settings (the default profile) are used.\n• Override: the profile chosen here is always used, whatever the network.\nDrag the handle, or long press, to reorder within a group.</string>
     <string name="profile_manager_tap_create_profile">Tap + to create your first profile</string>s
     <string name="profile_manager_choose_profile">Choose Profile</string>
     <string name="profile_manager_deactivated_profile">Deactivated profile</string>
@@ -765,27 +765,27 @@
     <string name="title_checkbox_full_screen">Enable Full Screen</string>
     <string name="summary_checkbox_full_screen">Hide system bars with immersive mode</string>
     <!-- Per-network bitrate presets -->
-    <string name="title_network_bitrate_presets">Per-network presets</string>
-    <string name="summary_network_bitrate_presets">Detect the network (LAN / WAN / mobile data) when connecting and use a settings profile for it.\nChoose the profiles for each network under Network presets below.</string>
-    <string name="title_network_preset_picker">Choose preset when connecting</string>
-    <string name="summary_network_preset_picker">If several presets match the network, ask which one to use (the default is chosen after 5 seconds).\nWhen off, the default preset is used right away.</string>
+    <string name="title_network_bitrate_presets">Per-network profiles</string>
+    <string name="summary_network_bitrate_presets">Detect the network (LAN / WAN / mobile data) when connecting and use a network profile for it.\nChoose the profiles for each network under Network profiles below.</string>
+    <string name="title_network_preset_picker">Choose profile when connecting</string>
+    <string name="summary_network_preset_picker">If several profiles match the network, ask which one to use (the default is chosen after 5 seconds).\nWhen off, the default profile is used right away.</string>
     <string name="network_profile_local">LAN</string>
     <string name="network_profile_remote">WAN</string>
     <string name="network_profile_metered">Mobile data</string>
     <string name="network_bitrate_preset_applied">%1$s · %2$s: %3$.1f Mbps, %4$dp, %5$d FPS</string>
-    <string name="network_preset_picker_title">%1$s preset</string>
-    <string name="network_preset_none">Connect without preset (current settings)</string>
+    <string name="network_preset_picker_title">%1$s profile</string>
+    <string name="network_preset_none">Connect without a profile (default settings)</string>
     <string name="network_preset_connect_default">Default (%1$d)</string>
-    <string name="network_preset_resume_kept">Resuming with previous preset \'%1$s\'</string>
-    <string name="network_preset_resume_warning">This app is still running.\nChoosing a preset with a different resolution may not change the host display as expected.</string>
+    <string name="network_preset_resume_kept">Resuming with previous profile \'%1$s\'</string>
+    <string name="network_preset_resume_warning">This app is still running.\nChoosing a profile with a different resolution may not change the host display as expected.</string>
     <string name="network_tags_menu">Assign networks</string>
     <string name="network_tags_title">Profile category</string>
     <string name="network_tags_use_local">LAN</string>
     <string name="network_tags_use_remote">WAN</string>
     <string name="network_tags_use_metered">Mobile data</string>
-    <string name="network_tags_default_local">Default preset on LAN</string>
-    <string name="network_tags_default_remote">Default preset on WAN</string>
-    <string name="network_tags_default_metered">Default preset on mobile data</string>
+    <string name="network_tags_default_local">Default profile on LAN</string>
+    <string name="network_tags_default_remote">Default profile on WAN</string>
+    <string name="network_tags_default_metered">Default profile on mobile data</string>
     <string name="network_tags_save_hint">Save the profile to apply</string>
     <string name="category_network_presets">Network &amp; data</string>
     <string name="category_display_settings">Display</string>
@@ -796,17 +796,17 @@
     <string name="category_header_expand">Expand</string>
     <string name="category_header_collapse">Collapse</string>
     <string name="preference_current_value">Current: %1$s</string>
-    <string name="preference_value_preset_override">Set by network presets · without a preset: %1$s</string>
+    <string name="preference_value_preset_override">Set by network profiles · without a profile: %1$s</string>
     <string name="custom_resolution_invalid">%1$s is not a valid resolution.\nWidth and height must be between 1 and 16384.</string>
     <string name="preference_info_description" formatted="false">Details</string>
     <string name="detail_resolution" formatted="false">The resolution of the video stream requested from the PC (host).\n\n• Higher is sharper, but increases the PC\'s encoding load, the bitrate needed and this device\'s decoding load.\n• The Native entry matches this device\'s screen, so it is shown 1:1 at its sharpest.\n• If the aspect ratio differs from this screen, the video scale mode decides whether it is letterboxed, cropped or stretched.\n• With a virtual display the PC creates a virtual monitor at this resolution, so it is streamed as is regardless of the PC monitor.\n\nResolutions not in the list can be added with Custom resolution right below.</string>
     <string name="detail_custom_resolution" formatted="false">Adds resolutions that are not in the list, one at a time.\nEnter a width and height and tap Add; remove one with the X button next to it.\n\n• Each resolution is added to the resolution list as a Custom entry.\nSelect that entry in the resolution list to use it.\n• Useful for 16:10 tablets, or to fit a specific size around notches and rounded corners.\n• Unusual resolutions may not be supported by the GPU encoder of the PC and can fail to connect.\nMultiples of 8 are the safest.</string>
     <string name="detail_fps" formatted="false">How many video frames the PC sends per second.\n\n• Higher is smoother and more responsive, but needs more bitrate, PC power and decoding power.\n• Values above this screen\'s refresh rate are hidden by default.\nTurn on Unlock all possible frame rates in the advanced settings to show them.\n• The refresh rate of this device\'s screen is picked automatically to match this FPS.\n\nFPS vs. custom refresh rate\n• FPS: pick the stream frame rate from fixed values such as 30, 60, 90 and 120.\n• Custom refresh rate: adds a value that isn\'t listed, such as 59.94 or 72, to this FPS list.\nSelect it here after adding it.\nBoth set the stream frame rate.\nNeither changes this device\'s screen refresh rate directly.</string>
     <string name="detail_custom_refresh_rate" formatted="false">Adds a frame rate that isn\'t in the FPS list.\nExamples: 59.94, 72, 144\n\n• The value is added to the FPS list as a Custom entry.\nSelect that entry in the FPS list to use it.\n• The main use is matching a TV or monitor with a fractional refresh rate such as 59.94 Hz, so the PC\'s virtual display runs at the same rate and judder is reduced.\n• Fractional values are only handled correctly by Apollo-based hosts (Apollo, Vibepollo).\nUse whole numbers with Sunshine and other hosts.\n• This does not change this device\'s screen refresh rate.</string>
-    <string name="detail_bitrate" formatted="false">How much video data is sent per second (Mbps).\n\n• Higher looks better, but if the network can\'t keep up you get stutter, latency and artifacts.\n• Rough guide at 60 FPS: 720p 10-15, 1080p 20-30, 1440p 40-60, 4K 80-150 Mbps\n• HEVC and AV1 reach the same quality as H.264 at a lower bitrate.\n• In the dialog, tap the number to type a value (up to 1000 Mbps).\n• When a network preset is applied, the preset\'s bitrate takes priority.</string>
-    <string name="detail_network_presets" formatted="false">When connecting, detects the type of network and applies the settings profile (preset) assigned to it.\n\nDetection order\n1. Mobile data or a metered network → Mobile data\n2. A registered home Wi-Fi → LAN\n3. VPN active → WAN\n4. PC on the same network or a private IP → LAN\n5. Anything else → WAN\n\nTo assign presets: Profiles → edit a profile → menu → Network tags\nIf no preset is assigned to the network, the current settings are used as is.\nNetwork presets take priority over the currently selected profile.</string>
-    <string name="detail_metered_bitrate" formatted="false">The bitrate used on mobile data, or on Wi-Fi marked as metered (hotspots etc.).\n\n• Not used when network presets are on and a mobile data preset is applied.\n• 0 uses ¼ of the main bitrate above.\n• Data usage guide: one hour at 10 Mbps uses about 4.5 GB.</string>
-    <string name="detail_auto_bitrate" formatted="false">Adjusts the bitrate automatically while streaming.\n\n• While the connection is poor, lowers it by 25% every 3 seconds, down to ¼ of the setting (at least 1 Mbps).\n• After 20 stable seconds, raises it by 15% at a time back up to the setting.\n• Only the bitrate changes, without reconnecting, so the picture doesn\'t freeze.\n\nRequires a host that can change the bitrate during a stream.\nVibepollo supports it (the client needs the View stream permission).\nIt does nothing on Apollo and Sunshine; there a lower preset is suggested instead when the connection stays poor.</string>
+    <string name="detail_bitrate" formatted="false">How much video data is sent per second (Mbps).\n\n• Higher looks better, but if the network can\'t keep up you get stutter, latency and artifacts.\n• Rough guide at 60 FPS: 720p 10-15, 1080p 20-30, 1440p 40-60, 4K 80-150 Mbps\n• HEVC and AV1 reach the same quality as H.264 at a lower bitrate.\n• In the dialog, tap the number to type a value (up to 1000 Mbps).\n• When a network profile is applied, the profile\'s bitrate takes priority.</string>
+    <string name="detail_network_presets" formatted="false">When connecting, detects the type of network and applies the network profile assigned to it.\n\nDetection order\n1. Mobile data or a metered network → Mobile data\n2. A registered home Wi-Fi → LAN\n3. VPN active → WAN\n4. PC on the same network or a private IP → LAN\n5. Anything else → WAN\n\nTo assign profiles: Profiles → edit a profile → menu → Network tags\nIf no profile is assigned to the network, the current settings are used as is.\nNetwork profiles take priority over the currently selected profile.</string>
+    <string name="detail_metered_bitrate" formatted="false">The bitrate used on mobile data, or on Wi-Fi marked as metered (hotspots etc.).\n\n• Not used when network profiles are on and a mobile data profile is applied.\n• 0 uses ¼ of the main bitrate above.\n• Data usage guide: one hour at 10 Mbps uses about 4.5 GB.</string>
+    <string name="detail_auto_bitrate" formatted="false">Adjusts the bitrate automatically while streaming.\n\n• While the connection is poor, lowers it by 25% every 3 seconds, down to ¼ of the setting (at least 1 Mbps).\n• After 20 stable seconds, raises it by 15% at a time back up to the setting.\n• Only the bitrate changes, without reconnecting, so the picture doesn\'t freeze.\n\nRequires a host that can change the bitrate during a stream.\nVibepollo supports it (the client needs the View stream permission).\nIt does nothing on Apollo and Sunshine; there a lower-quality profile is suggested instead when the connection stays poor.</string>
     <string name="detail_frame_pacing" formatted="false">How decoded video frames are put on screen.\n\n• Balanced: shows frames in step with the screen refresh (VSYNC) and drops late frames so latency doesn\'t build up.\nFine for most people.\n• Warp Drive (experimental): keeps the PC at the configured FPS but requests the stream at 2x FPS. Fresher frames can lower latency, but bitrate, PC encoding and decoding load go up a lot.\n• Warp 2 (experimental): requests 4x.\nVery demanding; only try it with a strong PC and device on a stable LAN.\n\nWarp modes may have no effect, or stutter, depending on the host and device.\nThe original lowest latency, FPS cap and max smoothness modes had no effect in the current renderer, so they were removed.</string>
     <string name="detail_lfr" formatted="false">An experimental option that makes balanced mode a bit more responsive.\n\n• Waits 0.5 ms instead of 2 ms for frames from the decoder.\n• Uses a single screen refresh period as the cut-off for late frames, so old frames are dropped sooner.\n\nBenefit: slightly lower input-to-screen latency.\nCost: more dropped frames, so it can look less smooth when the network fluctuates.\nTurn it off if you notice no difference or more stutter.</string>
     <string name="detail_ultra_low_latency" formatted="false">An experimental option that applies as many low-latency decoder options as possible.\n\n• By default, if the decoder supports Android\'s official low-latency mode, only that is used.\n• When on, vendor-specific low-latency options (Qualcomm, MediaTek, etc.) are applied as well.\n• Results depend on the chipset; it is known to help on Snapdragon 8 Gen 2 and newer and on MediaTek devices.\n\nSome devices may show no picture or a corrupted one.\nTurn it off if that happens.</string>
@@ -815,7 +815,7 @@
     <string name="detail_video_scale_mode" formatted="false">How the stream is fitted when its aspect ratio differs from this screen.\n\n• Fit: keeps the aspect ratio and shows the whole picture, with black bars where it doesn\'t fill.\n• Fill: keeps the aspect ratio and fills the screen, cropping the edges that overflow.\n• Stretch: ignores the aspect ratio and stretches to fill.\nNothing is cropped, but the picture is distorted.\n\nAt the native resolution the ratios match, so all modes look the same.</string>
     <string name="detail_enforce_display_mode" formatted="false">Decides how this screen\'s refresh rate is changed when a stream starts.\n\nThe app picks a refresh rate that matches the stream FPS; for example on a 90 Hz screen with a 60 FPS stream it tries to use 60 Hz.\n• Off (default): on Android 12+, when only the refresh rate changes, the app just tells the system the desired frame rate and lets it decide.\n• On: always sets the display mode directly, forcing the change.\n\nTurn it on when systems such as ColorOS (Oppo, OnePlus) ignore the request and the stream judders or the refresh rate doesn\'t match the FPS.\nDon\'t turn it on for TV devices such as Chromecast 4K, where it can switch 4K60 to 4K24.</string>
     <string name="detail_hdr" formatted="false">Streams games that support HDR in HDR. Experimental.\n\nRequirements\n• PC: Windows HDR turned on, and a GPU that can encode HEVC Main 10 or AV1 10-bit.\n• This device: a screen and decoder that support HDR10.\nOtherwise the stream falls back to SDR.\n\n• In fully external display mode, 10-bit streaming is forced regardless of the display.\n• Turn it off if colors look washed out or too dark.</string>
-    <string name="detail_full_external_display" formatted="false">For when a monitor, TV or AR glasses are connected to this device.\nBeta.\n\n• The game is shown only on the external display; this device becomes a control screen with a touchpad and keyboard.\n• Resolution and FPS follow the external display\'s current mode.\nThe resolution, FPS and scale mode settings, and the resolution/FPS of network presets, are ignored (except in 3D mode).\n• After a while without input this device\'s screen is dimmed to save battery.\n• The stream ends when the external display is disconnected.\n\nWithout an external display, streaming works on this device as usual even if this is on.</string>
+    <string name="detail_full_external_display" formatted="false">For when a monitor, TV or AR glasses are connected to this device.\nBeta.\n\n• The game is shown only on the external display; this device becomes a control screen with a touchpad and keyboard.\n• Resolution and FPS follow the external display\'s current mode.\nThe resolution, FPS and scale mode settings, and the resolution/FPS of network profiles, are ignored (except in 3D mode).\n• After a while without input this device\'s screen is dimmed to save battery.\n• The stream ends when the external display is disconnected.\n\nWithout an external display, streaming works on this device as usual even if this is on.</string>
     <string name="detail_audiofx" formatted="false">Applies system audio effects such as the equalizer or Dolby Atmos to the stream audio.\n\nWhen on, Android\'s low-latency audio output can\'t be used, so audio may lag slightly behind the picture.\nLeave it off unless you need the effects.</string>
     <string name="detail_usb_driver" formatted="false">Uses the app\'s built-in USB driver to support wired Xbox 360 and Xbox One controllers directly.\n\nNeeded for Xbox controllers that Android doesn\'t recognize on its own over USB. Doesn\'t apply to Bluetooth.</string>
     <string name="detail_usb_bind_all" formatted="false">Uses the built-in USB driver even for Xbox controllers that Android supports natively.\n\nTry it if native support misreads buttons or lacks rumble.\nLeave it off if everything works.</string>
@@ -848,11 +848,11 @@
     <string name="network_preset_connect_recommended">Recommended (%1$d)</string>
     <string name="network_preset_recommended">recommended</string>
     <string name="network_preset_rtt">%1$d ms</string>
-    <string name="network_preset_no_other">No other presets for this network</string>
+    <string name="network_preset_no_other">No other profiles for this network</string>
     <string name="network_preset_keep">Keep current</string>
-    <string name="network_preset_switching">Reconnecting with preset \'%1$s\'</string>
-    <string name="game_menu_switch_preset">Change network preset</string>
-    <string name="poor_connection_suggest">The connection has been poor for a while.\nReconnect with a lower preset?</string>
+    <string name="network_preset_switching">Reconnecting with profile \'%1$s\'</string>
+    <string name="game_menu_switch_preset">Change network profile</string>
+    <string name="poor_connection_suggest">The connection has been poor for a while.\nReconnect with a lower-quality profile?</string>
     <string name="data_usage_warning">%1$s of mobile data used</string>
     <string name="data_usage_session">Data used by this stream: %1$s</string>
     <string name="title_home_wifi">Home Wi-Fi names</string>
@@ -864,9 +864,9 @@
     <string name="home_wifi_already">\'%1$s\' is already registered</string>
     <string name="home_wifi_added">Registered \'%1$s\' as home Wi-Fi</string>
     <string name="title_data_warning">Mobile data usage warning</string>
-    <string name="summary_data_warning">When streaming over mobile data, warn past this amount and suggest a lower preset</string>
+    <string name="summary_data_warning">When streaming over mobile data, warn past this amount and suggest a lower-quality profile</string>
     <string name="data_warning_off">Off</string>
-    <string name="runtime_bitrate_applied">Preset \'%1$s\' applied: %2$.1f Mbps (no reconnect)</string>
+    <string name="runtime_bitrate_applied">Profile \'%1$s\' applied: %2$.1f Mbps (no reconnect)</string>
     <string name="runtime_bitrate_lower_now">Lower bitrate now (%1$.1f → %2$.1f Mbps)</string>
     <string name="runtime_bitrate_lowered">Bitrate lowered to %1$.1f Mbps</string>
     <string name="title_auto_bitrate">Automatic bitrate adjustment</string>
@@ -883,19 +883,19 @@
     <string name="custom_resolution_height">Height</string>
     <string name="custom_resolution_remove">Remove %1$s</string>
     <string name="custom_resolution_duplicate">%1$s is already in the list</string>
-    <string name="preference_value_metered_preset">Set by the mobile data preset (%1$s) · without a preset: %2$s</string>
-    <string name="preference_value_metered_no_preset">No mobile data preset, so this value is used: %1$s</string>
-    <string name="category_network_preset_assign">Network presets</string>
-    <string name="title_network_preset_local">LAN presets</string>
-    <string name="title_network_preset_remote">WAN presets</string>
-    <string name="title_network_preset_metered">Mobile data presets</string>
+    <string name="preference_value_metered_preset">Set by the mobile data profile (%1$s) · without a profile: %2$s</string>
+    <string name="preference_value_metered_no_preset">No mobile data profile, so this value is used: %1$s</string>
+    <string name="category_network_preset_assign">Network profiles</string>
+    <string name="title_network_preset_local">LAN profiles</string>
+    <string name="title_network_preset_remote">WAN profiles</string>
+    <string name="title_network_preset_metered">Mobile data profiles</string>
     <string name="summary_network_preset_local">Profiles used when connecting over the local network, such as home Wi-Fi.</string>
     <string name="summary_network_preset_remote">Profiles used when connecting from outside (WAN, VPN).</string>
     <string name="summary_network_preset_metered">Profiles used on mobile data or metered Wi-Fi.</string>
-    <string name="network_preset_assign_none">No profile · the default preset is used</string>
+    <string name="network_preset_assign_none">No profile · the default profile is used</string>
     <string name="network_preset_assign_default_name">%1$s (default)</string>
     <string name="network_preset_assign_default">Default</string>
-    <string name="network_preset_assign_title">%1$s presets</string>
+    <string name="network_preset_assign_title">%1$s profiles</string>
     <string name="network_preset_assign_message">Checked profiles are used on this network.\nWith several, you can choose one when connecting; the default one is selected first.</string>
     <string name="network_preset_assign_no_profiles">There are no profiles yet.\nCreate one in the profile manager first.</string>
     <string name="network_preset_assign_manage">Profiles</string>
@@ -905,16 +905,16 @@
     <string name="preference_value_metered_forced">The override profile %1$s is used · without it: %2$s</string>
     <string name="profiles_section_unassigned">Override</string>
     <string name="profiles_section_network_hint">Used when connecting over this network.\nThe selected profile is the default; with several, you can choose when connecting.</string>
-    <string name="profiles_section_presets_off">Used once network presets are turned on in the settings.</string>
+    <string name="profiles_section_presets_off">Used once network profiles are turned on in the settings.</string>
     <string name="profiles_section_forced">Not used while a forced profile is selected.</string>
-    <string name="profiles_section_unassigned_hint">The selected profile is always used, whatever the network.\nWithout one, the network presets or the default preset are used.</string>
-    <string name="profiles_section_empty_network">The default preset is used.</string>
+    <string name="profiles_section_unassigned_hint">The selected profile is always used, whatever the network.\nWithout one, the network profiles or the default settings are used.</string>
+    <string name="profiles_section_empty_network">The default settings are used.</string>
     <string name="profiles_section_empty_unassigned">No override profiles.\nCreate one with the profile category set to Override.</string>
     <string name="profiles_default_set">%1$s default profile: %2$s</string>
     <string name="profiles_forced_set">%1$s is now used on every network</string>
     <string name="profiles_forced_cleared">Override cleared</string>
     <string name="profiles_status_override">Override on: %1$s is used on every network.\nThe network groups are not used.</string>
-    <string name="profiles_status_presets_off">Network presets are off, so the LAN, WAN and mobile data groups are not used.\nTurn them on in the settings.</string>
+    <string name="profiles_status_presets_off">Network profiles are off, so the LAN, WAN and mobile data groups are not used.\nTurn them on in the settings.</string>
     <string name="profile_manager_more">More options</string>
     <string name="profiles_menu_set_default">Set as default</string>
     <string name="profiles_menu_override">Use as override</string>
@@ -928,7 +928,7 @@
     <string name="category_profile_network">Profile</string>
     <string name="title_profile_network">Profile category</string>
     <string name="summary_profile_network">Choose the network this profile is for.\nAn override profile is used on every network once it is selected in the profile list.</string>
-    <string name="summary_category_video_fallback">Network presets are on: networks without a preset use the values below.</string>
+    <string name="summary_category_video_fallback">Network profiles are on: networks without a profile use the values below.</string>
     <string name="title_profile_name">Profile name</string>
     <string name="game_menu_quit_and_sleep">Quit Session and Sleep PC</string>
     <string name="pcview_menu_sleep_pc">Sleep PC</string>
