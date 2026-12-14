@@ -135,8 +135,14 @@ class PageSuperMenuController(
         vibrationSwitch.setOnCheckedChangeListener { _, checked -> configController.setVibrationEnabled(checked) }
 
         // Artemis KR: on, Back opens this panel; off, Back opens the quick menu
-        val game = context as Game
         val backSwitch = superMenuPage.findViewById<SwitchCompat>(R.id.page_super_menu_back_mode_switch)
+        val game = context as? Game
+        if (game == null) {
+            // Offline layout editor: there is no stream to go back from
+            (backSwitch.parent as View).visibility = View.GONE
+            superMenuPage.findViewById<View>(R.id.page_super_menu_back_mode_divider).visibility = View.GONE
+            return
+        }
         AppSwitchStyle.apply(backSwitch)
         backSwitch.setOnCheckedChangeListener(null)
         backSwitch.isChecked = game.isBackOpensDeckPanel()

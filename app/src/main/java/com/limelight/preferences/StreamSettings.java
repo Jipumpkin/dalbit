@@ -179,6 +179,10 @@ public class StreamSettings extends AppCompatActivity {
 
         private PreferenceConfiguration prevPrefConfig;
 
+        // Android recreates fragments with no arguments (e.g. after the process is restarted)
+        public SettingsFragment() {
+        }
+
         public SettingsFragment(PreferenceConfiguration prefCfg) {
             prevPrefConfig = prefCfg;
         }
@@ -341,6 +345,10 @@ public class StreamSettings extends AppCompatActivity {
 
         @Override
         public void onCreatePreferences(Bundle bundle, String s) {
+            if (prevPrefConfig == null) {
+                prevPrefConfig = PreferenceConfiguration.readPreferences(requireContext(),
+                        PreferenceManager.getDefaultSharedPreferences(requireContext()));
+            }
             initializePreferences();
             // Only the main settings: a profile is itself a preset and keeps its own values
             if (getClass() == SettingsFragment.class) {
