@@ -922,4 +922,7 @@
     <string name="action_delete">삭제</string>
     <string name="deck_profile_delete_title">프로필을 삭제할까요\?</string>
     <string name="deck_profile_delete_message">%1$s 프로필과 버튼 배치가 삭제됩니다. 되돌릴 수 없습니다.</string>
+    <string name="crown_profile_save">저장</string>
+    <string name="crown_profile_new_name">새 프로필 이름</string>
+    <string name="crown_profile_rename">이름 변경</string>
 </resources>

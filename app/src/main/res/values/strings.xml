@@ -977,4 +977,7 @@
     <string name="action_delete">Delete</string>
     <string name="deck_profile_delete_title">Delete this profile\?</string>
     <string name="deck_profile_delete_message">The profile %1$s and its button layout will be deleted. This cannot be undone.</string>
+    <string name="crown_profile_save">Save</string>
+    <string name="crown_profile_new_name">New profile name</string>
+    <string name="crown_profile_rename">Rename</string>
 </resources>
