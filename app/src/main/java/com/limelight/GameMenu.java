@@ -241,7 +241,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 Toast.makeText(game,getString(R.string.wrong_import_format),Toast.LENGTH_SHORT).show();
             }
         }
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
+        options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.game_menu_send_keys), options.toArray(new MenuOption[options.size()]),
                 getString(R.string.game_menu_advanced), () -> showAdvancedMenu(lastDevice));
@@ -268,7 +268,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         if (device != null) {
             options.addAll(device.getGameMenuOptions());
         }
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
+        options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.game_menu_advanced), options.toArray(new MenuOption[options.size()]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
     }
@@ -282,7 +282,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             options.add(new MenuOption("> " + str, true, () -> game.sendExecServerCmd(finalI)));
         };
 
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
+        options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.game_menu_server_cmd), options.toArray(new MenuOption[options.size()]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
@@ -346,7 +346,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(R.string.game_menu_crown_function_title), game::openDeckPanel)
                 .highlighted());
 
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
+        options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.quick_menu_title), options.toArray(new MenuOption[options.size()]));
     }
@@ -354,7 +354,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
     /** The Control Deck (Crown touch controls from Moonlight V+) page of the game menu. */
     public void showCrownMenu() {
         List<MenuOption> options = buildDeckOptions(true);
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
+        options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.game_menu_crown_function_title), options.toArray(new MenuOption[0]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
     }
@@ -482,7 +482,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             gyro.setInvertY(!gyro.getInvertY());
             showGyroMenu();
         }));
-        options.add(new MenuOption(getString(R.string.game_menu_cancel), null).withIcon(R.drawable.phc_action_close));
+        options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
     }

@@ -4464,7 +4464,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     }
             }));
         }
-        deckItems.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_cancel), null));
+        deckItems.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null));
         com.limelight.ui.DeckDialog.list(context, getString(R.string.game_menu_select_mouse_mode), deckItems, null).show();
     }
 

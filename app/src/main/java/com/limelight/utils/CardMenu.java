@@ -91,7 +91,7 @@ public final class CardMenu {
                 activity.onContextMenuClosed(menu);
             }, null, false, item.danger ? com.limelight.ui.DeckDialog.TONE_DANGER : com.limelight.ui.DeckDialog.TONE_NORMAL));
         }
-        rows.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.cancel), null));
+        rows.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.game_menu_close), null));
         String title = menu.headerTitle != null ? menu.headerTitle.toString() : "";
         com.limelight.ui.DeckDialog.list(activity, title, rows, () -> activity.onContextMenuClosed(menu)).show();
     }

@@ -253,12 +253,14 @@ object DeckDialog {
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.crown_config_panel_bg)
-            setPadding(dp(context, 14f), dp(context, 14f), dp(context, 14f), dp(context, 14f))
+            setPadding(dp(context, 14f), dp(context, 14f), dp(context, 14f), dp(context, 8f))
         }
 
         // Header: the deck title row with the menu mark
         val header = LayoutInflater.from(context).inflate(R.layout.crown_page_title, panel, false)
         header.findViewById<TextView>(R.id.crown_page_title_text).text = title
+        // The mark sits as far from the left edge as from the top (the panel's 14dp)
+        header.setPaddingRelative(0, 0, 0, 0)
         (header as? ViewGroup)?.let { h ->
             val mark = h.getChildAt(0) as? FrameLayout
             (mark?.getChildAt(0) as? ImageView)?.setImageResource(R.drawable.ic_floating_menu)
