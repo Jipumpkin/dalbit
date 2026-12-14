@@ -93,4 +93,21 @@
     <string name="title_crown_super_features">Control Deck 프로필 사용</string>
     <string name="category_crown_features">Control Deck</string>
     <string name="crown_control_back_key_subtitle">뒤로가기로 이 Control Deck 패널을 다시 엽니다</string>
+    <string name="gyro_menu_title">자이로 조준</string>
+    <string name="gyro_menu_mode">모드: %1$s</string>
+    <string name="gyro_mode_off">끄기</string>
+    <string name="gyro_mode_right_stick">오른쪽 스틱</string>
+    <string name="gyro_mode_mouse">마우스</string>
+    <string name="gyro_menu_activation">작동: %1$s</string>
+    <string name="gyro_activation_method">작동 조건</string>
+    <string name="gyro_activation_always">항상</string>
+    <string name="gyro_activation_left_trigger">LT(L2) 누르는 동안</string>
+    <string name="gyro_activation_right_trigger">RT(R2) 누르는 동안</string>
+    <string name="gyro_sensitivity">감도</string>
+    <string name="gyro_sensitivity_format">감도 %.1f배</string>
+    <string name="gyro_invert_x_on">좌우 반전: 켜짐</string>
+    <string name="gyro_invert_x_off">좌우 반전: 꺼짐</string>
+    <string name="gyro_invert_y_on">상하 반전: 켜짐</string>
+    <string name="gyro_invert_y_off">상하 반전: 꺼짐</string>
+    <string name="gyro_no_sensor">이 기기에는 자이로 센서가 없습니다.</string>
 </resources>

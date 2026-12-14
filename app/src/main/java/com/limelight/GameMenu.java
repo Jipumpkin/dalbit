@@ -328,6 +328,11 @@ public class GameMenu implements Game.GameMenuCallbacks {
             showCrownMenu();
         }));
 
+        options.add(new MenuOption(getString(R.string.gyro_menu_title), () -> {
+            hideMenu();
+            showGyroMenu();
+        }));
+
         options.add(new MenuOption(getString(R.string.game_menu_advanced), true,
                 () -> showAdvancedMenu(device)));
 
@@ -389,6 +394,106 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
         showMenuDialog(getString(R.string.game_menu_crown_function_title), options.toArray(new MenuOption[0]));
+    }
+
+    private static String gyroModeLabel(Game game, com.limelight.binding.input.GyroAssistant.Mode mode) {
+        switch (mode) {
+            case RIGHT_STICK: return game.getString(R.string.gyro_mode_right_stick);
+            case MOUSE: return game.getString(R.string.gyro_mode_mouse);
+            default: return game.getString(R.string.gyro_mode_off);
+        }
+    }
+
+    private static String gyroActivationLabel(Game game, com.limelight.binding.input.GyroAssistant.Activation activation) {
+        switch (activation) {
+            case ALWAYS: return game.getString(R.string.gyro_activation_always);
+            case RIGHT_TRIGGER: return game.getString(R.string.gyro_activation_right_trigger);
+            default: return game.getString(R.string.gyro_activation_left_trigger);
+        }
+    }
+
+    /** Gyro aiming (from Moonlight V+): the phone's tilt moves the right stick or the mouse. */
+    public void showGyroMenu() {
+        com.limelight.binding.input.GyroAssistant gyro = game.getControllerHandler() != null
+                ? game.getControllerHandler().getGyroAssistant() : null;
+        if (gyro == null) {
+            return;
+        }
+        if (!gyro.getHasGyroscope()) {
+            Toast.makeText(game, R.string.gyro_no_sensor, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        List<MenuOption> options = new ArrayList<>();
+        options.add(new MenuOption(game.getString(R.string.gyro_menu_mode, gyroModeLabel(game, gyro.getMode())), () -> {
+            List<MenuOption> modes = new ArrayList<>();
+            for (com.limelight.binding.input.GyroAssistant.Mode mode : com.limelight.binding.input.GyroAssistant.Mode.values()) {
+                String label = (mode == gyro.getMode() ? "\u2713 " : "    ") + gyroModeLabel(game, mode);
+                modes.add(new MenuOption(label, () -> {
+                    gyro.setMode(mode);
+                    showGyroMenu();
+                }));
+            }
+            showMenuDialog(getString(R.string.gyro_menu_title), modes.toArray(new MenuOption[0]));
+        }));
+        options.add(new MenuOption(game.getString(R.string.gyro_menu_activation, gyroActivationLabel(game, gyro.getActivation())), () -> {
+            List<MenuOption> items = new ArrayList<>();
+            for (com.limelight.binding.input.GyroAssistant.Activation a : com.limelight.binding.input.GyroAssistant.Activation.values()) {
+                String label = (a == gyro.getActivation() ? "\u2713 " : "    ") + gyroActivationLabel(game, a);
+                items.add(new MenuOption(label, () -> {
+                    gyro.setActivation(a);
+                    showGyroMenu();
+                }));
+            }
+            showMenuDialog(getString(R.string.gyro_activation_method), items.toArray(new MenuOption[0]));
+        }));
+        options.add(new MenuOption(game.getString(R.string.gyro_sensitivity_format, gyro.getSensitivity()),
+                () -> showGyroSensitivityDialog(gyro)));
+        options.add(new MenuOption(getString(gyro.getInvertX() ? R.string.gyro_invert_x_on : R.string.gyro_invert_x_off), () -> {
+            gyro.setInvertX(!gyro.getInvertX());
+            showGyroMenu();
+        }));
+        options.add(new MenuOption(getString(gyro.getInvertY() ? R.string.gyro_invert_y_on : R.string.gyro_invert_y_off), () -> {
+            gyro.setInvertY(!gyro.getInvertY());
+            showGyroMenu();
+        }));
+        options.add(new MenuOption(getString(R.string.game_menu_cancel), null));
+        showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]));
+    }
+
+    private void showGyroSensitivityDialog(com.limelight.binding.input.GyroAssistant gyro) {
+        Context themedContext = new ContextThemeWrapper(dialogScreenContext, game.getApplicationInfo().theme);
+        float density = game.getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout layout = new android.widget.LinearLayout(themedContext);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = (int) (20 * density);
+        layout.setPadding(pad, pad / 2, pad, 0);
+        android.widget.TextView value = new android.widget.TextView(themedContext);
+        android.widget.SeekBar bar = new android.widget.SeekBar(themedContext);
+        // 0.5x .. 10.0x in 0.1 steps
+        bar.setMax(95);
+        bar.setProgress(Math.round(gyro.getSensitivity() * 10) - 5);
+        value.setText(game.getString(R.string.gyro_sensitivity_format, gyro.getSensitivity()));
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                gyro.setSensitivity((progress + 5) / 10f);
+                value.setText(game.getString(R.string.gyro_sensitivity_format, gyro.getSensitivity()));
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
+        });
+        layout.addView(value);
+        layout.addView(bar);
+        if (currentDialog != null) {
+            currentDialog.dismiss();
+        }
+        currentDialog = new AlertDialog.Builder(themedContext)
+                .setTitle(R.string.gyro_sensitivity)
+                .setView(layout)
+                .setPositiveButton(android.R.string.ok, (d, w) -> showGyroMenu())
+                .setOnCancelListener(d -> showGyroMenu())
+                .show();
     }
 
     @Override

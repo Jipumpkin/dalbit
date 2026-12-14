@@ -133,8 +133,33 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final PreferenceConfiguration prefConfig;
     private short currentControllers, initialControllers;
 
+    private GyroAssistant gyroAssistant;
+
+    public GyroAssistant getGyroAssistant() {
+        return gyroAssistant;
+    }
+
+    /** Gyro aiming in mouse mode. */
+    public void sendGyroMouseMove(short dx, short dy) {
+        if (!stopped) {
+            conn.sendMouseMove(dx, dy);
+        }
+    }
+
+    /** Re-send controller 0 so a new gyro right-stick offset reaches the host. */
+    public void resendController0() {
+        if (!stopped) {
+            sendControllerInputPacket(defaultContext);
+        }
+    }
+
+    private static short clampStick(int value) {
+        return (short) Math.max(-0x7FFE, Math.min(0x7FFE, value));
+    }
+
     public ControllerHandler(Activity activityContext, NvConnection conn, GameGestures gestures, PreferenceConfiguration prefConfig) {
         this.activityContext = activityContext;
+        this.gyroAssistant = new GyroAssistant(activityContext, this);
         this.conn = conn;
         this.gestures = gestures;
         this.prefConfig = prefConfig;
@@ -275,6 +300,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         // Stop new device contexts from being created or used
         stopped = true;
+        gyroAssistant.stop();
 
         // Unregister our input device callbacks
         inputManager.unregisterInputDeviceListener(this);
@@ -302,6 +328,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     public void disableSensors() {
+        gyroAssistant.stop();
         for (int i = 0; i < inputDeviceContexts.size(); i++) {
             InputDeviceContext deviceContext = inputDeviceContexts.valueAt(i);
             deviceContext.disableSensors();
@@ -312,6 +339,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         if (stopped) {
             return;
         }
+        gyroAssistant.start();
 
         for (int i = 0; i < inputDeviceContexts.size(); i++) {
             InputDeviceContext deviceContext = inputDeviceContexts.valueAt(i);
@@ -1349,6 +1377,13 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     (short)0, (byte)0, (byte)0, (short)0, (short)0, (short)0, (short)0);
         }
         else {
+            if (controllerNumber == 0) {
+                gyroAssistant.onController0Triggers(leftTrigger, rightTrigger);
+                if (gyroAssistant.isStickFusionActive()) {
+                    rightStickX = clampStick(rightStickX + gyroAssistant.getStickX());
+                    rightStickY = clampStick(rightStickY + gyroAssistant.getStickY());
+                }
+            }
             conn.sendControllerInput(controllerNumber, getActiveControllerMask(),
                     inputMap,
                     leftTrigger, rightTrigger,

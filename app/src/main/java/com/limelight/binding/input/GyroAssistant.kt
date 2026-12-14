@@ -1,0 +1,224 @@
+package com.limelight.binding.input
+
+import android.app.Activity
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.view.Surface
+import androidx.preference.PreferenceManager
+
+/**
+ * Gyro aiming, ported from Moonlight V+'s ControllerGyroManager: the phone's own gyroscope
+ * drives the right stick or the mouse while the activation condition holds (always, or
+ * while L2 / R2 is pressed). Only the phone gyro is used, not a controller's.
+ */
+class GyroAssistant(private val activity: Activity, private val handler: ControllerHandler) {
+
+    enum class Mode(val prefValue: String) {
+        OFF("off"), RIGHT_STICK("stick"), MOUSE("mouse");
+
+        companion object {
+            fun from(value: String?) = entries.firstOrNull { it.prefValue == value } ?: OFF
+        }
+    }
+
+    enum class Activation(val prefValue: String) {
+        ALWAYS("always"), LEFT_TRIGGER("l2"), RIGHT_TRIGGER("r2");
+
+        companion object {
+            fun from(value: String?) = entries.firstOrNull { it.prefValue == value } ?: LEFT_TRIGGER
+        }
+    }
+
+    companion object {
+        const val PREF_MODE = "gyro_assist_mode"
+        const val PREF_ACTIVATION = "gyro_assist_activation"
+        const val PREF_SENSITIVITY = "gyro_assist_sensitivity"
+        const val PREF_INVERT_X = "gyro_assist_invert_x"
+        const val PREF_INVERT_Y = "gyro_assist_invert_y"
+        const val MIN_SENSITIVITY = 0.5f
+        const val MAX_SENSITIVITY = 10f
+        private const val TRIGGER_ACTIVATE_THRESHOLD = 0.2f
+        private const val RAD_TO_DEG = 57.2957795f
+    }
+
+    private val prefs = PreferenceManager.getDefaultSharedPreferences(activity)
+    private val sensorManager = activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager?
+    private val gyroSensor: Sensor? = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+
+    var mode = Mode.from(prefs.getString(PREF_MODE, null)); private set
+    var activation = Activation.from(prefs.getString(PREF_ACTIVATION, null)); private set
+    var sensitivity = prefs.getFloat(PREF_SENSITIVITY, 1f).coerceIn(MIN_SENSITIVITY, MAX_SENSITIVITY); private set
+    var invertX = prefs.getBoolean(PREF_INVERT_X, false); private set
+    var invertY = prefs.getBoolean(PREF_INVERT_Y, false); private set
+
+    /** Right-stick offset added to controller 0 while aiming (stick units). */
+    @Volatile var stickX: Short = 0; private set
+    @Volatile var stickY: Short = 0; private set
+
+    private var leftTrigger = 0f
+    private var rightTrigger = 0f
+    private var running = false
+    private var registered = false
+    private var mouseRemainX = 0f
+    private var mouseRemainY = 0f
+    private var lastTimestamp = 0L
+
+    val hasGyroscope: Boolean get() = gyroSensor != null
+
+    private val listener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) = onGyroSample(event)
+        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
+    }
+
+    fun setMode(newMode: Mode) {
+        mode = newMode
+        prefs.edit().putString(PREF_MODE, newMode.prefValue).apply()
+        resetMotion()
+        updateRegistration()
+    }
+
+    fun setActivation(newActivation: Activation) {
+        activation = newActivation
+        prefs.edit().putString(PREF_ACTIVATION, newActivation.prefValue).apply()
+        resetMotion()
+    }
+
+    fun setSensitivity(value: Float) {
+        sensitivity = value.coerceIn(MIN_SENSITIVITY, MAX_SENSITIVITY)
+        prefs.edit().putFloat(PREF_SENSITIVITY, sensitivity).apply()
+    }
+
+    fun setInvertX(value: Boolean) {
+        invertX = value
+        prefs.edit().putBoolean(PREF_INVERT_X, value).apply()
+    }
+
+    fun setInvertY(value: Boolean) {
+        invertY = value
+        prefs.edit().putBoolean(PREF_INVERT_Y, value).apply()
+    }
+
+    /** Stream is in the foreground. */
+    fun start() {
+        running = true
+        updateRegistration()
+    }
+
+    /** Stream paused or ended. */
+    fun stop() {
+        running = false
+        updateRegistration()
+        resetMotion()
+    }
+
+    /** Controller 0's fused trigger values, reported by every controller packet. */
+    fun onController0Triggers(left: Byte, right: Byte) {
+        val wasHolding = isHoldActive()
+        leftTrigger = (left.toInt() and 0xFF) / 255f
+        rightTrigger = (right.toInt() and 0xFF) / 255f
+        if (wasHolding && !isHoldActive()) {
+            // Released: drop the gyro deflection; the caller's packet carries the physical stick
+            stickX = 0
+            stickY = 0
+            mouseRemainX = 0f
+            mouseRemainY = 0f
+            lastTimestamp = 0
+        }
+    }
+
+    fun isStickFusionActive(): Boolean = mode == Mode.RIGHT_STICK && isHoldActive()
+
+    private fun isHoldActive(): Boolean = when (activation) {
+        Activation.ALWAYS -> true
+        Activation.LEFT_TRIGGER -> leftTrigger >= TRIGGER_ACTIVATE_THRESHOLD
+        Activation.RIGHT_TRIGGER -> rightTrigger >= TRIGGER_ACTIVATE_THRESHOLD
+    }
+
+    private fun updateRegistration() {
+        val want = running && mode != Mode.OFF && gyroSensor != null
+        if (want && !registered) {
+            registered = sensorManager!!.registerListener(listener, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
+        } else if (!want && registered) {
+            sensorManager?.unregisterListener(listener)
+            registered = false
+        }
+    }
+
+    private fun resetMotion() {
+        val hadStick = stickX.toInt() != 0 || stickY.toInt() != 0
+        stickX = 0
+        stickY = 0
+        mouseRemainX = 0f
+        mouseRemainY = 0f
+        lastTimestamp = 0
+        if (hadStick) handler.resendController0()
+    }
+
+    private fun onGyroSample(event: SensorEvent) {
+        if (mode == Mode.OFF || !isHoldActive()) {
+            lastTimestamp = 0
+            return
+        }
+
+        // Same device-orientation correction as Moonlight's motion sensor fallback
+        var x = 0; var y = 1; var z = 2
+        var xFactor = 1f; var zFactor = 1f
+        @Suppress("DEPRECATION")
+        when (activity.windowManager.defaultDisplay.rotation) {
+            Surface.ROTATION_0 -> { x = 0; y = 2; z = 1; zFactor = -1f }
+            Surface.ROTATION_90 -> { x = 1; y = 2; z = 0; xFactor = -1f; zFactor = -1f }
+            Surface.ROTATION_180 -> { x = 0; y = 2; z = 1; xFactor = -1f }
+            Surface.ROTATION_270 -> { x = 1; y = 2; z = 0 }
+        }
+        val vx = event.values[x] * xFactor
+        val vz = event.values[z] * zFactor
+
+        when (mode) {
+            Mode.MOUSE -> applyToMouse(vz, vx, event.timestamp)
+            Mode.RIGHT_STICK -> applyToRightStick(vz * RAD_TO_DEG, vx * RAD_TO_DEG)
+            Mode.OFF -> {}
+        }
+    }
+
+    private fun applyToMouse(wx: Float, wy: Float, timestamp: Long) {
+        if (lastTimestamp == 0L) {
+            lastTimestamp = timestamp
+            return
+        }
+        // Clamp dt to avoid huge jumps after sensor pauses
+        val dt = ((timestamp - lastTimestamp) * 1e-9f).coerceAtMost(0.05f)
+        lastTimestamp = timestamp
+
+        // Pixels per radian
+        val pixelsPerRadian = 800f * sensitivity
+        var dx = wx * dt * pixelsPerRadian
+        var dy = wy * dt * pixelsPerRadian
+        if (invertX) dx = -dx
+        if (invertY) dy = -dy
+
+        // Keep the sub-pixel remainder so slow turns still move
+        mouseRemainX += dx
+        mouseRemainY += dy
+        val sendX = mouseRemainX.toInt()
+        val sendY = mouseRemainY.toInt()
+        mouseRemainX -= sendX
+        mouseRemainY -= sendY
+        if (sendX != 0 || sendY != 0) {
+            handler.sendGyroMouseMove(sendX.toShort(), sendY.toShort())
+        }
+    }
+
+    private fun applyToRightStick(gyroXDegPerSec: Float, gyroYDegPerSec: Float) {
+        val fullDeflectionDegPerSec = 180f / sensitivity
+        var scaledX = -(gyroXDegPerSec / fullDeflectionDegPerSec).coerceIn(-1f, 1f)
+        var scaledY = (gyroYDegPerSec / fullDeflectionDegPerSec).coerceIn(-1f, 1f)
+        if (invertX) scaledX = -scaledX
+        if (invertY) scaledY = -scaledY
+        stickX = (scaledX * 0x7FFE).toInt().toShort()
+        stickY = (scaledY * 0x7FFE).toInt().toShort()
+        handler.resendController0()
+    }
+}

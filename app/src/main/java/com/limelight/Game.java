@@ -3945,6 +3945,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                if (controllerHandler != null) {
+                    controllerHandler.getGyroAssistant().start();
+                }
                 if (spinner != null) {
                     spinner.dismiss();
                     spinner = null;
