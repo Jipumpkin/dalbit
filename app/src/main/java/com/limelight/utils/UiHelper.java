@@ -279,7 +279,12 @@ public class UiHelper {
         AlertDialog dialog = builder.create();
         dialog.show();
         DialogButtonStyle.restyle(dialog, danger);
-        ((TextView)dialog.findViewById(android.R.id.message)).setMovementMethod(LinkMovementMethod.getInstance());
+        TextView messageView = dialog.findViewById(android.R.id.message);
+        messageView.setMovementMethod(LinkMovementMethod.getInstance());
+        // Room between the message and the buttons, as in the in-stream pop-ups
+        int gap = (int) (28 * parent.getResources().getDisplayMetrics().density);
+        messageView.setPadding(messageView.getPaddingLeft(), messageView.getPaddingTop(),
+                messageView.getPaddingRight(), messageView.getPaddingBottom() + gap);
     }
 
     public static void displayVdisplayConfirmationDialog(Activity parent, ComputerDetails computer, final Runnable onYes, final Runnable onNo) {
