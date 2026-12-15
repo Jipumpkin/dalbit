@@ -138,9 +138,10 @@ class DalbitLoaderView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val screenHeightDp = resources.configuration.screenHeightDp.toFloat()
-        val markDp = (screenHeightDp * MARK_HEIGHT_RATIO).coerceIn(MIN_MARK_DP, MAX_MARK_DP)
-        val h = (markDp * density).roundToInt()
-        val w = (markDp * density * CONTENT_W / CONTENT_H).roundToInt()
+        val h = (screenHeightDp * MARK_HEIGHT_RATIO * density).roundToInt().coerceIn(
+            resources.getDimensionPixelSize(R.dimen.loading_mark_min),
+            resources.getDimensionPixelSize(R.dimen.loading_mark_max))
+        val w = (h * CONTENT_W / CONTENT_H).roundToInt()
         setMeasuredDimension(resolveSize(w, widthMeasureSpec), resolveSize(h, heightMeasureSpec))
     }
 
@@ -308,8 +309,6 @@ class DalbitLoaderView @JvmOverloads constructor(
 
         // Mark height: a share of the screen height, clamped
         private const val MARK_HEIGHT_RATIO = 0.14f
-        private const val MIN_MARK_DP = 52f
-        private const val MAX_MARK_DP = 84f
 
         private const val LIGHT_MS = 220L
         private const val STAGGER_MS = 50L

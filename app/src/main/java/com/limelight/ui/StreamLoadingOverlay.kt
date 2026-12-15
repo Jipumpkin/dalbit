@@ -184,8 +184,10 @@ class StreamLoadingOverlay(private val activity: Activity) {
     /** About a third of the screen, within reason; the whole width on a narrow screen. */
     private fun sizePanel() {
         val screen = if (root.width > 0) root.width else activity.resources.displayMetrics.widthPixels
+        val res = activity.resources
         panelWidth = (screen * 0.34f).toInt()
-            .coerceIn((300 * density).toInt(), (440 * density).toInt())
+            .coerceIn(res.getDimensionPixelSize(R.dimen.loading_panel_min),
+                res.getDimensionPixelSize(R.dimen.loading_panel_max))
             .coerceAtMost(screen)
         for (v in listOf(panelBg, panel)) {
             v.layoutParams = v.layoutParams.apply { width = panelWidth }

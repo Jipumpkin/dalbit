@@ -34,4 +34,18 @@
     <dimen name="app_card_small_height">120dp</dimen>
     <dimen name="app_card_small_margin">4dp</dimen>
     <dimen name="app_card_small_overlay">28dp</dimen>
+    <dimen name="loading_panel_min">240dp</dimen>
+    <dimen name="loading_panel_max">320dp</dimen>
+    <dimen name="loading_panel_pad_side">20dp</dimen>
+    <dimen name="loading_panel_pad_top">20dp</dimen>
+    <dimen name="loading_panel_pad_bottom">14dp</dimen>
+    <dimen name="loading_panel_edge">120dp</dimen>
+    <dimen name="loading_mark_min">40dp</dimen>
+    <dimen name="loading_mark_max">56dp</dimen>
+    <dimen name="loading_info_top">14dp</dimen>
+    <dimen name="loading_info_pad">12dp</dimen>
+    <dimen name="loading_title_size">15sp</dimen>
+    <dimen name="loading_text_size">12sp</dimen>
+    <dimen name="loading_note_top">8dp</dimen>
+    <dimen name="loading_tip_size">11sp</dimen>
 </resources>
