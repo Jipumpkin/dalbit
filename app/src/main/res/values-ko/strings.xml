@@ -875,7 +875,7 @@
     <string name="summary_profile_network">이 프로필을 쓸 네트워크를 고릅니다</string>
     <string name="summary_category_video_fallback">네트워크별 프로필 사용 중: 연결한 네트워크에 프로필이 없으면 아래 값이 쓰입니다.</string>
     <string name="title_profile_name">프로필 이름</string>
-    <string name="game_menu_quit_and_sleep">세션 종료 후 PC 절전</string>
+    <string name="game_menu_quit_and_sleep">종료 후 PC 절전</string>
     <string name="pcview_menu_sleep_pc">PC 절전</string>
     <string name="pc_sleep_confirm_title">PC 절전</string>
     <string name="pc_sleep_confirm_button">절전</string>

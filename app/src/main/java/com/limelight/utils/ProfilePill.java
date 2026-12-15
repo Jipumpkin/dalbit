@@ -18,13 +18,27 @@ public final class ProfilePill {
     private ProfilePill() {}
 
     /** Sets the icon and label now, then finds the network type in the background and adds the dot. */
+    /** Latest request per pill: a slower, older check must not overwrite a newer answer. */
+    private static final java.util.WeakHashMap<TextView, Integer> REQUESTS = new java.util.WeakHashMap<>();
+
     public static void refresh(Activity activity, TextView pill, String label, String hostOrNull) {
         pill.setText(label);
-        apply(activity, pill, -1);
+        final int request;
+        synchronized (REQUESTS) {
+            Integer last = REQUESTS.get(pill);
+            request = last == null ? 1 : last + 1;
+            REQUESTS.put(pill, request);
+        }
+        // Keep the dot that is showing until the new answer is in (no flicker)
+        if (pill.getCompoundDrawablesRelative()[0] == null) apply(activity, pill, -1);
         new Thread(() -> {
             int kind = classify(activity, hostOrNull);
             activity.runOnUiThread(() -> {
-                if (!activity.isFinishing()) apply(activity, pill, kind);
+                Integer latest;
+                synchronized (REQUESTS) {
+                    latest = REQUESTS.get(pill);
+                }
+                if (!activity.isFinishing() && latest != null && latest == request) apply(activity, pill, kind);
             });
         }).start();
     }
