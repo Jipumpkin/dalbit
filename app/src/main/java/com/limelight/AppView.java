@@ -469,6 +469,10 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     protected void onResume() {
         super.onResume();
 
+        // Back from a stream: the list draws itself in on the grey that swept the stream away
+        com.limelight.ui.ListIntro.playIfPending(findViewById(R.id.appHeader),
+                findViewById(R.id.appHeaderDivider), findViewById(R.id.appFragmentContainer));
+
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
 

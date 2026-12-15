@@ -1215,6 +1215,64 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    private boolean exitSweepStarted;
+    private static final long EXIT_SWEEP_MS = 480;
+
+    /**
+     * Leaving the stream: the lists' grey sweeps in from the right over everything, then the
+     * activity closes with no window animation and the list underneath draws itself in.
+     */
+    @Override
+    public void finish() {
+        if (exitSweepStarted) {
+            return;
+        }
+        exitSweepStarted = true;
+        ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+        if (isFinishing() || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode()) || decor.getWindowVisibility() != View.VISIBLE
+                || decor.getWidth() <= 0) {
+            super.finish();
+            return;
+        }
+        // Cover the camera cutout's strip too, or it stays black beside the grey
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            getWindow().setAttributes(lp);
+        }
+        com.limelight.ui.SoftEdgeCover sweep = new com.limelight.ui.SoftEdgeCover(this);
+        sweep.setFromRight(true);
+        sweep.setColor(0xFF1A1A1A);
+        sweep.setClickable(true);
+        sweep.setElevation(10000f);
+        decor.addView(sweep, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        final float featherMax = getResources().getDimensionPixelSize(R.dimen.loading_panel_edge);
+        final float reach = decor.getWidth() + featherMax;
+        final android.view.animation.PathInterpolator ease =
+                new android.view.animation.PathInterpolator(0.65f, 0f, 0.35f, 1f);
+        android.animation.ValueAnimator sweepIn = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        sweepIn.setDuration(EXIT_SWEEP_MS);
+        sweepIn.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            sweep.setSolidWidth(reach * ease.getInterpolation(t));
+            float s = Math.min(1f, t / 0.4f);
+            sweep.setFeather(featherMax * s * s * (3f - 2f * s));
+        });
+        sweepIn.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                com.limelight.ui.ListIntro.pending = true;
+                Game.super.finish();
+                if (Build.VERSION.SDK_INT >= 34) {
+                    overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
+                }
+                overridePendingTransition(0, 0);
+            }
+        });
+        sweepIn.start();
+    }
+
     private boolean keyboardBuiltForPhone;
     private boolean deckBuiltForPhone;
 

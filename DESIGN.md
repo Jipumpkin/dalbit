@@ -190,7 +190,9 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Keyboard keys.** 8dp keycaps on the surface tone; modifier keys a step darker; Enter and locked modifiers in ink with on-ink labels.
 
-**Loading panel (signature).** Slides in from the left over the blurred box art. The pixel-D mark draws itself in along its stroke; its twelve pixels fill with ink as connection stages pass while the bit pixel breathes. At the last stage the pixels merge into a smooth D, the panel and the D go black together, and the black panel widens over the screen as one shape whose right edge starts sharp and softens as it moves (no separate band). When the stream is up the black fades away (450ms).
+**Loading panel (signature).** Slides in from the left over the blurred box art. The pixel-D mark draws itself in along its stroke; its twelve pixels fill with ink as connection stages pass while the bit pixel breathes. At the last stage the pixels merge into a smooth D, the panel and the D go black together, and the black panel widens over the screen as one shape whose right edge starts sharp and softens as it moves (no separate band). When the stream is up the black fades away (450ms). The loading screen starts in the lists' grey (#1A1A1A) and darkens to its own ground as the panel slides in, so the window's fade-in never shows black.
+
+**Leaving the stream.** Disconnect, quit or any other exit: the lists' grey sweeps in from the right over the stream (480ms, same curve and softening edge as the loading finale, mirrored), the activity closes with no window animation, then the PC or app list draws itself in on that grey: header items one after another, the divider from the left, then the cards in a stagger.
 
 ## Do's and Don'ts
 

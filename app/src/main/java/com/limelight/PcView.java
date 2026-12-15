@@ -428,6 +428,10 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
     protected void onResume() {
         super.onResume();
 
+        // Back from a stream: the list draws itself in on the grey that swept the stream away
+        com.limelight.ui.ListIntro.playIfPending(findViewById(R.id.homeHeader),
+                findViewById(R.id.homeHeaderDivider), findViewById(R.id.pcFragmentContainer));
+
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
 

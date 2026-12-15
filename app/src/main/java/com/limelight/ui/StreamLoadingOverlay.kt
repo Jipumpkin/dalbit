@@ -35,6 +35,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private val note: TextView = view.findViewById(R.id.loadingNote)
     private val panelBg: View = view.findViewById(R.id.loadingPanelBg)
     private val panelCover: SoftEdgeCover = view.findViewById(R.id.loadingPanelCover)
+    private val dim: View = view.findViewById(R.id.loadingDim)
     private val panel: View = view.findViewById(R.id.loadingPanel)
     private val info: View = view.findViewById(R.id.loadingInfo)
     private val density = activity.resources.displayMetrics.density
@@ -290,6 +291,10 @@ class StreamLoadingOverlay(private val activity: Activity) {
             v.alpha = 0f
         }
         moon.alpha = 0f
+        // Start in the PC and app lists' grey, so the window's fade-in never shows a black screen
+        dim.animate().cancel()
+        dim.alpha = 0f
+        view.setBackgroundColor(LIST_GROUND)
         view.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 view.viewTreeObserver.removeOnPreDrawListener(this)
@@ -305,6 +310,12 @@ class StreamLoadingOverlay(private val activity: Activity) {
         pendingPoster?.let { pendingPoster = null; applyPoster(it) }
         // The panel slides in from the left, then its contents appear
         val slide = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+        // The grey ground darkens to the loading screen's as the panel comes in
+        android.animation.ValueAnimator.ofArgb(LIST_GROUND, LOADING_GROUND).apply {
+            duration = SLIDE_MS
+            addUpdateListener { view.setBackgroundColor(it.animatedValue as Int) }
+        }.start()
+        dim.animate().alpha(1f).setDuration(SLIDE_MS).start()
         for (v in listOf(panelBg, panel)) {
             v.animate().cancel()
             v.translationX = -panelWidth.toFloat()
@@ -360,6 +371,9 @@ class StreamLoadingOverlay(private val activity: Activity) {
 
     companion object {
         private const val PANEL_COLOR = 0xF21A1A1A.toInt()
+        /** The PC and app lists' background, where the loading screen starts. */
+        private const val LIST_GROUND = 0xFF1A1A1A.toInt()
+        private const val LOADING_GROUND = 0xFF0B0B10.toInt()
         private const val SLIDE_MS = 420L
         private const val ENTRY_DELAY_MS = 160L
         private const val BLACKEN_MS = 260L

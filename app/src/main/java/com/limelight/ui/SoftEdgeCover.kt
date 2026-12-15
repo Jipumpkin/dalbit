@@ -27,6 +27,10 @@ class SoftEdgeCover @JvmOverloads constructor(
     var feather = 0f
         set(value) { field = value; invalidate() }
 
+    /** Grow from the right edge instead of the left. */
+    var fromRight = false
+        set(value) { field = value; invalidate() }
+
     var color = Color.BLACK
         set(value) { field = value; rebuildShader(); invalidate() }
 
@@ -55,6 +59,7 @@ class SoftEdgeCover @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (fromRight) canvas.scale(-1f, 1f, width / 2f, 0f)
         val h = height.toFloat()
         val solid = solidWidth.coerceAtLeast(0f)
         if (solid > 0f) canvas.drawRect(0f, 0f, minOf(solid, width.toFloat()), h, solidPaint)
