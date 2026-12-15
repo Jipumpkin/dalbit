@@ -4092,7 +4092,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     /** "Local · Balanced: 40.0 Mbps, 1200p, 60 FPS", or null without a network profile. */
     private String networkPresetMessage() {
         if (networkPreset == null) {
-            return null;
+            // No network preset in use: still show what the stream will run at, in the same order
+            String stats = getString(R.string.stream_settings_applied,
+                    prefConfig.bitrate / 1000f, prefConfig.height, Math.round(prefConfig.fps));
+            String active = com.limelight.profiles.ProfilesManager.getInstance().getActiveName();
+            return active == null || active.isEmpty() ? stats : active + "\n" + stats;
         }
 
         int profileNameRes;
@@ -4108,7 +4112,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 break;
             default:
                 // Presets disabled
-                return null;
+                return getString(R.string.stream_settings_applied,
+                        prefConfig.bitrate / 1000f, prefConfig.height, Math.round(prefConfig.fps));
         }
 
         return getString(R.string.network_bitrate_preset_applied,
