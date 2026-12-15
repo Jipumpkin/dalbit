@@ -4911,6 +4911,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (controllerManager == null || !prefConfig.enableCrownFeatures) {
             return false;
         }
+        // Back while editing the layout ends editing and closes the panel and toolbars together
+        if (controllerManager.getElementController() != null
+                && controllerManager.getElementController().isEditing()) {
+            controllerManager.getElementController().closeEditModeAndPanel();
+            return true;
+        }
         switch (crownBackKeyMenuMode) {
             case CROWN_MODE:
             case NO_MENU:

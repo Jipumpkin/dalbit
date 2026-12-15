@@ -184,9 +184,13 @@ public class UiHelper {
                 public WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {
                     // Use the tappable insets so we can draw under the status bar in gesture mode
                     Insets tappableInsets = windowInsets.getTappableElementInsets();
-                    view.setPadding(tappableInsets.left,
+                    // Sideways, also keep clear of a camera cutout (a phone held in landscape)
+                    android.view.DisplayCutout cutout = windowInsets.getDisplayCutout();
+                    int cutoutLeft = cutout != null ? cutout.getSafeInsetLeft() : 0;
+                    int cutoutRight = cutout != null ? cutout.getSafeInsetRight() : 0;
+                    view.setPadding(Math.max(tappableInsets.left, cutoutLeft),
                             tappableInsets.top,
-                            tappableInsets.right,
+                            Math.max(tappableInsets.right, cutoutRight),
                             tappableInsets.bottom);
 
                     // Show a translucent navigation bar if we can't tap there

@@ -2301,6 +2301,16 @@ class ElementController(private val controllerManager: ControllerManager, layout
         exitCrownEditMode()
     }
 
+    fun isEditing(): Boolean = mode === Mode.Edit
+
+    /** Back during layout editing: leave edit mode and close the toolbars and the panel at once. */
+    fun closeEditModeAndPanel() {
+        floatingToolbarController.dismissPopovers()
+        exitCrownEditMode(closePanel = true)
+        val pages = controllerManager.superPagesController ?: return
+        if (pages.pageNow !== pages.pageNull) pages.openNewPage(pages.pageNull)
+    }
+
     fun isMultiSelectMode(): Boolean = multiSelectMode
 
     fun isInMultiSelection(element: Element): Boolean = multiSelection.contains(element)
