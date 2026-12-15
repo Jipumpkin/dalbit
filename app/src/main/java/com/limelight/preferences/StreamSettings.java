@@ -118,7 +118,8 @@ public class StreamSettings extends AppCompatActivity {
         setContentView(R.layout.activity_stream_settings);
         com.limelight.utils.ScreenHeader.install(this, R.string.settings_screen_title);
 
-//        UiHelper.notifyNewRootView(this);
+        // Lay out under a camera cutout like the other screens (no letterbox on the notch side)
+        UiHelper.notifyNewRootView(this);
     }
 
     @Override
