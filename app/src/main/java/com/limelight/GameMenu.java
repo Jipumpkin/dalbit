@@ -363,11 +363,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
         // Control Deck: one highlighted button to its panel at the bottom
         options.add(new MenuOption(getString(R.string.game_menu_crown_function_title), game::openDeckPanel)
                 .highlighted()
-                .withToggle(game.isCrownFeatureEnabled(), on -> {
-                    game.setCrownFeatureEnabled(on);
-                    Toast.makeText(game, on ? R.string.crown_mode_crown : R.string.crown_mode_normal,
-                            Toast.LENGTH_SHORT).show();
-                }, this::deckStatusLine));
+                // The button's colour and status line show the change; no toast
+                .withToggle(game.isCrownFeatureEnabled(), game::setCrownFeatureEnabled, this::deckStatusLine));
 
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 

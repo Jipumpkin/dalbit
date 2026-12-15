@@ -263,8 +263,8 @@ object DeckDialog {
     }
 
     /**
-     * The Control Deck split button: the left 80% opens the panel, the right 20% is the
-     * on/off switch, split by a line. Violet when on, grey when off, with a status line.
+     * The Control Deck split button: the left part opens the panel, the switch at the right
+     * turns it on or off, split by a line. Violet when on, grey when off, with a status line.
      */
     private fun splitDeckButton(context: Context, item: Item, owner: Array<Dialog?>,
                                 onToggle: ToggleListener): View {
@@ -337,6 +337,8 @@ object DeckDialog {
         val side = FrameLayout(context).apply {
             isClickable = true
             isFocusable = true
+            // The switch sits close to the line: 14dp each side keeps a 64dp touch area
+            setPadding(dp(context, 14f), 0, dp(context, 14f), 0)
             addView(switch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }
@@ -369,13 +371,13 @@ object DeckDialog {
         }
         paint(switch.isChecked)
 
-        pill.addView(main, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.8f))
+        pill.addView(main, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         pill.addView(divider, LinearLayout.LayoutParams(maxOf(1, (1.5f * context.resources.displayMetrics.density).toInt()),
             ViewGroup.LayoutParams.MATCH_PARENT).apply {
             topMargin = dp(context, 12f)
             bottomMargin = dp(context, 12f)
         })
-        pill.addView(side, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.2f))
+        pill.addView(side, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
         return pill
     }
 
