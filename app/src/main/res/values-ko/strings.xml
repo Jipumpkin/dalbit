@@ -717,7 +717,7 @@
     <string name="network_profile_local">내부망</string>
     <string name="network_profile_remote">외부망</string>
     <string name="network_profile_metered">모바일 데이터</string>
-    <string name="network_bitrate_preset_applied">%1$s · %2$s: %3$.1f Mbps, %4$dp, %5$d FPS</string>
+    <string name="network_bitrate_preset_applied">%1$s · %2$s\n%3$.1f Mbps · %4$dp · %5$d FPS</string>
     <string name="network_preset_picker_title">%1$s 프로필 선택</string>
     <string name="network_preset_none">프로필 없이 연결 (기본 설정)</string>
     <string name="network_preset_connect_default">기본 프로필 (%1$d)</string>

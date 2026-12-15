@@ -50,6 +50,7 @@ class DalbitLoaderView @JvmOverloads constructor(
     private var litCount = 0
     private val litAt = LongArray(PIXELS.size) { NOT_LIT }
     private var finaleAt = NOT_LIT
+    private var appearAt = HIDDEN     // when the D starts drawing itself in
     private var finaleDone: (() -> Unit)? = null
     private var ticker: ValueAnimator? = null
 
@@ -73,8 +74,22 @@ class DalbitLoaderView @JvmOverloads constructor(
         litAt.fill(NOT_LIT)
         finaleAt = NOT_LIT
         finaleDone = null
+        appearAt = HIDDEN
         startTicker()
         invalidate()
+    }
+
+    /** Draws the D in, pixel by pixel along its stroke, then the bit. */
+    fun playAppear(delayMs: Long) {
+        appearAt = SystemClock.uptimeMillis() + if (animationsEnabled()) delayMs else -10_000L
+        startTicker()
+        invalidate()
+    }
+
+    /** 0..1: how far pixel [i] (the bit is PIXELS.size) has drawn in. */
+    private fun appear(i: Int, now: Long): Float {
+        if (appearAt == HIDDEN) return 0f
+        return ((now - appearAt - i * APPEAR_STAGGER_MS) / APPEAR_MS.toFloat()).coerceIn(0f, 1f)
     }
 
     /** Connection stage 1..4 reached: light the D up to that share. Never goes back. */
@@ -138,9 +153,12 @@ class DalbitLoaderView @JvmOverloads constructor(
         // The bit breathes until the finale, then holds
         val breathe = if (f >= 0 || litCount >= PIXELS.size) 1f
         else 0.55f + 0.45f * (0.5f + 0.5f * cos((now % BREATHE_MS) / BREATHE_MS.toFloat() * TWO_PI))
-        inkPaint.alpha = (255 * breathe).roundToInt()
-        drawBit(canvas)
-        inkPaint.alpha = 255
+        val bitIn = appear(PIXELS.size, now)
+        if (bitIn > 0f) {
+            inkPaint.alpha = (255 * breathe * bitIn).roundToInt()
+            drawBit(canvas, 0.4f + 0.6f * pop.getInterpolation(bitIn))
+            inkPaint.alpha = 255
+        }
 
         if (f < 0 || f < MERGE_MS) {
             val merge = if (f < 0) 0f else ease.getInterpolation(f / MERGE_MS.toFloat())
@@ -168,10 +186,14 @@ class DalbitLoaderView @JvmOverloads constructor(
         val corner = CELL_CORNER * (1f - merge)
         for (i in PIXELS.indices) {
             val (col, row) = PIXELS[i]
+            val a = appear(i, now)
+            if (a <= 0f) continue
             val p = if (litAt[i] == NOT_LIT) 0f else ((now - litAt[i]) / LIGHT_MS.toFloat()).coerceIn(0f, 1f)
             pixelPaint.color = blend(unlitColor, inkColor, ease.getInterpolation(p))
-            // A small pop as the pixel turns
-            val s = if (p <= 0f || p >= 1f) 1f else 0.78f + 0.22f * pop.getInterpolation(p)
+            // Drawing in: grows from a dot and fades up; a small pop as the pixel turns
+            if (a < 1f) pixelPaint.alpha = (pixelPaint.alpha * a).roundToInt()
+            var s = if (p <= 0f || p >= 1f) 1f else 0.78f + 0.22f * pop.getInterpolation(p)
+            if (a < 1f) s *= 0.3f + 0.7f * pop.getInterpolation(a)
             val x = D_X + col * STEP
             val y = D_Y + row * STEP
             val half = CELL / 2f
@@ -183,8 +205,11 @@ class DalbitLoaderView @JvmOverloads constructor(
         }
     }
 
-    private fun drawBit(canvas: Canvas) {
-        scratch.set(px(BIT_X), py(BIT_Y), px(BIT_X + CELL), py(BIT_Y + CELL))
+    private fun drawBit(canvas: Canvas, s: Float) {
+        val h = CELL / 2f * s
+        val cx = BIT_X + CELL / 2f
+        val cy = BIT_Y + CELL / 2f
+        scratch.set(px(cx - h), py(cy - h), px(cx + h), py(cy + h))
         canvas.drawRoundRect(scratch, CELL_CORNER * k, CELL_CORNER * k, inkPaint)
     }
 
@@ -257,6 +282,9 @@ class DalbitLoaderView @JvmOverloads constructor(
 
     companion object {
         private const val NOT_LIT = Long.MIN_VALUE
+        private const val HIDDEN = Long.MAX_VALUE
+        private const val APPEAR_MS = 260L
+        private const val APPEAR_STAGGER_MS = 32L
         private const val TWO_PI = (Math.PI * 2).toFloat()
         // Icon geometry, in units of the 72-unit visible icon
         private const val CELL = 7.5f
@@ -277,8 +305,8 @@ class DalbitLoaderView @JvmOverloads constructor(
         private const val MIN_MARK_DP = 52f
         private const val MAX_MARK_DP = 84f
 
-        private const val LIGHT_MS = 260L
-        private const val STAGGER_MS = 70L
+        private const val LIGHT_MS = 220L
+        private const val STAGGER_MS = 50L
         private const val BREATHE_MS = 1400L
         private const val MERGE_MS = 150L
         private const val MORPH_MS = 280L

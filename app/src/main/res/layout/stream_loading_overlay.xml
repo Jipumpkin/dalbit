@@ -27,6 +27,14 @@
         android:layout_height="match_parent"
         android:background="#F21A1A1A" />
 
+    <!-- The panel's soft leading edge while it widens -->
+    <View
+        android:id="@+id/loadingPanelEdge"
+        android:layout_width="180dp"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="@drawable/loading_panel_edge" />
+
     <LinearLayout
         android:id="@+id/loadingPanel"
         android:layout_width="360dp"

@@ -20,8 +20,9 @@ import java.util.Random
 /**
  * Full-screen stream loading screen. The game's box art blurs behind it; a panel slides in from
  * the left with the pixel-D mark (filling as the connection stages pass), the connection info
- * and a tip. Into the stream ([dismissIntoStream]) the D completes, the panel turns black and
- * widens over the whole screen, and the black fades away to the stream.
+ * and a tip. Near the end of the connection (its last stage) the D completes, the panel turns
+ * black and widens over the whole screen behind a soft edge, so the screen is already black
+ * when the stream is up ([dismissIntoStream]); then the black fades away to the stream.
  */
 class StreamLoadingOverlay(private val activity: Activity) {
     private val root: ViewGroup = activity.findViewById(android.R.id.content)
@@ -33,15 +34,22 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private val posterBlur: ImageView = view.findViewById(R.id.loadingPosterBlur)
     private val note: TextView = view.findViewById(R.id.loadingNote)
     private val panelBg: View = view.findViewById(R.id.loadingPanelBg)
+    private val panelEdge: View = view.findViewById(R.id.loadingPanelEdge)
     private val panel: View = view.findViewById(R.id.loadingPanel)
     private val info: View = view.findViewById(R.id.loadingInfo)
     private val density = activity.resources.displayMetrics.density
     private var panelWidth = 0
     private var showing = false
+    private var finaleStarted = false
+    private var covered = false
+    private var streamReady = false
 
     fun show(titleText: String, messageText: String, pcUuid: String?, appId: Int) {
         if (activity.isFinishing || showing) return
         showing = true
+        finaleStarted = false
+        covered = false
+        streamReady = false
         title.text = titleText
         message.text = messageText
         val tips = activity.resources.getStringArray(R.array.stream_loading_tips)
@@ -95,49 +103,73 @@ class StreamLoadingOverlay(private val activity: Activity) {
             else -> 0
         }
         moon.markStage(index)
+        // The last stage: finish the mark and cover the screen while the stream comes up
+        if (index >= 4) startFinale()
     }
 
     fun markReady() = activity.runOnUiThread { if (showing) moon.markReady() }
 
     fun dismiss() = activity.runOnUiThread { dismissNow() }
 
-    /** The stream is up: the D fills, grows over the screen, and the black fades to the stream. */
+    /** The stream is up: once the screen is black, the black fades away to the stream. */
     fun dismissIntoStream() = activity.runOnUiThread {
         if (!showing) return@runOnUiThread
-        showing = false
-        view.animate().cancel()
+        streamReady = true
+        if (covered) revealStream() else startFinale()
+    }
+
+    private fun startFinale() {
+        if (finaleStarted || !showing) return
+        finaleStarted = true
         moon.playFinale { coverWithPanel() }
+    }
+
+    private fun revealStream() {
+        if (!showing) return
+        showing = false
+        posterBlur.setImageDrawable(null)
+        view.animate().cancel()
+        view.animate().alpha(0f).setStartDelay(REVEAL_HOLD_MS).setDuration(REVEAL_MS)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                view.visibility = View.GONE
+                root.removeView(view)
+            }.start()
     }
 
     /** The panel turns black, then widens over the screen; the black fades to the stream. */
     private fun coverWithPanel() {
+        if (!showing) return
         if (panelWidth <= 0 || root.width <= 0) {
-            fadeThroughBlack()
+            covered = true
+            if (streamReady) dismissNow()
             return
         }
         for (v in listOf(info, tip)) {
             v.animate().cancel()
             v.animate().alpha(0f).setStartDelay(0).setDuration(220).start()
         }
+        panelEdge.translationX = panelWidth.toFloat()
+        panelEdge.animate().alpha(1f).setStartDelay(0).setDuration(BLACKEN_MS).start()
         val ground = android.animation.ValueAnimator.ofArgb(PANEL_COLOR, android.graphics.Color.BLACK).apply {
             duration = BLACKEN_MS
             addUpdateListener { panelBg.setBackgroundColor(it.animatedValue as Int) }
         }
         ground.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (!showing) return
                 panelBg.pivotX = 0f
-                moon.animate().alpha(0f).setStartDelay(80).setDuration(260).start()
-                panelBg.animate().scaleX(root.width / panelWidth.toFloat() + 0.02f)
+                // The solid part reaches past the right edge so the soft edge leaves the screen too
+                val reach = root.width + panelEdge.width.toFloat()
+                panelBg.animate().scaleX(reach / panelWidth)
                     .setDuration(EXPAND_MS)
                     .setInterpolator(android.view.animation.PathInterpolator(0.65f, 0f, 0.35f, 1f))
+                    .setUpdateListener { panelEdge.translationX = panelWidth * panelBg.scaleX }
                     .withEndAction {
-                        posterBlur.setImageDrawable(null)
-                        view.animate().alpha(0f).setStartDelay(BLACK_HOLD_MS).setDuration(BLACK_OUT_MS)
-                            .setInterpolator(DecelerateInterpolator())
-                            .withEndAction {
-                                view.visibility = View.GONE
-                                root.removeView(view)
-                            }.start()
+                        if (!showing) return@withEndAction
+                        covered = true
+                        // The D stays on the black until the stream is up
+                        if (streamReady) revealStream()
                     }.start()
             }
         })
@@ -155,6 +187,8 @@ class StreamLoadingOverlay(private val activity: Activity) {
         }
         panelBg.setBackgroundColor(PANEL_COLOR)
         panelBg.scaleX = 1f
+        panelEdge.alpha = 0f
+        panelEdge.translationX = panelWidth.toFloat()
     }
 
     private fun dismissNow() {
@@ -198,7 +232,12 @@ class StreamLoadingOverlay(private val activity: Activity) {
             v.translationX = -panelWidth.toFloat()
             v.animate().translationX(0f).setStartDelay(0).setDuration(SLIDE_MS).setInterpolator(slide).start()
         }
-        for ((v, delay) in listOf(moon to SLIDE_MS - 60, info to SLIDE_MS + 60, tip to SLIDE_MS + 160)) {
+        // The D draws itself in as the panel settles; the text fades up under it
+        moon.animate().cancel()
+        moon.alpha = 1f
+        moon.translationY = 0f
+        moon.playAppear(SLIDE_MS - 80)
+        for ((v, delay) in listOf(info to SLIDE_MS + 120, tip to SLIDE_MS + 220)) {
             v.animate().cancel()
             v.alpha = 0f
             v.translationY = 10f * density
@@ -243,6 +282,8 @@ class StreamLoadingOverlay(private val activity: Activity) {
         private const val SLIDE_MS = 420L
         private const val BLACKEN_MS = 260L
         private const val EXPAND_MS = 480L
+        private const val REVEAL_HOLD_MS = 60L
+        private const val REVEAL_MS = 450L
         private const val BLACK_IN_MS = 450L
         private const val BLACK_HOLD_MS = 120L
         private const val BLACK_OUT_MS = 700L
