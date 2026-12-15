@@ -1,125 +1,92 @@
 # Dalbit
 
-[Artemis Android](https://github.com/ClassicOldSong/moonlight-android)를 고친 비공식 안드로이드 스트리밍 앱입니다. PC 게임과 데스크톱을 폰·태블릿으로 스트리밍합니다.
+[Artemis Android](https://github.com/ClassicOldSong/moonlight-android) 기반의 비공식 안드로이드 스트리밍 클라이언트입니다.
 
-원작에 없는 것: 네트워크별 화질 프리셋, 화면 터치 컨트롤(Control Deck), 폰·태블릿·폴더블에 맞춘 화면, 한국어 번역.
+PC 게임과 데스크톱을 안드로이드 기기로 스트리밍합니다.
 
-> [!NOTE]
-> Artemis, Apollo, Moonlight, Moonlight V+ 프로젝트와 관계없는 비공식 수정판입니다. 문제는 원작이 아니라 이 저장소의 [Issues](https://github.com/Jipumpkin/dalbit/issues)에 남겨 주세요.
+원작과 별개로 기능을 추가하고 UI를 수정한 독립 포크입니다. Artemis, Apollo, Moonlight, Moonlight V+와 관계없습니다.
 
-## 버그 제보
+## 주요 기능
 
-실제 기기로는 레노버 태블릿 한 대만 확인했습니다. 폰, 8인치 태블릿, 폴더블은 에뮬레이터로만 봤습니다. 다른 기기에서 이런 문제가 보이면 알려 주세요.
+- **Control Deck** — 화면 위에 버튼, 조이스틱, 터치패드를 배치하고 게임별 프로필로 관리합니다. [Moonlight V+](https://github.com/qiin2333/moonlight-vplus)의 Crown 기반.
+- **자이로 조준** — 기기의 자이로 센서를 이용한 시점 조작. Moonlight V+ 기반.
+- **네트워크별 프리셋** — 내부망, 외부망, 모바일 데이터별 스트리밍 설정.
+- **자동 비트레이트 조절** — 네트워크 상태에 따른 비트레이트 조절. Vibepollo 필요.
+- **PC 전원 제어** — WOL 및 절전 기능. 절전은 Vibepollo 필요.
+- **확장 키보드** — 기능키, 방향키, 오른쪽 수정키 등을 지원하는 화면 키보드.
+- **화면 대응** — 폰, 태블릿, 폴더블에 맞춘 레이아웃.
+- **한국어 번역** — 누락된 문구를 포함한 한국어 번역.
+- **독립 패키지** — 공식 Artemis와 동시 설치 가능.
 
-- 화면이 잘리거나 글자·버튼이 겹침
-- 노치·펀치홀에 내용이 가려짐
-- 폴더블을 접고 펴거나 화면을 돌릴 때 깨짐
-- 앱이 꺼지거나 Control Deck 버튼이 안 눌림
+## 요구 사항
 
-PC 목록 오른쪽 위 ⋮ → **버그 신고**를 누르면 앱 버전과 기기 이름이 채워진 양식이 열립니다. [여기](https://github.com/Jipumpkin/dalbit/issues/new?template=bug_report.yml)서 직접 써도 됩니다(GitHub 계정 필요). 기기 이름과 스크린샷 한 장이 있으면 됩니다.
+- Android 5.0 이상
+- 호스트: [Vibepollo](https://github.com/Nonary/Vibepollo), [Apollo](https://github.com/ClassicOldSong/Apollo), [Sunshine](https://github.com/LizardByte/Sunshine)
 
-## 기능
-
-- **Control Deck**: 스트리밍 화면 위에 버튼, 조이스틱, 터치패드를 배치합니다. 게임마다 프로필을 두고, PC에 연결하지 않아도 편집할 수 있습니다. [Moonlight V+](https://github.com/qiin2333/moonlight-vplus)의 Crown을 가져와 고쳤습니다.
-- **자이로 조준**: 폰을 기울여 시점을 움직입니다. Moonlight V+에서 가져왔습니다.
-- **전체 키보드**: 노트북 배열 화면 키보드. 오른쪽 Shift·Alt·Ctrl, F1~F12, 방향키가 있습니다.
-- **네트워크별 화질 프리셋**: 집 Wi-Fi, 외부, 모바일 데이터를 구분해 각각 정해 둔 해상도·FPS·비트레이트로 연결합니다. 연결이 불안정하면 끊지 않고 비트레이트를 낮춥니다(Vibepollo 필요).
-- **PC 전원 버튼**: PC 카드에서 꺼진 PC를 켜고(WOL) 켜진 PC를 절전시킵니다(절전은 Vibepollo 필요).
-- **업데이트 확인**: PC 목록 ⋮ → 업데이트 확인.
-- **화면 크기 대응**: 폰은 메뉴와 패널을 작게, 8인치 태블릿처럼 낮은 화면은 메뉴를 넓게 씁니다. 폴더블은 스트리밍 중 접고 펴도 맞춰 바뀝니다. 폰은 가로 화면만 지원합니다.
-- **한국어**: 원작에서 번역이 빠진 문구까지 옮겼습니다.
-- **별도 앱**: 패키지가 달라 공식 Artemis와 같이 설치할 수 있습니다.
+일부 기능은 Vibepollo에서만 동작합니다.
 
 ## 설치
 
-필요한 것: 안드로이드 5.0 이상. 호스트는 [Vibepollo](https://github.com/Nonary/Vibepollo)나 [Apollo](https://github.com/ClassicOldSong/Apollo)를 권장하고, [Sunshine](https://github.com/LizardByte/Sunshine)도 됩니다. 끊김 없는 비트레이트 변경과 PC 절전은 Vibepollo에서만 됩니다.
+[Releases](https://github.com/Jipumpkin/dalbit/releases)에서 APK를 다운로드합니다.
 
-1. [Releases](https://github.com/Jipumpkin/dalbit/releases)에서 APK를 받습니다. 대부분의 폰은 `arm64-v8a`입니다.
-2. 출처를 알 수 없는 앱 설치를 허용하고 설치합니다.
-3. 처음 실행하면 PC와 페어링합니다. 공식 Artemis의 페어링은 이어지지 않습니다.
+대부분의 최신 안드로이드 기기는 `arm64-v8a` 빌드를 사용합니다.
 
-Artemis KR을 쓰던 분은 그대로 덮어 설치하면 됩니다. 설정과 페어링이 유지됩니다.
+APK를 설치한 뒤 호스트와 페어링하면 됩니다. 기존 Artemis KR 사용자는 덮어 설치할 수 있습니다.
 
-> [!TIP]
-> 공식 Artemis와 같이 설치하면 `art://` 링크를 열 때 어느 앱으로 열지 묻습니다.
+## 설정
 
-## 사용 방법
+### 네트워크별 프리셋
 
-### 1. 프리셋 기능 켜기
+**설정 → 네트워크별 프리셋**을 활성화합니다.
 
-**설정 → 네트워크별 프리셋**을 켜면 아래 항목이 생깁니다.
+**프로필 관리**에서 프로필을 생성하고 네트워크 카테고리와 해상도, FPS, 비트레이트 등을 지정합니다.
 
-| 항목 | 설명 |
-|---|---|
-| 연결할 때 프리셋 선택 | 프리셋이 여러 개면 고르는 창을 띄움. 끄면 기본 프리셋으로 바로 연결 |
-| 집 Wi-Fi 이름 | 내부망으로 볼 Wi-Fi 이름. 여러 개는 쉼표로 구분 |
-| 현재 Wi-Fi를 집 Wi-Fi로 등록 | 지금 연결된 Wi-Fi를 등록 (위치 권한 필요) |
-| 모바일 데이터 사용량 경고 | 경고할 사용량 (기본 1GB) |
-| 자동 비트레이트 조절 | 스트리밍 중 연결 상태에 따라 비트레이트 조절 (기본 꺼짐) |
+지원 카테고리:
 
-### 2. 프리셋 만들기
+- 내부망
+- 외부망
+- 모바일 데이터
+- 강제 적용
 
-1. **프로필 관리**에서 +로 프로필을 만듭니다.
-2. **프로필 카테고리**(내부망 / 외부망 / 모바일 데이터 / 강제 적용)를 고르고 해상도·FPS·비트레이트를 정합니다.
-3. 프로필마다 다르게 쓸 설정은 **설정 추가**로 넣습니다. 넣지 않은 설정은 일반 설정 값을 따릅니다.
-   - 맨 아래 **프로필에 추가되지 않은 기타 설정**에서 값을 바꿔도 프로필에 저장됩니다.
-   - 줄 오른쪽 빨간 아이콘을 누르면 그 설정을 프로필에서 뺍니다.
-4. **설정 → 네트워크별 프리셋 지정**에서 네트워크마다 쓸 프로필과 기본 프리셋을 고릅니다.
+프로필은 **설정 → 네트워크별 프리셋 지정**에서 네트워크별로 할당합니다.
 
-**강제 적용** 프로필을 사용 중으로 두면 네트워크와 관계없이 그 프로필을 씁니다.
+### Control Deck
 
-예시:
+스트리밍 빠른 메뉴에서 활성화할 수 있습니다.
 
-| 프로필 | 해상도 / FPS / 비트레이트 | 카테고리 |
-|---|---|---|
-| 집-고화질 | 1440p / 120 / 80Mbps | 내부망 (기본) |
-| 집-균형 | 1440p / 60 / 40Mbps | 내부망 |
-| 밖-쾌적 | 720p / 120 / 20Mbps | 외부망 (기본) |
-| 밖-불안정 | 720p / 30 / 8Mbps | 외부망 |
-| 데이터-절약 | 480p / 30 / 3Mbps | 모바일 데이터 (기본) |
+스트리밍 중 편집하거나 **설정 → Control Deck 프로필**에서 별도로 관리할 수 있습니다.
 
-한 네트워크에 프리셋이 여러 개면 연결할 때 고릅니다.
+버튼 배치, 프리셋, 가져오기 및 내보내기를 지원합니다.
 
-### 3. 네트워크 구분 순서
+### PC 전원 제어
 
-1. 모바일 데이터 또는 데이터 요금제 네트워크 → 모바일 데이터
-2. 등록한 집 Wi-Fi → 내부망
-3. VPN 사용 중 → 외부망
-4. PC가 같은 네트워크에 있거나 사설 IP → 내부망
-5. 나머지 → 외부망
+PC 목록에서 WOL 및 절전 기능을 사용할 수 있습니다.
 
-그 네트워크에 지정한 프리셋이 없으면 일반 설정으로 연결합니다.
+절전 기능은 Vibepollo와 해당 클라이언트 권한 설정이 필요합니다.
 
-### 4. PC 전원 (Vibepollo)
+## 제한 사항
 
-- 켜진 PC 카드의 노란 초승달 버튼: 세션 없이 PC를 절전시킵니다. 실행 중인 앱은 먼저 종료합니다.
-- 꺼진 PC 카드의 초록 전원 버튼: WOL 신호를 보냅니다.
-- 누를 때 확인을 받으려면 설정의 **PC 전원 버튼 누를 때 확인**을 켭니다.
-- 스트리밍 중 빠른 메뉴의 **종료 후 PC 절전**: 앱을 끄고 PC를 절전시킵니다.
-- Vibepollo 웹 UI의 Client Management에서 이 기기에 allow sleep 권한을 켜야 합니다.
+- 실제 기기 테스트는 레노버 안드로이드 태블릿 한 대에서 진행했습니다. 그 외 폼팩터는 주로 에뮬레이터로 확인했습니다.
+- 폰은 가로 모드만 지원합니다.
+- 자동 비트레이트 조절 및 PC 절전 기능은 Vibepollo가 필요합니다.
+- 스트리밍 중에는 프리셋을 변경할 수 없습니다.
+- 기존 실행 중인 앱에 다른 해상도로 재접속할 경우 가상 디스플레이에 문제가 발생할 수 있습니다.
 
-### 5. Control Deck
+## 버그 제보
 
-1. 스트리밍 중 뒤로가기(또는 떠 있는 버튼)로 **빠른 메뉴**를 열고 **Control Deck**을 켭니다.
-2. **Control Deck** 줄을 누르면 오른쪽에 패널이 열립니다. 프로필, 터치 입력, 진동을 여기서 바꿉니다.
-3. **배치 편집**에서 버튼을 추가하고, 끌어서 옮기고, 두 손가락으로 크기를 바꿉니다. 툴바의 **완료**나 뒤로가기로 끝냅니다.
-4. **설정 → Control Deck 프로필**에서는 연결 없이 프로필을 만들고 편집하고 가져오기·내보내기를 합니다.
+[GitHub Issues](https://github.com/Jipumpkin/dalbit/issues/new?template=bug_report.yml)에 등록해 주세요.
 
-처음에는 버튼 없는 기본 프로필입니다. 배치 편집에서 빠른 세트(게임패드·FPS·MOBA·데스크톱)를 넣거나 버튼을 추가하세요.
+가능하면 기기 모델, 앱 버전, 스크린샷을 첨부해 주세요.
 
-패널의 **뒤로가기로 패널 열기**를 켜면 뒤로가기가 빠른 메뉴 대신 이 패널을 엽니다.
-
-## 참고
-
-- 실행 중인 앱에 다시 접속하면, 같은 네트워크에서는 직전 프리셋을 씁니다. 해상도가 다른 프리셋으로 접속하면 PC의 가상 디스플레이가 제대로 바뀌지 않을 수 있습니다.
-- 스트리밍 중에는 프리셋을 바꿀 수 없습니다. 해상도를 바꿔 곧바로 재접속하면 가상 디스플레이 정리와 겹쳐 물리 모니터가 복원되지 않는 문제가 있어서입니다. 세션을 끝낸 뒤 다시 연결할 때 고르세요.
-- 끊김 없는 비트레이트 변경은 호스트가 지원해야 합니다. Vibepollo는 Client Management에서 이 기기에 View stream 권한이 필요합니다. Apollo 등에서는 비트레이트 낮추기 제안이 나오지 않습니다.
-- 응답 시간은 접속 전에 짧게 잰 값이라 실제와 다를 수 있습니다.
-- 데이터 사용량은 안드로이드 통계 기준이라 통신사 집계와 조금 다를 수 있습니다.
+앱의 **PC 목록 → ⋮ → 버그 신고**에서도 등록할 수 있습니다.
 
 ## 빌드
 
-JDK 17, Android SDK, NDK 27.0.12077973이 필요합니다.
+요구 사항:
+
+- JDK 17
+- Android SDK
+- Android NDK 27.0.12077973
 
 ```
 git clone --recursive https://github.com/Jipumpkin/dalbit.git
@@ -127,9 +94,13 @@ cd dalbit
 gradlew assembleNonRoot_gameKr
 ```
 
-APK는 `app/build/outputs/apk/nonRoot_game/kr/`에 나옵니다.
+APK 출력 경로:
 
-직접 서명하려면 프로젝트 루트에 `keystore.properties`를 만듭니다(git에서 제외됨).
+```
+app/build/outputs/apk/nonRoot_game/kr/
+```
+
+별도 서명이 필요한 경우 프로젝트 루트에 `keystore.properties`를 생성합니다.
 
 ```
 storeFile=서명 키 파일 경로
@@ -139,20 +110,19 @@ keyPassword=키 비밀번호
 ```
 
 > [!WARNING]
-> 서명 키 파일(`.jks`)과 비밀번호는 저장소에 올리지 마세요.
+> 서명 키와 비밀번호는 저장소에 올리지 마세요.
 
 ## 라이선스
 
-원작과 같은 GNU General Public License v3.0입니다. [LICENSE](LICENSE) 참고.
+[GNU General Public License v3.0](LICENSE)
 
-- 원작: [Artemis Android](https://github.com/ClassicOldSong/moonlight-android) © ClassicOldSong 및 기여자
-- 기반: [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) © Moonlight 프로젝트 및 기여자
-- Control Deck·자이로 조준: [Moonlight V+](https://github.com/qiin2333/moonlight-vplus) © qiin2333, WACrown, cjcxj, Xmqor 및 기여자
-- 2026-12-07부터 수정. 바꾼 내용은 [NOTICE](NOTICE)에, V+에서 가져온 파일은 각 파일 첫머리에 적었습니다.
+기반 프로젝트:
 
-다시 배포할 때도 GPL-3.0 조건을 따라야 합니다.
+- [Artemis Android](https://github.com/ClassicOldSong/moonlight-android)
+- [Moonlight Android](https://github.com/moonlight-stream/moonlight-android)
+- [Moonlight V+](https://github.com/qiin2333/moonlight-vplus)
 
-원작자 [ClassicOldSong](https://github.com/ClassicOldSong), Moonlight 기여자, Crown을 만든 Moonlight V+ 기여자들께 감사드립니다.
+수정 사항은 [NOTICE](NOTICE)에 기록되어 있습니다. Moonlight V+에서 가져온 파일에는 별도 출처를 표기했습니다.
 
 ---
 
