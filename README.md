@@ -1,5 +1,7 @@
 # Dalbit
 
+한국어 | [English](README.en.md)
+
 [Artemis Android](https://github.com/ClassicOldSong/moonlight-android) 기반의 비공식 안드로이드 스트리밍 클라이언트입니다.
 
 PC 게임과 데스크톱을 안드로이드 기기로 스트리밍합니다.
