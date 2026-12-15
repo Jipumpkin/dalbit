@@ -331,6 +331,17 @@ public class ProfilesManager {
         }
     }
 
+    /** [rememberSetting] for an int setting such as a seek bar. */
+    public void rememberIntSetting(Context context, String key, int value) {
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+                .edit().putInt(key, value).apply();
+        SettingsProfile profile = sessionOverride ? profiles.get(sessionProfileId) : getActive();
+        if (profile != null && profile.getOptions() != null && profile.getOptions().containsKey(key)) {
+            profile.getOptions().put(key, value);
+            save(context);
+        }
+    }
+
     /**
      * Resolution, frame rate and bitrate are part of every profile.
      */

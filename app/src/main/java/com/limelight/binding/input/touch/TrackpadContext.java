@@ -58,6 +58,14 @@ public class TrackpadContext implements TouchContext {
         this.handler = new Handler(Looper.getMainLooper());
     }
 
+    /** Screen trackpad mode: the cursor speed follows the setting while streaming. */
+    private com.limelight.preferences.PreferenceConfiguration livePrefs;
+
+    public TrackpadContext(NvConnection conn, int actionIndex, com.limelight.preferences.PreferenceConfiguration prefs) {
+        this(conn, actionIndex);
+        this.livePrefs = prefs;
+    }
+
     public TrackpadContext(NvConnection conn, int actionIndex, boolean swapAxis, int sensitivityX, int sensitivityY) {
         this(conn, actionIndex);
         this.swapAxis = swapAxis;
@@ -342,8 +350,13 @@ public class TrackpadContext implements TouchContext {
             deltaX *= precisionMultiplier;
             deltaY *= precisionMultiplier;
 
-            deltaX *= sensitivityX;
-            deltaY *= sensitivityY;
+            if (livePrefs != null) {
+                deltaX *= livePrefs.touchPadSensitivity / 100f;
+                deltaY *= livePrefs.touchPadYSensitity / 100f;
+            } else {
+                deltaX *= sensitivityX;
+                deltaY *= sensitivityY;
+            }
 
             // Update velocity for flicking
             if (deltaTime > 0 && (confirmedMove || confirmedDrag)) {

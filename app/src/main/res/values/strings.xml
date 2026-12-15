@@ -993,4 +993,32 @@
     <string name="conn_stage_video">Connecting video</string>
     <string name="conn_stage_audio">Connecting audio</string>
     <string name="conn_stage_input">Connecting input</string>
+    <string name="title_trackpad_speed_steps">Trackpad speed steps</string>
+    <string name="summary_trackpad_speed_steps">Steps of the in-stream trackpad speed slider: %1$s</string>
+    <string name="trackpad_steps_hint">The leftmost is the slowest. Enter values from 10 to 300, each larger than the one to its left.</string>
+    <string name="trackpad_steps_error_range">Enter a number from 10 to 300 in all five boxes</string>
+    <string name="trackpad_steps_error_order">Each value must be larger than the one to its left</string>
+    <string name="trackpad_steps_reset">Default</string>
+    <string name="trackpad_speed_slow">Slow</string>
+    <string name="trackpad_speed_fast">Fast</string>
+    <string name="trackpad_speed_value">Step %1$d · %2$d</string>
+    <string name="touch_sens_menu_multitouch_on">Camera sensitivity: on</string>
+    <string name="touch_sens_menu_multitouch_off">Camera sensitivity: off</string>
+    <string name="touch_sens_menu_trackpad">Trackpad speed</string>
+    <string name="touch_sens_menu_unavailable">Touch sensitivity</string>
+    <string name="touch_sens_toast_on">Multi-touch camera sensitivity on (X %1$d · Y %2$d)</string>
+    <string name="touch_sens_toast_off">Multi-touch camera sensitivity off</string>
+    <string name="touch_sens_toast_no_effect">On, but the camera sensitivity in the settings is 100, so nothing changes</string>
+    <string name="mouse_mode_menu_label">Mouse: %1$s</string>
+    <string name="menu_section_input">Input</string>
+    <string name="menu_section_display">Display</string>
+    <string name="menu_section_pc">PC</string>
+    <string-array name="mouse_mode_short_names">
+        <item>Multi-touch</item>
+        <item>Absolute</item>
+        <item>Trackpad</item>
+        <item>Trackpad (game)</item>
+        <item>Off</item>
+        <item>Absolute (swapped)</item>
+    </string-array>
 </resources>

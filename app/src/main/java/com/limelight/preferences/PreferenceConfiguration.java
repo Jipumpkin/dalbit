@@ -391,6 +391,42 @@ public class PreferenceConfiguration {
 
     //触控板模式灵敏度
     public int touchPadSensitivity;
+    /** The five trackpad cursor speeds of the in-stream slider, slowest first. */
+    public int[] trackpadSpeedSteps;
+
+    public static final String TRACKPAD_SPEED_STEPS_KEY = "trackpad_speed_steps";
+    public static final String DEFAULT_TRACKPAD_SPEED_STEPS = "50,75,100,150,200";
+    public static final int TRACKPAD_SPEED_MIN = 10;
+    public static final int TRACKPAD_SPEED_MAX = 300;
+
+    /** 0 when [text] is five comma-separated speeds 10-300, each larger than the one before; else the message. */
+    public static int trackpadSpeedStepsProblem(String text) {
+        if (text == null) return com.limelight.R.string.trackpad_steps_error_range;
+        String[] parts = text.split(",");
+        if (parts.length != 5) return com.limelight.R.string.trackpad_steps_error_range;
+        int previous = Integer.MIN_VALUE;
+        for (String part : parts) {
+            int v;
+            try {
+                v = Integer.parseInt(part.trim());
+            } catch (NumberFormatException e) {
+                return com.limelight.R.string.trackpad_steps_error_range;
+            }
+            if (v < TRACKPAD_SPEED_MIN || v > TRACKPAD_SPEED_MAX) return com.limelight.R.string.trackpad_steps_error_range;
+            if (v <= previous) return com.limelight.R.string.trackpad_steps_error_order;
+            previous = v;
+        }
+        return 0;
+    }
+
+    /** The five speeds, or null when [text] breaks the rule. */
+    public static int[] parseTrackpadSpeedSteps(String text) {
+        if (trackpadSpeedStepsProblem(text) != 0) return null;
+        String[] parts = text.split(",");
+        int[] out = new int[5];
+        for (int i = 0; i < 5; i++) out[i] = Integer.parseInt(parts[i].trim());
+        return out;
+    }
 
     public int touchPadYSensitity;
 
@@ -1078,6 +1114,10 @@ private static int getFramePacingValue(Context context) {
 
 
         config.touchPadSensitivity=prefs.getInt("seekbar_touchpad_sensitivity_opacity",100);
+        config.trackpadSpeedSteps = parseTrackpadSpeedSteps(prefs.getString(TRACKPAD_SPEED_STEPS_KEY, DEFAULT_TRACKPAD_SPEED_STEPS));
+        if (config.trackpadSpeedSteps == null) {
+            config.trackpadSpeedSteps = parseTrackpadSpeedSteps(DEFAULT_TRACKPAD_SPEED_STEPS);
+        }
 
         config.touchPadYSensitity=prefs.getInt("seekbar_touchpad_sensitivity_y_opacity",100);
 

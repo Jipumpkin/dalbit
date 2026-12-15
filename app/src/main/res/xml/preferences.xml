@@ -828,6 +828,11 @@
             seekbar:min="10"
             seekbar:step="10" />
 
+        <com.limelight.preferences.TrackpadStepsPreference
+            android:key="trackpad_speed_steps"
+            android:title="@string/title_trackpad_speed_steps"
+            app:iconSpaceReserved="false" />
+
     </com.limelight.preferences.CollapsiblePreferenceCategory>
 
     <com.limelight.preferences.CollapsiblePreferenceCategory

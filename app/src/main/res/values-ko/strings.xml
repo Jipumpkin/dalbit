@@ -938,4 +938,32 @@
     <string name="conn_stage_video">화면 연결 중</string>
     <string name="conn_stage_audio">소리 연결 중</string>
     <string name="conn_stage_input">입력 연결 중</string>
+    <string name="title_trackpad_speed_steps">트랙패드 속도 5단계</string>
+    <string name="summary_trackpad_speed_steps">스트리밍 중 트랙패드 속도 슬라이더의 단계: %1$s</string>
+    <string name="trackpad_steps_hint">왼쪽이 가장 느린 단계입니다. 10~300 사이 값을 오른쪽으로 갈수록 크게 입력하세요.</string>
+    <string name="trackpad_steps_error_range">다섯 칸 모두 10~300 사이 숫자를 입력하세요</string>
+    <string name="trackpad_steps_error_order">오른쪽 값이 왼쪽 값보다 커야 합니다</string>
+    <string name="trackpad_steps_reset">기본값</string>
+    <string name="trackpad_speed_slow">느림</string>
+    <string name="trackpad_speed_fast">빠름</string>
+    <string name="trackpad_speed_value">%1$d단계 · %2$d</string>
+    <string name="touch_sens_menu_multitouch_on">시점 감도: 켜짐</string>
+    <string name="touch_sens_menu_multitouch_off">시점 감도: 꺼짐</string>
+    <string name="touch_sens_menu_trackpad">트랙패드 속도</string>
+    <string name="touch_sens_menu_unavailable">터치 감도</string>
+    <string name="touch_sens_toast_on">멀티터치 시점 감도를 켰습니다 (X %1$d · Y %2$d)</string>
+    <string name="touch_sens_toast_off">멀티터치 시점 감도를 껐습니다</string>
+    <string name="touch_sens_toast_no_effect">켰지만 설정의 시점 감도가 100이라 변화가 없습니다</string>
+    <string name="mouse_mode_menu_label">마우스: %1$s</string>
+    <string name="menu_section_input">입력</string>
+    <string name="menu_section_display">화면</string>
+    <string name="menu_section_pc">PC</string>
+    <string-array name="mouse_mode_short_names">
+        <item>멀티터치</item>
+        <item>절대 좌표</item>
+        <item>트랙패드</item>
+        <item>트랙패드 (게임)</item>
+        <item>끄기</item>
+        <item>절대 좌표 (클릭 바꿈)</item>
+    </string-array>
 </resources>

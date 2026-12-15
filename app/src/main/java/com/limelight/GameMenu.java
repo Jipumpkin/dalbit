@@ -82,6 +82,14 @@ public class GameMenu implements Game.GameMenuCallbacks {
             return this;
         }
 
+        private boolean enabled = true;
+
+        /** Dimmed and inactive. */
+        public MenuOption disabled() {
+            this.enabled = false;
+            return this;
+        }
+
         public MenuOption highlighted() {
             this.highlight = true;
             return this;
@@ -155,6 +163,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
         for (MenuOption option : options) {
             com.limelight.ui.DeckDialog.Item item = new com.limelight.ui.DeckDialog.Item(option.label,
                     option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone, option.icon);
+            item.setEnabled(option.enabled);
             if (option.onToggle != null) {
                 item.setToggleOn(option.toggleOn);
                 item.setOnToggle(option.onToggle);
@@ -170,12 +179,25 @@ public class GameMenu implements Game.GameMenuCallbacks {
         currentDialog.show();
     }
 
+    /** "Mouse: Trackpad": the mode in use, so it reads without opening the picker. */
+    private String mouseModeLabel() {
+        int mode = game.getCurrentMouseMode();
+        String[] names = game.getResources().getStringArray(R.array.mouse_mode_short_names);
+        if (mode < 0 || mode >= names.length) {
+            return getString(R.string.game_menu_select_mouse_mode);
+        }
+        return game.getString(R.string.mouse_mode_menu_label, names[mode]);
+    }
+
     private void backToQuickMenu() {
         showMenu(lastDevice);
     }
 
     private void showSpecialKeysMenu() {
         List<MenuOption> options = new ArrayList<>();
+        options.add(new MenuOption(getString(R.string.game_menu_task_manager), true,
+                () -> sendKeys(new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_ESCAPE}))
+                .withIcon(R.drawable.deck_ic_task));
 
         if(!PreferenceConfiguration.readPreferences(game).disableDefaultExtraKeys){
             options.add(new MenuOption(getString(R.string.game_menu_send_keys_esc),
@@ -268,33 +290,165 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.game_menu_send_keys), options.toArray(new MenuOption[options.size()]),
-                getString(R.string.game_menu_advanced), () -> showAdvancedMenu(lastDevice));
+                getString(R.string.quick_menu_title), this::backToQuickMenu);
     }
 
     private void showAdvancedMenu(GameInputDevice device) {
         List<MenuOption> options = new ArrayList<>();
-        if (game.allowChangeMouseMode) {
-            options.add(new MenuOption(getString(R.string.game_menu_select_mouse_mode), true, () -> game.selectMouseMode(dialogScreenContext)).withIcon(R.drawable.deck_ic_mouse));
-        }
-        
-        options.add(new MenuOption(getString(R.string.game_menu_toggle_hud), true, game::toggleHUD).withIcon(R.drawable.phc_info));
-        options.add(new MenuOption(getString(R.string.game_menu_toggle_floating_button), true, game::toggleFloatingButtonVisibility).withIcon(R.drawable.ic_floating_menu));
-        options.add(new MenuOption(getString(R.string.game_menu_toggle_virtual_keyboard_model), true, game::toggleFullKeyboard).withIcon(R.drawable.ic_fullscreen_keyboard));
-        options.add(new MenuOption(getString(R.string.game_menu_task_manager), true, () -> sendKeys(new short[]{KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_ESCAPE})).withIcon(R.drawable.deck_ic_task));
+        String input = getString(R.string.menu_section_input);
+        String display = getString(R.string.menu_section_display);
+        String pc = getString(R.string.menu_section_pc);
 
-        // **FIXED:** This is a UI navigation action, so it should not use withGameFocus.
-        options.add(new MenuOption(getString(R.string.game_menu_send_keys), () -> {
+        options.add(new MenuOption(getString(R.string.gyro_menu_title), () -> {
             hideMenu();
-            showSpecialKeysMenu();
-        }).withIcon(R.drawable.phc_key));
-
-        options.add(new MenuOption(getString(R.string.game_menu_switch_touch_sensitivity_model), true, game::switchTouchSensitivity).withIcon(R.drawable.phc_hand_tap));
+            showGyroMenu();
+        }).withIcon(R.drawable.deck_ic_gyro).inSection(input));
+        options.add(touchSensitivityOption().inSection(input));
         if (device != null) {
-            options.addAll(device.getGameMenuOptions());
+            for (MenuOption option : device.getGameMenuOptions()) {
+                options.add(option.inSection(input));
+            }
         }
+
+        options.add(new MenuOption(getString(R.string.game_menu_toggle_hud), true, game::toggleHUD)
+                .withIcon(R.drawable.phc_info).inSection(display));
+        options.add(new MenuOption(getString(R.string.game_menu_toggle_floating_button), true, game::toggleFloatingButtonVisibility)
+                .withIcon(R.drawable.ic_floating_menu).inSection(display));
+        if (dialogScreenContext == game) {
+            options.add(new MenuOption(getString(R.string.game_menu_rotate_screen), true, game::rotateScreen)
+                    .withIcon(R.drawable.deck_ic_rotate).inSection(display));
+        }
+
+        options.add(serverCmdOption().inSection(pc));
+
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.game_menu_advanced), options.toArray(new MenuOption[options.size()]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
+    }
+
+    /**
+     * Touch sensitivity, by mouse mode: multi-touch switches its camera sensitivity on and off,
+     * the trackpad modes open the cursor speed slider, the others show it dimmed.
+     */
+    private MenuOption touchSensitivityOption() {
+        int mode = game.getCurrentMouseMode();
+        if (mode == 0) {
+            return new MenuOption(getString(game.isTouchSensitivityOn()
+                    ? R.string.touch_sens_menu_multitouch_on : R.string.touch_sens_menu_multitouch_off),
+                    true, game::switchTouchSensitivity).withIcon(R.drawable.phc_hand_tap);
+        }
+        if (mode == 2 || mode == 3) {
+            return new MenuOption(getString(R.string.touch_sens_menu_trackpad), () -> {
+                hideMenu();
+                showTrackpadSpeedDialog();
+            }).withIcon(R.drawable.phc_hand_tap);
+        }
+        return new MenuOption(getString(R.string.touch_sens_menu_unavailable), () -> { })
+                .withIcon(R.drawable.phc_hand_tap).disabled();
+    }
+
+    /** Five-step slider over the trackpad speeds set in the settings; applies as it moves. */
+    private void showTrackpadSpeedDialog() {
+        PreferenceConfiguration prefs = game.getPrefConfig();
+        final int[] steps = prefs.trackpadSpeedSteps;
+        final float ratio = prefs.touchPadSensitivity > 0
+                ? (float) prefs.touchPadYSensitity / prefs.touchPadSensitivity : 1f;
+        int start = 0;
+        for (int i = 1; i < steps.length; i++) {
+            if (Math.abs(steps[i] - prefs.touchPadSensitivity) < Math.abs(steps[start] - prefs.touchPadSensitivity)) {
+                start = i;
+            }
+        }
+        Context ctx = com.limelight.ui.DeckScale.INSTANCE.context(dialogScreenContext);
+        float d = ctx.getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout root = new android.widget.LinearLayout(ctx);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.TextView value = new android.widget.TextView(ctx);
+        value.setTextSize(22f);
+        value.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        value.setGravity(android.view.Gravity.CENTER);
+        value.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.crown_text_primary));
+        root.addView(value);
+        android.widget.SeekBar bar = new android.widget.SeekBar(ctx);
+        bar.setMax(steps.length - 1);
+        bar.setProgress(start);
+        root.addView(bar, new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.LinearLayout marks = new android.widget.LinearLayout(ctx);
+        for (int i = 0; i < steps.length; i++) {
+            android.widget.TextView mark = new android.widget.TextView(ctx);
+            mark.setText(String.valueOf(steps[i]));
+            mark.setTextSize(12f);
+            mark.setGravity(i == 0 ? android.view.Gravity.START
+                    : i == steps.length - 1 ? android.view.Gravity.END : android.view.Gravity.CENTER);
+            mark.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.crown_text_secondary));
+            // End cells are half width so each number sits under its slider stop
+            float weight = i == 0 || i == steps.length - 1 ? 0.5f : 1f;
+            marks.addView(mark, new android.widget.LinearLayout.LayoutParams(0,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, weight));
+        }
+        marks.setPadding((int) (8 * d), 0, (int) (8 * d), 0);
+        root.addView(marks);
+        android.widget.LinearLayout ends = new android.widget.LinearLayout(ctx);
+        int[] endLabels = {R.string.trackpad_speed_slow, R.string.trackpad_speed_fast};
+        for (int i = 0; i < 2; i++) {
+            android.widget.TextView end = new android.widget.TextView(ctx);
+            end.setText(getString(endLabels[i]));
+            end.setTextSize(12f);
+            end.setGravity(i == 0 ? android.view.Gravity.START : android.view.Gravity.END);
+            end.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.crown_text_secondary));
+            ends.addView(end, new android.widget.LinearLayout.LayoutParams(0,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        ends.setPadding((int) (8 * d), (int) (2 * d), (int) (8 * d), 0);
+        root.addView(ends);
+
+        Runnable apply = () -> {
+            int x = steps[bar.getProgress()];
+            int y = Math.max(PreferenceConfiguration.TRACKPAD_SPEED_MIN,
+                    Math.min(PreferenceConfiguration.TRACKPAD_SPEED_MAX, Math.round(x * ratio)));
+            value.setText(game.getString(R.string.trackpad_speed_value, bar.getProgress() + 1, x));
+            game.setTrackpadSpeed(x, y);
+        };
+        value.setText(game.getString(R.string.trackpad_speed_value, start + 1, steps[start]));
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) apply.run();
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar seekBar) { }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar seekBar) { }
+        });
+        if (currentDialog != null) {
+            currentDialog.dismiss();
+        }
+        currentDialog = com.limelight.ui.DeckDialog.custom(dialogScreenContext, getString(R.string.touch_sens_menu_trackpad), root,
+                java.util.Collections.singletonList(new com.limelight.ui.DeckDialog.Button(
+                        getString(R.string.game_menu_close), true, null)),
+                null);
+        currentDialog.show();
+    }
+
+    private MenuOption serverCmdOption() {
+        return new MenuOption(getString(R.string.game_menu_server_cmd), true,
+                () -> {
+                    ArrayList<String> serverCmds = game.getServerCmds();
+                    if (serverCmds.isEmpty()) {
+                        com.limelight.ui.DeckDialog.confirm(dialogScreenContext,
+                                getString(R.string.game_dialog_title_server_cmd_empty),
+                                getString(R.string.game_dialog_message_server_cmd_empty),
+                                java.util.Collections.singletonList(new com.limelight.ui.DeckDialog.Button(
+                                        game.getString(android.R.string.ok), true, null)),
+                                null).show();
+                    } else {
+                        hideMenu();
+                        this.showServerCmd(serverCmds);
+                    }
+                }).withIcon(R.drawable.deck_ic_terminal);
     }
 
     private void showServerCmd(ArrayList<String> serverCmds) {
@@ -325,43 +479,34 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(R.string.game_menu_quit_and_sleep), game::quitAndSleep).withIcon(R.drawable.ic_pc_sleep)
                 .withTone(com.limelight.ui.DeckDialog.TONE_DANGER));
 
+        // Two to a line on phones: mouse | zoom, keyboard | full keyboard, clipboard out | in, keys | advanced
+        if (game.allowChangeMouseMode) {
+            options.add(new MenuOption(mouseModeLabel(), true, () -> game.selectMouseMode(dialogScreenContext))
+                    .withIcon(R.drawable.deck_ic_mouse));
+        } else if (dialogScreenContext == game) {
+            options.add(new MenuOption(getString(R.string.game_menu_rotate_screen), true,
+                    game::rotateScreen).withIcon(R.drawable.deck_ic_rotate));
+        }
+
+        options.add(new MenuOption(getString(game.isZoomModeEnabled() ? R.string.game_menu_disable_zoom_mode : R.string.game_menu_enable_zoom_mode), true,
+                game::toggleZoomMode).withIcon(R.drawable.ic_zoom_toggle));
+
+        options.add(new MenuOption(getString(R.string.game_menu_toggle_keyboard), true,
+                game::toggleKeyboard).withIcon(R.drawable.ic_android_keyboard));
+
+        options.add(new MenuOption(getString(R.string.game_menu_toggle_virtual_keyboard_model), true,
+                game::toggleFullKeyboard).withIcon(R.drawable.ic_fullscreen_keyboard));
+
         options.add(new MenuOption(getString(R.string.game_menu_upload_clipboard), true,
                 () -> game.sendClipboard(true)).withIcon(R.drawable.deck_ic_clipboard_up));
 
         options.add(new MenuOption(getString(R.string.game_menu_fetch_clipboard), true,
                 () -> game.getClipboard(0)).withIcon(R.drawable.deck_ic_clipboard_down));
 
-        options.add(new MenuOption(getString(R.string.game_menu_server_cmd), true,
-                () -> {
-                    ArrayList<String> serverCmds = game.getServerCmds();
-                    if (serverCmds.isEmpty()) {
-                        com.limelight.ui.DeckDialog.confirm(dialogScreenContext,
-                                getString(R.string.game_dialog_title_server_cmd_empty),
-                                getString(R.string.game_dialog_message_server_cmd_empty),
-                                java.util.Collections.singletonList(new com.limelight.ui.DeckDialog.Button(
-                                        game.getString(android.R.string.ok), true, null)),
-                                null).show();
-                    } else {
-                        hideMenu();
-                        this.showServerCmd(serverCmds);
-                    }
-                }).withIcon(R.drawable.deck_ic_terminal));
-
-        options.add(new MenuOption(getString(R.string.game_menu_toggle_keyboard), true,
-                game::toggleKeyboard).withIcon(R.drawable.ic_android_keyboard));
-
-        options.add(new MenuOption(getString(game.isZoomModeEnabled() ? R.string.game_menu_disable_zoom_mode : R.string.game_menu_enable_zoom_mode), true,
-                game::toggleZoomMode).withIcon(R.drawable.ic_zoom_toggle));
-
-        if (dialogScreenContext == game) {
-            options.add(new MenuOption(getString(R.string.game_menu_rotate_screen), true,
-                    game::rotateScreen).withIcon(R.drawable.deck_ic_rotate));
-        }
-
-        options.add(new MenuOption(getString(R.string.gyro_menu_title), () -> {
+        options.add(new MenuOption(getString(R.string.game_menu_send_keys), () -> {
             hideMenu();
-            showGyroMenu();
-        }).withIcon(R.drawable.deck_ic_gyro));
+            showSpecialKeysMenu();
+        }).withIcon(R.drawable.phc_key));
 
         options.add(new MenuOption(getString(R.string.game_menu_advanced), true,
                 () -> showAdvancedMenu(device)).withIcon(R.drawable.ic_advanced_settings));

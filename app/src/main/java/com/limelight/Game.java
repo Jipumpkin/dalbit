@@ -4752,7 +4752,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             } else if (mode == 3) {
                 touchContextMap[i] = new RelativeTouchContext(conn, i, REFERENCE_HORIZ_RES, REFERENCE_VERT_RES, streamContainer, prefConfig);
             } else {
-                touchContextMap[i] = new TrackpadContext(conn, i);
+                // Natural trackpad: the cursor speed setting applies here too
+                touchContextMap[i] = new TrackpadContext(conn, i, prefConfig);
             }
         }
 
@@ -4778,6 +4779,37 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     //切换触控灵敏度开关
     public void switchTouchSensitivity(){
         prefConfig.enableTouchSensitivity = !prefConfig.enableTouchSensitivity;
+        String message;
+        if (!prefConfig.enableTouchSensitivity) {
+            message = getString(R.string.touch_sens_toast_off);
+        } else if (prefConfig.touchSensitivityX == 100 && prefConfig.touchSensitivityY == 100) {
+            message = getString(R.string.touch_sens_toast_no_effect);
+        } else {
+            message = getString(R.string.touch_sens_toast_on, prefConfig.touchSensitivityX, prefConfig.touchSensitivityY);
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    public boolean isTouchSensitivityOn() {
+        return prefConfig.enableTouchSensitivity;
+    }
+
+    /** The mouse mode in use (index of mouse_mode_names), -1 before any. */
+    public int getCurrentMouseMode() {
+        return currentMouseMode;
+    }
+
+    public PreferenceConfiguration getPrefConfig() {
+        return prefConfig;
+    }
+
+    /** Trackpad cursor speed from the in-stream slider; [y] keeps the settings' X:Y ratio. Saved. */
+    public void setTrackpadSpeed(int x, int y) {
+        prefConfig.touchPadSensitivity = x;
+        prefConfig.touchPadYSensitity = y;
+        ProfilesManager pm = ProfilesManager.getInstance();
+        pm.rememberIntSetting(this, "seekbar_touchpad_sensitivity_opacity", x);
+        pm.rememberIntSetting(this, "seekbar_touchpad_sensitivity_y_opacity", y);
     }
 
     public void disconnect() {

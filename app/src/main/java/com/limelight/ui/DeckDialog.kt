@@ -38,6 +38,8 @@ object DeckDialog {
         var onToggle: ToggleListener? = null
         /** The line under the label, for the on or off state. */
         var toggleStatus: StatusText? = null
+        /** False: drawn dimmed and does nothing (not available in the current mode). */
+        var enabled = true
     }
 
     fun interface ToggleListener { fun onToggle(on: Boolean) }
@@ -110,7 +112,8 @@ object DeckDialog {
             }
             container.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                if (container.childCount > 0) topMargin = dp(context, 10f)
+                if (container.childCount > 0) topMargin = dp(context,
+                    if (container.getChildAt(container.childCount - 1) is TextView) 6f else 10f)
             })
             card = c
             return c
@@ -150,7 +153,8 @@ object DeckDialog {
                         typeface = Typeface.DEFAULT_BOLD
                         letterSpacing = 0.04f
                         setTextColor(ContextCompat.getColor(context, R.color.crown_section_label))
-                        setPadding(dp(context, 6f), dp(context, 14f), dp(context, 6f), 0)
+                        // Phones: less space above headings so a sectioned menu fits without scrolling
+                        setPadding(dp(context, 6f), dp(context, if (wide) 4f else 14f), dp(context, 6f), 0)
                     })
                 }
             }
@@ -212,9 +216,15 @@ object DeckDialog {
                     setTextColor(ContextCompat.getColor(context, R.color.ui_shell_accent))
                 })
             }
-            row.setOnClickListener {
-                owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
-                item.action?.run()
+            if (item.enabled) {
+                row.setOnClickListener {
+                    owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
+                    item.action?.run()
+                }
+            } else {
+                row.alpha = 0.38f
+                row.isClickable = false
+                row.isFocusable = false
             }
             if (wide) {
                 target.addView(row, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
