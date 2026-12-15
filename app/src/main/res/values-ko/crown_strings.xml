@@ -206,7 +206,7 @@
     <string name="crown_bundle_desktop">데스크톱 단축키 세트</string>
     <string name="layout_page_digital_combine_button_text_3bb27">종류: 조합키</string>
     <string name="layout_page_digital_common_button_text_02c2a">종류: 일반 버튼</string>
-    <string name="layout_page_digital_movable_button_text_e279e">종류: 이동 버튼</string>
+    <string name="layout_page_digital_movable_button_text_e279e">종류: 조준 버튼</string>
     <string name="layout_page_digital_pad_text_3c1b5">종류: 방향키</string>
     <string name="layout_page_digital_stick_text_23611">종류: 디지털 스틱</string>
     <string name="layout_page_digital_switch_button_text_a96b6">종류: 토글 버튼</string>
@@ -375,7 +375,7 @@
     <string name="page_section_text_settings">글자 설정</string>
     <string name="layout_page_digital_common_button_text_577e6">키 값</string>
     <string name="layout_page_digital_movable_button_text_3d9c9">화면 가운데에서 터치 이벤트 보내기\n끄면 마우스 이동 이벤트를 보냄</string>
-    <string name="apptext_pg_digital_movable_button_e12e7">마우스 전달 감도</string>
+    <string name="apptext_pg_digital_movable_button_e12e7">감도</string>
     <string name="layout_page_digital_stick_text_6c35d">스틱 키 값</string>
     <string name="crown_edit_section_canvas">화면</string>
     <string name="layout_page_edit_text_e8341">길게 눌러 버튼 이동</string>
@@ -389,7 +389,7 @@
     <string name="crown_edit_section_buttons">버튼과 방향키</string>
     <string name="layout_page_edit_text_2c372">일반 버튼 추가</string>
     <string name="layout_page_edit_text_c0c18">토글 버튼 추가</string>
-    <string name="layout_page_edit_text_5817f">이동 버튼 추가</string>
+    <string name="layout_page_edit_text_5817f">조준 버튼 추가</string>
     <string name="layout_page_edit_text_061fc">방향키 추가</string>
     <string name="crown_edit_section_sticks">스틱과 보조 기능</string>
     <string name="layout_page_edit_text_e0cc1">아날로그 스틱 추가</string>
@@ -510,4 +510,24 @@
         <item>외부망</item>
         <item>모바일 데이터</item>
     </string-array>
+    <!-- Aim button / virtual trackpad / touch view (one element, three roles) -->
+    <string name="movable_add_trackpad">가상 트랙패드 추가</string>
+    <string name="movable_add_touch_view">터치 시점 영역 추가</string>
+    <string name="movable_title_aim">종류: 조준 버튼</string>
+    <string name="movable_title_trackpad">종류: 가상 트랙패드</string>
+    <string name="movable_title_touch_view">종류: 터치 시점 영역</string>
+    <string name="movable_mode_label">동작 방식</string>
+    <string name="movable_mode_aim">조준 버튼</string>
+    <string name="movable_mode_trackpad">트랙패드</string>
+    <string name="movable_mode_touch_view">터치 시점</string>
+    <string name="movable_mode_aim_hint">누르면 키를 누르고, 누른 채 끌면 마우스가 움직입니다. 사격하면서 조준할 때 씁니다.</string>
+    <string name="movable_mode_trackpad_hint">끌어서 움직이고, 탭하면 클릭합니다. 길게 누른 뒤 끌면 누른 채로 끕니다.</string>
+    <string name="movable_mode_touch_view_hint">누르면 키를 누르고, 끄는 동안 화면 가운데에서 시작한 터치를 PC에 보냅니다. 터치로 시점을 돌리는 게임용입니다.</string>
+    <string name="movable_output_label">출력</string>
+    <string name="movable_output_mouse">마우스</string>
+    <string name="movable_output_right_stick">오른쪽 스틱</string>
+    <string name="movable_output_left_stick">왼쪽 스틱</string>
+    <string name="movable_output_stick_hint">손가락을 빨리 끌수록 스틱이 많이 기울고, 멈추면 가운데로 돌아옵니다. 마우스처럼 시점을 돌릴 수 있습니다. 탭하면 위에서 고른 키를 누릅니다.</string>
+    <string name="movable_stick_min_value">최소 기울기: %1$d%%</string>
+    <string name="movable_stick_min_hint">천천히 끌 때 반응이 없으면 올리세요. 게임의 스틱 데드존을 건너뜁니다.</string>
 </resources>

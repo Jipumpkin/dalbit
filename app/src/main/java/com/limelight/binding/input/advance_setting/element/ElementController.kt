@@ -432,7 +432,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
         bindAddElementButton(R.id.page_edit_add_digital_switch_button,
             DigitalSwitchButton.getInitialInfo())
         bindAddElementButton(R.id.page_edit_add_digital_movable_button,
-            DigitalMovableButton.getInitialInfo())
+            DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_AIM))
+        bindAddElementButton(R.id.page_edit_add_virtual_trackpad,
+            DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TRACKPAD))
+        bindAddElementButton(R.id.page_edit_add_touch_view,
+            DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TOUCH_VIEW))
         bindAddElementButton(R.id.page_edit_add_pad,
             DigitalPad.getInitialInfo())
         bindAddElementButton(R.id.page_edit_add_analog_stick,
@@ -512,6 +516,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 R.id.page_edit_add_digital_common_button,
                 R.id.page_edit_add_digital_switch_button,
                 R.id.page_edit_add_digital_movable_button,
+                R.id.page_edit_add_virtual_trackpad,
+                R.id.page_edit_add_touch_view,
                 R.id.page_edit_add_digital_combine_button,
                 R.id.page_edit_add_pad,
                 R.id.page_edit_add_digital_stick,
@@ -1277,31 +1283,36 @@ class ElementController(private val controllerManager: ControllerManager, layout
         quickCard.addView(opacityRow)
 
         if (owner.getCrownStyle()?.radius != null) {
-            val radiusRow = LinearLayout(pageContext).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, pageDp(4), 0, pageDp(6))
-            }
+            // Label on its own line and the three chips sharing the full width, so the
+            // longest label ("부드럽게") fits on phones as well as tablets
             val radiusLabel = TextView(pageContext).apply {
                 text = context.getString(R.string.crown_popover_radius)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTextColor(context.resources.getColor(R.color.crown_text_secondary))
+                setPadding(0, pageDp(4), 0, pageDp(6))
             }
-            radiusRow.addView(radiusLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            quickCard.addView(radiusLabel)
+            val radiusRow = LinearLayout(pageContext).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, pageDp(8))
+            }
             val presets = listOf(
                 0 to R.string.crown_radius_sharp,
                 1 to R.string.crown_radius_pill,
                 2 to R.string.crown_radius_round
             )
             for ((preset, labelRes) in presets) {
-                val chip = createCrownTextActionButton(context.getString(labelRes), false) {
+                val chip = createCrownTextActionButton(context.getString(labelRes), false, 12f) {
                     val before = captureSnapshot(owner)
                     owner.setRoundedPreset(preset)
                     owner.updatePage()
                     owner.save()
                     commitElementChange(owner, before)
                 }
-                radiusRow.addView(chip, LinearLayout.LayoutParams(pageDp(52), pageDp(30)).apply { marginStart = pageDp(4) })
+                radiusRow.addView(chip, LinearLayout.LayoutParams(0, pageDp(32), 1f).apply {
+                    if (preset > 0) marginStart = pageDp(6)
+                })
             }
             quickCard.addView(radiusRow)
         }
@@ -1331,14 +1342,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         val sameTypeBtn = createCrownTextActionButton(
             context.getString(R.string.crown_inspector_apply_same_type),
-            false
+            false, 12f
         ) {
             val owner = getCrownAutoColorOwner(page) ?: selectedElement ?: return@createCrownTextActionButton
             applyStyleToAll(owner, sameTypeOnly = true)
         }
         val allBtn = createCrownTextActionButton(
             context.getString(R.string.crown_inspector_apply_all),
-            false
+            false, 12f
         ) {
             val owner = getCrownAutoColorOwner(page) ?: selectedElement ?: return@createCrownTextActionButton
             applyStyleToAll(owner, sameTypeOnly = false)
@@ -1771,6 +1782,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     private fun createCrownTextActionButton(label: CharSequence, primary: Boolean,
+                                            textSizeSp: Float = 13f,
                                             listener: View.OnClickListener): LinearLayout {
         val actionButton = LinearLayout(pageContext)
         actionButton.gravity = Gravity.CENTER
@@ -1783,7 +1795,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
         actionButton.isFocusable = true
         val text = TextView(pageContext)
         text.text = label
-        text.textSize = 13f
+        text.textSize = textSizeSp
+        text.maxLines = 1
+        text.ellipsize = android.text.TextUtils.TruncateAt.END
+        text.setPadding(pageDp(4), 0, pageDp(4), 0)
         if (primary) {
             text.setTypeface(text.typeface, android.graphics.Typeface.BOLD)
         }

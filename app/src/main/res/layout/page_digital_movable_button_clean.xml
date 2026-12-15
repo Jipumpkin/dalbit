@@ -92,40 +92,14 @@
                         android:textStyle="bold"/>
                 </LinearLayout>
                 
-                <!-- 启用触摸 -->
+                <!-- 동작 방식 / 출력: built in code (DigitalMovableButton.buildModeControls) -->
                 <LinearLayout
-                    style="@style/CrownSwitchRow"
-                    android:id="@+id/page_digital_movable_button_joystick_mode_container">
-                    <TextView
-                        android:labelFor="@id/page_digital_movable_button_enable_touch"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/layout_page_digital_movable_button_text_3d9c9"
-                        android:textSize="13sp"
-                        android:textColor="@color/crown_text_primary"/>
-                    <com.limelight.utils.AppSwitchView
-                        style="@style/CrownSwitchRowControl"
-                        android:id="@+id/page_digital_movable_button_enable_touch"
-                        android:checked="true"/>
-                </LinearLayout>
-                
-                <!-- 触控板模式 -->
-                <LinearLayout
-                    style="@style/CrownSwitchRow"
-                    android:id="@+id/page_digital_movable_button_trackpad_mode_container">
-                    <TextView
-                        android:labelFor="@id/page_digital_movable_button_trackpad_mode"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/layout_page_config_text_f4b7c"
-                        android:textSize="13sp"
-                        android:textColor="@color/crown_text_primary"/>
-                    <com.limelight.utils.AppSwitchView
-                        style="@style/CrownSwitchRowControl"
-                        android:id="@+id/page_digital_movable_button_trackpad_mode"/>
-                </LinearLayout>
+                    android:id="@+id/page_digital_movable_button_mode_host"
+                    android:orientation="vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="4dp"/>
             </LinearLayout>
             
             <!-- 位置和尺寸卡片 -->

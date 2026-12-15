@@ -110,7 +110,7 @@
     <string name="crown_combo_default">Combo</string>
     <string name="layout_page_digital_combine_button_text_3bb27">Type: Combo Key</string>
     <string name="layout_page_digital_common_button_text_02c2a">Type: Normal Button</string>
-    <string name="layout_page_digital_movable_button_text_e279e">Type: Movable Button</string>
+    <string name="layout_page_digital_movable_button_text_e279e">Type: Aim Button</string>
     <string name="layout_page_digital_pad_text_3c1b5">Type: D-Pad</string>
     <string name="layout_page_digital_stick_text_23611">Type: Digital Stick</string>
     <string name="layout_page_digital_switch_button_text_a96b6">Type: Toggle Button</string>
@@ -294,7 +294,7 @@
     <string name="page_section_text_settings">Text Settings</string>
     <string name="layout_page_digital_common_button_text_577e6">Key Value</string>
     <string name="layout_page_digital_movable_button_text_3d9c9">Send touch events from screen center\notherwise send mouse move events</string>
-    <string name="apptext_pg_digital_movable_button_e12e7">Mouse Passthrough Sensitivity</string>
+    <string name="apptext_pg_digital_movable_button_e12e7">Sensitivity</string>
     <string name="page_section_dpad_config">D-pad</string>
     <string name="direction_up_label">↑ UP</string>
     <string name="direction_left_label">← LEFT</string>
@@ -314,7 +314,7 @@
     <string name="crown_edit_section_buttons">Buttons and pads</string>
     <string name="layout_page_edit_text_2c372">Add Normal Button</string>
     <string name="layout_page_edit_text_c0c18">Add Toggle Button</string>
-    <string name="layout_page_edit_text_5817f">Add Movable Button</string>
+    <string name="layout_page_edit_text_5817f">Add Aim Button</string>
     <string name="layout_page_edit_text_061fc">Add D-Pad</string>
     <string name="crown_edit_section_sticks">Sticks and helpers</string>
     <string name="layout_page_edit_text_e0cc1">Add Analog Stick</string>
@@ -510,4 +510,24 @@
         <item>Remote network</item>
         <item>Mobile data</item>
     </string-array>
+    <!-- Aim button / virtual trackpad / touch view (one element, three roles) -->
+    <string name="movable_add_trackpad">Add Virtual Trackpad</string>
+    <string name="movable_add_touch_view">Add Touch View Area</string>
+    <string name="movable_title_aim">Type: Aim Button</string>
+    <string name="movable_title_trackpad">Type: Virtual Trackpad</string>
+    <string name="movable_title_touch_view">Type: Touch View Area</string>
+    <string name="movable_mode_label">Behavior</string>
+    <string name="movable_mode_aim">Aim button</string>
+    <string name="movable_mode_trackpad">Trackpad</string>
+    <string name="movable_mode_touch_view">Touch view</string>
+    <string name="movable_mode_aim_hint">Pressing holds the key; dragging while held moves the mouse. For aiming while firing.</string>
+    <string name="movable_mode_trackpad_hint">Drag to move, tap to click. Hold, then drag, to drag with the button held.</string>
+    <string name="movable_mode_touch_view_hint">Pressing holds the key; dragging sends a touch to the PC that starts at the screen center. For games that turn the camera by touch.</string>
+    <string name="movable_output_label">Output</string>
+    <string name="movable_output_mouse">Mouse</string>
+    <string name="movable_output_right_stick">Right stick</string>
+    <string name="movable_output_left_stick">Left stick</string>
+    <string name="movable_output_stick_hint">The faster you drag, the further the stick tilts; it returns to center when you stop, so the camera turns like a mouse. A tap presses the key chosen above.</string>
+    <string name="movable_stick_min_value">Minimum tilt: %1$d%%</string>
+    <string name="movable_stick_min_hint">Raise this if slow drags do nothing. It skips past the game\'s stick dead zone.</string>
 </resources>

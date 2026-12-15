@@ -356,6 +356,22 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/page_edit_add_virtual_trackpad"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/movable_add_trackpad">
+                    <TextView style="@style/CrownEditActionLabel" android:text="@string/movable_add_trackpad" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/page_edit_add_touch_view"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/movable_add_touch_view">
+                    <TextView style="@style/CrownEditActionLabel" android:text="@string/movable_add_touch_view" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/page_edit_add_pad"
                     style="@style/CrownEditActionRow"
                     android:contentDescription="@string/layout_page_edit_text_061fc">

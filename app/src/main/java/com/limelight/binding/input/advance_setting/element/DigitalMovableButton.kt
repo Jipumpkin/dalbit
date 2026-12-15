@@ -19,6 +19,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
@@ -57,8 +58,54 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         // --- 定义鼠标左键的常量 ---
         private const val LEFT_MOUSE_VALUE = "m1"
 
+        // Behaviour presets: the add menu creates this element in one of three roles
+        const val MODE_AIM = 0
+        const val MODE_TRACKPAD = 1
+        const val MODE_TOUCH_VIEW = 2
+
+        // Where a trackpad sends its movement
+        const val OUTPUT_MOUSE = 0
+        const val OUTPUT_RIGHT_STICK = 1
+        const val OUTPUT_LEFT_STICK = 2
+
+        private const val EXTRA_TRACKPAD_OUTPUT = "trackpadOutput"
+        private const val EXTRA_STICK_MIN_PERCENT = "stickMinPercent"
+        private const val DEFAULT_STICK_MIN_PERCENT = 20
+        private const val MAX_STICK_MIN_PERCENT = 50
+
+        // Stick output (after VoidLink's velocity stick pad, GPL-3.0): finger speed, not
+        // distance, sets the tilt, so the stick behaves like a mouse. At sensitivity 100 a
+        // finger moving this many dp per millisecond tilts the stick fully.
+        private const val STICK_FULL_SPEED_DP_PER_MS = 1.2f
+        private const val STICK_SMOOTHING = 0.6f
+        private const val STICK_IDLE_MS = 45L
+
         @JvmStatic
-        fun getInitialInfo(): ContentValues {
+        fun getInitialInfo(): ContentValues = getInitialInfo(MODE_AIM)
+
+        @JvmStatic
+        fun getInitialInfo(mode: Int): ContentValues {
+            val contentValues = baseInitialInfo()
+            when (mode) {
+                MODE_TRACKPAD -> {
+                    contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
+                    contentValues.put(COLUMN_STRING_ELEMENT_VALUE, LEFT_MOUSE_VALUE)
+                    contentValues.put(COLUMN_INT_ELEMENT_WIDTH, 260)
+                    contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, 180)
+                    contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES,
+                        Gson().toJson(hashMapOf<String, Any>("isTrackpadMode" to true)))
+                }
+                MODE_TOUCH_VIEW -> {
+                    contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
+                    contentValues.put(COLUMN_INT_ELEMENT_MODE, 1)
+                    contentValues.put(COLUMN_INT_ELEMENT_WIDTH, 200)
+                    contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, 200)
+                }
+            }
+            return contentValues
+        }
+
+        private fun baseInitialInfo(): ContentValues {
             val contentValues = ContentValues()
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON)
             contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "A")
@@ -125,6 +172,15 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
     private var enableTouch = 0 // 0 = 按钮, 1 = 摇杆。
     private var isTrackpadMode = false
+    private var trackpadOutput = OUTPUT_MOUSE
+    private var stickMinPercent = DEFAULT_STICK_MIN_PERCENT
+
+    // Stick output state
+    private var stickSendHandler: ElementController.SendEventHandler? = null
+    private var stickLastTime = 0L
+    private var stickVx = 0f
+    private var stickVy = 0f
+    private val stickIdleRunnable = Runnable { centerStick() }
 
     // --- 用于在触控板模式下临时存储原始键值 ---
     private var valueBeforeTrackpad: String? = null
@@ -217,6 +273,12 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                         this.isTrackpadMode = trackpadValue
                     }
                 }
+                (extraAttrs?.get(EXTRA_TRACKPAD_OUTPUT) as? Number)?.let {
+                    trackpadOutput = it.toInt().coerceIn(OUTPUT_MOUSE, OUTPUT_LEFT_STICK)
+                }
+                (extraAttrs?.get(EXTRA_STICK_MIN_PERCENT) as? Number)?.let {
+                    stickMinPercent = it.toInt().coerceIn(0, MAX_STICK_MIN_PERCENT)
+                }
             } catch (e: Exception) {
                 // 如果 JSON 格式错误，打印错误日志并使用默认值继续运行
                 e.printStackTrace()
@@ -245,7 +307,8 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             textSizePercent = 25
         }
 
-        valueSendHandler = controller.getSendEventHandler(value)
+        valueSendHandler = controller.getSendEventHandler(effectiveValue())
+        stickSendHandler = stickHandlerFor(controller)
         listener = object : DigitalMovableButtonListener {
             override fun onClick() {
                 valueSendHandler!!.sendEvent(true)
@@ -280,7 +343,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme
         )
         drawCrownButtonContent(
-            canvas, w, h, density, text, if (isTrackpadMode) LEFT_MOUSE_VALUE else value,
+            canvas, w, h, density, text, effectiveValue(),
             textSizePercent, normalTextColor, pressedTextColor, pressProgress
         )
 
@@ -339,6 +402,9 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                 originalTouchY = event.y
                 confirmedMove = false
                 confirmedDrag = false
+                stickLastTime = event.eventTime
+                stickVx = 0f
+                stickVy = 0f
                 handler.postDelayed(dragTimerRunnable, DRAG_TIME_THRESHOLD.toLong())
                 return true
             }
@@ -353,7 +419,13 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                     }
                 }
                 if (confirmedMove || confirmedDrag) {
-                    touchController!!.mouseMove(deltaX, deltaY, 0.01 * sense)
+                    if (trackpadOutput == OUTPUT_MOUSE) {
+                        touchController!!.mouseMove(deltaX, deltaY, 0.01 * sense)
+                    } else {
+                        feedStick(deltaX, deltaY, event.eventTime)
+                    }
+                } else {
+                    stickLastTime = event.eventTime
                 }
                 lastX = event.x
                 lastY = event.y
@@ -361,6 +433,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(dragTimerRunnable)
+                if (trackpadOutput != OUTPUT_MOUSE) centerStick()
                 if (confirmedDrag) {
                     listener!!.onRelease()
                 } else if (!confirmedMove) {
@@ -374,6 +447,66 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             }
         }
         return false
+    }
+
+    /**
+     * Turns finger speed into stick tilt, the way a mouse turns hand speed into camera
+     * speed: faster swipes tilt further, and the stick springs back once the finger stops.
+     * The minimum tilt lifts small movements past the game's own stick dead zone.
+     */
+    private fun feedStick(dx: Float, dy: Float, eventTime: Long) {
+        val sendHandler = stickSendHandler ?: return
+        val density = resources.displayMetrics.density
+        val dt = (eventTime - stickLastTime).coerceIn(4L, 50L).toFloat()
+        stickLastTime = eventTime
+        stickVx += (dx / density / dt - stickVx) * STICK_SMOOTHING
+        stickVy += (dy / density / dt - stickVy) * STICK_SMOOTHING
+        val fullSpeed = STICK_FULL_SPEED_DP_PER_MS * 100f / sense.coerceAtLeast(1)
+        var x = stickVx / fullSpeed
+        var y = -stickVy / fullSpeed
+        val magnitude = Math.hypot(x.toDouble(), y.toDouble()).toFloat()
+        if (magnitude < 0.01f) {
+            x = 0f
+            y = 0f
+        } else {
+            val min = stickMinPercent / 100f
+            val target = (min + (1f - min) * magnitude).coerceAtMost(1f)
+            x = x / magnitude * target
+            y = y / magnitude * target
+        }
+        sendHandler.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
+        handler.removeCallbacks(stickIdleRunnable)
+        handler.postDelayed(stickIdleRunnable, STICK_IDLE_MS)
+    }
+
+    private fun centerStick() {
+        handler.removeCallbacks(stickIdleRunnable)
+        stickVx = 0f
+        stickVy = 0f
+        stickSendHandler?.sendEvent(0, 0)
+    }
+
+    private fun stickHandlerFor(controller: ElementController): ElementController.SendEventHandler? =
+        when (trackpadOutput) {
+            OUTPUT_RIGHT_STICK -> controller.getSendEventHandler("RS")
+            OUTPUT_LEFT_STICK -> controller.getSendEventHandler("LS")
+            else -> null
+        }
+
+    /** The key a tap sends: a mouse trackpad always clicks the left button. */
+    private fun effectiveValue(): String? =
+        if (isTrackpadMode && trackpadOutput == OUTPUT_MOUSE) LEFT_MOUSE_VALUE else value
+
+    private fun currentMode(): Int = when {
+        isTrackpadMode -> MODE_TRACKPAD
+        enableTouch == 1 -> MODE_TOUCH_VIEW
+        else -> MODE_AIM
+    }
+
+    private fun refreshSendHandlers() {
+        centerStick()
+        valueSendHandler = elementController.getSendEventHandler(effectiveValue())
+        stickSendHandler = stickHandlerFor(elementController)
     }
 
     private fun handleButtonTouchEvent(event: MotionEvent): Boolean {
@@ -473,6 +606,8 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
         // --- 合并保存 extra_attributes，保留材质/图标/锚点等通用字段 ---
         setCrownExtra("isTrackpadMode", isTrackpadMode)
+        setCrownExtra(EXTRA_TRACKPAD_OUTPUT, trackpadOutput)
+        setCrownExtra(EXTRA_STICK_MIN_PERCENT, stickMinPercent)
         contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
 
         elementController.updateElement(elementId!!, contentValues)
@@ -486,7 +621,11 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     }
 
     override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_digital_movable_button_text_e279e)
+        return context.getString(when (currentMode()) {
+            MODE_TRACKPAD -> R.string.movable_title_trackpad
+            MODE_TOUCH_VIEW -> R.string.movable_title_touch_view
+            else -> R.string.movable_title_aim
+        })
     }
 
     override fun getInfoPage(): SuperPageLayout {
@@ -497,83 +636,18 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         }
 
         val digitalMovableButtonPage = digitalMovableButtonPage!!
-        // --- 获取所有需要的控件 ---
-        val joystickModeSwitch = digitalMovableButtonPage.findViewById<SwitchCompat>(R.id.page_digital_movable_button_enable_touch)
-        val joystickModeContainer = digitalMovableButtonPage.findViewById<View>(R.id.page_digital_movable_button_joystick_mode_container)
-        val trackpadModeSwitch = digitalMovableButtonPage.findViewById<SwitchCompat>(R.id.page_digital_movable_button_trackpad_mode)
-        val trackpadModeContainer = digitalMovableButtonPage.findViewById<View>(R.id.page_digital_movable_button_trackpad_mode_container)
+        val modeHost = digitalMovableButtonPage.findViewById<LinearLayout>(R.id.page_digital_movable_button_mode_host)
         val valueTextView = digitalMovableButtonPage.findViewById<TextView>(R.id.page_digital_movable_button_value)
 
         val updateValueViewState = Runnable {
-            if (isTrackpadMode) {
-                valueTextView.text = pageDeviceController!!.getKeyNameByValue(LEFT_MOUSE_VALUE)
-                valueTextView.isEnabled = false
-                valueTextView.alpha = 0.5f // 设置为半透明，视觉上更明确
-            } else {
-                valueTextView.text = pageDeviceController!!.getKeyNameByValue(value)
-                valueTextView.isEnabled = true
-                valueTextView.alpha = 1.0f
-            }
+            // A mouse trackpad always taps the left button, so its key can't be changed
+            val locked = isTrackpadMode && trackpadOutput == OUTPUT_MOUSE
+            valueTextView.text = pageDeviceController!!.getKeyNameByValue(effectiveValue())
+            valueTextView.isEnabled = !locked
+            valueTextView.alpha = if (locked) 0.5f else 1.0f
         }
-
-        // 根据初始状态设置控件的可见性
-        if (isTrackpadMode) {
-            joystickModeContainer.visibility = View.GONE
-        } else if (enableTouch == 1) {
-            trackpadModeContainer.visibility = View.GONE
-        }
-
-        // 设置开关的初始选中状态
-        joystickModeSwitch.isChecked = enableTouch == 1
-        trackpadModeSwitch.isChecked = isTrackpadMode
-
-        // 调用辅助方法，初始化键值UI
         updateValueViewState.run()
-
-        // --- 为开关设置新的监听器，包含所有联动逻辑 ---
-        joystickModeSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
-            enableTouch = if (isChecked) 1 else 0
-            trackpadModeContainer.visibility = if (isChecked) View.GONE else View.VISIBLE
-            if (isChecked && isTrackpadMode) {
-                isTrackpadMode = false
-                trackpadModeSwitch.isChecked = false
-                // 因为触控板模式被关闭了，所以需要更新键值UI
-                updateValueViewState.run()
-            }
-            save()
-        }
-
-        trackpadModeSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
-            isTrackpadMode = isChecked
-            joystickModeContainer.visibility = if (isChecked) View.GONE else View.VISIBLE
-
-            if (isChecked) {
-                // --- 开启触控板模式 ---
-                // 1. 保存当前键值 (如果还没保存过)
-                if (valueBeforeTrackpad == null) {
-                    valueBeforeTrackpad = value
-                }
-                // 2. 强制设置键值为鼠标左键
-                setElementValue(LEFT_MOUSE_VALUE)
-            } else {
-                // --- 关闭触控板模式 ---
-                // 1. 恢复之前的键值 (如果存在)
-                if (valueBeforeTrackpad != null) {
-                    setElementValue(valueBeforeTrackpad!!)
-                    valueBeforeTrackpad = null // 清空临时存储
-                }
-            }
-
-            // 确保与摇杆模式互斥
-            if (isChecked && enableTouch == 1) {
-                enableTouch = 0
-                joystickModeSwitch.isChecked = false
-            }
-
-            // 更新键值UI状态
-            updateValueViewState.run()
-            save()
-        }
+        buildModeControls(modeHost, updateValueViewState)
 
         val widthNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_width)
         val heightNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_height)
@@ -765,6 +839,8 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_MODE, enableTouch)
             val copyExtraAttrs = crownExtrasSnapshot()
             copyExtraAttrs["isTrackpadMode"] = isTrackpadMode
+            copyExtraAttrs[EXTRA_TRACKPAD_OUTPUT] = trackpadOutput
+            copyExtraAttrs[EXTRA_STICK_MIN_PERCENT] = stickMinPercent
             contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(copyExtraAttrs))
             contentValues.put(COLUMN_INT_ELEMENT_SENSE, sense)
             contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
@@ -799,7 +875,105 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
     protected fun setElementValue(value: String?) {
         this.value = value
-        valueSendHandler = elementController.getSendEventHandler(value)
+        valueSendHandler = elementController.getSendEventHandler(effectiveValue())
+    }
+
+    private fun setMode(mode: Int) {
+        isTrackpadMode = mode == MODE_TRACKPAD
+        enableTouch = if (mode == MODE_TOUCH_VIEW) 1 else 0
+        refreshSendHandlers()
+        invalidate()
+        save()
+    }
+
+    /** The inspector's "how it works" choices, rebuilt whenever one changes. */
+    private fun buildModeControls(host: LinearLayout, onChanged: Runnable) {
+        host.removeAllViews()
+        val ctx = host.context
+        val density = ctx.resources.displayMetrics.density
+        fun px(v: Int) = (v * density).toInt()
+        fun label(res: Int, top: Int) = TextView(ctx).apply {
+            setText(res)
+            textSize = 12f
+            setTextColor(ctx.resources.getColor(R.color.crown_text_secondary))
+            setPadding(0, px(top), 0, px(6))
+        }
+        fun hint(text: String) = TextView(ctx).apply {
+            this.text = text
+            textSize = 12f
+            setLineSpacing(px(2).toFloat(), 1f)
+            setTextColor(ctx.resources.getColor(R.color.crown_text_secondary))
+            setPadding(0, px(6), 0, 0)
+        }
+        fun chips(labels: List<Int>, selected: Int, onPick: (Int) -> Unit) = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            labels.forEachIndexed { index, res ->
+                val on = index == selected
+                addView(TextView(ctx).apply {
+                    setText(res)
+                    textSize = 12.5f
+                    gravity = android.view.Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTypeface(typeface, if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                    setTextColor(ctx.resources.getColor(if (on) R.color.crown_text_primary else R.color.crown_text_secondary))
+                    setBackgroundResource(if (on) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg)
+                    setPadding(px(4), 0, px(4), 0)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { if (!on) onPick(index) }
+                }, LinearLayout.LayoutParams(0, px(36), 1f).apply { if (index > 0) marginStart = px(6) })
+            }
+        }
+        val rebuild = { onChanged.run(); buildModeControls(host, onChanged) }
+
+        val mode = currentMode()
+        host.addView(label(R.string.movable_mode_label, 0))
+        host.addView(chips(listOf(R.string.movable_mode_aim, R.string.movable_mode_trackpad,
+            R.string.movable_mode_touch_view), mode) { setMode(it); rebuild() })
+        host.addView(hint(ctx.getString(when (mode) {
+            MODE_TRACKPAD -> R.string.movable_mode_trackpad_hint
+            MODE_TOUCH_VIEW -> R.string.movable_mode_touch_view_hint
+            else -> R.string.movable_mode_aim_hint
+        })))
+        if (mode != MODE_TRACKPAD) return
+
+        host.addView(label(R.string.movable_output_label, 14))
+        host.addView(chips(listOf(R.string.movable_output_mouse, R.string.movable_output_right_stick,
+            R.string.movable_output_left_stick), trackpadOutput) {
+            trackpadOutput = it
+            refreshSendHandlers()
+            invalidate()
+            save()
+            rebuild()
+        })
+        if (trackpadOutput == OUTPUT_MOUSE) return
+
+        host.addView(hint(ctx.getString(R.string.movable_output_stick_hint)))
+        val minLabel = TextView(ctx).apply {
+            textSize = 12f
+            setTextColor(ctx.resources.getColor(R.color.crown_text_primary))
+            setPadding(0, px(12), 0, 0)
+            text = ctx.getString(R.string.movable_stick_min_value, stickMinPercent)
+        }
+        host.addView(minLabel)
+        host.addView(SeekBar(ctx).apply {
+            max = MAX_STICK_MIN_PERCENT
+            progress = stickMinPercent
+            val accent = android.content.res.ColorStateList.valueOf(ctx.resources.getColor(R.color.ui_shell_accent))
+            progressTintList = accent
+            thumbTintList = accent
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    stickMinPercent = progress
+                    minLabel.text = ctx.getString(R.string.movable_stick_min_value, progress)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar) { save() }
+            })
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(36)))
+        host.addView(hint(ctx.getString(R.string.movable_stick_min_hint)))
     }
 
     protected fun setElementSense(sense: Int) {
@@ -903,10 +1077,10 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         updatePage()
     }
 
-    override fun supportsPrimaryKeyBinding(): Boolean = !isTrackpadMode
+    override fun supportsPrimaryKeyBinding(): Boolean = !(isTrackpadMode && trackpadOutput == OUTPUT_MOUSE)
 
     override fun bindPrimaryKey(valueTag: String, label: String) {
-        if (!isTrackpadMode) {
+        if (supportsPrimaryKeyBinding()) {
             setElementValue(valueTag)
         }
         setElementText(label)
@@ -914,5 +1088,5 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         save()
     }
 
-    override fun getPrimaryKeyValue(): String? = if (isTrackpadMode) LEFT_MOUSE_VALUE else value
+    override fun getPrimaryKeyValue(): String? = effectiveValue()
 }
