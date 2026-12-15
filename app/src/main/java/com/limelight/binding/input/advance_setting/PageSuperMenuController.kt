@@ -28,6 +28,7 @@ class PageSuperMenuController(
     private val listLayout: LinearLayout = superMenuPage.findViewById(R.id.page_super_menu_list)
 
     init {
+        superMenuPage.wrapHeight = true
         pageNull.setPageReturnListener(object : SuperPageLayout.ReturnListener {
             override fun returnCallBack() {
                 superPagesController.openNewPage(superMenuPage)

@@ -485,4 +485,9 @@
     <string name="deck_menu_status_on">On</string>
     <string name="deck_menu_status_on_profile">On · %1$s</string>
     <string name="deck_menu_status_off">Off</string>
+    <string name="crown_cfg_touch_summary">Touch outside the buttons controls the PC</string>
+    <string name="crown_cfg_trackpad_summary">Use the screen as a trackpad that moves the cursor</string>
+    <string name="crown_cfg_multitouch_summary">On: touches go to the PC as is. Off: as mouse clicks</string>
+    <string name="crown_cfg_game_vibration_summary">Plays the game\'s controller rumble on this device</string>
+    <string name="crown_cfg_button_vibration_summary">A short vibration when an on-screen button is pressed</string>
 </resources>

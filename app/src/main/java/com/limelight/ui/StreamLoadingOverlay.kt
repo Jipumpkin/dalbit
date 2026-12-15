@@ -103,6 +103,9 @@ class StreamLoadingOverlay(private val activity: Activity) {
             setBackgroundColor(android.graphics.Color.BLACK)
             alpha = 0f
             isClickable = false
+            // Above the loading screen (its elevation), or the fade happens out of sight
+            elevation = view.elevation + 1f
+            outlineProvider = null
         }
         root.addView(black, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT))

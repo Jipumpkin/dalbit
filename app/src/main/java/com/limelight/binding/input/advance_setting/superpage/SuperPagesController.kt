@@ -123,7 +123,7 @@ class SuperPagesController(
         pageNew.fitToViewport = fitToViewport
         val layoutParams = FrameLayout.LayoutParams(
             resolvePageWidth(openingPage!!, fitToViewport),
-            ViewGroup.LayoutParams.MATCH_PARENT
+            if (pageNew.wrapHeight) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT
         ).apply {
             topMargin = dpToPx(20)
             bottomMargin = dpToPx(20)

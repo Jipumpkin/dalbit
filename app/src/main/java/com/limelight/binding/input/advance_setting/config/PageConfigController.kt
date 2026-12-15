@@ -50,6 +50,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
 
     init {
         pageConfig = LayoutInflater.from(context).inflate(R.layout.page_config, null) as SuperPageLayout
+        pageConfig.wrapHeight = true
         enhancedTouchLayout = pageConfig.findViewById(R.id.enhanced_touch_layout)
         selectedProfileName = pageConfig.findViewById(R.id.config_selected_profile_name)
         selectedProfileSummary = pageConfig.findViewById(R.id.config_selected_profile_summary)

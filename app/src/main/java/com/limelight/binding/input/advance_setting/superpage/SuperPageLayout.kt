@@ -31,6 +31,8 @@ open class SuperPageLayout : FrameLayout {
     private var animator: ObjectAnimator? = null
     var lastPage: SuperPageLayout? = null
     internal var fitToViewport = false
+    /** As tall as its content (up to the screen) instead of the full screen height. */
+    var wrapHeight = false
 
     constructor(context: Context) : super(context)
     constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)

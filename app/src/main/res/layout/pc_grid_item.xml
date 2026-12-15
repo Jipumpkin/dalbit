@@ -3,7 +3,7 @@
      band at the bottom with the power button and the more button. The list's selector draws
      the press and focus state over the card. -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="148dp"
+    android:layout_width="196dp"
     android:layout_height="wrap_content"
     android:background="@drawable/pc_card_background">
 
@@ -25,22 +25,22 @@
         <ImageView
             android:id="@+id/grid_image"
             android:layout_centerHorizontal="true"
-            android:layout_width="84dp"
-            android:layout_height="84dp">
+            android:layout_width="112dp"
+            android:layout_height="112dp">
         </ImageView>
         <ImageView
             android:id="@+id/grid_overlay"
             android:layout_centerHorizontal="true"
-            android:layout_marginTop="18dp"
-            android:layout_width="36dp"
-            android:layout_height="36dp">
+            android:layout_marginTop="24dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp">
         </ImageView>
         <ProgressBar
             android:id="@+id/grid_spinner"
             android:layout_centerHorizontal="true"
-            android:layout_marginTop="18dp"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_marginTop="24dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:indeterminate="true">
         </ProgressBar>
     </RelativeLayout>
@@ -57,13 +57,13 @@
         android:ellipsize="end"
         android:gravity="center"
         android:singleLine="true"
-        android:textSize="15sp" >
+        android:textSize="17sp" >
     </TextView>
 
     <LinearLayout
         android:id="@+id/pc_band"
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="48dp"
         android:layout_below="@id/grid_text"
         android:background="@drawable/pc_card_band"
         android:gravity="center_vertical"

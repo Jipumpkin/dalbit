@@ -352,12 +352,10 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             return;
         }
         String activeProfileName = ProfilesManager.getInstance().getActiveName();
-        if (activeProfileName.isEmpty()) {
-            profilesButton.shrink();
-        } else {
-            profilesButton.setText(activeProfileName);
-            profilesButton.extend();
-        }
+        // Always labelled, so the button reads as network profiles and not a person
+        profilesButton.setText(activeProfileName.isEmpty()
+                ? getString(R.string.network_profiles_screen_title) : activeProfileName);
+        profilesButton.extend();
     }
 
     @Override
