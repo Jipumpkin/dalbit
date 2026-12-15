@@ -148,6 +148,14 @@ Sizes are in sp so they follow the system font size. Long Control Deck descripti
 - Control Deck panels size to their content; they sit beside or over the stream, never under system bars.
 - The loading panel takes about a third of the width (300–440dp), the whole width on a narrow screen.
 
+### Phones
+
+Phones (smallest width under 600dp) run landscape only, outside the stream as well, and get a tighter UI. Tablets keep the sizes above.
+
+- Home and app list: sizes live in `res/values/dalbit_dimens.xml` (phone) and `res/values-sw600dp/dalbit_dimens.xml` (tablet). On phones: header 52dp, chips 34dp at 12sp, icon buttons 40dp, PC cards 120dp, app cards 128×166dp.
+- Loading panel on phones: 240–320dp wide, mark 40–56dp, title 15sp.
+- Control Deck panels, edit toolbars, the full keyboard, DeckDialog and the settings and profile screens draw at 85% on phones (`DeckScale.PHONE_SCALE`): one density factor, so every dp and sp shrinks together. Change that one number to retune them all.
+
 ## Elevation & Depth
 
 Flat. Depth comes from tone steps (ground → surface → elevated → raised) and the 1dp outline. No drop shadows, no glow, no blur on chrome. The one blur is the game's box art behind the loading screen.

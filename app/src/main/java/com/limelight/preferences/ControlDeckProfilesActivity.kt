@@ -42,6 +42,11 @@ import java.io.File
  */
 class ControlDeckProfilesActivity : AppCompatActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        // Smaller on phones, at the Control Deck scale
+        super.attachBaseContext(com.limelight.ui.DeckScale.activityBase(newBase))
+    }
+
     private data class Profile(
         val id: Long,
         val name: String,

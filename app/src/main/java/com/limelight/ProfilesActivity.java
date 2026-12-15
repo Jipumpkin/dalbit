@@ -17,6 +17,12 @@ import com.limelight.profiles.ProfilesManager;
 import com.limelight.utils.UiHelper;
 
 public class ProfilesActivity extends AppCompatActivity implements ProfilesManager.ProfileChangeListener {
+
+    @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        // Smaller on phones, at the Control Deck scale
+        super.attachBaseContext(com.limelight.ui.DeckScale.activityBase(newBase));
+    }
     private ProfilesAdapter adapter;
     private RecyclerView recyclerView;
     private View emptyState;

@@ -31,6 +31,16 @@ object DeckScale {
         }
     }
 
+    /** For an activity's attachBaseContext: the whole screen at the deck scale on phones. */
+    @JvmStatic
+    fun activityBase(base: Context): Context {
+        val f = factor(base)
+        if (f == 1f) return base
+        val config = Configuration(base.resources.configuration)
+        config.densityDpi = (config.densityDpi * f).toInt()
+        return base.createConfigurationContext(config)
+    }
+
     fun inflater(base: Context): LayoutInflater = LayoutInflater.from(context(base))
 
     /** A dp value in px at the deck's scale. */

@@ -59,6 +59,8 @@ object DeckDialog {
     @JvmStatic
     fun list(context: Context, title: String, items: List<Item>, onCancel: Runnable?,
              backLabel: String?, onBack: Runnable?): Dialog {
+        // At the Control Deck scale (smaller on phones)
+        @Suppress("NAME_SHADOWING") val context = DeckScale.context(context)
         val closeItem = items.lastOrNull { it.action == null }
         val rows = items.filter { it.action != null }
         val footer = ArrayList<Button>()
@@ -72,11 +74,11 @@ object DeckDialog {
 
     @JvmStatic
     fun confirm(context: Context, title: String, message: String?, buttons: List<Button>, onCancel: Runnable?): Dialog =
-        build(context, title, message, null, buttons, onCancel)
+        build(DeckScale.context(context), title, message, null, buttons, onCancel)
 
     @JvmStatic
     fun custom(context: Context, title: String, content: View, buttons: List<Button>, onCancel: Runnable?): Dialog =
-        build(context, title, null, content, buttons, onCancel)
+        build(DeckScale.context(context), title, null, content, buttons, onCancel)
 
     private fun dp(context: Context, v: Float) =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics).toInt()

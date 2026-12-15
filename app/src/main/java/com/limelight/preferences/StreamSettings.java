@@ -78,6 +78,12 @@ import java.util.List;
 import java.util.Map;
 
 public class StreamSettings extends AppCompatActivity {
+
+    @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        // Smaller on phones, at the Control Deck scale
+        super.attachBaseContext(com.limelight.ui.DeckScale.activityBase(newBase));
+    }
     private PreferenceConfiguration previousPrefs;
     private int previousDisplayPixelCount;
 
