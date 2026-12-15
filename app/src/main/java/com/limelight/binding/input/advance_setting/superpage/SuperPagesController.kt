@@ -192,7 +192,7 @@ class SuperPagesController(
         dpToPx(page.tag.toString().toInt())
 
     private fun dpToPx(dp: Int): Int {
-        return (dp * context.resources.displayMetrics.density).toInt()
+        return com.limelight.ui.DeckScale.dp(context, dp.toFloat()) // smaller on phones
     }
 
     companion object {

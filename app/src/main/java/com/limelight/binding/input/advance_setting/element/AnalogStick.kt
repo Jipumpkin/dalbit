@@ -505,7 +505,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (analogStickPage == null) {
-            analogStickPage = LayoutInflater.from(context).inflate(R.layout.page_analog_stick_clean, null) as SuperPageLayout
+            analogStickPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_analog_stick_clean, null) as SuperPageLayout
             centralXNumberSeekbar = analogStickPage!!.findViewById(R.id.page_analog_stick_central_x)
             centralYNumberSeekbar = analogStickPage!!.findViewById(R.id.page_analog_stick_central_y)
         }

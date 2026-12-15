@@ -1297,7 +1297,7 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (wheelPadPage == null) {
-            wheelPadPage = LayoutInflater.from(context).inflate(R.layout.page_wheel_pad_clean, null) as SuperPageLayout
+            wheelPadPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_wheel_pad_clean, null) as SuperPageLayout
             centralXNumberSeekbar = wheelPadPage!!.findViewById(R.id.page_wheel_pad_central_x)
             centralYNumberSeekbar = wheelPadPage!!.findViewById(R.id.page_wheel_pad_central_y)
             valuesContainer = wheelPadPage!!.findViewById(R.id.page_wheel_pad_values_container)

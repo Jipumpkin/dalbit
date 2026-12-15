@@ -22,7 +22,7 @@ class PageDeviceController(
     }
 
     private val devicePage: SuperPageLayout =
-        LayoutInflater.from(context).inflate(R.layout.page_device, null) as SuperPageLayout
+        com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_device, null) as SuperPageLayout
     private val keyboardDrawing: LinearLayout = devicePage.findViewById(R.id.keyboard_drawing)
     private val deviceNavigation = DevicePickerNavigationController(devicePage)
     private val keyboardPickerController: KeyboardKeyPickerController

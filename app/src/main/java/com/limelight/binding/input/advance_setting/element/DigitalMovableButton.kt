@@ -486,7 +486,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (digitalMovableButtonPage == null) {
-            digitalMovableButtonPage = LayoutInflater.from(context).inflate(R.layout.page_digital_movable_button_clean, null) as SuperPageLayout
+            digitalMovableButtonPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_digital_movable_button_clean, null) as SuperPageLayout
             centralXNumberSeekbar = digitalMovableButtonPage!!.findViewById(R.id.page_digital_movable_button_central_x)
             centralYNumberSeekbar = digitalMovableButtonPage!!.findViewById(R.id.page_digital_movable_button_central_y)
         }

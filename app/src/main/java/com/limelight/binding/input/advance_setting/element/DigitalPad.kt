@@ -185,7 +185,7 @@ class DigitalPad(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (digitalPadPage == null) {
-            digitalPadPage = LayoutInflater.from(context).inflate(R.layout.page_digital_pad_clean, null) as SuperPageLayout
+            digitalPadPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_digital_pad_clean, null) as SuperPageLayout
             centralXNumberSeekbar = digitalPadPage!!.findViewById(R.id.page_digital_pad_central_x)
             centralYNumberSeekbar = digitalPadPage!!.findViewById(R.id.page_digital_pad_central_y)
         }

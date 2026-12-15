@@ -487,7 +487,7 @@ class GroupButton(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (groupButtonPage == null) {
-            groupButtonPage = LayoutInflater.from(context).inflate(R.layout.page_group_button_clean, null) as SuperPageLayout
+            groupButtonPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_group_button_clean, null) as SuperPageLayout
             centralXNumberSeekbar = groupButtonPage!!.findViewById(R.id.page_group_button_central_x)
             centralYNumberSeekbar = groupButtonPage!!.findViewById(R.id.page_group_button_central_y)
         }

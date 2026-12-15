@@ -49,7 +49,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     private var configNames: MutableList<String> = ArrayList()
 
     init {
-        pageConfig = LayoutInflater.from(context).inflate(R.layout.page_config, null) as SuperPageLayout
+        pageConfig = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_config, null) as SuperPageLayout
         pageConfig.wrapHeight = true
         enhancedTouchLayout = pageConfig.findViewById(R.id.enhanced_touch_layout)
         selectedProfileName = pageConfig.findViewById(R.id.config_selected_profile_name)

@@ -354,7 +354,7 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (invisibleDigitalStickPage == null) {
-            invisibleDigitalStickPage = LayoutInflater.from(context).inflate(R.layout.page_invisible_digital_stick_clean, null) as SuperPageLayout
+            invisibleDigitalStickPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_invisible_digital_stick_clean, null) as SuperPageLayout
             centralXNumberSeekbar = invisibleDigitalStickPage!!.findViewById(R.id.page_invisible_digital_stick_central_x)
             centralYNumberSeekbar = invisibleDigitalStickPage!!.findViewById(R.id.page_invisible_digital_stick_central_y)
         }

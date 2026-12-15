@@ -329,7 +329,7 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (digitalCombineButtonPage == null) {
-            digitalCombineButtonPage = LayoutInflater.from(context).inflate(R.layout.page_digital_combine_button_clean, null) as SuperPageLayout
+            digitalCombineButtonPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_digital_combine_button_clean, null) as SuperPageLayout
             centralXNumberSeekbar = digitalCombineButtonPage!!.findViewById(R.id.page_digital_combine_button_central_x)
             centralYNumberSeekbar = digitalCombineButtonPage!!.findViewById(R.id.page_digital_combine_button_central_y)
         }

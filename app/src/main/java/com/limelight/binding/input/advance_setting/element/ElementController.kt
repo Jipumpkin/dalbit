@@ -127,7 +127,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     init {
-        this.pageEdit = LayoutInflater.from(context).inflate(R.layout.page_edit, null) as SuperPageLayout
+        this.pageEdit = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_edit, null) as SuperPageLayout
         controllerManager.superPagesController?.onPageChanged = {
             if (mode === Mode.Edit) floatingToolbarController.refresh()
         }

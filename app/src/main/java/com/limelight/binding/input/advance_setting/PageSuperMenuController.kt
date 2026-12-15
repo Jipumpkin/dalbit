@@ -24,7 +24,7 @@ class PageSuperMenuController(
     private val superPagesController: SuperPagesController = controllerManager.superPagesController!!
     private val pageNull: SuperPageLayout = superPagesController.pageNull
     private val superMenuPage: SuperPageLayout =
-        LayoutInflater.from(context).inflate(R.layout.page_super_menu, null) as SuperPageLayout
+        com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_super_menu, null) as SuperPageLayout
     private val listLayout: LinearLayout = superMenuPage.findViewById(R.id.page_super_menu_list)
 
     init {

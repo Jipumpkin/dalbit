@@ -262,7 +262,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (simplifyPerformancePage == null) {
-            simplifyPerformancePage = LayoutInflater.from(context).inflate(R.layout.page_simplify_performance_clean, null) as SuperPageLayout
+            simplifyPerformancePage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_simplify_performance_clean, null) as SuperPageLayout
             centralXNumberSeekbar = simplifyPerformancePage!!.findViewById(R.id.page_simplify_performance_central_x)
             centralYNumberSeekbar = simplifyPerformancePage!!.findViewById(R.id.page_simplify_performance_central_y)
         }

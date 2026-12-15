@@ -277,7 +277,7 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
 
     override fun getInfoPage(): SuperPageLayout {
         if (digitalSwitchButtonPage == null) {
-            digitalSwitchButtonPage = LayoutInflater.from(context).inflate(R.layout.page_digital_switch_button_clean, null) as SuperPageLayout
+            digitalSwitchButtonPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_digital_switch_button_clean, null) as SuperPageLayout
             centralXNumberSeekbar = digitalSwitchButtonPage!!.findViewById(R.id.page_digital_switch_button_central_x)
             centralYNumberSeekbar = digitalSwitchButtonPage!!.findViewById(R.id.page_digital_switch_button_central_y)
         }
