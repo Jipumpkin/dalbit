@@ -7,7 +7,7 @@
     android:columnWidth="@dimen/pc_card_width"
     android:horizontalSpacing="@dimen/pc_grid_spacing"
     android:verticalSpacing="@dimen/pc_grid_spacing"
-    android:padding="@dimen/pc_grid_spacing"
+    android:padding="@dimen/pc_grid_padding"
     android:listSelector="@drawable/pc_card_selector"
     android:drawSelectorOnTop="true"
     android:stretchMode="spacingWidthUniform"

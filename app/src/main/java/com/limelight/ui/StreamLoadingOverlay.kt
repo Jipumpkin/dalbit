@@ -259,7 +259,37 @@ class StreamLoadingOverlay(private val activity: Activity) {
             }.start()
     }
 
+    /** Set when the screen is really on show; until then the entrance waits, poster too. */
+    private var entryStarted = false
+    private var pendingPoster: Bitmap? = null
+
     private fun playEntryAnimation() {
+        // Start state now; the motion waits for the first frame on screen. Game's onCreate
+        // can take long enough that an animation started here would finish unseen.
+        entryStarted = false
+        pendingPoster = null
+        for (v in listOf(panelBg, panel)) {
+            v.animate().cancel()
+            v.translationX = -panelWidth.toFloat()
+        }
+        for (v in listOf(info, tip)) {
+            v.animate().cancel()
+            v.alpha = 0f
+        }
+        moon.alpha = 0f
+        view.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                view.viewTreeObserver.removeOnPreDrawListener(this)
+                // Past the window's own fade-in, so the slide is seen from its start
+                view.postDelayed({ if (showing) startEntry() }, ENTRY_DELAY_MS)
+                return true
+            }
+        })
+    }
+
+    private fun startEntry() {
+        entryStarted = true
+        pendingPoster?.let { pendingPoster = null; applyPoster(it) }
         // The panel slides in from the left, then its contents appear
         val slide = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
         for (v in listOf(panelBg, panel)) {
@@ -292,7 +322,10 @@ class StreamLoadingOverlay(private val activity: Activity) {
                 null
             }
             if (bitmap != null) {
-                activity.runOnUiThread { if (showing) applyPoster(bitmap) }
+                activity.runOnUiThread {
+                    if (!showing) return@runOnUiThread
+                    if (entryStarted) applyPoster(bitmap) else pendingPoster = bitmap
+                }
             }
         }, "LoadingPoster").start()
     }
@@ -315,6 +348,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
     companion object {
         private const val PANEL_COLOR = 0xF21A1A1A.toInt()
         private const val SLIDE_MS = 420L
+        private const val ENTRY_DELAY_MS = 160L
         private const val BLACKEN_MS = 260L
         private const val EXPAND_MS = 480L
         private const val EDGE_IN_MS = 140L
