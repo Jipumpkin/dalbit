@@ -187,6 +187,11 @@ class CrownFloatingToolbarController(
     private var topBarCollapsed = false
     private var topBarOffsetX = 0f
     private var topBarOffsetY = 0f
+    private var multiBarOffsetX = 0f
+    private var multiBarOffsetY = 0f
+    /** The multi-select bar was faded out for an element drag; it fades back in rather than sliding. */
+    private var multiBarHiddenForDrag = false
+    private var multiBarSliding = false
 
     init {
         buildTopMiniBar()
@@ -221,6 +226,12 @@ class CrownFloatingToolbarController(
             tapBindBottomDp = 12f
             topBarOffsetX = 0f
             topBarOffsetY = 0f
+            multiBarOffsetX = 0f
+            multiBarOffsetY = 0f
+            if (::multiSelectScroller.isInitialized) {
+                multiSelectScroller.translationX = 0f
+                multiSelectScroller.translationY = 0f
+            }
             if (::topBarScroller.isInitialized) {
                 topBarScroller.translationX = 0f
                 topBarScroller.translationY = 0f
@@ -297,6 +308,36 @@ class CrownFloatingToolbarController(
         }
     }
 
+    /** The multi-select bar slides up from below the screen, like the top bar drops in. */
+    private fun slideInMultiBar() {
+        val bar = multiSelectScroller
+        bar.animate().cancel()
+        multiBarSliding = false
+        fadingOut.remove(bar)
+        bar.alpha = 0f
+        bar.visibility = View.VISIBLE
+        bar.post {
+            multiBarSliding = true
+            bar.translationY = (bar.height + dp(24)).toFloat()
+            bar.animate().translationY(multiBarOffsetY).alpha(1f).setDuration(280)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .withEndAction { multiBarSliding = false }.start()
+        }
+    }
+
+    private fun clampMultiBarPosition() {
+        val bar = multiSelectScroller
+        if (overlayRoot.width <= 0 || overlayRoot.height <= 0 || bar.width <= 0) return
+        multiBarOffsetX = multiBarOffsetX.coerceIn(
+            -bar.left.toFloat(), (overlayRoot.width - bar.right).coerceAtLeast(0).toFloat()
+        )
+        multiBarOffsetY = multiBarOffsetY.coerceIn(
+            -bar.top.toFloat(), (overlayRoot.height - bar.bottom).coerceAtLeast(0).toFloat()
+        )
+        bar.translationX = multiBarOffsetX
+        if (!multiBarSliding) bar.translationY = multiBarOffsetY
+    }
+
     fun onElementDragStarted() {
         if (isDraggingElement) return
         isDraggingElement = true
@@ -304,6 +345,7 @@ class CrownFloatingToolbarController(
         contextualBar.animate().cancel()
         contextualBar.alpha = 1f
         contextualBar.visibility = View.GONE
+        if (multiSelectScroller.visibility == View.VISIBLE) multiBarHiddenForDrag = true
         fadeOutForDrag(multiSelectScroller)
         fadeOutForDrag(tapBindBar)
     }
@@ -419,9 +461,7 @@ class CrownFloatingToolbarController(
                 dropInTopBar()
             }
         }
-        multiSelectScroller.animate().cancel()
         tapBindBar.animate().cancel()
-        multiSelectScroller.alpha = 1f
         tapBindBar.alpha = 1f
         updateTopBarStates()
 
@@ -429,7 +469,25 @@ class CrownFloatingToolbarController(
         val tapBind = elementController.isTapToBindMode()
         val selected = elementController.getSelectedElement()
 
-        multiSelectScroller.visibility = if (multi && !inspectorOpen) View.VISIBLE else View.GONE
+        val wantMultiBar = multi && !inspectorOpen
+        if (wantMultiBar) {
+            if (multiBarHiddenForDrag) {
+                multiBarHiddenForDrag = false
+                multiSelectScroller.animate().cancel()
+                multiSelectScroller.visibility = View.GONE
+                multiSelectScroller.translationY = multiBarOffsetY
+                fadeShow(multiSelectScroller)
+            } else if (multiSelectScroller.visibility != View.VISIBLE || multiSelectScroller in fadingOut) {
+                slideInMultiBar()
+            }
+        } else {
+            multiBarHiddenForDrag = false
+            if (isDraggingElement) {
+                multiSelectScroller.visibility = View.GONE
+            } else {
+                fadeHide(multiSelectScroller)
+            }
+        }
         if (multi) {
             val count = elementController.getMultiSelectionCount()
             multiCountChip.text = context.getString(R.string.crown_multi_count, count)
@@ -1100,7 +1158,7 @@ class CrownFloatingToolbarController(
             popoverHeight,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ).apply {
-            topMargin = dp(62)
+            topMargin = dp(76)
         }
         overlayRoot.addView(themePopoverScroll, params)
     }
@@ -1334,6 +1392,16 @@ class CrownFloatingToolbarController(
             setPadding(dp(10), dp(6), dp(10), dp(6))
             elevation = dp(10).toFloat()
         }
+        val multiHandle = createDragHandle().apply {
+            contentDescription = context.getString(R.string.crown_toolbar_multiselect)
+        }
+        multiSelectBar.addView(multiHandle)
+        attachBarDrag(multiHandle) { dx, dy ->
+            multiBarOffsetX += dx
+            multiBarOffsetY += dy
+            clampMultiBarPosition()
+            hideMultiPopups()
+        }
         multiSelectBar.addView(multiCountChip)
         multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_layout_row)) {
             elementController.layoutMultiSelectionAsRow()
@@ -1381,10 +1449,10 @@ class CrownFloatingToolbarController(
         val barParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            Gravity.BOTTOM or Gravity.START
         ).apply {
             bottomMargin = dp(10)
-            marginStart = dp(8)
+            marginStart = dp(16)
             marginEnd = dp(8)
         }
         multiSelectScroller = HorizontalScrollView(context).apply {
@@ -1393,6 +1461,7 @@ class CrownFloatingToolbarController(
             addView(multiSelectBar)
         }
         overlayRoot.addView(multiSelectScroller, barParams)
+        multiSelectScroller.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> clampMultiBarPosition() }
 
         val popupParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1445,6 +1514,15 @@ class CrownFloatingToolbarController(
                 multiOpacitySeek.progress = (percent - 10).coerceIn(0, multiOpacitySeek.max)
                 multiOpacityLabel.text = context.getString(R.string.crown_popover_opacity) + ": $percent%"
             }
+            // The pop-up opens just above the bar, wherever the bar was dragged to.
+            (target.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                lp.gravity = Gravity.BOTTOM or Gravity.START
+                lp.marginStart = dp(16)
+                lp.bottomMargin = dp(10) + multiSelectScroller.height + dp(8)
+                target.layoutParams = lp
+            }
+            target.translationX = multiBarOffsetX
+            target.translationY = multiBarOffsetY
             target.visibility = View.VISIBLE
             focusPopover(target, opener)
         }
