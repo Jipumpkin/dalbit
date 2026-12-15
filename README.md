@@ -6,7 +6,7 @@
 
 > [!NOTE]
 > 이 저장소는 원작 Artemis, Apollo, Moonlight 프로젝트와 관계가 없는 **비공식 수정판**입니다.
-> 사용 중 문제가 생기면 원작 저장소가 아니라 이 저장소의 [Issues](https://github.com/Jipumpkin/artemis-kr/issues)에 남겨 주세요.
+> 사용 중 문제가 생기면 원작 저장소가 아니라 이 저장소의 [Issues](https://github.com/Jipumpkin/dalbit/issues)에 남겨 주세요.
 
 ## 추가된 기능
 
@@ -22,7 +22,7 @@
 
 **요구 사항**: 안드로이드 5.0 이상, 호스트는 [Vibepollo](https://github.com/Nonary/Vibepollo) 또는 [Apollo](https://github.com/ClassicOldSong/Apollo) 권장 ([Sunshine](https://github.com/LizardByte/Sunshine)도 사용 가능). 재연결 없는 비트레이트 변경과 PC 절전은 Vibepollo에서만 됩니다.
 
-1. [Releases](https://github.com/Jipumpkin/artemis-kr/releases)에서 APK를 받습니다. 대부분의 스마트폰은 `arm64-v8a` 버전을 받으면 됩니다.
+1. [Releases](https://github.com/Jipumpkin/dalbit/releases)에서 APK를 받습니다. 대부분의 스마트폰은 `arm64-v8a` 버전을 받으면 됩니다.
 2. "출처를 알 수 없는 앱 설치"를 허용하고 설치합니다.
 3. 공식 Artemis와 별개의 앱이라, 처음 실행할 때 PC와 한 번 다시 페어링해야 합니다.
 
@@ -97,8 +97,8 @@
 JDK 17, Android SDK, NDK 27.0.12077973이 필요합니다.
 
 ```
-git clone --recursive https://github.com/Jipumpkin/artemis-kr.git
-cd artemis-kr
+git clone --recursive https://github.com/Jipumpkin/dalbit.git
+cd dalbit
 gradlew assembleNonRoot_gameKr
 ```
 

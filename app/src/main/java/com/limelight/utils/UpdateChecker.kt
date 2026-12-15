@@ -19,8 +19,8 @@ import java.net.URL
  * downloaded here: a newer release opens its page in the browser.
  */
 object UpdateChecker {
-    private const val API = "https://api.github.com/repos/Jipumpkin/artemis-kr/releases/latest"
-    private const val RELEASES_PAGE = "https://github.com/Jipumpkin/artemis-kr/releases"
+    private const val API = "https://api.github.com/repos/Jipumpkin/dalbit/releases/latest"
+    private const val RELEASES_PAGE = "https://github.com/Jipumpkin/dalbit/releases"
 
     @JvmStatic
     fun check(activity: Activity) {
