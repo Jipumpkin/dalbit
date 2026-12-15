@@ -87,6 +87,16 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     public final static String UUID_EXTRA = "UUID";
     public final static String NEW_PAIR_EXTRA = "NewPair";
     public final static String SHOW_HIDDEN_APPS_EXTRA = "ShowHiddenApps";
+    /** Opened by zooming into the PC's monitor; the PC list plays the way back itself. */
+    public final static String ZOOM_EXTRA = "ZoomTransition";
+
+    @Override
+    public void finish() {
+        super.finish();
+        if (getIntent().getBooleanExtra(ZOOM_EXTRA, false)) {
+            overridePendingTransition(0, 0);
+        }
+    }
 
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
@@ -788,6 +798,17 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     @Override
     public void receiveAbsListView(AbsListView listView) {
         listView.setAdapter(appGridAdapter);
+        // Artemis KR: the app cards rise in one after another
+        android.view.animation.AnimationSet rise = new android.view.animation.AnimationSet(true);
+        rise.addAnimation(new android.view.animation.AlphaAnimation(0f, 1f));
+        rise.addAnimation(new android.view.animation.TranslateAnimation(
+                android.view.animation.Animation.ABSOLUTE, 0, android.view.animation.Animation.ABSOLUTE, 0,
+                android.view.animation.Animation.ABSOLUTE, 14 * getResources().getDisplayMetrics().density,
+                android.view.animation.Animation.ABSOLUTE, 0));
+        rise.setDuration(240);
+        rise.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
+        android.view.animation.LayoutAnimationController cards = new android.view.animation.LayoutAnimationController(rise, 0.12f);
+        listView.setLayoutAnimation(cards);
         listView.setOnItemClickListener(new OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
