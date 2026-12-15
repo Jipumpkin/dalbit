@@ -783,11 +783,33 @@ class CrownFloatingToolbarController(
             visibility = View.GONE
             isClickable = true
         }
-        sizePopover.addView(createTextChip(context.getString(R.string.crown_back)) {
-            dismissPopovers()
-            refresh()
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        // Header like the theme popover's: the title, and a close mark back to the selection bar
+        val sizeTitleRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        sizeTitleRow.addView(TextView(context).apply {
+            text = context.getString(R.string.crown_ctx_size)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(color(R.color.crown_text_primary))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        sizeTitleRow.addView(android.widget.ImageView(context).apply {
+            setImageResource(R.drawable.phc_action_close)
+            setColorFilter(color(R.color.crown_text_secondary))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33FFFFFF), null, null)
+            contentDescription = context.getString(R.string.crown_back)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                dismissPopovers()
+                refresh()
+            }
+        }, LinearLayout.LayoutParams(dp(26), dp(26)))
+        sizePopover.addView(sizeTitleRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(6) })
 
         // Row 1: Size header + aspect lock toggle
@@ -882,9 +904,9 @@ class CrownFloatingToolbarController(
                 elementController.commitElementChange(selected, before)
                 updateTopBarStates()
             }.apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 gravity = Gravity.CENTER
-                setPadding(dp(6), dp(5), dp(6), dp(5))
+                setPadding(dp(8), dp(6), dp(8), dp(6))
             }
             cornerChips.addView(chip, LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
@@ -933,7 +955,7 @@ class CrownFloatingToolbarController(
         ).apply { topMargin = dp(4) })
 
         val params = FrameLayout.LayoutParams(
-            dp(264),
+            dp(268),
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.START
         )
@@ -1066,6 +1088,9 @@ class CrownFloatingToolbarController(
         themePopoverScroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
             visibility = View.GONE
+            // Drawn above the selection bar (10dp) like the other popovers; no shadow of its own
+            elevation = dp(12).toFloat()
+            outlineProvider = null
             addView(themePopover)
         }
         val availableHeight = context.resources.displayMetrics.heightPixels - dp(90)

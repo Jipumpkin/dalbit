@@ -339,28 +339,46 @@ object DeckDialog {
         fun ripple(on: Boolean) = android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(if (on) 0x33000000 else 0x33FFFFFF), null,
             ColorDrawable(Color.WHITE))
-        fun paint(on: Boolean) {
-            fill.setColor(if (on) accent else offFill)
-            title.setTextColor(if (on) onAccent else textPrimary)
-            status.setTextColor(if (on) androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent, 184)
-                else textSecondary)
+        val blend = androidx.core.graphics.ColorUtils::blendARGB
+        val alpha = androidx.core.graphics.ColorUtils::setAlphaComponent
+        // Colours for a point between off (0) and on (1), so a toggle can fade across
+        fun tint(p: Float) {
+            fill.setColor(blend(offFill, accent, p))
+            title.setTextColor(blend(textPrimary, onAccent, p))
+            status.setTextColor(blend(textSecondary, alpha(onAccent, 184), p))
+            icon.setColorFilter(blend(textSecondary, onAccent, p))
+            divider.setBackgroundColor(blend(alpha(Color.WHITE, 64), alpha(onAccent, 90), p))
+        }
+        var fade: android.animation.ValueAnimator? = null
+        var shown = if (switch.isChecked) 1f else 0f
+        fun paint(on: Boolean, animate: Boolean) {
             val line = item.toggleStatus?.text(on).orEmpty()
             status.text = line
             status.visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
-            icon.setColorFilter(if (on) onAccent else textSecondary)
-            divider.setBackgroundColor(if (on) androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent, 90)
-                else androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 64))
             main.foreground = ripple(on)
             side.foreground = ripple(on)
             side.contentDescription = item.label + ", " + line
+            fade?.cancel()
+            val target = if (on) 1f else 0f
+            if (!animate) {
+                shown = target
+                tint(target)
+                return
+            }
+            fade = android.animation.ValueAnimator.ofFloat(shown, target).apply {
+                duration = 280
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { shown = it.animatedValue as Float; tint(shown) }
+                start()
+            }
         }
         side.setOnClickListener {
             val on = !switch.isChecked
             switch.setChecked(on, true)
             onToggle.onToggle(on)
-            paint(on)
+            paint(on, true)
         }
-        paint(switch.isChecked)
+        paint(switch.isChecked, false)
 
         pill.addView(main, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         pill.addView(divider, LinearLayout.LayoutParams(maxOf(1, (1.5f * context.resources.displayMetrics.density).toInt()),

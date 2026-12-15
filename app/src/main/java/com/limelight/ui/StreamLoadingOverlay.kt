@@ -98,12 +98,25 @@ class StreamLoadingOverlay(private val activity: Activity) {
         if (!showing) return
         showing = false
         view.animate().cancel()
-        view.animate().alpha(0f).setDuration(220).withEndAction {
-            if (showing) return@withEndAction
-            view.visibility = View.GONE
-            posterBlur.setImageDrawable(null)
-            root.removeView(view)
-        }.start()
+        // The loading screen fades to black, then the black fades away to show the stream
+        val black = View(activity).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            alpha = 0f
+            isClickable = false
+        }
+        root.addView(black, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT))
+        black.animate().alpha(1f).setDuration(BLACK_IN_MS)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+            .withEndAction {
+                view.visibility = View.GONE
+                posterBlur.setImageDrawable(null)
+                root.removeView(view)
+                black.animate().alpha(0f).setStartDelay(BLACK_HOLD_MS).setDuration(BLACK_OUT_MS)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .withEndAction { root.removeView(black) }
+                    .start()
+            }.start()
     }
 
     private fun playEntryAnimation() {
@@ -153,6 +166,9 @@ class StreamLoadingOverlay(private val activity: Activity) {
     }
 
     companion object {
+        private const val BLACK_IN_MS = 450L
+        private const val BLACK_HOLD_MS = 120L
+        private const val BLACK_OUT_MS = 700L
         /** moonlight-common-c's stage names ("video stream establishment", ...) in plain words. */
         @JvmStatic
         fun stageLabel(context: android.content.Context, stage: String): String {

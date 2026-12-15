@@ -259,6 +259,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 Toast.makeText(game,getString(R.string.wrong_import_format),Toast.LENGTH_SHORT).show();
             }
         }
+        // Every key row gets the key mark, like the icons in the quick and advanced menus
+        for (MenuOption option : options) {
+            if (option.icon == 0) {
+                option.withIcon(R.drawable.phc_key);
+            }
+        }
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.game_menu_send_keys), options.toArray(new MenuOption[options.size()]),
@@ -496,7 +502,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             }
             showMenuDialog(getString(R.string.gyro_menu_title), modes.toArray(new MenuOption[0]),
                     getString(R.string.gyro_menu_title), this::showGyroMenu);
-        }));
+        }).withIcon(R.drawable.deck_ic_gyro));
         options.add(new MenuOption(game.getString(R.string.gyro_menu_activation, gyroActivationLabel(game, gyro.getActivation())), () -> {
             List<MenuOption> items = new ArrayList<>();
             for (com.limelight.binding.input.GyroAssistant.Activation a : com.limelight.binding.input.GyroAssistant.Activation.values()) {
@@ -508,17 +514,17 @@ public class GameMenu implements Game.GameMenuCallbacks {
             }
             showMenuDialog(getString(R.string.gyro_activation_method), items.toArray(new MenuOption[0]),
                     getString(R.string.gyro_menu_title), this::showGyroMenu);
-        }));
+        }).withIcon(R.drawable.phc_hand_tap));
         options.add(new MenuOption(game.getString(R.string.gyro_sensitivity_format, gyro.getSensitivity()),
-                () -> showGyroSensitivityDialog(gyro)));
+                () -> showGyroSensitivityDialog(gyro)).withIcon(R.drawable.phc_settings));
         options.add(new MenuOption(getString(gyro.getInvertX() ? R.string.gyro_invert_x_on : R.string.gyro_invert_x_off), () -> {
             gyro.setInvertX(!gyro.getInvertX());
             showGyroMenu();
-        }));
+        }).withIcon(R.drawable.deck_ic_rotate));
         options.add(new MenuOption(getString(gyro.getInvertY() ? R.string.gyro_invert_y_on : R.string.gyro_invert_y_off), () -> {
             gyro.setInvertY(!gyro.getInvertY());
             showGyroMenu();
-        }));
+        }).withIcon(R.drawable.deck_ic_rotate));
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);

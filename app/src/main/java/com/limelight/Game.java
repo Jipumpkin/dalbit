@@ -4480,7 +4480,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         List<com.limelight.ui.DeckDialog.Item> deckItems = new ArrayList<>();
         for (int i = 0; i < optionArray.length; i++) {
             final int which = i;
-            deckItems.add(new com.limelight.ui.DeckDialog.Item(labels[i], () -> {
+            // "✓ " marks the mode in use (DeckDialog draws it as the selected row)
+            String rowLabel = optionArray[i].index >= 0 && optionArray[i].index == currentMouseMode
+                    ? "✓ " + labels[i] : labels[i];
+            deckItems.add(new com.limelight.ui.DeckDialog.Item(rowLabel, () -> {
                     MouseModeOption selected = optionArray[which];
                     if (selected.index == -1) {
                         toggleMouseLocalCursor();
@@ -4492,9 +4495,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                     "mouse_mode_list", String.valueOf(selected.index));
                         }
                     }
-            }));
+            }, null, false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.deck_ic_mouse));
         }
-        deckItems.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null));
+        deckItems.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null, null,
+                false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_action_close));
         com.limelight.ui.DeckDialog.list(context, getString(R.string.game_menu_select_mouse_mode), deckItems, null).show();
     }
 
@@ -4512,7 +4516,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    /** The mouse mode last applied, for the ✓ in the mouse mode picker; -1 before any. */
+    private int currentMouseMode = -1;
+
     private void applyMouseMode(int mode) {
+        currentMouseMode = mode;
         switch (mode) {
             case 0: // Multi-touch
                 prefConfig.enableMultiTouchScreen = true;
