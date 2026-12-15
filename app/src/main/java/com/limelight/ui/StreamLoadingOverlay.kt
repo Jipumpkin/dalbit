@@ -150,7 +150,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
             v.animate().alpha(0f).setStartDelay(0).setDuration(220).start()
         }
         panelEdge.translationX = panelWidth.toFloat()
-        panelEdge.animate().alpha(1f).setStartDelay(0).setDuration(BLACKEN_MS).start()
         val ground = android.animation.ValueAnimator.ofArgb(PANEL_COLOR, android.graphics.Color.BLACK).apply {
             duration = BLACKEN_MS
             addUpdateListener { panelBg.setBackgroundColor(it.animatedValue as Int) }
@@ -159,6 +158,8 @@ class StreamLoadingOverlay(private val activity: Activity) {
             override fun onAnimationEnd(animation: android.animation.Animator) {
                 if (!showing) return
                 panelBg.pivotX = 0f
+                // The soft edge only comes in once the panel is fully black, as it starts to widen
+                panelEdge.animate().alpha(1f).setStartDelay(0).setDuration(EDGE_IN_MS).start()
                 // The solid part reaches past the right edge so the soft edge leaves the screen too
                 val reach = root.width + panelEdge.width.toFloat()
                 panelBg.animate().scaleX(reach / panelWidth)
@@ -282,6 +283,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
         private const val SLIDE_MS = 420L
         private const val BLACKEN_MS = 260L
         private const val EXPAND_MS = 480L
+        private const val EDGE_IN_MS = 140L
         private const val REVEAL_HOLD_MS = 60L
         private const val REVEAL_MS = 450L
         private const val BLACK_IN_MS = 450L
