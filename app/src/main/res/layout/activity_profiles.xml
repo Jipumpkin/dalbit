@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -45,6 +46,8 @@
         android:layout_marginEnd="24dp"
         android:layout_marginBottom="24dp"
         android:contentDescription="@string/profile_manager_new_profile"
-        android:src="@drawable/ic_add_base" />
+        android:src="@drawable/ic_add_base"
+        app:backgroundTint="@color/ui_shell_accent"
+        app:tint="@color/crown_on_accent" />
 
 </RelativeLayout>
