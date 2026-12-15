@@ -504,4 +504,9 @@
     <string name="update_open_page">Open release page</string>
     <string name="update_later">Later</string>
     <string name="app_list_back">Back to PC list</string>
+    <string-array name="profile_pill_network_names">
+        <item>LAN</item>
+        <item>Remote network</item>
+        <item>Mobile data</item>
+    </string-array>
 </resources>

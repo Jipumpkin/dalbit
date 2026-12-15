@@ -107,6 +107,8 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                         finish();
                         return;
                     }
+                    // Now the PC's address is known: tell the network type for the pill's dot
+                    runOnUiThread(AppView.this::refreshProfilePill);
 
                     // Add a launcher shortcut for this PC (forced, since this is user interaction)
                     shortcutHelper.createAppViewShortcut(computer, true, getIntent().getBooleanExtra(NEW_PAIR_EXTRA, false));
@@ -317,7 +319,6 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         findViewById(R.id.profilesButton)
             .setOnClickListener(v -> startActivity(new Intent(this, ProfilesActivity.class)));
         findViewById(R.id.appBackButton).setOnClickListener(v -> getOnBackPressedDispatcherCompat());
-        setHeaderIcon(findViewById(R.id.profilesButton), R.drawable.ic_net_remote);
 
         showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false);
         uuidString = getIntent().getStringExtra(UUID_EXTRA);
@@ -465,13 +466,19 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         inForeground = true;
         startComputerUpdates();
 
+        refreshProfilePill();
+    }
+
+    /** The header's Profile pill, with the dot for the network type towards this PC. */
+    private void refreshProfilePill() {
         TextView profilesButton = findViewById(R.id.profilesButton);
         if (profilesButton == null) {
             return;
         }
         String activeProfileName = ProfilesManager.getInstance().getActiveName();
-        profilesButton.setText(activeProfileName.isEmpty()
-                ? getString(R.string.home_network) : activeProfileName);
+        com.limelight.utils.ProfilePill.refresh(this, profilesButton, activeProfileName.isEmpty()
+                ? getString(R.string.home_network) : activeProfileName,
+                computer != null && computer.activeAddress != null ? computer.activeAddress.address : null);
     }
 
     @Override

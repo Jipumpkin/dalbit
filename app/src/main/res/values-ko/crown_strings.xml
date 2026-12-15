@@ -504,4 +504,9 @@
     <string name="update_open_page">릴리스 페이지 열기</string>
     <string name="update_later">나중에</string>
     <string name="app_list_back">PC 목록으로</string>
+    <string-array name="profile_pill_network_names">
+        <item>내부망</item>
+        <item>외부망</item>
+        <item>모바일 데이터</item>
+    </string-array>
 </resources>

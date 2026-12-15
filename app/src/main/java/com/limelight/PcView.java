@@ -159,7 +159,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         ImageButton moreButton = findViewById(R.id.homeMoreButton);
         TextView profilesButton = findViewById(R.id.profilesButton);
         setHeaderIcon(addComputerButton, R.drawable.phc_action_plus);
-        setHeaderIcon(profilesButton, R.drawable.ic_net_remote);
         TextView versionText = findViewById(R.id.homeVersion);
         versionText.setText(BuildConfig.VERSION_NAME);
         refreshProfileButton();
@@ -341,6 +340,15 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         }
     }
 
+    /** A known PC address, so the network type can be told; null if none yet. */
+    private String firstPcAddress() {
+        for (int i = 0; i < pcGridAdapter.getCount(); i++) {
+            ComputerObject c = (ComputerObject) pcGridAdapter.getItem(i);
+            if (c.details.activeAddress != null) return c.details.activeAddress.address;
+        }
+        return null;
+    }
+
     /** Header pill icon: 18dp, tinted like the label. */
     private void setHeaderIcon(TextView view, int drawableRes) {
         android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(this, drawableRes);
@@ -375,9 +383,11 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             return;
         }
         String activeProfileName = ProfilesManager.getInstance().getActiveName();
-        // Always labelled, so the button reads as network profiles and not a person
-        profilesButton.setText(activeProfileName.isEmpty()
-                ? getString(R.string.home_network) : activeProfileName);
+        // Always labelled; the dot after it shows the kind of network we are on
+        String host = firstPcAddress();
+        pillHasPcAddress = host != null;
+        com.limelight.utils.ProfilePill.refresh(this, profilesButton, activeProfileName.isEmpty()
+                ? getString(R.string.home_network) : activeProfileName, host);
     }
 
     @Override
@@ -957,7 +967,15 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         // Notify the view that the data has changed
         pcGridAdapter.notifyDataSetChanged();
+
+        // The first PC address found lets the Profile pill tell LAN from WAN
+        if (!pillHasPcAddress && details.activeAddress != null) {
+            refreshProfileButton();
+        }
     }
+
+    /** The Profile pill's network dot was worked out with a PC address. */
+    private boolean pillHasPcAddress;
 
     @Override
     public int getAdapterFragmentLayoutId() {
