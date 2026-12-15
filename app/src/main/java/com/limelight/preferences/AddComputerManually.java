@@ -325,6 +325,7 @@ public class AddComputerManually extends AppCompatActivity {
         setContentView(R.layout.activity_add_computer_manually);
 
         UiHelper.notifyNewRootView(this);
+        setUpPopup();
 
         this.hostText = findViewById(R.id.hostTextView);
         hostText.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -390,6 +391,65 @@ public class AddComputerManually extends AppCompatActivity {
             AlertDialog dialog = builder.create();
             dialog.show();
         }
+    }
+
+    private boolean closing;
+
+    /** Header, buttons, width and the opening animation of the pop-up. */
+    private void setUpPopup() {
+        View header = findViewById(R.id.addPcHeader);
+        ((TextView) header.findViewById(R.id.crown_page_title_text)).setText(R.string.title_add_pc);
+        android.view.ViewGroup mark = (android.view.ViewGroup) ((android.view.ViewGroup) header).getChildAt(0);
+        ((android.widget.ImageView) mark.getChildAt(0)).setImageResource(R.drawable.ic_computer);
+
+        com.limelight.utils.DialogButtonStyle.secondary(findViewById(R.id.addPcCancelButton));
+        com.limelight.utils.DialogButtonStyle.primary(findViewById(R.id.addPcButton));
+        findViewById(R.id.addPcCancelButton).setOnClickListener(v -> finish());
+
+        View scrim = findViewById(R.id.addPcScrim);
+        View panel = findViewById(R.id.addPcPanel);
+        // A tap outside the panel closes it
+        scrim.setOnClickListener(v -> finish());
+
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int width = Math.min(Math.round(380 * dm.density), Math.round(dm.widthPixels * 0.92f));
+        panel.getLayoutParams().width = width;
+
+        scrim.setAlpha(0f);
+        scrim.animate().alpha(1f).setDuration(200).start();
+        panel.setAlpha(0f);
+        panel.setScaleX(0.92f);
+        panel.setScaleY(0.92f);
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+
+    @Override
+    public void finish() {
+        View panel = findViewById(R.id.addPcPanel);
+        View scrim = findViewById(R.id.addPcScrim);
+        if (panel == null || scrim == null) {
+            super.finish();
+            overridePendingTransition(0, 0);
+            return;
+        }
+        if (closing) {
+            return;
+        }
+        closing = true;
+        if (hostText != null) {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            imm.hideSoftInputFromWindow(hostText.getWindowToken(), 0);
+        }
+        // Fade out where it is, then leave without a window animation
+        scrim.animate().alpha(0f).setDuration(170).start();
+        panel.animate().cancel();
+        panel.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f).setDuration(170)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(() -> {
+                    AddComputerManually.super.finish();
+                    overridePendingTransition(0, 0);
+                }).start();
     }
 
     // Returns true if the event should be eaten

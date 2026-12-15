@@ -27,7 +27,11 @@ object DeckDialog {
     /** A row. A label starting with "✓ " shows as the selected choice. */
     class Item @JvmOverloads constructor(val label: String, val action: Runnable?, val section: String? = null,
                                          val highlight: Boolean = false, val tone: Int = TONE_NORMAL,
-                                         val icon: Int = 0)
+                                         val icon: Int = 0) {
+        /** With [onToggle]: an on/off switch beside a highlighted button. */
+        var toggleOn: Boolean? = null
+        var onToggle: java.util.function.Consumer<Boolean>? = null
+    }
 
     const val TONE_NORMAL = 0
     /** Orange: leaves the stream but keeps the session. */
@@ -243,7 +247,38 @@ object DeckDialog {
             setPadding(dp(context, 2f), dp(context, 14f), dp(context, 2f), dp(context, 4f))
             clipToPadding = false
         }
-        wrap.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val onToggle = item.onToggle
+        if (onToggle == null) {
+            wrap.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            return wrap
+        }
+        // The button keeps about three quarters of the row; an on/off switch box takes the rest
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.75f))
+        val switch = com.limelight.utils.AppSwitchView(context).apply {
+            com.limelight.utils.AppSwitchStyle.apply(this)
+            isChecked = item.toggleOn == true
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val box = FrameLayout(context).apply {
+            setBackgroundResource(R.drawable.deck_menu_toggle_bg)
+            minimumHeight = dp(context, 52f)
+            isClickable = true
+            isFocusable = true
+            contentDescription = item.label
+            setOnClickListener {
+                switch.isChecked = !switch.isChecked
+                onToggle.accept(switch.isChecked)
+            }
+        }
+        box.addView(switch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        row.addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.25f).apply {
+            marginStart = dp(context, 8f)
+        })
+        wrap.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return wrap
     }
 

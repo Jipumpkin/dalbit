@@ -170,6 +170,8 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             public void onClick(View v) {
                 Intent i = new Intent(PcView.this, AddComputerManually.class);
                 startActivity(i);
+                // The pop-up animates itself
+                overridePendingTransition(0, 0);
             }
         });
         helpButton.setOnClickListener(new OnClickListener() {

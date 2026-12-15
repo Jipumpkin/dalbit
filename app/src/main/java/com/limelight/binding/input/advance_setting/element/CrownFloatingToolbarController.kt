@@ -1296,27 +1296,27 @@ class CrownFloatingToolbarController(
 
     private fun buildMultiSelectBar() {
         multiCountChip = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
             setTextColor(color(R.color.ui_shell_accent))
-            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
         }
 
         multiSelectBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.crown_floating_bar_bg)
-            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             elevation = dp(10).toFloat()
         }
         multiSelectBar.addView(multiCountChip)
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_layout_row)) {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_layout_row)) {
             elementController.layoutMultiSelectionAsRow()
         }, chipMarginParams())
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_layout_col)) {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_layout_col)) {
             elementController.layoutMultiSelectionAsColumn()
         }, chipMarginParams())
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_layout_grid)) {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_layout_grid)) {
             elementController.layoutMultiSelectionAsGrid()
         }, chipMarginParams())
 
@@ -1325,25 +1325,25 @@ class CrownFloatingToolbarController(
         multiAppearancePopup = createMultiPopup()
         multiFillPopup = createMultiPopup()
 
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_popup_align) + " ▴") {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_popup_align) + " ▴") {
             toggleMultiPopup(multiAlignPopup, multiSelectBar.findFocus())
         }, chipMarginParams())
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_popup_size) + " ▴") {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_popup_size) + " ▴") {
             toggleMultiPopup(multiSizePopup, multiSelectBar.findFocus())
         }, chipMarginParams())
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_popup_appearance) + " ▴") {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_popup_appearance) + " ▴") {
             toggleMultiPopup(multiAppearancePopup, multiSelectBar.findFocus())
         }, chipMarginParams())
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_fill_short) + " ▴") {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_fill_short) + " ▴") {
             toggleMultiPopup(multiFillPopup, multiSelectBar.findFocus())
         }, chipMarginParams())
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_copy)) {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_copy)) {
             elementController.duplicateMultiSelection()
         }, chipMarginParams())
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_delete)) {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_delete)) {
             elementController.deleteMultiSelection()
         }, chipMarginParams())
-        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_exit)) {
+        multiSelectBar.addView(createMultiChip(context.getString(R.string.crown_multi_exit)) {
             hideMultiPopups()
             elementController.toggleMultiSelectMode()
         }, chipMarginParams())
@@ -1358,7 +1358,7 @@ class CrownFloatingToolbarController(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            bottomMargin = dp(4)
+            bottomMargin = dp(10)
             marginStart = dp(8)
             marginEnd = dp(8)
         }
@@ -1736,6 +1736,14 @@ class CrownFloatingToolbarController(
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
+        }
+    }
+
+    /** The multi-select bar's chips: larger than the other bars' for easier tapping. */
+    private fun createMultiChip(label: String, onClick: () -> Unit): TextView {
+        return createTextChip(label, onClick).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
         }
     }
 

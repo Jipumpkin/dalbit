@@ -668,6 +668,7 @@
     <string name="get_clipboard_success">Clipboard get successfully</string>
     <string name="proceed">Proceed</string>
     <string name="cancel">Cancel</string>
+    <string name="addpc_add">Add</string>
     <string name="unlocking_or_starting">Server is starting or computer is unlocking, please wait…</string>
     <string name="error_msg_permission_denied">Permission Denied</string>
     <string name="error_msg_timeout">Connection Timeout</string>

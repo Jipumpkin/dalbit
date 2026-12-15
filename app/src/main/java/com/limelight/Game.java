@@ -4854,6 +4854,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             case NO_MENU_LOCKED:
                 return true;
             default:
+                // A Control Deck page is open: Back closes it; the next Back opens the quick menu
+                com.limelight.binding.input.advance_setting.superpage.SuperPagesController pages =
+                        controllerManager.getSuperPagesController();
+                if (pages != null && pages.getPageNow() != pages.getPageNull()) {
+                    pages.returnOperation();
+                    return true;
+                }
                 return false;
         }
     }

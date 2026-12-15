@@ -48,6 +48,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
         private boolean highlight;
         private int tone = com.limelight.ui.DeckDialog.TONE_NORMAL;
         private int icon;
+        private Boolean toggleOn;
+        private java.util.function.Consumer<Boolean> onToggle;
 
         public MenuOption(String label, boolean withGameFocus, Runnable runnable) {
             this.label = label;
@@ -67,6 +69,13 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         public MenuOption withIcon(int icon) {
             this.icon = icon;
+            return this;
+        }
+
+        /** An on/off switch beside a highlighted button. */
+        public MenuOption withToggle(boolean on, java.util.function.Consumer<Boolean> onToggle) {
+            this.toggleOn = on;
+            this.onToggle = onToggle;
             return this;
         }
 
@@ -141,8 +150,13 @@ public class GameMenu implements Game.GameMenuCallbacks {
         // Control Deck style pop-up (white panel, violet accent)
         List<com.limelight.ui.DeckDialog.Item> items = new ArrayList<>();
         for (MenuOption option : options) {
-            items.add(new com.limelight.ui.DeckDialog.Item(option.label,
-                    option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone, option.icon));
+            com.limelight.ui.DeckDialog.Item item = new com.limelight.ui.DeckDialog.Item(option.label,
+                    option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone, option.icon);
+            if (option.onToggle != null) {
+                item.setToggleOn(option.toggleOn);
+                item.setOnToggle(option.onToggle);
+            }
+            items.add(item);
         }
         if (currentDialog != null) {
             currentDialog.dismiss();
@@ -344,7 +358,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         // Control Deck: one highlighted button to its panel at the bottom
         options.add(new MenuOption(getString(R.string.game_menu_crown_function_title), game::openDeckPanel)
-                .highlighted());
+                .highlighted()
+                .withToggle(game.isCrownFeatureEnabled(), on -> {
+                    game.setCrownFeatureEnabled(on);
+                    Toast.makeText(game, on ? R.string.crown_mode_crown : R.string.crown_mode_normal,
+                            Toast.LENGTH_SHORT).show();
+                }));
 
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 
