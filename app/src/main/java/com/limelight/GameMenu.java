@@ -49,7 +49,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
         private int tone = com.limelight.ui.DeckDialog.TONE_NORMAL;
         private int icon;
         private Boolean toggleOn;
-        private java.util.function.Consumer<Boolean> onToggle;
+        private com.limelight.ui.DeckDialog.ToggleListener onToggle;
+        private com.limelight.ui.DeckDialog.StatusText toggleStatus;
 
         public MenuOption(String label, boolean withGameFocus, Runnable runnable) {
             this.label = label;
@@ -73,9 +74,11 @@ public class GameMenu implements Game.GameMenuCallbacks {
         }
 
         /** An on/off switch beside a highlighted button. */
-        public MenuOption withToggle(boolean on, java.util.function.Consumer<Boolean> onToggle) {
+        public MenuOption withToggle(boolean on, com.limelight.ui.DeckDialog.ToggleListener onToggle,
+                                     com.limelight.ui.DeckDialog.StatusText status) {
             this.toggleOn = on;
             this.onToggle = onToggle;
+            this.toggleStatus = status;
             return this;
         }
 
@@ -155,6 +158,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             if (option.onToggle != null) {
                 item.setToggleOn(option.toggleOn);
                 item.setOnToggle(option.onToggle);
+                item.setToggleStatus(option.toggleStatus);
             }
             items.add(item);
         }
@@ -363,11 +367,28 @@ public class GameMenu implements Game.GameMenuCallbacks {
                     game.setCrownFeatureEnabled(on);
                     Toast.makeText(game, on ? R.string.crown_mode_crown : R.string.crown_mode_normal,
                             Toast.LENGTH_SHORT).show();
-                }));
+                }, this::deckStatusLine));
 
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.quick_menu_title), options.toArray(new MenuOption[options.size()]));
+    }
+
+    /** "On · profile" or "Off" under the Control Deck button. */
+    private String deckStatusLine(boolean on) {
+        if (!on) {
+            return getString(R.string.deck_menu_status_off);
+        }
+        com.limelight.binding.input.advance_setting.ControllerManager cm = game.controllerManager;
+        if (cm != null && cm.getPageConfigController() != null) {
+            try {
+                return game.getString(R.string.deck_menu_status_on_profile,
+                        cm.getPageConfigController().getCurrentConfigName());
+            } catch (RuntimeException ignored) {
+                // No profile read yet: just say it is on
+            }
+        }
+        return getString(R.string.deck_menu_status_on);
     }
 
     /** The Control Deck (Crown touch controls from Moonlight V+) page of the game menu. */

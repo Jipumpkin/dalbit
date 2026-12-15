@@ -30,8 +30,13 @@ object DeckDialog {
                                          val icon: Int = 0) {
         /** With [onToggle]: an on/off switch beside a highlighted button. */
         var toggleOn: Boolean? = null
-        var onToggle: java.util.function.Consumer<Boolean>? = null
+        var onToggle: ToggleListener? = null
+        /** The line under the label, for the on or off state. */
+        var toggleStatus: StatusText? = null
     }
+
+    fun interface ToggleListener { fun onToggle(on: Boolean) }
+    fun interface StatusText { fun text(on: Boolean): String }
 
     const val TONE_NORMAL = 0
     /** Orange: leaves the stream but keeps the session. */
@@ -252,34 +257,126 @@ object DeckDialog {
             wrap.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             return wrap
         }
-        // The button keeps about three quarters of the row; an on/off switch box takes the rest
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.75f))
+        wrap.addView(splitDeckButton(context, item, owner, onToggle),
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return wrap
+    }
+
+    /**
+     * The Control Deck split button: the left 80% opens the panel, the right 20% is the
+     * on/off switch, split by a line. Violet when on, grey when off, with a status line.
+     */
+    private fun splitDeckButton(context: Context, item: Item, owner: Array<Dialog?>,
+                                onToggle: ToggleListener): View {
+        val accent = ContextCompat.getColor(context, R.color.ui_shell_accent)
+        val onAccent = ContextCompat.getColor(context, R.color.crown_on_accent)
+        val offFill = ContextCompat.getColor(context, R.color.crown_surface_raised)
+        val textPrimary = ContextCompat.getColor(context, R.color.crown_text_primary)
+        val textSecondary = ContextCompat.getColor(context, R.color.crown_text_secondary)
+
+        val fill = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(context, 16f).toFloat()
+        }
+        val pill = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = fill
+            clipToOutline = true
+            minimumHeight = dp(context, 60f)
+        }
+        val main = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(context, 16f), dp(context, 8f), dp(context, 12f), dp(context, 8f))
+            isClickable = true
+            isFocusable = true
+            contentDescription = item.label
+            setOnClickListener {
+                owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
+                item.action?.run()
+            }
+        }
+        val icon = ImageView(context).apply {
+            setImageResource(R.drawable.phc_control_deck)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        main.addView(icon, LinearLayout.LayoutParams(dp(context, 24f), dp(context, 24f)).apply {
+            marginEnd = dp(context, 12f)
+        })
+        val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val title = TextView(context).apply {
+            text = item.label
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+        }
+        val status = TextView(context).apply {
+            textSize = 11f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        texts.addView(title)
+        texts.addView(status)
+        main.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val divider = View(context)
         val switch = com.limelight.utils.AppSwitchView(context).apply {
-            com.limelight.utils.AppSwitchStyle.apply(this)
+            showText = false
+            splitTrack = false
+            switchMinWidth = dp(context, 36f)
+            thumbDrawable = ContextCompat.getDrawable(context, R.drawable.app_switch_thumb)!!.mutate()
+            trackDrawable = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(context, 11f).toFloat()
+                setSize(dp(context, 36f), dp(context, 22f))
+                setColor(Color.WHITE)
+            }
             isChecked = item.toggleOn == true
             isClickable = false
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val box = FrameLayout(context).apply {
-            setBackgroundResource(R.drawable.deck_menu_toggle_bg)
-            minimumHeight = dp(context, 52f)
+        val side = FrameLayout(context).apply {
             isClickable = true
             isFocusable = true
-            contentDescription = item.label
-            setOnClickListener {
-                switch.isChecked = !switch.isChecked
-                onToggle.accept(switch.isChecked)
-            }
+            addView(switch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }
-        box.addView(switch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        row.addView(box, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.25f).apply {
-            marginStart = dp(context, 8f)
+
+        fun ripple(on: Boolean) = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(if (on) 0x33000000 else 0x33FFFFFF), null,
+            ColorDrawable(Color.WHITE))
+        fun paint(on: Boolean) {
+            fill.setColor(if (on) accent else offFill)
+            title.setTextColor(if (on) onAccent else textPrimary)
+            status.setTextColor(if (on) androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent, 184)
+                else textSecondary)
+            val line = item.toggleStatus?.text(on).orEmpty()
+            status.text = line
+            status.visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
+            icon.setColorFilter(if (on) onAccent else textSecondary)
+            divider.setBackgroundColor(if (on) androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent, 90)
+                else androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 64))
+            switch.trackTintList = android.content.res.ColorStateList.valueOf(if (on) onAccent else 0xFF1A1A1A.toInt())
+            switch.thumbTintList = android.content.res.ColorStateList.valueOf(if (on) accent else textSecondary)
+            main.foreground = ripple(on)
+            side.foreground = ripple(on)
+            side.contentDescription = item.label + ", " + line
+        }
+        side.setOnClickListener {
+            val on = !switch.isChecked
+            switch.isChecked = on
+            onToggle.onToggle(on)
+            paint(on)
+        }
+        paint(switch.isChecked)
+
+        pill.addView(main, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.8f))
+        pill.addView(divider, LinearLayout.LayoutParams(maxOf(1, (1.5f * context.resources.displayMetrics.density).toInt()),
+            ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            topMargin = dp(context, 12f)
+            bottomMargin = dp(context, 12f)
         })
-        wrap.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return wrap
+        pill.addView(side, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.2f))
+        return pill
     }
 
     private fun build(context: Context, title: String, message: String?, content: View?,

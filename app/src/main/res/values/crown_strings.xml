@@ -482,4 +482,7 @@
     <string name="deck_back_mode_summary">When on, Back opens this panel. When off, Back opens the quick menu.</string>
     <string name="crown_auto_color_all_summary">Picks the main colours of the game screen right now and sets every button\'s fill, pressed and text colours to match.</string>
     <string name="crown_auto_color_apply">Apply</string>
+    <string name="deck_menu_status_on">On</string>
+    <string name="deck_menu_status_on_profile">On · %1$s</string>
+    <string name="deck_menu_status_off">Off</string>
 </resources>
