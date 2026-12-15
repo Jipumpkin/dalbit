@@ -83,6 +83,13 @@ public class GameMenu implements Game.GameMenuCallbacks {
         }
 
         private boolean enabled = true;
+        private String info;
+
+        /** An ⓘ at the row's end that shows [info]. */
+        public MenuOption withInfo(String info) {
+            this.info = info;
+            return this;
+        }
 
         /** Dimmed and inactive. */
         public MenuOption disabled() {
@@ -164,6 +171,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
             com.limelight.ui.DeckDialog.Item item = new com.limelight.ui.DeckDialog.Item(option.label,
                     option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone, option.icon);
             item.setEnabled(option.enabled);
+            item.setInfo(option.info);
             if (option.onToggle != null) {
                 item.setToggleOn(option.toggleOn);
                 item.setOnToggle(option.onToggle);
@@ -335,7 +343,9 @@ public class GameMenu implements Game.GameMenuCallbacks {
         if (mode == 0) {
             return new MenuOption(getString(game.isTouchSensitivityOn()
                     ? R.string.touch_sens_menu_multitouch_on : R.string.touch_sens_menu_multitouch_off),
-                    true, game::switchTouchSensitivity).withIcon(R.drawable.phc_hand_tap);
+                    true, game::switchTouchSensitivity).withIcon(R.drawable.phc_hand_tap)
+                    .withInfo(game.getString(R.string.touch_sens_multitouch_info,
+                            game.getPrefConfig().touchSensitivityX, game.getPrefConfig().touchSensitivityY));
         }
         if (mode == 2 || mode == 3) {
             return new MenuOption(getString(R.string.touch_sens_menu_trackpad), () -> {

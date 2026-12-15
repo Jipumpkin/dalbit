@@ -523,15 +523,15 @@
     <string name="summary_fullexdisplay_mode">With an external display connected, shows the game there and uses this device as a control screen.\nResolution and FPS follow the external display.</string>
     <string name="title_top_center_display">Display in Top Center</string>
     <string name="summary_top_center_display">Streaming picture will be aligned to the top of the screen instead of centered when resolution is not native.</string>
-    <string name="title_touch_sensitivity">Multi-touch camera sensitivity</string>
-    <string name="summary_touch_sensitivity">In multi-touch mode, finger movement is scaled by the values below. While on, the touch point on the PC drifts away from your finger</string>
-    <string name="title_global_touch_sensitivity">Apply multi-touch sensitivity to the whole screen</string>
+    <string name="title_touch_sensitivity">Multi-touch touch scale</string>
+    <string name="summary_touch_sensitivity">In multi-touch mode, how far your finger moves is multiplied by the values below. While on, the touch point on the PC drifts away from your finger</string>
+    <string name="title_global_touch_sensitivity">Apply the touch scale to the whole screen</string>
     <string name="summary_global_touch_sensitivity">When off, only touches that start on the right half of the screen are scaled</string>
     <string name="title_auto_touch_sensitivity">Return to the centre at the screen edge</string>
-    <string name="summary_auto_touch_sensitivity">Turn on if turning the camera at high sensitivity gets stuck at the edge</string>
-    <string name="title_touch_sensitivity_x">Multi-touch camera sensitivity X</string>
+    <string name="summary_auto_touch_sensitivity">Turn on if turning the camera at a high scale gets stuck at the edge</string>
+    <string name="title_touch_sensitivity_x">Touch scale X</string>
     <string name="summary_touch_sensitivity_x">100 moves with your finger, 200 moves twice as far horizontally</string>
-    <string name="title_touch_sensitivity_y">Multi-touch camera sensitivity Y</string>
+    <string name="title_touch_sensitivity_y">Touch scale Y</string>
     <string name="summary_touch_sensitivity_y">100 moves with your finger, 200 moves twice as far vertically</string>
     <string name="title_debug_info">Debug Info</string>
     <string name="summary_debug_info">Test gamepad vibration and other stuff.</string>
@@ -827,7 +827,7 @@
     <string name="detail_touch_mode" formatted="false">Decides how the touchscreen becomes PC input.\n\n• Multi-touch: sends touches to the PC as touch input.\nFor games and apps that support touch.\n• Absolute touch: the cursor jumps to where you tap and clicks there.\nConvenient for desktop work.\n• Trackpad (natural): moves the cursor like a laptop touchpad.\nDouble-tap to drag.\n• Trackpad (gaming): same cursor movement; long-press to drag.\n• Off: touches aren\'t sent.\nPens and styluses still work.\n• Absolute touch (clicks swapped): absolute touch with left and right click swapped.\n\nYou can also change it from the menu while streaming.</string>
     <string name="detail_absolute_mouse_mode" formatted="false">Sends mouse input as screen positions (absolute coordinates) instead of movement, like remote desktop.\n\n• The PC cursor matches exactly where you point on this screen.\n• Most games, especially shooters, turn the camera based on mouse movement, so the camera may not turn or may jump.\n\nTurn it on only for desktop work and off for gaming.</string>
     <string name="detail_smart_clipboard" formatted="false">Syncs the clipboard between this device and the PC automatically.\nExperimental; requires an Apollo-based host.\n\n• When a stream starts or you return to it: this device\'s clipboard is sent to the PC.\n• When you leave the stream: the PC\'s clipboard is copied to this device.\n\nAnything you copied, passwords included, is sent to the PC, so be careful with sensitive clipboard contents.</string>
-    <string name="detail_sensitivity" formatted="false">There are three kinds of sensitivity settings, each for a different input.\n\n• Multi-touch camera sensitivity: how far finger movement is sent to the PC in multi-touch mode, for turning the game camera by touch (Touch screen sensitivity; needs the switch on).\n• Trackpad cursor speed: cursor speed in the trackpad mouse modes and for the virtual keyboard\'s touchpad button (Touch screen sensitivity).\n• Gamepad touchpad sensitivity: cursor speed when a controller touchpad such as DualSense is used as a mouse (input settings).\n\nX and Y can be set separately.</string>
+    <string name="detail_sensitivity" formatted="false">There are three kinds of sensitivity settings, each for a different input.\n\n• Touch scale: how many times the distance your finger moves is sent to the PC in multi-touch mode, for turning the game camera by touch (Touch screen sensitivity; needs the switch on).\n• Trackpad cursor speed: cursor speed in the trackpad mouse modes and for the virtual keyboard\'s touchpad button (Touch screen sensitivity).\n• Gamepad touchpad sensitivity: cursor speed when a controller touchpad such as DualSense is used as a mouse (input settings).\n\nX and Y can be set separately.</string>
     <string name="detail_video_format" formatted="false">Chooses the video codec.\n\n• Automatic (recommended): picks the most efficient codec supported by both the PC and this device.\n• AV1: the most efficient, best quality per bitrate.\nNeeds a recent GPU (RTX 40, RX 7000, Arc or newer) and a recent device.\n• HEVC (H.265): more efficient than H.264 and widely supported.\nRequired for HDR.\n• H.264: the most compatible, but needs more bitrate for the same quality.\n\nIf the PC or device doesn\'t support the chosen codec, another one may be used.</string>
     <string name="detail_unlock_fps" formatted="false">Shows FPS values higher than this screen\'s refresh rate in the FPS list.\n\nFor example, you can stream 120 FPS to a 60 Hz screen.\nIt is still shown at 60 Hz, but newer frames are displayed, which can reduce input latency a little.\nIt costs more bitrate and decoding power, and on weaker devices it can cause stutter or more latency.</string>
     <string name="detail_reduce_refresh_rate" formatted="false">Allows this screen\'s refresh rate to be lowered to match the stream FPS.\n\nExample: on a 120 Hz screen, a 60 FPS stream switches the screen to 60 Hz.\n• Pros: frames line up with the refresh rate, reducing judder, and it saves battery.\n• Cons: the lower refresh rate can add a little display latency.\n\nWhen off, the screen stays at its higher refresh rate.</string>
@@ -1002,13 +1002,13 @@
     <string name="trackpad_speed_slow">Slow</string>
     <string name="trackpad_speed_fast">Fast</string>
     <string name="trackpad_speed_value">Step %1$d · %2$d</string>
-    <string name="touch_sens_menu_multitouch_on">Camera sensitivity: on</string>
-    <string name="touch_sens_menu_multitouch_off">Camera sensitivity: off</string>
+    <string name="touch_sens_menu_multitouch_on">Touch scale: on</string>
+    <string name="touch_sens_menu_multitouch_off">Touch scale: off</string>
     <string name="touch_sens_menu_trackpad">Trackpad speed</string>
     <string name="touch_sens_menu_unavailable">Touch sensitivity</string>
-    <string name="touch_sens_toast_on">Multi-touch camera sensitivity on (X %1$d · Y %2$d)</string>
-    <string name="touch_sens_toast_off">Multi-touch camera sensitivity off</string>
-    <string name="touch_sens_toast_no_effect">On, but the camera sensitivity in the settings is 100, so nothing changes</string>
+    <string name="touch_sens_toast_on">Touch scale on (X %1$d · Y %2$d)</string>
+    <string name="touch_sens_toast_off">Touch scale off</string>
+    <string name="touch_sens_toast_no_effect">On, but the touch scale in the settings is 100, so nothing changes</string>
     <string name="mouse_mode_menu_label">Mouse: %1$s</string>
     <string name="menu_section_input">Input</string>
     <string name="menu_section_display">Display</string>
@@ -1033,4 +1033,5 @@
     <string name="mouse_pick_absolute_swapped_info">Like absolute touch, with left and right click swapped.\nA tap is a right click, a long press a left click.\n\nFor games where right click does most, such as moving units in an RTS.</string>
     <string name="mouse_pick_off">Off</string>
     <string name="mouse_pick_off_info">Screen touches are not sent to the PC.\n\nFor playing with Control Deck or a gamepad only.</string>
+    <string name="touch_sens_multitouch_info">Multiplies how far your finger moves before sending it to the PC.\nAt 200, a 1 cm drag moves 2 cm on the PC.\n\nFor turning the game camera by touch.\nWhile on, the touch point drifts away from your finger.\n\nScale now: X %1$d · Y %2$d\nChange it in Settings → Touch screen sensitivity.</string>
 </resources>
