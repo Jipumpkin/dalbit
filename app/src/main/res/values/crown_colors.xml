@@ -373,9 +373,6 @@
     <color name="app_action_sheet_danger_border">#4DFF9AAA</color>
     <color name="theme_blue_primary">#3CA4E0</color>
     <color name="crown_preview_border">#1AFFFFFF</color>
-    <color name="loading_moon_light">#FFF8EA</color>
-    <color name="loading_moon_warm">#F8DFD0</color>
-    <color name="loading_moon_crater">#C79A86</color>
     <!-- Artemis KR: dark tone for the whole app -->
     <color name="ui_shell_surface_pressed">#33303033</color>
     <color name="appview_panel_surface">#F21A1A1A</color>

@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T18:30:57+09:00",
+  "title": "Design System: Dalbit",
+  "extensions": {
+    "colorMeta": {
+      "ink-offwhite": {
+        "role": "primary",
+        "displayName": "Warm off-white ink",
+        "canonical": "#ECE8E1"
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#1A1A1A"
+      },
+      "net-lan": {
+        "role": "status",
+        "displayName": "LAN green",
+        "canonical": "#34D399"
+      },
+      "net-remote": {
+        "role": "status",
+        "displayName": "Remote blue",
+        "canonical": "#60A5FA"
+      },
+      "net-metered": {
+        "role": "status",
+        "displayName": "Data amber",
+        "canonical": "#FBBF24"
+      },
+      "net-forced": {
+        "role": "status",
+        "displayName": "Forced pink",
+        "canonical": "#F472B6"
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "state-change",
+        "value": "120-280ms",
+        "purpose": "Pressed, selected, fades"
+      },
+      {
+        "name": "panel-slide",
+        "value": "420ms cubic-bezier(0.2,0,0,1)",
+        "purpose": "Loading panel slide-in"
+      },
+      {
+        "name": "panel-widen",
+        "value": "480ms cubic-bezier(0.65,0,0.35,1)",
+        "purpose": "Loading panel covering the screen"
+      },
+      {
+        "name": "reveal",
+        "value": "450ms decelerate",
+        "purpose": "Black fading to the stream"
+      }
+    ],
+    "breakpoints": [],
+    "platform": "android"
+  },
+  "components": [],
+  "narrative": {
+    "northStar": "The cockpit of a dark monitor",
+    "overview": "Dalbit is the cockpit beside a screen that is mostly switched off. The stream is the subject; everything Dalbit draws is the instrument panel around it: dark, low, and lit only where a light means something. A light on means a state (which network, is the PC awake, is this key locked, is this zone unsafe), never decoration.\n\nThe chrome is neutral charcoal with one warm off-white ink. Buttons, switches, selection and the pixel-D mark all use that ink; real colour is reserved for status lights. Surfaces are told apart by tone steps and hairline outlines, not shadows. Over a live stream the chrome stays thin and can always be hidden.\n\nRejected on purpose: violet accents and purple-to-blue gradients (read as generic AI UI), colour used as decoration, glow and drop shadows, moon and space imagery (the old Artemis identity).",
+    "keyCharacteristics": [
+      "Dark only; no light theme.",
+      "One ink (warm off-white) for every interactive and brand element.",
+      "Colour only as status lights, each with one fixed meaning.",
+      "Flat tonal layers with 1dp translucent outlines.",
+      "Tablet first; must hold on a phone."
+    ],
+    "rules": [
+      {
+        "name": "The One Ink Rule",
+        "body": "Every interactive or brand element uses the off-white ink; no second accent colour is added.",
+        "section": "colors"
+      },
+      {
+        "name": "The Status Light Rule",
+        "body": "A colour means one thing everywhere. Green is LAN and online, blue is remote, amber is mobile data, pink is forced. Never reuse these hues for decoration or for a different meaning, and pair each with an icon or label so colour is not the only cue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lights-Off Rule",
+        "body": "If an element needs a shadow to stand out, it needs a tone step or an outline instead.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use the off-white ink (#ECE8E1) for every primary action, selection and checked state, with on-ink (#1A1A1D) text on it.",
+      "**Do** keep status colours to their one meaning: LAN #34D399, remote #60A5FA, mobile data #FBBF24, forced #F472B6.",
+      "**Do** separate surfaces with tone steps and a 1dp outline (white at 18%).",
+      "**Do** keep motion short and purposeful: 120–280ms for state changes, about 420ms for panel slides.",
+      "**Do** check every layout on a phone-width screen as well as the tablet."
+    ],
+    "donts": [
+      "**Don't** use violet, purple-to-blue gradients, or any second accent hue.",
+      "**Don't** put white or light text on the ink fill.",
+      "**Don't** add drop shadows, glow or blur to chrome.",
+      "**Don't** bring back moon or space imagery.",
+      "**Don't** cover the stream with chrome that cannot be hidden."
+    ]
+  }
+}
