@@ -152,7 +152,11 @@ class StreamLoadingOverlay(private val activity: Activity) {
         panelEdge.translationX = panelWidth.toFloat()
         val ground = android.animation.ValueAnimator.ofArgb(PANEL_COLOR, android.graphics.Color.BLACK).apply {
             duration = BLACKEN_MS
-            addUpdateListener { panelBg.setBackgroundColor(it.animatedValue as Int) }
+            addUpdateListener {
+                panelBg.setBackgroundColor(it.animatedValue as Int)
+                // The D goes black with the panel
+                moon.setDarken(it.animatedFraction)
+            }
         }
         ground.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
@@ -169,7 +173,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
                     .withEndAction {
                         if (!showing) return@withEndAction
                         covered = true
-                        // The D stays on the black until the stream is up
+                        // Black until the stream is up
                         if (streamReady) revealStream()
                     }.start()
             }

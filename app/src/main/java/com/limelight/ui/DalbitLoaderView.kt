@@ -79,6 +79,12 @@ class DalbitLoaderView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Takes the finished D (and the bit) from its ink to black, [t] 0..1, as the panel blackens. */
+    fun setDarken(t: Float) {
+        inkPaint.color = blend(inkColor, Color.BLACK, t.coerceIn(0f, 1f))
+        invalidate()
+    }
+
     /** Draws the D in, pixel by pixel along its stroke, then the bit. */
     fun playAppear(delayMs: Long) {
         appearAt = SystemClock.uptimeMillis() + if (animationsEnabled()) delayMs else -10_000L
