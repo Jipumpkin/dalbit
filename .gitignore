@@ -51,3 +51,6 @@ AGENTS.md
 keystore.properties
 *.jks
 *.keystore
+
+# Local agent skills (Impeccable), not part of the app
+.claude/
