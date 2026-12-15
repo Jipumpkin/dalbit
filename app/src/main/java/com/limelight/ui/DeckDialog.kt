@@ -319,25 +319,18 @@ object DeckDialog {
         main.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         val divider = View(context)
-        val switch = com.limelight.utils.AppSwitchView(context).apply {
-            showText = false
-            splitTrack = false
-            switchMinWidth = dp(context, 36f)
-            thumbDrawable = ContextCompat.getDrawable(context, R.drawable.app_switch_thumb)!!.mutate()
-            trackDrawable = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(context, 11f).toFloat()
-                setSize(dp(context, 36f), dp(context, 22f))
-                setColor(Color.WHITE)
-            }
-            isChecked = item.toggleOn == true
-            isClickable = false
-            isFocusable = false
+        val switch = DeckMiniSwitch(context).apply {
+            trackOn = onAccent
+            thumbOn = accent
+            trackOff = 0xFF1A1A1A.toInt()
+            thumbOff = textSecondary
+            setChecked(item.toggleOn == true, false)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val side = FrameLayout(context).apply {
             isClickable = true
             isFocusable = true
-            // The switch sits close to the line: 14dp each side keeps a 64dp touch area
+            // The same 14dp from the line and from the edge; 64dp wide to tap
             setPadding(dp(context, 14f), 0, dp(context, 14f), 0)
             addView(switch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -357,15 +350,13 @@ object DeckDialog {
             icon.setColorFilter(if (on) onAccent else textSecondary)
             divider.setBackgroundColor(if (on) androidx.core.graphics.ColorUtils.setAlphaComponent(onAccent, 90)
                 else androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 64))
-            switch.trackTintList = android.content.res.ColorStateList.valueOf(if (on) onAccent else 0xFF1A1A1A.toInt())
-            switch.thumbTintList = android.content.res.ColorStateList.valueOf(if (on) accent else textSecondary)
             main.foreground = ripple(on)
             side.foreground = ripple(on)
             side.contentDescription = item.label + ", " + line
         }
         side.setOnClickListener {
             val on = !switch.isChecked
-            switch.isChecked = on
+            switch.setChecked(on, true)
             onToggle.onToggle(on)
             paint(on)
         }
