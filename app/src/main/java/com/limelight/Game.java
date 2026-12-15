@@ -532,6 +532,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) streamContainer.getLayoutParams();
             params.gravity = Gravity.CENTER_HORIZONTAL|Gravity.TOP;
         }
+        // The window stops short of a camera cutout on one side: balance it on the other,
+        // so the picture sits in the middle of the display, not of the window
+        ((View) rootView).addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> centerStreamOnDisplay());
+
         // Listen for touch events on the background touch view to enable trackpad mode
         // to work on areas outside of the StreamView itself. We use a separate View
         // for this rather than just handling it at the Activity level, because that
@@ -1177,6 +1181,38 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     public Boolean isKeyboardLayoutVisible() {
         return keyBoardLayoutController != null && keyBoardLayoutController.shown;
+    }
+
+    private void centerStreamOnDisplay() {
+        View root = (View) rootView;
+        if (root == null || root.getWidth() == 0 || prefConfig.alignDisplayTopCenter) return;
+        int displayWidth;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            displayWidth = getWindowManager().getCurrentWindowMetrics().getBounds().width();
+        } else {
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+            displayWidth = dm.widthPixels;
+        }
+        int[] loc = new int[2];
+        root.getLocationOnScreen(loc);
+        int leftGap = loc[0];
+        int rightGap = displayWidth - (loc[0] + root.getWidth());
+        // Only a cutout-sized gap; anything bigger is not ours to fix (split screen, freeform)
+        if (leftGap < 0 || rightGap < 0 || Math.abs(leftGap - rightGap) > root.getWidth() / 4) {
+            leftGap = rightGap = 0;
+        }
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) streamContainer.getLayoutParams();
+        // A centred FrameLayout child moves by (left - right) and loses (left + right) of width:
+        // move it by half the difference and keep it inside the part that mirrors the cutout
+        int d = leftGap - rightGap;
+        int left = (Math.abs(d) - d / 2) / 2;
+        int right = (Math.abs(d) + d / 2) / 2;
+        if (lp.leftMargin != left || lp.rightMargin != right) {
+            lp.leftMargin = left;
+            lp.rightMargin = right;
+            streamContainer.setLayoutParams(lp);
+        }
     }
 
     private boolean keyboardBuiltForPhone;
