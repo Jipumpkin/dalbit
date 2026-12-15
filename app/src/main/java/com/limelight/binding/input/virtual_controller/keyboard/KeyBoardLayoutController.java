@@ -290,7 +290,7 @@ public class KeyBoardLayoutController {
     }
 
     public boolean isKeyboardVisible() {
-        return keyboardView.getVisibility() == View.VISIBLE;
+        return keyboardView.getVisibility() == View.VISIBLE && !leaving;
     }
 
     public void hide(boolean temporary) {
@@ -301,7 +301,7 @@ public class KeyBoardLayoutController {
                 keyboardView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             }
         }
-        keyboardView.setVisibility(View.GONE);
+        animateOut();
         if (!temporary) {
             shown = false;
         }
@@ -315,8 +315,42 @@ public class KeyBoardLayoutController {
         hide(false);
     }
 
-    public void show() {
+    /** Slides the keyboard down off the screen while fading it, then hides it. */
+    /** The hide animation is running: the view is still VISIBLE but on its way out. */
+    private boolean leaving = false;
+
+    private void animateOut() {
+        if (keyboardView.getVisibility() != View.VISIBLE || leaving) return;
+        leaving = true;
+        final float restAlpha = prefConfig.oscKeyboardOpacity / 100f;
+        keyboardView.animate().cancel();
+        float drop = keyboardView.getHeight() > 0 ? keyboardView.getHeight() * 0.6f : 200f;
+        keyboardView.animate().translationY(drop).alpha(0f).setDuration(180)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(() -> {
+                    leaving = false;
+                    keyboardView.setVisibility(View.GONE);
+                    keyboardView.setTranslationY(0f);
+                    keyboardView.setAlpha(restAlpha);
+                }).start();
+    }
+
+    /** Rises from below the screen edge, like a system keyboard. */
+    private void animateIn() {
+        final float restAlpha = prefConfig.oscKeyboardOpacity / 100f;
+        keyboardView.animate().cancel();
+        leaving = false;
+        keyboardView.setAlpha(0f);
         keyboardView.setVisibility(View.VISIBLE);
+        keyboardView.post(() -> {
+            keyboardView.setTranslationY(keyboardView.getHeight());
+            keyboardView.animate().translationY(0f).alpha(restAlpha).setDuration(260)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        });
+    }
+
+    public void show() {
+        animateIn();
         shown = true;
         if (viewCallbacks != null) {
             viewCallbacks.onKeyboardControllerVisibilityChange(true);
@@ -324,7 +358,7 @@ public class KeyBoardLayoutController {
     }
 
     public void toggleVisibility() {
-        if (keyboardView.getVisibility() == View.VISIBLE) {
+        if (keyboardView.getVisibility() == View.VISIBLE && !leaving) {
             hide();
         } else {
             show();

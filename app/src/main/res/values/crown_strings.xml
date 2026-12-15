@@ -503,4 +503,5 @@
     <string name="update_failed">Could not reach GitHub. Check your connection, or open the releases page.</string>
     <string name="update_open_page">Open release page</string>
     <string name="update_later">Later</string>
+    <string name="app_list_back">Back to PC list</string>
 </resources>
