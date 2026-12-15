@@ -24,6 +24,11 @@ import com.limelight.R
  * the deck header, rows in a card, violet accent and a footer of buttons.
  */
 object DeckDialog {
+    /** Phones and short screens (an 8-inch tablet in landscape) lay menus out wide and short. */
+    private fun wideMenu(context: Context): Boolean =
+        com.limelight.ArtemisApplication.isPhone(context) ||
+            context.resources.configuration.screenHeightDp < 800
+
     /** A row. A label starting with "✓ " shows as the selected choice. */
     class Item @JvmOverloads constructor(val label: String, val action: Runnable?, val section: String? = null,
                                          val highlight: Boolean = false, val tone: Int = TONE_NORMAL,
@@ -89,7 +94,7 @@ object DeckDialog {
         val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; tag = ROWS_TAG }
         // Phones (landscape, little height): rows go two to a line and the end/leave
         // buttons share one line, so the menu is wide and short instead of tall
-        val wide = com.limelight.ArtemisApplication.isPhone(context)
+        val wide = wideMenu(context)
         var card: LinearLayout? = null
         var pairLine: LinearLayout? = null
         var tonedLine: LinearLayout? = null
@@ -545,7 +550,7 @@ object DeckDialog {
         dialog.window?.let { w ->
             w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             val dm = context.resources.displayMetrics
-            val wideMenu = content?.tag == ROWS_TAG && com.limelight.ArtemisApplication.isPhone(context)
+            val wideMenu = content?.tag == ROWS_TAG && wideMenu(context)
             val width = minOf(dp(context, if (wideMenu) 620f else 380f), (dm.widthPixels * 0.92f).toInt())
             w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
             w.setDimAmount(0.45f)

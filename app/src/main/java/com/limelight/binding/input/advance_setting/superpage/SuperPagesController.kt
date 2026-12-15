@@ -155,6 +155,13 @@ class SuperPagesController(
         onPageChanged?.invoke()
     }
 
+    /** Where the open panel sits once it has slid in (box coordinates), or null when none is open. */
+    fun visiblePanelSpan(): IntRange? {
+        if (pageNow === pageNull || pageNow.parent !== superPagesBox) return null
+        val x = getVisiblePosition(pageNow)
+        return x until x + pageWidth(pageNow)
+    }
+
     fun returnOperation() {
         pageNow.pageReturn()
     }

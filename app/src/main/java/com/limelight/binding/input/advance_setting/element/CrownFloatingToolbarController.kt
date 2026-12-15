@@ -733,9 +733,7 @@ class CrownFloatingToolbarController(
         val params = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            // On a phone the deck panel takes the right third: the bar starts at the left, clear of it
-            if (com.limelight.ArtemisApplication.isPhone(context)) Gravity.TOP or Gravity.START
-            else Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ).apply {
             topMargin = dp(10)
             leftMargin = dp(10)
@@ -751,6 +749,34 @@ class CrownFloatingToolbarController(
             clampTopBarPosition()
         }
         topBarScroller.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> clampTopBarPosition() }
+        // Keep the bar beside the deck panel, never under it (phones, 8-inch tablets)
+        overlayRoot.viewTreeObserver.addOnGlobalLayoutListener { fitTopBarBesidePanel() }
+    }
+
+    private fun fitTopBarBesidePanel() {
+        val width = overlayRoot.width
+        if (width <= 0 || topMiniBar.measuredWidth <= 0) return
+        val margin = dp(10)
+        var freeLeft = 0
+        var freeRight = width
+        elementController.superPagesController.visiblePanelSpan()?.let { span ->
+            // The bar goes on the wider side of the panel
+            if (span.first >= width - span.last) freeRight = span.first else freeLeft = span.last + 1
+        }
+        val natural = topMiniBar.measuredWidth
+        val available = (freeRight - freeLeft - margin * 2).coerceAtLeast(dp(120))
+        val barWidth = minOf(natural, available)
+        val centered = (width - barWidth) / 2 >= freeLeft + margin && (width + barWidth) / 2 <= freeRight - margin
+        val lp = topBarScroller.layoutParams as FrameLayout.LayoutParams
+        val gravity = Gravity.TOP or if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
+        val left = if (centered) margin else freeLeft + margin
+        val newWidth = if (natural > available) available else ViewGroup.LayoutParams.WRAP_CONTENT
+        if (lp.gravity != gravity || lp.leftMargin != left || lp.width != newWidth) {
+            lp.gravity = gravity
+            lp.leftMargin = left
+            lp.width = newWidth
+            topBarScroller.layoutParams = lp
+        }
     }
 
     private fun clampTopBarPosition() {

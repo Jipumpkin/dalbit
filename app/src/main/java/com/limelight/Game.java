@@ -1179,7 +1179,38 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return keyBoardLayoutController != null && keyBoardLayoutController.shown;
     }
 
+    private boolean keyboardBuiltForPhone;
+    private boolean deckBuiltForPhone;
+
+    /** Throws the Control Deck away and builds it again at the current screen's size. */
+    private void rebuildDeckForScreenClass() {
+        boolean wasVisible = controllerManager.isVisible();
+        try {
+            if (controllerManager.getElementController() != null) {
+                controllerManager.getElementController().dispose();
+            }
+        } catch (RuntimeException e) {
+            LimeLog.warning("Deck dispose failed: " + e);
+        }
+        View old = ((View) rootView).findViewById(R.id.advance_setting_view);
+        ViewGroup parent = (ViewGroup) old.getParent();
+        int index = parent.indexOfChild(old);
+        parent.removeView(old);
+        parent.addView(getLayoutInflater().inflate(R.layout.advance_setting_view, parent, false), index);
+        controllerManager = null;
+        try {
+            initializeControllerManager();
+            if (wasVisible) {
+                controllerManager.show();
+            }
+        } catch (RuntimeException e) {
+            LimeLog.severe("Deck rebuild failed: " + android.util.Log.getStackTraceString(e));
+            controllerManager = null;
+        }
+    }
+
     private void initkeyBoardLayoutController(){
+        keyboardBuiltForPhone = ArtemisApplication.isPhone(this);
         keyBoardLayoutController = new KeyBoardLayoutController((FrameLayout)rootView, this, prefConfig);
         keyBoardLayoutController.refreshLayout();
         keyBoardLayoutController.show();
@@ -1253,11 +1284,20 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Set requested orientation for possible new screen size
         setPreferredOrientationForActivity();
 
+        // A foldable folded or unfolded mid-stream: phone and tablet size the deck differently
+        boolean phoneNow = ArtemisApplication.isPhone(this);
+        if (keyBoardLayoutController != null && keyboardBuiltForPhone != phoneNow) {
+            keyBoardLayoutController.hide();
+            keyBoardLayoutController.detach();
+            keyBoardLayoutController = null;
+        }
         if(keyBoardLayoutController != null){
             keyBoardLayoutController.refreshLayout();
         }
 
-        if (controllerManager != null) {
+        if (controllerManager != null && deckBuiltForPhone != phoneNow) {
+            rebuildDeckForScreenClass();
+        } else if (controllerManager != null) {
             controllerManager.refreshLayout();
         }
 
@@ -4868,6 +4908,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     public void initializeControllerManager() {
         if (controllerManager == null) {
+            deckBuiltForPhone = ArtemisApplication.isPhone(this);
             controllerManager = new com.limelight.binding.input.advance_setting.ControllerManager(
                     (FrameLayout) rootView, this);
         }

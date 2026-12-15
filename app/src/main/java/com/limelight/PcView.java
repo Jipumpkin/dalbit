@@ -279,6 +279,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         pcGridAdapter = new PcGridAdapter(this, PreferenceConfiguration.readPreferences(this));
 
         initializeViews();
+        syncDebugPc();
     }
 
     private void startComputerUpdates() {
@@ -422,6 +423,8 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
     /** Shows or hides the pretend PC (DebugStream), switched on from adb. */
     private void syncDebugPc() {
         com.limelight.utils.DebugStream.applyIntent(this, getIntent());
+        // Not set up yet (first start shows its own screens first)
+        if (pcGridAdapter == null) return;
         boolean on = com.limelight.utils.DebugStream.isEnabled(this);
         for (int i = 0; i < pcGridAdapter.getCount(); i++) {
             ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(i);

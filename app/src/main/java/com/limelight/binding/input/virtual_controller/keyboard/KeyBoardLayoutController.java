@@ -366,6 +366,11 @@ public class KeyBoardLayoutController {
         }
     }
 
+    /** Takes the keyboard off the screen for good (it is rebuilt for a new screen size). */
+    public void detach() {
+        frame_layout.removeView(keyboardView);
+    }
+
     public void refreshLayout() {
         frame_layout.removeView(keyboardView);
 

@@ -37,15 +37,7 @@
 <!--    </com.limelight.ui.ApertureViewGroup>-->
 
     <!-- Crown touch controls (ported from Moonlight V+). Shown only when Crown is enabled. -->
-    <FrameLayout
-        android:id="@+id/advance_setting_view"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone">
-        <include layout="@layout/layer_1_reserve"/>
-        <include layout="@layout/layer_2_element"/>
-        <include layout="@layout/super_pages_box"/>
-    </FrameLayout>
+    <include layout="@layout/advance_setting_view"/>
 
     <TextView
         android:id="@+id/notificationOverlay"
