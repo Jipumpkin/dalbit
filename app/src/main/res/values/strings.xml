@@ -474,7 +474,7 @@
     <string name="summary_checkbox_enable_perf_overlay_lite_dialog">Replace the back button logic, pop up the game quick menu.</string>
     <string name="title_show_overlay_zoom_toggle_button">Show overlay zoom toggle button</string>
     <string name="summary_show_overlay_zoom_toggle_button">Displays a draggable button at the top of the screen to toggle pan/zoom mode.</string>
-    <string name="title_virtual_trackpad_settings">Virtual Trackpad Settings</string>
+    <string name="title_virtual_trackpad_settings">Touch screen sensitivity</string>
     <string name="title_quit_dialog">Back Menu</string>
     <string name="summary_quit_dialog">When enabled, clicking the physical back button on the streaming interface will show related options!\nSoft keyboard, performance information, touch mode switching, send special keys</string>
     <string name="title_floating_button">Floating Button</string>
@@ -523,25 +523,25 @@
     <string name="summary_fullexdisplay_mode">With an external display connected, shows the game there and uses this device as a control screen.\nResolution and FPS follow the external display.</string>
     <string name="title_top_center_display">Display in Top Center</string>
     <string name="summary_top_center_display">Streaming picture will be aligned to the top of the screen instead of centered when resolution is not native.</string>
-    <string name="title_touch_sensitivity">Custom Touch Movement Sensitivity</string>
-    <string name="summary_touch_sensitivity">When enabled, the touch movement sensitivity X/Y below is applied</string>
-    <string name="title_global_touch_sensitivity">Touch Screen Sensitivity Global Effect</string>
-    <string name="summary_global_touch_sensitivity">By default not selected, only effective on the right half of the screen (suitable for playing Genshin Impact), selected to be effective within the full screen range.</string>
-    <string name="title_auto_touch_sensitivity">Automatically return to screen center when touch coordinates exceed boundary</string>
-    <string name="summary_auto_touch_sensitivity">Normally high sensitivity, small sliding distance will exceed the boundary, resulting in unable to move, you can select this option.</string>
-    <string name="title_touch_sensitivity_x">Touch Movement Sensitivity X</string>
-    <string name="summary_touch_sensitivity_x">How far finger movement is sent in multi-touch mode.\nRaise it when in-game camera sensitivity is too low</string>
-    <string name="title_touch_sensitivity_y">Touch Movement Sensitivity Y</string>
-    <string name="summary_touch_sensitivity_y">How far finger movement is sent in multi-touch mode.\nRaise it when in-game camera sensitivity is too low</string>
+    <string name="title_touch_sensitivity">Multi-touch camera sensitivity</string>
+    <string name="summary_touch_sensitivity">In multi-touch mode, finger movement is scaled by the values below. While on, the touch point on the PC drifts away from your finger</string>
+    <string name="title_global_touch_sensitivity">Apply multi-touch sensitivity to the whole screen</string>
+    <string name="summary_global_touch_sensitivity">When off, only touches that start on the right half of the screen are scaled</string>
+    <string name="title_auto_touch_sensitivity">Return to the centre at the screen edge</string>
+    <string name="summary_auto_touch_sensitivity">Turn on if turning the camera at high sensitivity gets stuck at the edge</string>
+    <string name="title_touch_sensitivity_x">Multi-touch camera sensitivity X</string>
+    <string name="summary_touch_sensitivity_x">100 moves with your finger, 200 moves twice as far horizontally</string>
+    <string name="title_touch_sensitivity_y">Multi-touch camera sensitivity Y</string>
+    <string name="summary_touch_sensitivity_y">100 moves with your finger, 200 moves twice as far vertically</string>
     <string name="title_debug_info">Debug Info</string>
     <string name="summary_debug_info">Test gamepad vibration and other stuff.</string>
     <string name="title_ui_debug_log">Record settings animations</string>
     <string name="summary_ui_debug_log">When a settings list animates, the position of every row and card in each frame is copied to the clipboard as text, to report display problems.</string>
     <string name="ui_debug_log_copied">Animation record copied (%1$d frames)</string>
-    <string name="title_touchpad_sensitivity_x">Trackpad Mode Mouse Sensitivity X</string>
-    <string name="summary_touchpad_sensitivity_x">Applies to the trackpad mouse mode and the touchpad button of the virtual keyboard</string>
-    <string name="title_touchpad_sensitivity_y">Trackpad Mode Mouse Sensitivity Y</string>
-    <string name="summary_touchpad_sensitivity_y">Applies to the trackpad mouse mode and the touchpad button of the virtual keyboard</string>
+    <string name="title_touchpad_sensitivity_x">Trackpad cursor speed X</string>
+    <string name="summary_touchpad_sensitivity_x">Applies to the trackpad mouse modes and the virtual keyboard\'s touchpad button</string>
+    <string name="title_touchpad_sensitivity_y">Trackpad cursor speed Y</string>
+    <string name="summary_touchpad_sensitivity_y">Applies to the trackpad mouse modes and the virtual keyboard\'s touchpad button</string>
     <string name="title_device_rumble">Force vibration on device</string>
     <string name="summary_device_rumble">If you are not satisfied with the vibration of the connected gamepad, you can enable this option.\nInvalid for forced use of the app\'s built-in USB driver</string>
     <string name="title_clear_default_special_button">Disable default Special Keys</string>
@@ -827,7 +827,7 @@
     <string name="detail_touch_mode" formatted="false">Decides how the touchscreen becomes PC input.\n\n• Multi-touch: sends touches to the PC as touch input.\nFor games and apps that support touch.\n• Absolute touch: the cursor jumps to where you tap and clicks there.\nConvenient for desktop work.\n• Trackpad (natural): moves the cursor like a laptop touchpad.\nDouble-tap to drag.\n• Trackpad (gaming): same cursor movement; long-press to drag.\n• Off: touches aren\'t sent.\nPens and styluses still work.\n• Absolute touch (clicks swapped): absolute touch with left and right click swapped.\n\nYou can also change it from the menu while streaming.</string>
     <string name="detail_absolute_mouse_mode" formatted="false">Sends mouse input as screen positions (absolute coordinates) instead of movement, like remote desktop.\n\n• The PC cursor matches exactly where you point on this screen.\n• Most games, especially shooters, turn the camera based on mouse movement, so the camera may not turn or may jump.\n\nTurn it on only for desktop work and off for gaming.</string>
     <string name="detail_smart_clipboard" formatted="false">Syncs the clipboard between this device and the PC automatically.\nExperimental; requires an Apollo-based host.\n\n• When a stream starts or you return to it: this device\'s clipboard is sent to the PC.\n• When you leave the stream: the PC\'s clipboard is copied to this device.\n\nAnything you copied, passwords included, is sent to the PC, so be careful with sensitive clipboard contents.</string>
-    <string name="detail_sensitivity" formatted="false">There are three kinds of sensitivity settings, each for a different input.\n\n• Gamepad touchpad sensitivity: cursor speed when a controller touchpad such as DualSense is used as a mouse (input settings).\n• Touch movement sensitivity: how far finger movement is sent to the PC in multi-touch mode, for raising in-game camera sensitivity (virtual trackpad settings; needs the custom sensitivity switch on).\n• Trackpad mode mouse sensitivity: cursor speed in the trackpad mouse modes and for the virtual keyboard\'s touchpad button.\n\nX and Y can be set separately.</string>
+    <string name="detail_sensitivity" formatted="false">There are three kinds of sensitivity settings, each for a different input.\n\n• Multi-touch camera sensitivity: how far finger movement is sent to the PC in multi-touch mode, for turning the game camera by touch (Touch screen sensitivity; needs the switch on).\n• Trackpad cursor speed: cursor speed in the trackpad mouse modes and for the virtual keyboard\'s touchpad button (Touch screen sensitivity).\n• Gamepad touchpad sensitivity: cursor speed when a controller touchpad such as DualSense is used as a mouse (input settings).\n\nX and Y can be set separately.</string>
     <string name="detail_video_format" formatted="false">Chooses the video codec.\n\n• Automatic (recommended): picks the most efficient codec supported by both the PC and this device.\n• AV1: the most efficient, best quality per bitrate.\nNeeds a recent GPU (RTX 40, RX 7000, Arc or newer) and a recent device.\n• HEVC (H.265): more efficient than H.264 and widely supported.\nRequired for HDR.\n• H.264: the most compatible, but needs more bitrate for the same quality.\n\nIf the PC or device doesn\'t support the chosen codec, another one may be used.</string>
     <string name="detail_unlock_fps" formatted="false">Shows FPS values higher than this screen\'s refresh rate in the FPS list.\n\nFor example, you can stream 120 FPS to a 60 Hz screen.\nIt is still shown at 60 Hz, but newer frames are displayed, which can reduce input latency a little.\nIt costs more bitrate and decoding power, and on weaker devices it can cause stutter or more latency.</string>
     <string name="detail_reduce_refresh_rate" formatted="false">Allows this screen\'s refresh rate to be lowered to match the stream FPS.\n\nExample: on a 120 Hz screen, a 60 FPS stream switches the screen to 60 Hz.\n• Pros: frames line up with the refresh rate, reducing judder, and it saves battery.\n• Cons: the lower refresh rate can add a little display latency.\n\nWhen off, the screen stays at its higher refresh rate.</string>
