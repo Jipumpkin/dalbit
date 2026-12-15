@@ -4,4 +4,6 @@
     <item name="settings_row_preference" type="id" />
     <!-- Tag on profile list rows: group and card position -->
     <item name="profile_row_info" type="id" />
+    <item name="deck_info_attached" type="id" />
+    <item name="deck_info_done" type="id" />
 </resources>

@@ -210,7 +210,7 @@
     <string name="layout_page_digital_pad_text_3c1b5">종류: 방향키</string>
     <string name="layout_page_digital_stick_text_23611">종류: 디지털 스틱</string>
     <string name="layout_page_digital_switch_button_text_a96b6">종류: 토글 버튼</string>
-    <string name="crown_edit_toolbar_hint">끌어서 이동 · 두 손가락으로 크기 조절 · 격자에 맞춰 붙음</string>
+    <string name="crown_edit_toolbar_hint">끌어서 이동\n두 손가락으로 크기 조절\n격자에 맞춰 붙음</string>
     <string name="crown_alignment_snap_enabled">정렬 맞춤을 켰습니다</string>
     <string name="crown_alignment_snap_disabled">정렬 맞춤을 껐습니다</string>
     <string name="crown_bundle_canvas_too_small">화면이 너무 작아 세트를 넣을 수 없습니다</string>

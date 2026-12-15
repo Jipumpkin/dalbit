@@ -133,6 +133,8 @@ class SuperPagesController(
         } else {
             superPagesBox.addView(openingPage, layoutParams)
         }
+        // Long row descriptions go behind an ⓘ (compact on small screens)
+        com.limelight.ui.DeckInfoCollapser.attach(openingPage!!)
         openingPage!!.setDoubleFingerSwipeListener(if (boxPosition == BoxPosition.Right) rightListener else leftListener)
         val previousPosition = getHidePosition(openingPage!!)
         val nextPosition = getVisiblePosition(openingPage!!)

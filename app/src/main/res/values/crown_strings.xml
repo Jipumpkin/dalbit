@@ -115,7 +115,7 @@
     <string name="layout_page_digital_stick_text_23611">Type: Digital Stick</string>
     <string name="layout_page_digital_switch_button_text_a96b6">Type: Toggle Button</string>
     <string name="game_menu_edit_mode">Edit layout</string>
-    <string name="crown_edit_toolbar_hint">Drag to move · pinch to resize · snapping follows the grid</string>
+    <string name="crown_edit_toolbar_hint">Drag to move\nPinch to resize\nSnaps to the grid</string>
     <string name="crown_drag_hold">Hold to move controls</string>
     <string name="crown_drag_direct">Drag controls directly</string>
     <string name="crown_alignment_snap_enabled">Alignment snapping enabled</string>
