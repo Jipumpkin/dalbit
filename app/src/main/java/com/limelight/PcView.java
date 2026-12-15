@@ -1016,7 +1016,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                                     long id) {
                 ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(pos);
                 if (com.limelight.utils.DebugStream.isDebugPc(computer.details)) {
-                    startActivity(com.limelight.utils.DebugStream.startIntent(PcView.this));
+                    doAppList(computer.details, false, false);
                     return;
                 }
                 if (computer.details.state == ComputerDetails.State.UNKNOWN ||

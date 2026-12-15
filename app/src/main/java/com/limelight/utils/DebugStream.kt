@@ -52,14 +52,77 @@ object DebugStream {
     }
 
     @JvmStatic
-    fun startIntent(activity: Activity): Intent = Intent(activity, Game::class.java).apply {
-        putExtra(Game.EXTRA_DEBUG_STREAM, true)
-        putExtra(Game.EXTRA_HOST, "127.0.0.1")
-        putExtra(Game.EXTRA_APP_NAME, "Debug Stream")
-        putExtra(Game.EXTRA_PC_NAME, "Debug PC")
-        putExtra(Game.EXTRA_PC_UUID, PC_UUID)
-        putExtra(Game.EXTRA_UNIQUEID, "0123456789ABCDEF")
-        putExtra(Game.EXTRA_APP_ID, 1)
+    fun isDebugPc(uuid: String?): Boolean = uuid == PC_UUID
+
+    @JvmStatic
+    fun startIntent(activity: Activity, appName: String, appId: Int): Intent =
+        Intent(activity, Game::class.java).apply {
+            putExtra(Game.EXTRA_DEBUG_STREAM, true)
+            putExtra(Game.EXTRA_HOST, "127.0.0.1")
+            putExtra(Game.EXTRA_APP_NAME, appName)
+            putExtra(Game.EXTRA_PC_NAME, "Debug PC")
+            putExtra(Game.EXTRA_PC_UUID, PC_UUID)
+            putExtra(Game.EXTRA_UNIQUEID, "0123456789ABCDEF")
+            putExtra(Game.EXTRA_APP_ID, appId)
+        }
+
+    /** The pretend apps: two with cover art (one portrait game, one desktop), one without. */
+    private class App(val id: Int, val title: String, val colors: IntArray?)
+
+    private val APPS = listOf(
+        App(1, "Debug Game", intArrayOf(Color.rgb(255, 122, 69), Color.rgb(156, 39, 92), Color.rgb(32, 18, 58))),
+        App(2, "Debug Desktop", intArrayOf(Color.rgb(64, 160, 255), Color.rgb(28, 70, 140), Color.rgb(12, 22, 40))),
+        App(3, "No Art App", null),
+    )
+
+    /** Writes the app list and cover art where AppView and the loading screen look for them. */
+    @JvmStatic
+    fun ensureApps(context: Context) {
+        try {
+            val xml = StringBuilder("<root status_code=\"200\">")
+            for (app in APPS) {
+                xml.append("<App><AppTitle>").append(app.title).append("</AppTitle><ID>")
+                    .append(app.id).append("</ID><IsHdrSupported>0</IsHdrSupported></App>")
+            }
+            xml.append("</root>")
+            com.limelight.utils.CacheHelper.openCacheFileForOutput(context.cacheDir, "applist", PC_UUID).use {
+                it.write(xml.toString().toByteArray())
+            }
+            val disk = com.limelight.grid.assets.DiskAssetLoader(context)
+            for (app in APPS) {
+                val file = disk.getFile(PC_UUID, app.id)
+                val colors = app.colors
+                if (colors == null) { file.delete(); continue }
+                if (file.exists()) continue
+                file.parentFile?.mkdirs()
+                java.io.FileOutputStream(file).use { coverArt(app.title, colors).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    /** Portrait box art like a game's: a bold gradient with the title low down. */
+    private fun coverArt(title: String, colors: IntArray): android.graphics.Bitmap {
+        val w = 600
+        val h = 800
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, w * 0.4f, h.toFloat(), colors, null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+        p.color = Color.argb(70, 255, 255, 255)
+        c.drawCircle(w * 0.72f, h * 0.28f, w * 0.34f, p)
+        p.color = Color.argb(45, 0, 0, 0)
+        c.drawCircle(w * 0.2f, h * 0.55f, w * 0.26f, p)
+        p.color = Color.WHITE
+        p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        p.textSize = 68f
+        val words = title.uppercase().split(" ")
+        var y = h * 0.78f
+        for (word in words) { c.drawText(word, 40f, y, p); y += 74f }
+        return bmp
     }
 
     /** The loading stages as a real connection reports them, a beat apart. */

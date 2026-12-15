@@ -102,7 +102,14 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                     localBinder.waitForReady();
 
                     // Get the computer object
-                    computer = localBinder.getComputer(uuidString);
+                    boolean debugPc = com.limelight.utils.DebugStream.isDebugPc(uuidString);
+                    if (debugPc) {
+                        // The pretend PC: its apps and cover art are written to the caches
+                        com.limelight.utils.DebugStream.ensureApps(AppView.this);
+                        computer = com.limelight.utils.DebugStream.pcDetails();
+                    } else {
+                        computer = localBinder.getComputer(uuidString);
+                    }
                     if (computer == null) {
                         finish();
                         return;
@@ -111,8 +118,10 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                     runOnUiThread(AppView.this::refreshProfilePill);
 
                     // Add a launcher shortcut for this PC (forced, since this is user interaction)
-                    shortcutHelper.createAppViewShortcut(computer, true, getIntent().getBooleanExtra(NEW_PAIR_EXTRA, false));
-                    shortcutHelper.reportComputerShortcutUsed(computer);
+                    if (!debugPc) {
+                        shortcutHelper.createAppViewShortcut(computer, true, getIntent().getBooleanExtra(NEW_PAIR_EXTRA, false));
+                        shortcutHelper.reportComputerShortcutUsed(computer);
+                    }
 
                     try {
                         appGridAdapter = new AppGridAdapter(AppView.this,
@@ -828,6 +837,12 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
                                     long id) {
                 AppObject app = (AppObject) appGridAdapter.getItem(pos);
+
+                if (com.limelight.utils.DebugStream.isDebugPc(uuidString)) {
+                    startActivity(com.limelight.utils.DebugStream.startIntent(
+                            AppView.this, app.app.getAppName(), app.app.getAppId()));
+                    return;
+                }
 
                 // Only open the context menu if something is running, otherwise start it
                 if (lastRunningAppId != 0) {
