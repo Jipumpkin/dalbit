@@ -27,13 +27,12 @@
         android:layout_height="match_parent"
         android:background="#F21A1A1A" />
 
-    <!-- The panel's soft leading edge while it widens -->
-    <View
-        android:id="@+id/loadingPanelEdge"
-        android:layout_width="@dimen/loading_panel_edge"
+    <!-- The black panel as it widens over the screen, its right edge softening as it goes -->
+    <com.limelight.ui.SoftEdgeCover
+        android:id="@+id/loadingPanelCover"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:alpha="0"
-        android:background="@drawable/loading_panel_edge" />
+        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/loadingPanel"

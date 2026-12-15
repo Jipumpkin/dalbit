@@ -190,7 +190,7 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Keyboard keys.** 8dp keycaps on the surface tone; modifier keys a step darker; Enter and locked modifiers in ink with on-ink labels.
 
-**Loading panel (signature).** Slides in from the left over the blurred box art. The pixel-D mark draws itself in along its stroke; its twelve pixels fill with ink as connection stages pass while the bit pixel breathes. At the last stage the pixels merge into a smooth D, the panel and the D go black together, and the panel widens over the screen behind a soft gradient edge. When the stream is up the black fades away (450ms).
+**Loading panel (signature).** Slides in from the left over the blurred box art. The pixel-D mark draws itself in along its stroke; its twelve pixels fill with ink as connection stages pass while the bit pixel breathes. At the last stage the pixels merge into a smooth D, the panel and the D go black together, and the black panel widens over the screen as one shape whose right edge starts sharp and softens as it moves (no separate band). When the stream is up the black fades away (450ms).
 
 ## Do's and Don'ts
 

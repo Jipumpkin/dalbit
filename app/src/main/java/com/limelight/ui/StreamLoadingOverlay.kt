@@ -34,7 +34,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private val posterBlur: ImageView = view.findViewById(R.id.loadingPosterBlur)
     private val note: TextView = view.findViewById(R.id.loadingNote)
     private val panelBg: View = view.findViewById(R.id.loadingPanelBg)
-    private val panelEdge: View = view.findViewById(R.id.loadingPanelEdge)
+    private val panelCover: SoftEdgeCover = view.findViewById(R.id.loadingPanelCover)
     private val panel: View = view.findViewById(R.id.loadingPanel)
     private val info: View = view.findViewById(R.id.loadingInfo)
     private val density = activity.resources.displayMetrics.density
@@ -175,7 +175,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
             v.animate().cancel()
             v.animate().alpha(0f).setStartDelay(0).setDuration(220).start()
         }
-        panelEdge.translationX = panelWidth.toFloat()
         val ground = android.animation.ValueAnimator.ofArgb(PANEL_COLOR, android.graphics.Color.BLACK).apply {
             duration = BLACKEN_MS
             addUpdateListener {
@@ -187,22 +186,37 @@ class StreamLoadingOverlay(private val activity: Activity) {
         ground.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
                 if (!showing) return
-                panelBg.pivotX = 0f
-                // The soft edge only comes in once the panel is fully black, as it starts to widen
-                panelEdge.animate().alpha(1f).setStartDelay(0).setDuration(EDGE_IN_MS).start()
-                // The solid part reaches past the right edge so the soft edge leaves the screen too
-                val reach = root.width + panelEdge.width.toFloat()
-                panelBg.animate().scaleX(reach / panelWidth)
-                    .setDuration(EXPAND_MS)
-                    .setInterpolator(android.view.animation.PathInterpolator(0.65f, 0f, 0.35f, 1f))
-                    .setUpdateListener { panelEdge.translationX = panelWidth * panelBg.scaleX }
-                    .withEndAction {
-                        if (!showing) return@withEndAction
+                // The black panel becomes one shape that widens; its right edge starts sharp and
+                // softens as it moves. The solid part runs past the screen so the soft edge leaves too.
+                val featherMax = activity.resources.getDimensionPixelSize(R.dimen.loading_panel_edge).toFloat()
+                val start = panelWidth.toFloat()
+                val reach = root.width + featherMax
+                panelCover.color = android.graphics.Color.BLACK
+                panelCover.solidWidth = start
+                panelCover.feather = 0f
+                panelCover.visibility = View.VISIBLE
+                panelBg.visibility = View.INVISIBLE
+                val ease = android.view.animation.PathInterpolator(0.65f, 0f, 0.35f, 1f)
+                val widen = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = EXPAND_MS
+                    addUpdateListener {
+                        val t = it.animatedValue as Float
+                        panelCover.solidWidth = start + (reach - start) * ease.getInterpolation(t)
+                        // The edge softens over the first part of the move
+                        val s = (t / FEATHER_IN).coerceAtMost(1f)
+                        panelCover.feather = featherMax * s * s * (3f - 2f * s)
+                    }
+                }
+                widen.addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (!showing) return
                         covered = true
                         screenBlack()
                         // Black until the stream is up
                         if (streamReady) revealStream()
-                    }.start()
+                    }
+                })
+                widen.start()
             }
         })
         ground.start()
@@ -220,9 +234,8 @@ class StreamLoadingOverlay(private val activity: Activity) {
             v.layoutParams = v.layoutParams.apply { width = panelWidth }
         }
         panelBg.setBackgroundColor(PANEL_COLOR)
-        panelBg.scaleX = 1f
-        panelEdge.alpha = 0f
-        panelEdge.translationX = panelWidth.toFloat()
+        panelBg.visibility = View.VISIBLE
+        panelCover.visibility = View.GONE
     }
 
     private fun dismissNow() {
@@ -351,7 +364,8 @@ class StreamLoadingOverlay(private val activity: Activity) {
         private const val ENTRY_DELAY_MS = 160L
         private const val BLACKEN_MS = 260L
         private const val EXPAND_MS = 480L
-        private const val EDGE_IN_MS = 140L
+        /** Share of the widening over which the right edge goes from sharp to fully soft. */
+        private const val FEATHER_IN = 0.4f
         private const val REVEAL_HOLD_MS = 60L
         private const val REVEAL_MS = 450L
         private const val BLACK_IN_MS = 450L
