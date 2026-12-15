@@ -1,0 +1,44 @@
+Dalbit
+=======
+
+Dalbit is an unofficial, modified version of Artemis Android. It is not
+affiliated with or endorsed by the Artemis, Apollo, Moonlight or Moonlight V+
+projects.
+
+Copyright notices of the works it is based on are kept in the source files.
+The whole program is distributed under the GNU General Public License,
+version 3 (see LICENSE.txt). Anyone who passes it on must do so under the
+same terms and make the corresponding source available.
+
+Based on
+--------
+
+- Artemis Android
+  https://github.com/ClassicOldSong/moonlight-android
+  Copyright (c) ClassicOldSong and contributors. GPL-3.0.
+
+- Moonlight Android
+  https://github.com/moonlight-stream/moonlight-android
+  Copyright (c) the Moonlight project and contributors. GPL-3.0.
+
+- Moonlight V+ (Control Deck touch controls and gyro aiming)
+  https://github.com/qiin2333/moonlight-vplus, upstream commit 01639b1
+  Copyright (c) qiin2333, WACrown, cjcxj, Xmqor and the Moonlight V+
+  contributors. GPL-3.0.
+  Files taken from it carry a "Ported from Moonlight V+" header.
+
+Modifications
+-------------
+
+Made by Jipumpkin (https://github.com/Jipumpkin/dalbit), 2026-12-07 onward:
+
+- 2026-12-07 to 2026-12-08: network-based quality presets, PC power button
+  (Wake-on-LAN and sleep), redesigned cards, menus and settings, Korean
+  translation, installable next to the official app.
+- 2026-12-14 to 2026-12-15: Control Deck, ported from Moonlight V+'s Crown
+  touch controls and reworked (profiles, layout editor, panels, Korean
+  wording); the old on-screen controller removed; gyro aiming.
+- 2026-12-15: renamed to Dalbit; new visual design, loading screen and icon;
+  layouts for phones, 8-inch tablets and foldables.
+
+The full list of changes is in the git history of the repository above.

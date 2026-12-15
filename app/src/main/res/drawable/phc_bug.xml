@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bug outline in the same 256 grid and 16-unit line as the other phc_ icons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M80,136a48,48 0 0 1 96,0v32a48,48 0 0 1 -96,0z M128,112v96 M100,92l-16,-28 M156,92l16,-28 M80,144h-40 M176,144h40 M82,184l-34,20 M174,184l34,20 M84,116l-34,-20 M172,116l34,-20" />
+</vector>

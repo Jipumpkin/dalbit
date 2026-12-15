@@ -372,8 +372,32 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                     HelpLauncher.launchSetupGuide(PcView.this), null, false,
                     com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_info));
         }
+        items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.report_bug), () ->
+                openBugReport(), null, false,
+                com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_bug));
         items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null));
         com.limelight.ui.DeckDialog.list(this, getString(R.string.home_more), items, null).show();
+    }
+
+    /** Opens the bug report form with the app version and the device already filled in. */
+    private void openBugReport() {
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        String device = android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                + ", Android " + android.os.Build.VERSION.RELEASE;
+        android.net.Uri uri = android.net.Uri.parse("https://github.com/Jipumpkin/dalbit/issues/new").buildUpon()
+                .appendQueryParameter("template", "bug_report.yml")
+                .appendQueryParameter("app_version", version)
+                .appendQueryParameter("device", device)
+                .build();
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, uri.toString(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void refreshProfileButton() {

@@ -495,6 +495,7 @@
     <string name="home_settings">설정</string>
     <string name="home_more">더보기</string>
     <string name="home_network">프로필</string>
+    <string name="report_bug">버그 신고</string>
     <string name="update_check">업데이트 확인</string>
     <string name="update_title">업데이트</string>
     <string name="update_checking">업데이트 확인 중…</string>
