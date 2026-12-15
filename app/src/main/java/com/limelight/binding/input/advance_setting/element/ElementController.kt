@@ -101,7 +101,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
     var materialTheme: CrownMaterialTheme = CrownMaterialTheme.current(context)
     private val historyManager = CrownEditHistoryManager()
     private val multiSelection = LinkedHashSet<Element>()
-    private val floatingToolbarController = CrownFloatingToolbarController(context, this)
+    // Toolbars at the Control Deck scale (smaller on phones)
+    private val floatingToolbarController = CrownFloatingToolbarController(com.limelight.ui.DeckScale.context(context), this)
 
     private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
     private var idleFadeEnabled: Boolean = CrownMaterialTheme.isIdleFadeEnabled(context)

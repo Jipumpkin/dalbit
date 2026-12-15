@@ -103,7 +103,8 @@ public class KeyBoardLayoutController {
         this.frame_layout = layout;
         this.context = context;
         this.prefConfig = prefConfig;
-        this.keyboardView = (LinearLayout) LayoutInflater.from(context).inflate(R.layout.layout_axixi_keyboard, null);
+        // Keys at the Control Deck scale (smaller type and spacing on phones)
+        this.keyboardView = (LinearLayout) com.limelight.ui.DeckScale.INSTANCE.inflater(context).inflate(R.layout.layout_axixi_keyboard, null);
         this.handler = new Handler(Looper.getMainLooper());
         initKeyPopup();
         initKeyboard();
