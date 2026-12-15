@@ -21,13 +21,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Dalbit stream loading mark, drawn as vectors on a Canvas.
+ * Dalbit stream loading mark, drawn as vectors on a Canvas, on the loading panel's dark ground.
  *
- * An off-white plate (the app icon, inverted) holds the pixel "D": twelve pixels that turn from
- * the plate's shade to black as the connection stages pass, traced like a pen stroke, and the
- * "bit" pixel that breathes while we wait. When the stream is ready ([playFinale]) the pixels
- * close their gaps into a blocky D, the outline morphs into a smooth letter D, the counter fills,
- * and the solid D is handed to [StreamLoadingOverlay], which zooms it to cover the screen.
+ * The pixel "D": twelve faint pixels that fill in off-white as the connection stages pass,
+ * traced like a pen stroke, and the "bit" pixel that breathes while we wait. When the stream is
+ * ready ([playFinale]) the pixels close their gaps into a blocky D and the outline morphs into a
+ * smooth letter D, the bit staying where it is. Then [StreamLoadingOverlay] takes over.
  *
  * Geometry follows the launcher icon (ic_launcher_dalbit_foreground): on the 72-unit visible
  * icon, pixels are 7.5 units with a 9-unit step.
@@ -37,32 +36,21 @@ class DalbitLoaderView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
 
-    /** Where the solid D ended up, in this view's coordinates, for the zoom. */
-    class SolidD(val origin: PointF, val unitPx: Float) {
-        /** The letter D in units (4 wide, 5 tall), without a counter. */
-        fun path(): Path = solidDPath()
-        /** A point well inside the D: zoom around it. */
-        val pivotUnits = PointF(1.6f, 2.5f)
-        /** Distance from the pivot to the nearest edge of the D, in units. */
-        val innerRadiusUnits = 1.6f
-    }
-
     private val density = resources.displayMetrics.density
-    private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pixelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK }
-    private val plateRect = RectF()
+    private val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val scratch = RectF()
     private val shape = Path().apply { fillType = Path.FillType.EVEN_ODD }
 
-    private var plateColor = 0
+    private var inkColor = 0
     private var unlitColor = 0
     private var k = 1f              // px per icon unit
+    private var offsetX = 0f        // icon units to view px: x * k + offsetX
+    private var offsetY = 0f
     private var litCount = 0
     private val litAt = LongArray(PIXELS.size) { NOT_LIT }
     private var finaleAt = NOT_LIT
-    private var finaleDone: ((SolidD) -> Unit)? = null
-    private var hideD = false
+    private var finaleDone: (() -> Unit)? = null
     private var ticker: ValueAnimator? = null
 
     private val ease = PathInterpolator(0.2f, 0f, 0f, 1f)
@@ -73,10 +61,10 @@ class DalbitLoaderView @JvmOverloads constructor(
     }
 
     fun refreshAccentColor() {
-        plateColor = ContextCompat.getColor(context, R.color.ui_shell_accent)
-        // The unlit pixel: the plate a step darker, so the D reads before it fills
-        unlitColor = blend(plateColor, Color.BLACK, 0.17f)
-        platePaint.color = plateColor
+        inkColor = ContextCompat.getColor(context, R.color.ui_shell_accent)
+        // The unlit pixel: a faint trace of the ink, so the D reads before it fills
+        unlitColor = Color.argb(46, Color.red(inkColor), Color.green(inkColor), Color.blue(inkColor))
+        inkPaint.color = inkColor
         invalidate()
     }
 
@@ -85,7 +73,6 @@ class DalbitLoaderView @JvmOverloads constructor(
         litAt.fill(NOT_LIT)
         finaleAt = NOT_LIT
         finaleDone = null
-        hideD = false
         startTicker()
         invalidate()
     }
@@ -98,12 +85,12 @@ class DalbitLoaderView @JvmOverloads constructor(
     fun markReady() = lightUpTo(PIXELS.size)
 
     /**
-     * Light every pixel, merge them into the letter D, fill its counter, then call [done] with
-     * the solid D's place. With animations off, [done] runs at once.
+     * Light every pixel and merge them into the letter D, then call [done].
+     * With animations off, [done] runs at once.
      */
-    fun playFinale(done: (SolidD) -> Unit) {
+    fun playFinale(done: () -> Unit) {
         if (!animationsEnabled() || width == 0) {
-            done(solidD())
+            done()
             return
         }
         lightUpTo(PIXELS.size)
@@ -113,14 +100,6 @@ class DalbitLoaderView @JvmOverloads constructor(
         finaleDone = done
         startTicker()
     }
-
-    /** The cover view draws the D from here on. */
-    fun hideSolidD() {
-        hideD = true
-        invalidate()
-    }
-
-    fun solidD(): SolidD = SolidD(PointF(unitOriginX(), unitOriginY()), STEP * k)
 
     private fun lightUpTo(count: Int) {
         if (count <= litCount) return
@@ -138,22 +117,21 @@ class DalbitLoaderView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val screenHeightDp = resources.configuration.screenHeightDp.toFloat()
-        val plateDp = (screenHeightDp * PLATE_HEIGHT_RATIO).coerceIn(MIN_PLATE_DP, MAX_PLATE_DP)
-        val side = (plateDp * density).roundToInt()
-        setMeasuredDimension(resolveSize(side, widthMeasureSpec), resolveSize(side, heightMeasureSpec))
+        val markDp = (screenHeightDp * MARK_HEIGHT_RATIO).coerceIn(MIN_MARK_DP, MAX_MARK_DP)
+        val h = (markDp * density).roundToInt()
+        val w = (markDp * density * CONTENT_W / CONTENT_H).roundToInt()
+        setMeasuredDimension(resolveSize(w, widthMeasureSpec), resolveSize(h, heightMeasureSpec))
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val side = min(w, h).toFloat()
-        plateRect.set((w - side) / 2f, (h - side) / 2f, (w + side) / 2f, (h + side) / 2f)
-        k = side / ICON_UNITS
+        // The mark (D and bit) fills the view, left-aligned
+        k = min(w / CONTENT_W, h / CONTENT_H)
+        offsetX = -CONTENT_LEFT * k
+        offsetY = -CONTENT_TOP * k + (h - CONTENT_H * k) / 2f
     }
 
     override fun onDraw(canvas: Canvas) {
-        val radius = plateRect.width() * PLATE_CORNER
-        canvas.drawRoundRect(plateRect, radius, radius, platePaint)
-
         val now = SystemClock.uptimeMillis()
         val f = if (finaleAt == NOT_LIT) -1L else now - finaleAt
 
@@ -164,24 +142,22 @@ class DalbitLoaderView @JvmOverloads constructor(
         drawBit(canvas)
         inkPaint.alpha = 255
 
-        if (hideD) return
         if (f < 0 || f < MERGE_MS) {
             val merge = if (f < 0) 0f else ease.getInterpolation(f / MERGE_MS.toFloat())
             drawPixels(canvas, now, merge)
         } else {
             val morph = ease.getInterpolation(((f - MERGE_MS) / MORPH_MS.toFloat()).coerceIn(0f, 1f))
-            val fill = ease.getInterpolation(((f - MERGE_MS - MORPH_MS) / FILL_MS.toFloat()).coerceIn(0f, 1f))
-            buildShape(morph, fill)
+            buildShape(morph)
             canvas.save()
             canvas.translate(unitOriginX(), unitOriginY())
             canvas.scale(STEP * k, STEP * k)
             canvas.drawPath(shape, inkPaint)
             canvas.restore()
-            if (f >= MERGE_MS + MORPH_MS + FILL_MS) {
+            if (f >= MERGE_MS + MORPH_MS) {
                 finaleDone?.let { done ->
                     finaleDone = null
                     stopTicker()
-                    post { done(solidD()) }
+                    post { done() }
                 }
             }
         }
@@ -193,7 +169,7 @@ class DalbitLoaderView @JvmOverloads constructor(
         for (i in PIXELS.indices) {
             val (col, row) = PIXELS[i]
             val p = if (litAt[i] == NOT_LIT) 0f else ((now - litAt[i]) / LIGHT_MS.toFloat()).coerceIn(0f, 1f)
-            pixelPaint.color = blend(unlitColor, INK, ease.getInterpolation(p))
+            pixelPaint.color = blend(unlitColor, inkColor, ease.getInterpolation(p))
             // A small pop as the pixel turns
             val s = if (p <= 0f || p >= 1f) 1f else 0.78f + 0.22f * pop.getInterpolation(p)
             val x = D_X + col * STEP
@@ -212,14 +188,14 @@ class DalbitLoaderView @JvmOverloads constructor(
         canvas.drawRoundRect(scratch, CELL_CORNER * k, CELL_CORNER * k, inkPaint)
     }
 
-    /** Outline from blocky to smooth ([morph]); counter shrinks away with [fill]. In units. */
-    private fun buildShape(morph: Float, fill: Float) {
+    /** Outline and counter from blocky to smooth ([morph]). In units. */
+    private fun buildShape(morph: Float) {
         shape.rewind()
-        addContour(OUTER_BLOCKY, OUTER_SMOOTH, morph, 1f)
-        if (fill < 1f) addContour(HOLE_BLOCKY, HOLE_SMOOTH, morph, 1f - fill)
+        addContour(OUTER_BLOCKY, OUTER_SMOOTH, morph)
+        addContour(HOLE_BLOCKY, HOLE_SMOOTH, morph)
     }
 
-    private fun addContour(a: List<Seg>, b: List<Seg>, t: Float, scale: Float) {
+    private fun addContour(a: List<Seg>, b: List<Seg>, t: Float) {
         var first = true
         for (s in a.indices) {
             for (j in 0..SAMPLES) {
@@ -227,12 +203,8 @@ class DalbitLoaderView @JvmOverloads constructor(
                 val u = j / SAMPLES.toFloat()
                 val pa = a[s].at(u)
                 val pb = b[s].at(u)
-                var x = pa.x + (pb.x - pa.x) * t
-                var y = pa.y + (pb.y - pa.y) * t
-                if (scale != 1f) {
-                    x = HOLE_CENTER.x + (x - HOLE_CENTER.x) * scale
-                    y = HOLE_CENTER.y + (y - HOLE_CENTER.y) * scale
-                }
+                val x = pa.x + (pb.x - pa.x) * t
+                val y = pa.y + (pb.y - pa.y) * t
                 if (first) shape.moveTo(x, y) else shape.lineTo(x, y)
                 first = false
             }
@@ -242,8 +214,8 @@ class DalbitLoaderView @JvmOverloads constructor(
 
     private fun unitOriginX() = px(D_X - (STEP - CELL) / 2f)
     private fun unitOriginY() = py(D_Y - (STEP - CELL) / 2f)
-    private fun px(units: Float) = plateRect.left + units * k
-    private fun py(units: Float) = plateRect.top + units * k
+    private fun px(units: Float) = offsetX + units * k
+    private fun py(units: Float) = offsetY + units * k
 
     private fun startTicker() {
         if (ticker?.isStarted == true || !animationsEnabled()) return
@@ -286,10 +258,7 @@ class DalbitLoaderView @JvmOverloads constructor(
     companion object {
         private const val NOT_LIT = Long.MIN_VALUE
         private const val TWO_PI = (Math.PI * 2).toFloat()
-        val INK = Color.BLACK
-
         // Icon geometry, in units of the 72-unit visible icon
-        private const val ICON_UNITS = 72f
         private const val CELL = 7.5f
         private const val STEP = 9f
         private const val CELL_CORNER = 1.6f
@@ -297,20 +266,22 @@ class DalbitLoaderView @JvmOverloads constructor(
         private const val D_Y = 16.5f
         private const val BIT_X = D_X + 4.4f * STEP
         private const val BIT_Y = D_Y - 0.5f * STEP
-        private const val PLATE_CORNER = 0.22f
+        // The mark's box: from the D's left edge to the bit's right, the bit's top to the D's bottom
+        private const val CONTENT_LEFT = D_X
+        private const val CONTENT_TOP = BIT_Y
+        private const val CONTENT_W = BIT_X + CELL - D_X
+        private const val CONTENT_H = D_Y + 4f * STEP + CELL - BIT_Y
 
-        // Plate size: a share of the screen height, clamped
-        private const val PLATE_HEIGHT_RATIO = 0.27f
-        private const val MIN_PLATE_DP = 96f
-        private const val MAX_PLATE_DP = 168f
+        // Mark height: a share of the screen height, clamped
+        private const val MARK_HEIGHT_RATIO = 0.14f
+        private const val MIN_MARK_DP = 52f
+        private const val MAX_MARK_DP = 84f
 
         private const val LIGHT_MS = 260L
         private const val STAGGER_MS = 70L
         private const val BREATHE_MS = 1400L
         private const val MERGE_MS = 150L
         private const val MORPH_MS = 280L
-        private const val FILL_MS = 220L
-        const val FINALE_MS = MERGE_MS + MORPH_MS + FILL_MS
         private const val SAMPLES = 20
 
         /** Pixels in the order they light: down the stem, along the bottom, up the bowl, back. */
@@ -320,8 +291,6 @@ class DalbitLoaderView @JvmOverloads constructor(
         )
         /** Lit pixels per connection stage 0..4 (ready lights all twelve). */
         private val STAGE_PIXELS = intArrayOf(0, 3, 6, 8, 10)
-
-        private val HOLE_CENTER = PointF(1.8f, 2.5f)
 
         private fun line(x0: Float, y0: Float, x1: Float, y1: Float) =
             Seg { u -> PointF(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u) }
@@ -357,16 +326,6 @@ class DalbitLoaderView @JvmOverloads constructor(
             arc(2f, 3f, 1f, 0f, 90f), line(2f, 4f, 1f, 4f), line(1f, 4f, 1f, 1f),
         )
 
-        /** The smooth solid D with true arcs, for drawing it large. */
-        fun solidDPath(): Path = Path().apply {
-            moveTo(0f, 0f)
-            lineTo(2f, 0f)
-            arcTo(RectF(0f, 0f, 4f, 4f), -90f, 90f)
-            lineTo(4f, 3f)
-            arcTo(RectF(0f, 1f, 4f, 5f), 0f, 90f)
-            lineTo(0f, 5f)
-            close()
-        }
 
         private fun blend(from: Int, to: Int, t: Float): Int {
             val a = (Color.alpha(from) + (Color.alpha(to) - Color.alpha(from)) * t).roundToInt()

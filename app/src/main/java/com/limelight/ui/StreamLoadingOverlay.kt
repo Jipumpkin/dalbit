@@ -18,11 +18,10 @@ import java.util.Locale
 import java.util.Random
 
 /**
- * Full-screen stream loading screen, after Moonlight V+'s FullscreenProgressOverlay:
- * the game's box art blurred behind the pixel-D mark that fills as the connection stages pass,
- * the stage text under it and a tip at the bottom. Replaces the old spinner dialog.
- * Into the stream, the D becomes a solid letter and zooms to cover the screen, then the black
- * fades away ([dismissIntoStream]).
+ * Full-screen stream loading screen. The game's box art blurs behind it; a panel slides in from
+ * the left with the pixel-D mark (filling as the connection stages pass), the connection info
+ * and a tip. Into the stream ([dismissIntoStream]) the D completes, the panel turns black and
+ * widens over the whole screen, and the black fades away to the stream.
  */
 class StreamLoadingOverlay(private val activity: Activity) {
     private val root: ViewGroup = activity.findViewById(android.R.id.content)
@@ -33,6 +32,11 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private val tip: TextView = view.findViewById(R.id.loadingTip)
     private val posterBlur: ImageView = view.findViewById(R.id.loadingPosterBlur)
     private val note: TextView = view.findViewById(R.id.loadingNote)
+    private val panelBg: View = view.findViewById(R.id.loadingPanelBg)
+    private val panel: View = view.findViewById(R.id.loadingPanel)
+    private val info: View = view.findViewById(R.id.loadingInfo)
+    private val density = activity.resources.displayMetrics.density
+    private var panelWidth = 0
     private var showing = false
 
     fun show(titleText: String, messageText: String, pcUuid: String?, appId: Int) {
@@ -49,6 +53,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
         if (view.parent == null) root.addView(view)
         view.alpha = 1f
         view.visibility = View.VISIBLE
+        sizePanel()
         moon.refreshAccentColor()
         moon.resetForShow()
         playEntryAnimation()
@@ -101,93 +106,55 @@ class StreamLoadingOverlay(private val activity: Activity) {
         if (!showing) return@runOnUiThread
         showing = false
         view.animate().cancel()
-        for (v in listOf(title, message, note, tip)) {
-            v.animate().cancel()
-            v.animate().alpha(0f).setStartDelay(0).setDuration(240).start()
-        }
-        moon.playFinale { solid -> zoomCover(solid) }
+        moon.playFinale { coverWithPanel() }
     }
 
-    /** Draws the solid D in front of everything and scales it until the screen is black. */
-    private fun zoomCover(solid: DalbitLoaderView.SolidD) {
-        if (!moon.isAttachedToWindow || moon.width == 0) {
+    /** The panel turns black, then widens over the screen; the black fades to the stream. */
+    private fun coverWithPanel() {
+        if (panelWidth <= 0 || root.width <= 0) {
             fadeThroughBlack()
             return
         }
-        val at = IntArray(2)
-        val rootAt = IntArray(2)
-        moon.getLocationInWindow(at)
-        root.getLocationInWindow(rootAt)
-        val originX = at[0] - rootAt[0] + solid.origin.x
-        val originY = at[1] - rootAt[1] + solid.origin.y
-        val pivotX = originX + solid.pivotUnits.x * solid.unitPx
-        val pivotY = originY + solid.pivotUnits.y * solid.unitPx
-        // Scale at which the D's inner circle around the pivot reaches every screen corner
-        val w = root.width.toFloat()
-        val h = root.height.toFloat()
-        var far = 0f
-        for ((cx, cy) in listOf(0f to 0f, w to 0f, 0f to h, w to h)) {
-            far = maxOf(far, Math.hypot((cx - pivotX).toDouble(), (cy - pivotY).toDouble()).toFloat())
+        for (v in listOf(info, tip)) {
+            v.animate().cancel()
+            v.animate().alpha(0f).setStartDelay(0).setDuration(220).start()
         }
-        val maxScale = far / (solid.innerRadiusUnits * solid.unitPx) * 1.08f
-
-        val cover = CoverView(activity, solid.path(), originX, originY, solid.unitPx, pivotX, pivotY)
-        cover.elevation = view.elevation + 1f
-        cover.outlineProvider = null
-        root.addView(cover, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT))
-        moon.hideSolidD()
-        android.animation.ValueAnimator.ofFloat(1f, maxScale).apply {
-            duration = ZOOM_MS
-            // Slow to start, then rushing at the screen
-            interpolator = android.view.animation.PathInterpolator(0.55f, 0f, 0.85f, 0.35f)
-            addUpdateListener { cover.scale = it.animatedValue as Float }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    cover.full = true
-                    view.visibility = View.GONE
-                    posterBlur.setImageDrawable(null)
-                    root.removeView(view)
-                    cover.animate().alpha(0f).setStartDelay(BLACK_HOLD_MS).setDuration(BLACK_OUT_MS)
-                        .setInterpolator(DecelerateInterpolator())
-                        .withEndAction { root.removeView(cover) }
-                        .start()
-                }
-            })
-            start()
+        val ground = android.animation.ValueAnimator.ofArgb(PANEL_COLOR, android.graphics.Color.BLACK).apply {
+            duration = BLACKEN_MS
+            addUpdateListener { panelBg.setBackgroundColor(it.animatedValue as Int) }
         }
+        ground.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                panelBg.pivotX = 0f
+                moon.animate().alpha(0f).setStartDelay(80).setDuration(260).start()
+                panelBg.animate().scaleX(root.width / panelWidth.toFloat() + 0.02f)
+                    .setDuration(EXPAND_MS)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.65f, 0f, 0.35f, 1f))
+                    .withEndAction {
+                        posterBlur.setImageDrawable(null)
+                        view.animate().alpha(0f).setStartDelay(BLACK_HOLD_MS).setDuration(BLACK_OUT_MS)
+                            .setInterpolator(DecelerateInterpolator())
+                            .withEndAction {
+                                view.visibility = View.GONE
+                                root.removeView(view)
+                            }.start()
+                    }.start()
+            }
+        })
+        ground.start()
     }
 
-    /** The letter D, scaled about a point inside it; all black once it covers the screen. */
-    private class CoverView(
-        context: android.content.Context,
-        private val d: android.graphics.Path,
-        private val originX: Float,
-        private val originY: Float,
-        private val unitPx: Float,
-        private val pivotX: Float,
-        private val pivotY: Float,
-    ) : View(context) {
-        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = DalbitLoaderView.INK
+    /** About a third of the screen, within reason; the whole width on a narrow screen. */
+    private fun sizePanel() {
+        val screen = if (root.width > 0) root.width else activity.resources.displayMetrics.widthPixels
+        panelWidth = (screen * 0.34f).toInt()
+            .coerceIn((300 * density).toInt(), (440 * density).toInt())
+            .coerceAtMost(screen)
+        for (v in listOf(panelBg, panel)) {
+            v.layoutParams = v.layoutParams.apply { width = panelWidth }
         }
-        var scale = 1f
-            set(value) { field = value; invalidate() }
-        var full = false
-            set(value) { field = value; invalidate() }
-
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            if (full) {
-                canvas.drawColor(DalbitLoaderView.INK)
-                return
-            }
-            canvas.save()
-            canvas.scale(scale, scale, pivotX, pivotY)
-            canvas.translate(originX, originY)
-            canvas.scale(unitPx, unitPx)
-            canvas.drawPath(d, paint)
-            canvas.restore()
-        }
+        panelBg.setBackgroundColor(PANEL_COLOR)
+        panelBg.scaleX = 1f
     }
 
     private fun dismissNow() {
@@ -224,18 +191,20 @@ class StreamLoadingOverlay(private val activity: Activity) {
     }
 
     private fun playEntryAnimation() {
-        val density = activity.resources.displayMetrics.density
-        moon.alpha = 0f; moon.scaleX = 0.94f; moon.scaleY = 0.94f
-        moon.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(520)
-            .setInterpolator(DecelerateInterpolator(1.6f)).start()
-        for ((v, delay) in listOf(title to 110L, message to 180L, note to 260L)) {
+        // The panel slides in from the left, then its contents appear
+        val slide = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
+        for (v in listOf(panelBg, panel)) {
+            v.animate().cancel()
+            v.translationX = -panelWidth.toFloat()
+            v.animate().translationX(0f).setStartDelay(0).setDuration(SLIDE_MS).setInterpolator(slide).start()
+        }
+        for ((v, delay) in listOf(moon to SLIDE_MS - 60, info to SLIDE_MS + 60, tip to SLIDE_MS + 160)) {
+            v.animate().cancel()
             v.alpha = 0f
-            v.translationY = 8f * density
-            v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(420)
+            v.translationY = 10f * density
+            v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(360)
                 .setInterpolator(DecelerateInterpolator()).start()
         }
-        tip.alpha = 0f
-        tip.animate().alpha(1f).setStartDelay(460).setDuration(520).start()
     }
 
     private fun loadPoster(pcUuid: String?, appId: Int) {
@@ -270,7 +239,10 @@ class StreamLoadingOverlay(private val activity: Activity) {
     }
 
     companion object {
-        private const val ZOOM_MS = 520L
+        private const val PANEL_COLOR = 0xF21A1A1A.toInt()
+        private const val SLIDE_MS = 420L
+        private const val BLACKEN_MS = 260L
+        private const val EXPAND_MS = 480L
         private const val BLACK_IN_MS = 450L
         private const val BLACK_HOLD_MS = 120L
         private const val BLACK_OUT_MS = 700L

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Stream loading screen, after Moonlight V+'s connecting overlay -->
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Stream loading screen: the game's box art blurred behind a panel on the left that holds the
+     pixel-D mark, the connection info and a tip. The panel's width is set in StreamLoadingOverlay. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#FF0B0B10"
@@ -19,26 +20,22 @@
         android:layout_height="match_parent"
         android:background="#66000000" />
 
+    <!-- The panel's ground: turns black, then widens over the whole screen -->
     <View
-        android:layout_width="match_parent"
+        android:id="@+id/loadingPanelBg"
+        android:layout_width="360dp"
         android:layout_height="match_parent"
-        android:background="@drawable/loading_spotlight" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="140dp"
-        android:layout_alignParentBottom="true"
-        android:background="@drawable/loading_bottom_scrim" />
+        android:background="#F21A1A1A" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:id="@+id/loadingPanel"
+        android:layout_width="360dp"
         android:layout_height="match_parent"
-        android:layout_above="@+id/loadingTip"
-        android:layout_alignParentTop="true"
-        android:gravity="center"
         android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp">
+        android:paddingStart="32dp"
+        android:paddingTop="40dp"
+        android:paddingEnd="32dp"
+        android:paddingBottom="28dp">
 
         <com.limelight.ui.DalbitLoaderView
             android:id="@+id/loadingMoon"
@@ -46,64 +43,62 @@
             android:layout_height="wrap_content"
             android:importantForAccessibility="no" />
 
-        <TextView
-            android:id="@+id/loadingTitle"
-            android:layout_width="wrap_content"
+        <!-- Connection info: app, stage, and notes such as the network preset in use -->
+        <LinearLayout
+            android:id="@+id/loadingInfo"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:letterSpacing="0.03"
-            android:shadowColor="#99000000"
-            android:shadowDy="2"
-            android:shadowRadius="12"
-            android:textColor="#F5FFFFFF"
-            android:textSize="20sp" />
+            android:layout_marginTop="28dp"
+            android:background="@drawable/loading_info_bg"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/loadingTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="2"
+                android:textColor="@color/ui_shell_text_primary"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/loadingMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/ui_shell_text_secondary"
+                android:textSize="13sp" />
+
+            <!-- One-off notes for this start, e.g. the network preset or the profile kept for a resume -->
+            <TextView
+                android:id="@+id/loadingNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/loading_note_bg"
+                android:paddingStart="12dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="7dp"
+                android:textColor="#E6FFFFFF"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
         <TextView
-            android:id="@+id/loadingMessage"
-            android:layout_width="wrap_content"
+            android:id="@+id/loadingTip"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
-            android:shadowColor="#99000000"
-            android:shadowDy="1"
-            android:shadowRadius="8"
-            android:textColor="#A6FFFFFF"
-            android:textSize="13sp" />
-
-        <!-- One-off notes for this start, e.g. the profile kept for a resume -->
-        <TextView
-            android:id="@+id/loadingNote"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/loading_note_bg"
-            android:gravity="center"
-            android:paddingStart="14dp"
-            android:paddingTop="7dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="7dp"
-            android:textColor="#E6FFFFFF"
-            android:textSize="13sp"
-            android:visibility="gone" />
+            android:ellipsize="end"
+            android:maxLines="3"
+            android:textColor="#8CFFFFFF"
+            android:textSize="12sp" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/loadingTip"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:layout_marginBottom="36dp"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif-light"
-        android:gravity="center"
-        android:maxLines="2"
-        android:paddingStart="56dp"
-        android:paddingEnd="56dp"
-        android:shadowColor="#B3000000"
-        android:shadowDy="1"
-        android:shadowRadius="6"
-        android:textColor="#8CFFFFFF"
-        android:textSize="12sp" />
-</RelativeLayout>
+</FrameLayout>
