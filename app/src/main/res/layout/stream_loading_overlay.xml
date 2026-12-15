@@ -40,7 +40,7 @@
         android:paddingStart="24dp"
         android:paddingEnd="24dp">
 
-        <com.limelight.ui.MoonwaxLoaderView
+        <com.limelight.ui.DalbitLoaderView
             android:id="@+id/loadingMoon"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

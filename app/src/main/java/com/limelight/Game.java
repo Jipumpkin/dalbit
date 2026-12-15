@@ -3971,7 +3971,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private void dismissLoadingNow() {
         // Before the connection is up a frame is not enough; connectionStarted comes back here
         if (spinner != null && connected) {
-            spinner.dismiss();
+            spinner.dismissIntoStream();
             spinner = null;
         }
     }

@@ -19,13 +19,15 @@ import java.util.Random
 
 /**
  * Full-screen stream loading screen, after Moonlight V+'s FullscreenProgressOverlay:
- * the game's box art blurred behind a moon that fills as the connection stages pass,
+ * the game's box art blurred behind the pixel-D mark that fills as the connection stages pass,
  * the stage text under it and a tip at the bottom. Replaces the old spinner dialog.
+ * Into the stream, the D becomes a solid letter and zooms to cover the screen, then the black
+ * fades away ([dismissIntoStream]).
  */
 class StreamLoadingOverlay(private val activity: Activity) {
     private val root: ViewGroup = activity.findViewById(android.R.id.content)
     private val view: View = LayoutInflater.from(activity).inflate(R.layout.stream_loading_overlay, root, false)
-    private val moon: MoonwaxLoaderView = view.findViewById(R.id.loadingMoon)
+    private val moon: DalbitLoaderView = view.findViewById(R.id.loadingMoon)
     private val title: TextView = view.findViewById(R.id.loadingTitle)
     private val message: TextView = view.findViewById(R.id.loadingMessage)
     private val tip: TextView = view.findViewById(R.id.loadingTip)
@@ -94,10 +96,109 @@ class StreamLoadingOverlay(private val activity: Activity) {
 
     fun dismiss() = activity.runOnUiThread { dismissNow() }
 
+    /** The stream is up: the D fills, grows over the screen, and the black fades to the stream. */
+    fun dismissIntoStream() = activity.runOnUiThread {
+        if (!showing) return@runOnUiThread
+        showing = false
+        view.animate().cancel()
+        for (v in listOf(title, message, note, tip)) {
+            v.animate().cancel()
+            v.animate().alpha(0f).setStartDelay(0).setDuration(240).start()
+        }
+        moon.playFinale { solid -> zoomCover(solid) }
+    }
+
+    /** Draws the solid D in front of everything and scales it until the screen is black. */
+    private fun zoomCover(solid: DalbitLoaderView.SolidD) {
+        if (!moon.isAttachedToWindow || moon.width == 0) {
+            fadeThroughBlack()
+            return
+        }
+        val at = IntArray(2)
+        val rootAt = IntArray(2)
+        moon.getLocationInWindow(at)
+        root.getLocationInWindow(rootAt)
+        val originX = at[0] - rootAt[0] + solid.origin.x
+        val originY = at[1] - rootAt[1] + solid.origin.y
+        val pivotX = originX + solid.pivotUnits.x * solid.unitPx
+        val pivotY = originY + solid.pivotUnits.y * solid.unitPx
+        // Scale at which the D's inner circle around the pivot reaches every screen corner
+        val w = root.width.toFloat()
+        val h = root.height.toFloat()
+        var far = 0f
+        for ((cx, cy) in listOf(0f to 0f, w to 0f, 0f to h, w to h)) {
+            far = maxOf(far, Math.hypot((cx - pivotX).toDouble(), (cy - pivotY).toDouble()).toFloat())
+        }
+        val maxScale = far / (solid.innerRadiusUnits * solid.unitPx) * 1.08f
+
+        val cover = CoverView(activity, solid.path(), originX, originY, solid.unitPx, pivotX, pivotY)
+        cover.elevation = view.elevation + 1f
+        cover.outlineProvider = null
+        root.addView(cover, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT))
+        moon.hideSolidD()
+        android.animation.ValueAnimator.ofFloat(1f, maxScale).apply {
+            duration = ZOOM_MS
+            // Slow to start, then rushing at the screen
+            interpolator = android.view.animation.PathInterpolator(0.55f, 0f, 0.85f, 0.35f)
+            addUpdateListener { cover.scale = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    cover.full = true
+                    view.visibility = View.GONE
+                    posterBlur.setImageDrawable(null)
+                    root.removeView(view)
+                    cover.animate().alpha(0f).setStartDelay(BLACK_HOLD_MS).setDuration(BLACK_OUT_MS)
+                        .setInterpolator(DecelerateInterpolator())
+                        .withEndAction { root.removeView(cover) }
+                        .start()
+                }
+            })
+            start()
+        }
+    }
+
+    /** The letter D, scaled about a point inside it; all black once it covers the screen. */
+    private class CoverView(
+        context: android.content.Context,
+        private val d: android.graphics.Path,
+        private val originX: Float,
+        private val originY: Float,
+        private val unitPx: Float,
+        private val pivotX: Float,
+        private val pivotY: Float,
+    ) : View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = DalbitLoaderView.INK
+        }
+        var scale = 1f
+            set(value) { field = value; invalidate() }
+        var full = false
+            set(value) { field = value; invalidate() }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            if (full) {
+                canvas.drawColor(DalbitLoaderView.INK)
+                return
+            }
+            canvas.save()
+            canvas.scale(scale, scale, pivotX, pivotY)
+            canvas.translate(originX, originY)
+            canvas.scale(unitPx, unitPx)
+            canvas.drawPath(d, paint)
+            canvas.restore()
+        }
+    }
+
     private fun dismissNow() {
         if (!showing) return
         showing = false
         view.animate().cancel()
+        fadeThroughBlack()
+    }
+
+    /** The loading screen fades to black, then the black fades away to show the stream. */
+    private fun fadeThroughBlack() {
         // The loading screen fades to black, then the black fades away to show the stream
         val black = View(activity).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -169,6 +270,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
     }
 
     companion object {
+        private const val ZOOM_MS = 520L
         private const val BLACK_IN_MS = 450L
         private const val BLACK_HOLD_MS = 120L
         private const val BLACK_OUT_MS = 700L
