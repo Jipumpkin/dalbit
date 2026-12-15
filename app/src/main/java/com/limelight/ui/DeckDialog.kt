@@ -83,12 +83,21 @@ object DeckDialog {
     private fun dp(context: Context, v: Float) =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics).toInt()
 
+    private const val ROWS_TAG = "deck_rows"
+
     private fun rowsView(context: Context, rows: List<Item>, owner: Array<Dialog?>): View {
-        val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val container = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; tag = ROWS_TAG }
+        // Phones (landscape, little height): rows go two to a line and the end/leave
+        // buttons share one line, so the menu is wide and short instead of tall
+        val wide = com.limelight.ArtemisApplication.isPhone(context)
         var card: LinearLayout? = null
+        var pairLine: LinearLayout? = null
+        var tonedLine: LinearLayout? = null
+        val pairLines = ArrayList<LinearLayout>()
         var currentSection: String? = null
         fun ensureCard(): LinearLayout {
             card?.let { return it }
+            pairLine = null
             val c = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setBackgroundResource(R.drawable.crown_config_section_bg)
@@ -105,13 +114,27 @@ object DeckDialog {
             if (item.highlight) {
                 container.addView(highlightButton(context, item, owner))
                 card = null
+                tonedLine = null
                 return@forEach
             }
             if (item.tone != TONE_NORMAL) {
-                container.addView(tonedRow(context, item, owner))
                 card = null
+                if (wide) {
+                    val line = tonedLine ?: LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        container.addView(this)
+                        tonedLine = this
+                    }
+                    line.addView(tonedRow(context, item, owner), LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                        if (line.childCount > 0) marginStart = dp(context, 6f)
+                    })
+                } else {
+                    container.addView(tonedRow(context, item, owner))
+                }
                 return@forEach
             }
+            tonedLine = null
             if (item.section != currentSection) {
                 currentSection = item.section
                 card = null
@@ -126,8 +149,30 @@ object DeckDialog {
                     })
                 }
             }
-            val target = ensureCard()
-            if (target.childCount > 0) {
+            val card0 = ensureCard()
+            val target: LinearLayout
+            if (wide) {
+                val line = pairLine
+                if (line != null && line.childCount < 2) {
+                    target = line
+                } else {
+                    target = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                    if (card0.childCount > 0) {
+                        card0.addView(View(context).apply {
+                            setBackgroundColor(ContextCompat.getColor(context, R.color.ui_shell_outline))
+                        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+                            marginStart = dp(context, 12f); marginEnd = dp(context, 12f)
+                        })
+                    }
+                    card0.addView(target, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT))
+                    pairLine = target
+                    pairLines.add(target)
+                }
+            } else {
+                target = card0
+            }
+            if (!wide && target.childCount > 0) {
                 target.addView(View(context).apply {
                     setBackgroundColor(ContextCompat.getColor(context, R.color.ui_shell_outline))
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
@@ -166,7 +211,15 @@ object DeckDialog {
                 owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
                 item.action?.run()
             }
-            target.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            if (wide) {
+                target.addView(row, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            } else {
+                target.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
+        // A lone last row keeps half the width, in line with the rows above
+        pairLines.filter { it.childCount == 1 }.forEach {
+            it.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         }
         return container
     }
@@ -216,6 +269,7 @@ object DeckDialog {
             text = item.label
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
+            maxLines = 2
             setTextColor(ink)
         })
         val wrap = FrameLayout(context).apply { setPadding(0, dp(context, 3f), 0, dp(context, 3f)) }
@@ -435,7 +489,9 @@ object DeckDialog {
             isFillViewport = false
             addView(body)
         }
-        panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // Natural height, shrunk (by the weight) only when the window is capped below
+        panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         if (buttons.isNotEmpty()) {
             val bar = LinearLayout(context).apply {
@@ -489,7 +545,8 @@ object DeckDialog {
         dialog.window?.let { w ->
             w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             val dm = context.resources.displayMetrics
-            val width = minOf(dp(context, 380f), (dm.widthPixels * 0.92f).toInt())
+            val wideMenu = content?.tag == ROWS_TAG && com.limelight.ArtemisApplication.isPhone(context)
+            val width = minOf(dp(context, if (wideMenu) 620f else 380f), (dm.widthPixels * 0.92f).toInt())
             w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
             w.setDimAmount(0.45f)
         }

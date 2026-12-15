@@ -545,20 +545,20 @@ class ElementController(private val controllerManager: ControllerManager, layout
             val insertIndex = parent.indexOfChild(run.first())
             for (row in run) parent.removeView(row)
 
-            val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            val grid = LinearLayout(pageContext).apply { orientation = LinearLayout.VERTICAL }
             var gridRow: LinearLayout? = null
             for ((index, row) in run.withIndex()) {
                 if (index % 2 == 0) {
-                    gridRow = LinearLayout(context).apply {
+                    gridRow = LinearLayout(pageContext).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                     }
                     grid.addView(gridRow, LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(4) })
+                    ).apply { bottomMargin = pageDp(4) })
                 }
-                val params = LinearLayout.LayoutParams(0, dp(46), 1f).apply {
-                    if (index % 2 == 0) marginEnd = dp(4) else marginStart = dp(4)
+                val params = LinearLayout.LayoutParams(0, pageDp(46), 1f).apply {
+                    if (index % 2 == 0) marginEnd = pageDp(4) else marginStart = pageDp(4)
                 }
                 gridRow!!.addView(row, params)
             }
@@ -1146,7 +1146,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         val headerRow = title?.parent as? ViewGroup ?: return
         if (headerRow.findViewWithTag<View>("crown_inspector_close") == null) {
-            val close = TextView(context).apply {
+            val close = TextView(pageContext).apply {
                 text = "×"
                 tag = "crown_inspector_close"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
@@ -1160,7 +1160,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     floatingToolbarController.refresh()
                 }
             }
-            headerRow.addView(close, LinearLayout.LayoutParams(dp(36), dp(36)))
+            headerRow.addView(close, LinearLayout.LayoutParams(pageDp(36), pageDp(36)))
         }
     }
 
@@ -1172,11 +1172,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (preview == null) {
             val scrollView = findCrownDetailScrollView(page) ?: return
             val rootContainer = scrollView.getChildAt(0) as? ViewGroup ?: return
-            preview = CrownInspectorPreviewView(context)
+            preview = CrownInspectorPreviewView(pageContext)
             preview.id = R.id.crown_inspector_preview_view
             val params = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(64)
-            ).apply { bottomMargin = dp(8) }
+                ViewGroup.LayoutParams.MATCH_PARENT, pageDp(64)
+            ).apply { bottomMargin = pageDp(8) }
             rootContainer.addView(preview, 0, params)
         }
         preview.bind(element)
@@ -1199,9 +1199,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
         scrollView.setFillViewport(false)
         scrollView.setPadding(
             scrollView.paddingLeft,
-            Math.max(scrollView.paddingTop, dp(8)),
+            Math.max(scrollView.paddingTop, pageDp(8)),
             scrollView.paddingRight,
-            Math.max(scrollView.paddingBottom, dp(82))
+            Math.max(scrollView.paddingBottom, pageDp(82))
         )
         val rootContainer = scrollView.getChildAt(0) as ViewGroup
         compactNumberSeekbars(rootContainer)
@@ -1213,25 +1213,25 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun setupInspectorL1Tools(page: SuperPageLayout, rootContainer: ViewGroup) {
         val owner = getCrownAutoColorOwner(page) ?: selectedElement ?: return
-        val quickCard = LinearLayout(context).apply {
+        val quickCard = LinearLayout(pageContext).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.crown_config_section_bg)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(pageDp(12), pageDp(8), pageDp(12), pageDp(8))
         }
 
-        val opacityRow = LinearLayout(context).apply {
+        val opacityRow = LinearLayout(pageContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(2))
+            setPadding(0, pageDp(2), 0, pageDp(2))
         }
-        val opacityLabel = TextView(context).apply {
+        val opacityLabel = TextView(pageContext).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(context.resources.getColor(R.color.crown_text_primary))
             setTypeface(typeface, Typeface.BOLD)
         }
         var opacitySnapshot: ContentValues? = null
         var trackingOpacity = false
-        val opacitySeek = SeekBar(context).apply {
+        val opacitySeek = SeekBar(pageContext).apply {
             max = 90
             val accent = ColorStateList.valueOf(context.resources.getColor(R.color.ui_shell_accent))
             progressTintList = accent
@@ -1267,17 +1267,17 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 }
             })
         }
-        opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT))
+        opacityRow.addView(opacityLabel, LinearLayout.LayoutParams(pageDp(78), ViewGroup.LayoutParams.WRAP_CONTENT))
         opacityRow.addView(opacitySeek, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         quickCard.addView(opacityRow)
 
         if (owner.getCrownStyle()?.radius != null) {
-            val radiusRow = LinearLayout(context).apply {
+            val radiusRow = LinearLayout(pageContext).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(6))
+                setPadding(0, pageDp(4), 0, pageDp(6))
             }
-            val radiusLabel = TextView(context).apply {
+            val radiusLabel = TextView(pageContext).apply {
                 text = context.getString(R.string.crown_popover_radius)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 setTextColor(context.resources.getColor(R.color.crown_text_secondary))
@@ -1296,7 +1296,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     owner.save()
                     commitElementChange(owner, before)
                 }
-                radiusRow.addView(chip, LinearLayout.LayoutParams(dp(52), dp(30)).apply { marginStart = dp(4) })
+                radiusRow.addView(chip, LinearLayout.LayoutParams(pageDp(52), pageDp(30)).apply { marginStart = pageDp(4) })
             }
             quickCard.addView(radiusRow)
         }
@@ -1309,20 +1309,20 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 floatingToolbarController.showIconPicker()
             }
             quickCard.addView(iconButton, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(36)
-            ).apply { bottomMargin = dp(8) })
+                ViewGroup.LayoutParams.MATCH_PARENT, pageDp(36)
+            ).apply { bottomMargin = pageDp(8) })
         }
         rootContainer.addView(quickCard, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) })
+        ).apply { bottomMargin = pageDp(8) })
     }
 
     private fun setupInspectorBatchStyleBar(page: SuperPageLayout, rootContainer: ViewGroup) {
-        val row = LinearLayout(context).apply {
+        val row = LinearLayout(pageContext).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, dp(8))
+            setPadding(0, pageDp(4), 0, pageDp(8))
         }
         val sameTypeBtn = createCrownTextActionButton(
             context.getString(R.string.crown_inspector_apply_same_type),
@@ -1338,18 +1338,18 @@ class ElementController(private val controllerManager: ControllerManager, layout
             val owner = getCrownAutoColorOwner(page) ?: selectedElement ?: return@createCrownTextActionButton
             applyStyleToAll(owner, sameTypeOnly = false)
         }
-        row.addView(sameTypeBtn, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(6) })
-        row.addView(allBtn, LinearLayout.LayoutParams(0, dp(38), 1f))
-        val card = LinearLayout(context).apply {
+        row.addView(sameTypeBtn, LinearLayout.LayoutParams(0, pageDp(38), 1f).apply { marginEnd = pageDp(6) })
+        row.addView(allBtn, LinearLayout.LayoutParams(0, pageDp(38), 1f))
+        val card = LinearLayout(pageContext).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.crown_config_section_bg)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(pageDp(12), pageDp(8), pageDp(12), pageDp(8))
             addView(row)
         }
         rootContainer.addView(card, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) })
+        ).apply { bottomMargin = pageDp(8) })
     }
 
     private fun setupInspectorAdvancedDisclosure(rootContainer: ViewGroup) {
@@ -1372,10 +1372,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
         if (advancedTargets.isEmpty()) return
 
-        val advancedContainer = LinearLayout(context).apply {
+        val advancedContainer = LinearLayout(pageContext).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.crown_config_section_bg)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(pageDp(10), pageDp(8), pageDp(10), pageDp(8))
             visibility = View.GONE
         }
         var pendingRow: LinearLayout? = null
@@ -1395,22 +1395,22 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 advancedContainer.addView(target, LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(6) })
+                ).apply { bottomMargin = pageDp(6) })
             } else {
                 var row = pendingRow
                 if (row == null) {
-                    row = LinearLayout(context).apply {
+                    row = LinearLayout(pageContext).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.TOP
                     }
                     advancedContainer.addView(row, LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(6) })
+                    ).apply { bottomMargin = pageDp(6) })
                     pendingRow = row
                 }
                 row.addView(target, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (row.childCount == 0) marginEnd = dp(6)
+                    if (row.childCount == 0) marginEnd = pageDp(6)
                 })
                 if (row.childCount >= 2) pendingRow = null
             }
@@ -1419,13 +1419,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (advancedContainer.childCount == 0) return
 
         var expanded = false
-        val toggleView = TextView(context).apply {
+        val toggleView = TextView(pageContext).apply {
             text = "▸ " + context.getString(R.string.crown_inspector_advanced)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(context.resources.getColor(R.color.crown_text_secondary))
             setBackgroundResource(R.drawable.crown_config_section_bg)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(pageDp(12), pageDp(10), pageDp(12), pageDp(10))
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -1437,7 +1437,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         rootContainer.addView(toggleView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) })
+        ).apply { bottomMargin = pageDp(8) })
         rootContainer.addView(advancedContainer, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1455,7 +1455,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         if (view is TextView || view is ImageView) return true
         val height = view.layoutParams?.height ?: 0
-        return height > dp(2)
+        return height > pageDp(2)
     }
 
     private fun hideEmptySectionCards(rootContainer: ViewGroup, except: Set<View>) {
@@ -1606,26 +1606,26 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     parent.removeViews(start, seekbars.size)
                     var insertAt = start
                     for (offset in 0 until seekbars.size step 2) {
-                        val row = LinearLayout(context)
+                        val row = LinearLayout(pageContext)
                         row.orientation = LinearLayout.HORIZONTAL
                         row.gravity = Gravity.CENTER_VERTICAL
                         val rowParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
+                            ViewGroup.LayoutParams.MATCH_PARENT, pageDp(46))
                         if (insertAt > 0) {
-                            rowParams.topMargin = dp(2)
+                            rowParams.topMargin = pageDp(2)
                         }
 
                         val first = seekbars[offset]
                         val firstParams = LinearLayout.LayoutParams(
-                            0, dp(40), 1f)
-                        firstParams.marginEnd = dp(4)
+                            0, pageDp(40), 1f)
+                        firstParams.marginEnd = pageDp(4)
                         row.addView(first, firstParams)
 
                         if (offset + 1 < seekbars.size) {
                             val second = seekbars[offset + 1]
                             val secondParams = LinearLayout.LayoutParams(
-                                0, dp(40), 1f)
-                            secondParams.marginStart = dp(4)
+                                0, pageDp(40), 1f)
+                            secondParams.marginStart = pageDp(4)
                             row.addView(second, secondParams)
                         }
                         parent.addView(row, (if (insertAt++ == start) start else insertAt - 1), rowParams)
@@ -1674,13 +1674,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return
         }
 
-        val actionBar = LinearLayout(context)
+        val actionBar = LinearLayout(pageContext)
         actionBar.tag = CROWN_DETAIL_ACTION_BAR_TAG
         actionBar.gravity = Gravity.CENTER_VERTICAL
         actionBar.orientation = LinearLayout.HORIZONTAL
         // Same footer as the other panels: flat, with a line above it
         // 1dp line on top: 13dp above the buttons matches 12dp + 1dp outline below
-        actionBar.setPadding(dp(16), dp(13), dp(16), dp(13))
+        actionBar.setPadding(pageDp(16), pageDp(13), pageDp(16), pageDp(13))
         actionBar.setBackgroundResource(R.drawable.crown_panel_footer_line_bg)
 
         val detailScroll = findCrownDetailScrollView(page)
@@ -1690,7 +1690,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 detailScroll.paddingLeft,
                 detailScroll.paddingTop,
                 detailScroll.paddingRight,
-                Math.max(detailScroll.paddingBottom, dp(160))
+                Math.max(detailScroll.paddingBottom, pageDp(160))
             )
         }
 
@@ -1714,8 +1714,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 copyButton.text ?: context.getString(R.string.crown_ctx_copy), false
             ) { copyButton.performClick() }
             actionBar.addView(copyAction, LinearLayout.LayoutParams(
-                0, dp(42), 1f))
-            actionBar.addView(View(context), LinearLayout.LayoutParams(dp(8), 1))
+                0, pageDp(42), 1f))
+            actionBar.addView(View(pageContext), LinearLayout.LayoutParams(pageDp(8), 1))
             copyButton.setVisibility(View.GONE)
             hideActionRowIfNeeded(copyButton)
         }
@@ -1728,8 +1728,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 context.resources.getColor(R.color.app_action_sheet_danger)
             )
             actionBar.addView(deleteAction, LinearLayout.LayoutParams(
-                0, dp(42), 1f))
-            actionBar.addView(View(context), LinearLayout.LayoutParams(dp(8), 1))
+                0, pageDp(42), 1f))
+            actionBar.addView(View(pageContext), LinearLayout.LayoutParams(pageDp(8), 1))
             deleteButton.setVisibility(View.GONE)
             hideActionRowIfNeeded(deleteButton)
         }
@@ -1741,7 +1741,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 .openNewPage(controllerManager.superPagesController!!.pageNull)
             floatingToolbarController.refresh()
         }
-        actionBar.addView(doneAction, LinearLayout.LayoutParams(0, dp(42), 1.2f))
+        actionBar.addView(doneAction, LinearLayout.LayoutParams(0, pageDp(42), 1.2f))
 
         page.addView(actionBar, actionBarParams)
         val root = findCrownDetailScrollView(page)?.getChildAt(0) as? ViewGroup
@@ -1767,7 +1767,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun createCrownTextActionButton(label: CharSequence, primary: Boolean,
                                             listener: View.OnClickListener): LinearLayout {
-        val actionButton = LinearLayout(context)
+        val actionButton = LinearLayout(pageContext)
         actionButton.gravity = Gravity.CENTER
         actionButton.orientation = LinearLayout.HORIZONTAL
         actionButton.setBackgroundResource(if (primary)
@@ -1776,7 +1776,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             R.drawable.crown_ghost_button_bg)
         actionButton.isClickable = true
         actionButton.isFocusable = true
-        val text = TextView(context)
+        val text = TextView(pageContext)
         text.text = label
         text.textSize = 13f
         if (primary) {
@@ -1812,8 +1812,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         deleteButton.tag = "crown_header_delete"
         deleteButton.setColorFilter(
             context.resources.getColor(R.color.app_action_sheet_danger))
-        val params = LinearLayout.LayoutParams(dp(32), dp(32))
-        params.marginStart = dp(8)
+        val params = LinearLayout.LayoutParams(pageDp(32), pageDp(32))
+        params.marginStart = pageDp(8)
         header.addView(deleteButton, params)
     }
 
@@ -1833,12 +1833,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     private fun createCrownIconActionButton(iconResId: Int, contentDescription: CharSequence, listener: View.OnClickListener): ImageButton {
-        val actionButton = ImageButton(context)
+        val actionButton = ImageButton(pageContext)
         actionButton.setBackgroundResource(R.drawable.crown_action_icon_button_bg)
         actionButton.setColorFilter(context.resources.getColor(R.color.crown_text_primary))
         actionButton.contentDescription = contentDescription
         actionButton.setImageResource(iconResId)
-        actionButton.setPadding(dp(12), dp(12), dp(12), dp(12))
+        actionButton.setPadding(pageDp(12), pageDp(12), pageDp(12), pageDp(12))
         actionButton.scaleType = ImageView.ScaleType.CENTER_INSIDE
         actionButton.setOnClickListener(listener)
         return actionButton
@@ -1846,10 +1846,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun createCrownIconActionParams(): LinearLayout.LayoutParams {
         val buttonParams = LinearLayout.LayoutParams(
-            dp(48),
+            pageDp(48),
             ViewGroup.LayoutParams.MATCH_PARENT
         )
-        buttonParams.marginStart = dp(4)
+        buttonParams.marginStart = pageDp(4)
         return buttonParams
     }
 
@@ -2011,6 +2011,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private fun dp(value: Int): Int {
         return Math.round(value * context.resources.displayMetrics.density)
     }
+
+    /** Panel views at the Control Deck scale (smaller on phones); the controls themselves keep [dp]. */
+    private val pageContext: Context get() = com.limelight.ui.DeckScale.context(context)
+
+    private fun pageDp(value: Int): Int = com.limelight.ui.DeckScale.dp(context, value.toFloat())
 
     private fun applyCrownDetailStyle(view: View) {
         if (view is SwitchCompat) {

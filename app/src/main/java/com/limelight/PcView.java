@@ -410,6 +410,30 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         inForeground = true;
         startComputerUpdates();
+        syncDebugPc();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
+    /** Shows or hides the pretend PC (DebugStream), switched on from adb. */
+    private void syncDebugPc() {
+        com.limelight.utils.DebugStream.applyIntent(this, getIntent());
+        boolean on = com.limelight.utils.DebugStream.isEnabled(this);
+        for (int i = 0; i < pcGridAdapter.getCount(); i++) {
+            ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(i);
+            if (com.limelight.utils.DebugStream.isDebugPc(computer.details)) {
+                if (!on) {
+                    pcGridAdapter.removeComputer(computer);
+                    pcGridAdapter.notifyDataSetChanged();
+                }
+                return;
+            }
+        }
+        if (on) updateComputer(com.limelight.utils.DebugStream.pcDetails());
     }
 
     @Override
@@ -671,6 +695,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
      */
     private void onPowerButton(ComputerObject computer) {
         ComputerDetails details = computer.details;
+        if (com.limelight.utils.DebugStream.isDebugPc(details)) return;
         if (details.state == ComputerDetails.State.OFFLINE || details.state == ComputerDetails.State.UNKNOWN) {
             confirmPowerAction(R.string.pc_wake_confirm_title, R.string.pc_wake_confirm_message,
                     R.string.pc_wake_confirm_button, () -> doWakeOnLan(details));
@@ -990,6 +1015,10 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
                                     long id) {
                 ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(pos);
+                if (com.limelight.utils.DebugStream.isDebugPc(computer.details)) {
+                    startActivity(com.limelight.utils.DebugStream.startIntent(PcView.this));
+                    return;
+                }
                 if (computer.details.state == ComputerDetails.State.UNKNOWN ||
                     computer.details.state == ComputerDetails.State.OFFLINE) {
                     // Open the context menu if a PC is offline or refreshing

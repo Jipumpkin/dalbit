@@ -733,7 +733,9 @@ class CrownFloatingToolbarController(
         val params = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            // On a phone the deck panel takes the right third: the bar starts at the left, clear of it
+            if (com.limelight.ArtemisApplication.isPhone(context)) Gravity.TOP or Gravity.START
+            else Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ).apply {
             topMargin = dp(10)
             leftMargin = dp(10)

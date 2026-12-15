@@ -255,6 +255,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     };
 
     public static final String EXTRA_HOST = "Host";
+    /** A pretend stream for UI work: no connection, a test picture (see DebugStream). */
+    public static final String EXTRA_DEBUG_STREAM = "DalbitDebugStream";
+    private boolean debugStream;
     public static final String EXTRA_NETWORK_PROFILE = "NetworkProfile";
     public static final String EXTRA_NETWORK_PRESET = "NetworkPreset";
     public static final String DATA_WARNING_PREF_STRING = "list_data_warning_mb";
@@ -606,6 +609,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         pcName = Game.this.getIntent().getStringExtra(EXTRA_PC_NAME);
 
         host = Game.this.getIntent().getStringExtra(EXTRA_HOST);
+        debugStream = getIntent().getBooleanExtra(EXTRA_DEBUG_STREAM, false);
         port = Game.this.getIntent().getIntExtra(EXTRA_PORT, NvHTTP.DEFAULT_HTTP_PORT);
         httpsPort = Game.this.getIntent().getIntExtra(EXTRA_HTTPS_PORT, 0); // 0 is treated as unknown
         appUUID = Game.this.getIntent().getStringExtra(EXTRA_APP_UUID);
@@ -911,6 +915,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         //streamContainer.getHolder().addCallback(this);
 
         streamContainer.setOnSurfaceAvailable(() -> {
+            if (debugStream) {
+                if (!attemptedConnection) {
+                    attemptedConnection = true;
+                    startDebugStream();
+                } else if (connected) {
+                    com.limelight.utils.DebugStream.drawTestPicture(streamContainer.getSurface());
+                }
+                return;
+            }
             if (!attemptedConnection) {
                 LimeLog.info("Surface is available, starting connection...");
                 attemptedConnection = true;
@@ -3478,7 +3491,29 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void stageComplete(String stage) {
     }
 
+    /** Walks the loading stages, then "connects" to a test picture. Nothing is sent. */
+    private void startDebugStream() {
+        connecting = true;
+        String[] stages = com.limelight.utils.DebugStream.STAGES;
+        for (int i = 0; i < stages.length; i++) {
+            final String stage = stages[i];
+            timerHandler.postDelayed(() -> stageStarting(stage), 350L * (i + 1));
+        }
+        timerHandler.postDelayed(() -> {
+            if (isFinishing()) return;
+            connected = true;
+            connecting = false;
+            com.limelight.utils.DebugStream.drawTestPicture(streamContainer.getSurface());
+            dismissLoadingNow();
+            hideSystemUi(1000);
+        }, 350L * (stages.length + 1) + 600);
+    }
+
     private void stopConnection() {
+        if (debugStream) {
+            connecting = connected = false;
+            return;
+        }
         if (connecting || connected) {
             connecting = connected = false;
             updatePipAutoEnter();
@@ -5030,7 +5065,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         com.limelight.binding.input.advance_setting.CrownConfigPickerDialog picker =
                 new com.limelight.binding.input.advance_setting.CrownConfigPickerDialog(
-                        this, choices,
+                        com.limelight.ui.DeckScale.INSTANCE.context(this), choices,
                         event -> new kotlin.Pair<>(java.util.Collections.emptyList(), 0f),
                         () -> kotlin.Unit.INSTANCE,
                         onSelected);

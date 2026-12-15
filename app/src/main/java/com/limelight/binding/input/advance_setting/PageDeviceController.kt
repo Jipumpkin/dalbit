@@ -163,7 +163,7 @@ class PageDeviceController(
             if (deviceCallBack === callback && controllerManager.superPagesController?.pageNow === devicePage &&
                 configController.currentConfigId == sourceId &&
                 selectedId != sourceId && selectedId in configController.directSwitchTargetIds) {
-                val key = TextView(context).apply {
+                val key = TextView(com.limelight.ui.DeckScale.context(context)).apply {
                     tag = DirectConfigAction.encode(selectedId)
                     text = getKeyNameByValue(tag.toString())
                 }

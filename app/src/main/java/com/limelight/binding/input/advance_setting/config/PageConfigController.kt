@@ -493,7 +493,10 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     /** A profile just created: its row grows in, then fades in, on the next render. */
     private var appearingId: Long? = null
 
-    private fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = com.limelight.ui.DeckScale.dp(context, value.toFloat())
+
+    /** Panel views at the Control Deck scale (smaller on phones). */
+    private fun ui(): Context = com.limelight.ui.DeckScale.context(context)
 
     private fun buildInlineProfileRows() {
         val section = pageConfig.findViewById<LinearLayout>(R.id.crown_config_profile_section)
@@ -501,7 +504,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         pageConfig.findViewById<View>(R.id.config_profile_picker).visibility = View.GONE
         pageConfig.findViewById<View>(R.id.config_profile_actions).visibility = View.GONE
         pageConfig.findViewById<TextView>(R.id.config_profile_hint).setText(R.string.crown_profile_list_hint)
-        profileList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        profileList = LinearLayout(ui()).apply { orientation = LinearLayout.VERTICAL }
         section.addView(profileList, section.indexOfChild(pageConfig.findViewById(R.id.config_profile_picker)))
     }
 
@@ -525,7 +528,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             LinearLayout.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(16) })
     }
 
-    private fun profileRow(choice: CrownConfigChoice): View = LinearLayout(context).apply {
+    private fun profileRow(choice: CrownConfigChoice): View = LinearLayout(ui()).apply {
         val current = choice.configId == currentConfigId
         orientation = LinearLayout.HORIZONTAL
         gravity = android.view.Gravity.CENTER_VERTICAL
@@ -540,10 +543,10 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         setOnClickListener { if (!current) switchDirectlyToConfig(choice.configId) }
         addView(CrownThumbnailView(context).apply { bind(choice.preview) },
             LinearLayout.LayoutParams(dp(32), dp(32)))
-        addView(LinearLayout(context).apply {
+        addView(LinearLayout(ui()).apply {
             orientation = LinearLayout.VERTICAL
             setPaddingRelative(dp(10), 0, dp(6), 0)
-            addView(TextView(context).apply {
+            addView(TextView(ui()).apply {
                 text = choice.name
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -551,7 +554,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                 textSize = 13f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
             })
-            addView(TextView(context).apply {
+            addView(TextView(ui()).apply {
                 val count = context.getString(R.string.crown_store_detail_element_count, choice.elementCount)
                 text = if (current) "$count · ${context.getString(R.string.crown_direct_config_current)}" else count
                 maxLines = 1
@@ -560,7 +563,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             })
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if (current) {
-            addView(TextView(context).apply {
+            addView(TextView(ui()).apply {
                 text = "✓"
                 gravity = android.view.Gravity.CENTER
                 textSize = 10f
@@ -569,7 +572,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(4) })
         }
         if (choice.configId != 0L) {
-            addView(android.widget.ImageButton(context).apply {
+            addView(android.widget.ImageButton(ui()).apply {
                 setImageResource(R.drawable.ic_more_vert)
                 imageTintList = android.content.res.ColorStateList.valueOf(context.getColor(R.color.crown_text_secondary))
                 setBackgroundResource(R.drawable.crown_action_icon_button_bg)
@@ -643,7 +646,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         popup.show()
     }
 
-    private fun newProfileRow(): View = TextView(context).apply {
+    private fun newProfileRow(): View = TextView(ui()).apply {
         text = "+  " + context.getString(R.string.crown_profile_new)
         gravity = android.view.Gravity.CENTER
         textSize = 13f
@@ -670,13 +673,13 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             setText(currentName)
             selectAll()
         }
-        val error = TextView(context).apply {
+        val error = TextView(ui()).apply {
             setTextColor(context.getColor(R.color.deck_danger))
             textSize = 12f
             visibility = View.GONE
             setPadding(0, dp(6), 0, 0)
         }
-        val content = LinearLayout(context).apply {
+        val content = LinearLayout(ui()).apply {
             orientation = LinearLayout.VERTICAL
             addView(input, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
             addView(error)

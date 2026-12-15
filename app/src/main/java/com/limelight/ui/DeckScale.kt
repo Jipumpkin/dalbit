@@ -14,7 +14,9 @@ import java.util.WeakHashMap
  * per-file phone dimens. Tablets get the context unchanged.
  */
 object DeckScale {
-    const val PHONE_SCALE = 0.85f
+    const val PHONE_SCALE = 0.72f
+    /** Type shrinks less than spacing, so phone panels get tighter but stay readable. */
+    const val PHONE_TEXT_SCALE = 0.85f
 
     private val cache = WeakHashMap<Context, Context>()
 
@@ -23,11 +25,9 @@ object DeckScale {
 
     fun context(base: Context): Context {
         val f = factor(base)
-        if (f == 1f) return base
+        if (f == 1f || base is DeckContext) return base
         return cache.getOrPut(base) {
-            val config = Configuration(base.resources.configuration)
-            config.densityDpi = (config.densityDpi * f).toInt()
-            ContextThemeWrapper(base, themeOf(base)).apply { applyOverrideConfiguration(config) }
+            DeckContext(base, themeOf(base)).apply { applyOverrideConfiguration(scaled(base, f)) }
         }
     }
 
@@ -36,16 +36,24 @@ object DeckScale {
     fun activityBase(base: Context): Context {
         val f = factor(base)
         if (f == 1f) return base
-        val config = Configuration(base.resources.configuration)
-        config.densityDpi = (config.densityDpi * f).toInt()
-        return base.createConfigurationContext(config)
+        return base.createConfigurationContext(scaled(base, f))
     }
 
     fun inflater(base: Context): LayoutInflater = LayoutInflater.from(context(base))
 
     /** A dp value in px at the deck's scale. */
     fun dp(base: Context, dp: Float): Int =
-        (dp * base.resources.displayMetrics.density * factor(base)).toInt()
+        (dp * base.resources.displayMetrics.density * (if (base is DeckContext) 1f else factor(base))).toInt()
+
+    /** A context already at the deck scale; scaling it again returns it as it is. */
+    class DeckContext(base: Context, theme: Int) : ContextThemeWrapper(base, theme)
+
+    private fun scaled(base: Context, f: Float): Configuration {
+        val config = Configuration(base.resources.configuration)
+        config.densityDpi = (config.densityDpi * f).toInt()
+        config.fontScale = config.fontScale * PHONE_TEXT_SCALE / f
+        return config
+    }
 
     private fun themeOf(base: Context): Int {
         val activity = base as? Activity

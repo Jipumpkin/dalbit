@@ -154,7 +154,13 @@ Phones (smallest width under 600dp) run landscape only, outside the stream as we
 
 - Home and app list: sizes live in `res/values/dalbit_dimens.xml` (phone) and `res/values-sw600dp/dalbit_dimens.xml` (tablet). On phones: header 52dp, chips 34dp at 12sp, icon buttons 40dp, PC cards 120dp, app cards 128×166dp.
 - Loading panel on phones: 240–320dp wide, mark 40–56dp, title 15sp.
-- Control Deck panels, edit toolbars, the full keyboard, DeckDialog and the settings and profile screens draw at 85% on phones (`DeckScale.PHONE_SCALE`): one density factor, so every dp and sp shrinks together. Change that one number to retune them all.
+- Control Deck panels (inflated and code-built views), edit toolbars, the full keyboard, DeckDialog and the settings and profile screens use `DeckScale` on phones: spacing and sizes at 72% (`PHONE_SCALE`), type at 85% (`PHONE_TEXT_SCALE`), so panels get tighter while text stays readable. On-screen controls themselves are never scaled.
+- Landscape phones are short: DeckDialog menus go wide (up to 620dp) with rows two to a line and the leave/quit buttons side by side on one line, so the Quick Menu fits without scrolling.
+- The edit toolbar sits at the top left on phones, clear of the deck panel on the right.
+
+### Debug PC
+
+For UI work without a host: `adb shell am start -n com.limelight.noirkr/com.limelight.PcView --ez dalbit_debug_pc true` adds a "Debug PC" card (false removes it). It opens a pretend stream: the loading stages, a test picture and the Control Deck, with nothing sent.
 
 ## Elevation & Depth
 

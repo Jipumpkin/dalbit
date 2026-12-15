@@ -113,6 +113,19 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
 
         // Setup FloatingActionButton
         FloatingActionButton fab = findViewById(R.id.addProfileFab);
+        // Edge to edge: keep the button above the navigation bar
+        final int fabBottom = ((android.view.ViewGroup.MarginLayoutParams) fab.getLayoutParams()).bottomMargin;
+        final int fabEnd = ((android.view.ViewGroup.MarginLayoutParams) fab.getLayoutParams()).getMarginEnd();
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(fab, (v, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                            | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            android.view.ViewGroup.MarginLayoutParams lp = (android.view.ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            lp.bottomMargin = fabBottom + bars.bottom;
+            lp.setMarginEnd(fabEnd + bars.right);
+            v.setLayoutParams(lp);
+            return insets;
+        });
         fab.setOnClickListener(v -> {
             Intent intent = new Intent(this, EditProfileActivity.class);
             startActivity(intent);
