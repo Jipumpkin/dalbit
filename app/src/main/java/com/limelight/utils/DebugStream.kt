@@ -43,6 +43,9 @@ object DebugStream {
     @JvmStatic
     fun isDebugPc(details: ComputerDetails?): Boolean = details?.uuid == PC_UUID
 
+    /** A private address that stands in for the Debug PC where one is needed (the Profile pill's dot). */
+    const val LAN_ADDRESS = "192.168.0.2"
+
     @JvmStatic
     fun pcDetails(): ComputerDetails = ComputerDetails().apply {
         uuid = PC_UUID

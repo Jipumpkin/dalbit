@@ -487,7 +487,14 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         String activeProfileName = ProfilesManager.getInstance().getActiveName();
         com.limelight.utils.ProfilePill.refresh(this, profilesButton, activeProfileName.isEmpty()
                 ? getString(R.string.home_network) : activeProfileName,
-                computer != null && computer.activeAddress != null ? computer.activeAddress.address : null);
+                pillAddress());
+    }
+
+    /** The PC's address for the network dot. The Debug PC has none: it acts as a PC on the home network. */
+    private String pillAddress() {
+        if (computer == null) return null;
+        if (com.limelight.utils.DebugStream.isDebugPc(computer.uuid)) return com.limelight.utils.DebugStream.LAN_ADDRESS;
+        return computer.activeAddress != null ? computer.activeAddress.address : null;
     }
 
     @Override
