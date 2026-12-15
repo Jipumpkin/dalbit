@@ -23,4 +23,15 @@
     <dimen name="pc_card_band_height">38dp</dimen>
     <dimen name="pc_card_band_button">30dp</dimen>
     <dimen name="pc_grid_spacing">10dp</dimen>
+    <dimen name="app_header_pad_start">4dp</dimen>
+    <dimen name="app_header_pc_icon">18dp</dimen>
+    <dimen name="app_card_width">128dp</dimen>
+    <dimen name="app_card_height">166dp</dimen>
+    <dimen name="app_card_margin">7dp</dimen>
+    <dimen name="app_card_overlay">40dp</dimen>
+    <dimen name="app_card_name_size">15sp</dimen>
+    <dimen name="app_card_small_width">92dp</dimen>
+    <dimen name="app_card_small_height">120dp</dimen>
+    <dimen name="app_card_small_margin">4dp</dimen>
+    <dimen name="app_card_small_overlay">28dp</dimen>
 </resources>

@@ -384,7 +384,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(this, drawableRes);
         if (icon == null) return;
         icon = icon.mutate();
-        int size = Math.round(18 * getResources().getDisplayMetrics().density);
+        int size = getResources().getDimensionPixelSize(R.dimen.home_chip_icon);
         icon.setBounds(0, 0, size, size);
         icon.setTint(view.getCurrentTextColor());
         view.setCompoundDrawablesRelative(icon, null, null, null);

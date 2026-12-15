@@ -11,28 +11,28 @@
     <LinearLayout
         android:id="@+id/appHeader"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="@dimen/home_header_height"
         android:layout_alignParentTop="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="12dp"
+        android:paddingStart="@dimen/app_header_pad_start"
+        android:paddingEnd="@dimen/home_header_pad_end"
         android:preferKeepClear="true">
 
         <ImageButton
             android:id="@+id/appBackButton"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="@dimen/home_icon_button"
+            android:layout_height="@dimen/home_icon_button"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/app_list_back"
-            android:padding="10dp"
+            android:padding="@dimen/home_icon_button_pad"
             android:scaleType="fitCenter"
             android:src="@drawable/phc_action_back"
             android:tint="@color/crown_text_primary" />
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="@dimen/app_header_pc_icon"
+            android:layout_height="@dimen/app_header_pc_icon"
             android:layout_marginStart="8dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_computer"
@@ -48,15 +48,15 @@
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:textColor="@color/crown_text_primary"
-            android:textSize="20sp" />
+            android:textSize="@dimen/home_title_size" />
 
         <ImageButton
             android:id="@+id/hiddenAppsButton"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="8dp"
+            android:layout_width="@dimen/home_icon_button"
+            android:layout_height="@dimen/home_icon_button"
+            android:layout_marginEnd="@dimen/home_chip_gap"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="10dp"
+            android:padding="@dimen/home_icon_button_pad"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_visibility_off"
             android:tint="@color/crown_text_secondary"
@@ -65,7 +65,7 @@
         <TextView
             android:id="@+id/profilesButton"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="@dimen/home_chip_height"
             android:background="@drawable/home_header_chip_bg"
             android:contentDescription="@string/profile_manager_choose_profile"
             android:drawablePadding="8dp"
@@ -74,10 +74,10 @@
             android:gravity="center_vertical"
             android:maxLines="1"
             android:maxWidth="220dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="16dp"
+            android:paddingStart="@dimen/home_chip_pad_start"
+            android:paddingEnd="@dimen/home_chip_pad_end"
             android:textColor="@color/crown_text_primary"
-            android:textSize="13sp" />
+            android:textSize="@dimen/home_chip_text" />
     </LinearLayout>
 
     <View
