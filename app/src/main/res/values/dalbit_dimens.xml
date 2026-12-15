@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dalbit sizes for phones (the default). Tablet values are in values-sw600dp; see DESIGN.md. -->
+<resources>
+    <dimen name="home_header_height">52dp</dimen>
+    <dimen name="home_header_pad_start">16dp</dimen>
+    <dimen name="home_header_pad_end">8dp</dimen>
+    <dimen name="home_title_size">17sp</dimen>
+    <dimen name="home_version_size">11sp</dimen>
+    <dimen name="home_chip_height">34dp</dimen>
+    <dimen name="home_chip_text">12sp</dimen>
+    <dimen name="home_chip_pad_start">12dp</dimen>
+    <dimen name="home_chip_pad_end">13dp</dimen>
+    <dimen name="home_chip_gap">8dp</dimen>
+    <dimen name="home_chip_icon">16dp</dimen>
+    <dimen name="home_icon_button">40dp</dimen>
+    <dimen name="home_icon_button_pad">9dp</dimen>
+    <dimen name="pc_card_width">120dp</dimen>
+    <dimen name="pc_card_image">64dp</dimen>
+    <dimen name="pc_card_image_top">14dp</dimen>
+    <dimen name="pc_card_overlay">28dp</dimen>
+    <dimen name="pc_card_overlay_top">13dp</dimen>
+    <dimen name="pc_card_name_size">13sp</dimen>
+    <dimen name="pc_card_band_height">38dp</dimen>
+    <dimen name="pc_card_band_button">30dp</dimen>
+    <dimen name="pc_grid_spacing">10dp</dimen>
+</resources>

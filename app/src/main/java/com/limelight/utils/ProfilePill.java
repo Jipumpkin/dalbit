@@ -57,7 +57,7 @@ public final class ProfilePill {
         Drawable icon = ContextCompat.getDrawable(activity, R.drawable.ic_net_remote);
         if (icon != null) {
             icon = icon.mutate();
-            int size = Math.round(18 * density);
+            int size = activity.getResources().getDimensionPixelSize(R.dimen.home_chip_icon);
             icon.setBounds(0, 0, size, size);
             icon.setTint(pill.getCurrentTextColor());
         }

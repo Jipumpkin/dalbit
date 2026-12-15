@@ -3,7 +3,7 @@
      band at the bottom with the power button and the more button. The list's selector draws
      the press and focus state over the card. -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="148dp"
+    android:layout_width="@dimen/pc_card_width"
     android:layout_height="wrap_content"
     android:background="@drawable/pc_card_background">
 
@@ -21,26 +21,26 @@
         android:id="@+id/grid_image_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp">
+        android:layout_marginTop="@dimen/pc_card_image_top">
         <ImageView
             android:id="@+id/grid_image"
             android:layout_centerHorizontal="true"
-            android:layout_width="84dp"
-            android:layout_height="84dp">
+            android:layout_width="@dimen/pc_card_image"
+            android:layout_height="@dimen/pc_card_image">
         </ImageView>
         <ImageView
             android:id="@+id/grid_overlay"
             android:layout_centerHorizontal="true"
-            android:layout_marginTop="18dp"
-            android:layout_width="36dp"
-            android:layout_height="36dp">
+            android:layout_marginTop="@dimen/pc_card_overlay_top"
+            android:layout_width="@dimen/pc_card_overlay"
+            android:layout_height="@dimen/pc_card_overlay">
         </ImageView>
         <ProgressBar
             android:id="@+id/grid_spinner"
             android:layout_centerHorizontal="true"
-            android:layout_marginTop="18dp"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_marginTop="@dimen/pc_card_overlay_top"
+            android:layout_width="@dimen/pc_card_overlay"
+            android:layout_height="@dimen/pc_card_overlay"
             android:indeterminate="true">
         </ProgressBar>
     </RelativeLayout>
@@ -57,13 +57,13 @@
         android:ellipsize="end"
         android:gravity="center"
         android:singleLine="true"
-        android:textSize="15sp" >
+        android:textSize="@dimen/pc_card_name_size" >
     </TextView>
 
     <LinearLayout
         android:id="@+id/pc_band"
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="@dimen/pc_card_band_height"
         android:layout_below="@id/grid_text"
         android:background="@drawable/pc_card_band"
         android:gravity="center_vertical"
@@ -73,8 +73,8 @@
 
         <ImageView
             android:id="@+id/pc_power_button"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="@dimen/pc_card_band_button"
+            android:layout_height="@dimen/pc_card_band_button"
             android:contentDescription="@string/pc_power_button"
             android:focusable="false"
             android:padding="6dp" />
@@ -86,8 +86,8 @@
 
         <ImageView
             android:id="@+id/grid_more"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="@dimen/pc_card_band_button"
+            android:layout_height="@dimen/pc_card_band_button"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/grid_more_options"
             android:focusable="false"
