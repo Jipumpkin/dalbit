@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PC list header: filled accent pill for the main action (add PC) -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33FFFFFF">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/ui_shell_accent" />
+            <corners android:radius="20dp" />
+        </shape>
+    </item>
+</ripple>

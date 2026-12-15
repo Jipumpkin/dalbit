@@ -1,110 +1,141 @@
-<!-- Portrait orientation only -->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PC list (home). One layout for both orientations: a header bar with the app name on the
+     left and the actions on the right; the PC grid fills the rest. Help and update check
+     live in the overflow menu. -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:background="#1A1A1A"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     tools:context=".PcView">
 
+    <LinearLayout
+        android:id="@+id/homeHeader"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_alignParentTop="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="24dp"
+        android:paddingEnd="12dp"
+        android:preferKeepClear="true">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/home_title"
+            android:textColor="@color/crown_text_primary"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/homeVersion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:textColor="@color/crown_text_secondary"
+            android:textSize="12sp" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/profilesButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/home_header_chip_bg"
+            android:contentDescription="@string/profile_manager_choose_profile"
+            android:drawablePadding="8dp"
+            android:ellipsize="end"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:maxWidth="220dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="16dp"
+            android:textColor="@color/crown_text_primary"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/manuallyAddPc"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/home_header_primary_bg"
+            android:drawablePadding="6dp"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="16dp"
+            android:text="@string/home_add_pc"
+            android:textColor="@color/crown_on_accent"
+            android:textSize="13sp" />
+
+        <ImageButton
+            android:id="@+id/settingsButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/home_settings"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/phc_settings"
+            android:tint="@color/crown_text_primary" />
+
+        <ImageButton
+            android:id="@+id/homeMoreButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/home_more"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_more_vert"
+            android:tint="@color/crown_text_primary" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/homeHeaderDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_below="@id/homeHeader"
+        android:background="@color/crown_panel_border" />
+
     <RelativeLayout
         android:id="@+id/pcFragmentContainer"
-        android:layout_width="fill_parent"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:layout_below="@+id/settingsButton"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentRight="true"
-        android:layout_alignParentEnd="true"
+        android:layout_below="@id/homeHeaderDivider"
         android:layout_alignParentBottom="true"
-        >
+        android:gravity="center">
 
         <RelativeLayout
             android:id="@+id/no_pc_found_layout"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingLeft="@dimen/activity_horizontal_margin"
-            android:paddingRight="@dimen/activity_horizontal_margin"
             android:layout_centerInParent="true"
-            android:layout_centerVertical="true"
-            android:layout_centerHorizontal="true">
+            android:paddingLeft="@dimen/activity_horizontal_margin"
+            android:paddingRight="@dimen/activity_horizontal_margin">
             <ProgressBar
                 android:id="@+id/pcs_loading"
-                android:layout_width="75dp"
-                android:layout_height="75dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:indeterminate="true"/>
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_toRightOf="@+id/pcs_loading"
                 android:layout_toEndOf="@+id/pcs_loading"
-                android:layout_marginLeft="10dp"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="12dp"
                 android:layout_centerVertical="true"
-                android:textAppearance="?android:attr/textAppearanceLarge"
-                android:gravity="center"
+                android:textColor="@color/crown_text_secondary"
+                android:textSize="15sp"
                 android:text="@string/searching_pc"/>
         </RelativeLayout>
 
     </RelativeLayout>
-
-    <ImageButton
-        android:id="@+id/settingsButton"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_margin="6dp"
-        android:padding="14dp"
-        android:scaleType="fitCenter"
-        android:tint="@color/crown_text_primary"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentTop="true"
-        android:src="@drawable/phc_settings"
-        android:preferKeepClear="true"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <ImageButton
-        android:id="@+id/helpButton"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_margin="6dp"
-        android:padding="14dp"
-        android:scaleType="fitCenter"
-        android:tint="@color/crown_text_primary"
-        android:layout_alignParentTop="true"
-        android:layout_toRightOf="@+id/settingsButton"
-        android:layout_toEndOf="@+id/profilesButton"
-        android:src="@drawable/phc_info"
-        android:preferKeepClear="true"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <ImageButton
-        android:id="@+id/manuallyAddPc"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_margin="6dp"
-        android:padding="14dp"
-        android:scaleType="fitCenter"
-        android:tint="@color/crown_text_primary"
-        android:layout_alignParentTop="true"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentRight="true"
-        android:src="@drawable/phc_action_plus"
-        android:preferKeepClear="true"
-        style="?android:attr/borderlessButtonStyle"/>
-
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/profilesButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:layout_alignParentEnd="true"
-        android:layout_marginBottom="24dp"
-        android:layout_marginEnd="24dp"
-        android:contentDescription="@string/profile_manager_choose_profile"
-        android:layout_margin="16dp"
-        android:text="@string/network_profiles_screen_title"
-        app:icon="@drawable/ic_net_remote" />
 
 </RelativeLayout>

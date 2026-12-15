@@ -4,7 +4,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.UnknownHostException;
 
-import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
 import com.limelight.computers.ComputerManagerListener;
@@ -58,6 +57,7 @@ import android.widget.AdapterView.OnItemClickListener;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
 import android.widget.AdapterView.AdapterContextMenuInfo;
@@ -155,9 +155,14 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         // Setup the list view
         ImageButton settingsButton = findViewById(R.id.settingsButton);
-        ImageButton addComputerButton = findViewById(R.id.manuallyAddPc);
-        ImageButton helpButton = findViewById(R.id.helpButton);
-        ExtendedFloatingActionButton profilesButton = findViewById(R.id.profilesButton);
+        TextView addComputerButton = findViewById(R.id.manuallyAddPc);
+        ImageButton moreButton = findViewById(R.id.homeMoreButton);
+        TextView profilesButton = findViewById(R.id.profilesButton);
+        setHeaderIcon(addComputerButton, R.drawable.phc_action_plus);
+        setHeaderIcon(profilesButton, R.drawable.ic_net_remote);
+        TextView versionText = findViewById(R.id.homeVersion);
+        versionText.setText(BuildConfig.VERSION_NAME);
+        refreshProfileButton();
 
         settingsButton.setOnClickListener(new OnClickListener() {
             @Override
@@ -174,12 +179,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                 overridePendingTransition(0, 0);
             }
         });
-        helpButton.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                HelpLauncher.launchSetupGuide(PcView.this);
-            }
-        });
+        moreButton.setOnClickListener(v -> showHomeMoreMenu());
         profilesButton.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -190,9 +190,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         // Amazon review didn't like the help button because the wiki was not entirely
         // navigable via the Fire TV remote (though the relevant parts were). Let's hide
         // it on Fire TV.
-        if (getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
-            helpButton.setVisibility(View.GONE);
-        }
 
         getFragmentManager().beginTransaction()
             .replace(R.id.pcFragmentContainer, new AdapterFragment())
@@ -344,8 +341,34 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         }
     }
 
+    /** Header pill icon: 18dp, tinted like the label. */
+    private void setHeaderIcon(TextView view, int drawableRes) {
+        android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(this, drawableRes);
+        if (icon == null) return;
+        icon = icon.mutate();
+        int size = Math.round(18 * getResources().getDisplayMetrics().density);
+        icon.setBounds(0, 0, size, size);
+        icon.setTint(view.getCurrentTextColor());
+        view.setCompoundDrawablesRelative(icon, null, null, null);
+    }
+
+    /** Overflow: things rarely needed (help) and the update check. */
+    private void showHomeMoreMenu() {
+        java.util.List<com.limelight.ui.DeckDialog.Item> items = new java.util.ArrayList<>();
+        items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.update_check), () ->
+                com.limelight.utils.UpdateChecker.check(PcView.this), null, false,
+                com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_action_reset));
+        if (!getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
+            items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.help), () ->
+                    HelpLauncher.launchSetupGuide(PcView.this), null, false,
+                    com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_info));
+        }
+        items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null));
+        com.limelight.ui.DeckDialog.list(this, getString(R.string.home_more), items, null).show();
+    }
+
     private void refreshProfileButton() {
-        ExtendedFloatingActionButton profilesButton = findViewById(R.id.profilesButton);
+        TextView profilesButton = findViewById(R.id.profilesButton);
         // User report Samsung and Xiaomi devices have this problem
         // Why just these two brands have the most problems?
         if (profilesButton == null) {
@@ -354,8 +377,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         String activeProfileName = ProfilesManager.getInstance().getActiveName();
         // Always labelled, so the button reads as network profiles and not a person
         profilesButton.setText(activeProfileName.isEmpty()
-                ? getString(R.string.network_profiles_screen_title) : activeProfileName);
-        profilesButton.extend();
+                ? getString(R.string.home_network) : activeProfileName);
     }
 
     @Override
