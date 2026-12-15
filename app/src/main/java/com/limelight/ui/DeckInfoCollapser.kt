@@ -93,25 +93,41 @@ object DeckInfoCollapser {
         }
     }
 
-    private fun showPopup(anchor: View, text: CharSequence) {
+    /** A small description pop-up under [anchor]; tap anywhere to close. */
+    @JvmStatic
+    fun showPopup(anchor: View, text: CharSequence) {
         val ctx = anchor.context
         val tv = TextView(ctx).apply {
             this.text = text
             setTextColor(ContextCompat.getColor(ctx, R.color.crown_text_primary))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setLineSpacing(0f, 1.15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setLineSpacing(dp(ctx, 3).toFloat(), 1f)
             setBackgroundResource(R.drawable.crown_floating_bar_bg)
-            setPadding(dp(ctx, 12), dp(ctx, 9), dp(ctx, 12), dp(ctx, 9))
-            maxWidth = dp(ctx, 260)
+            setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 16), dp(ctx, 13))
+            maxWidth = dp(ctx, 380)
+            // Korean: wrap between words, not inside them
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
+            }
         }
-        val popup = PopupWindow(tv, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+        // Measure at full width first, so a pop-up near the screen edge is moved, not squeezed
+        val screenW = anchor.rootView.width.takeIf { it > 0 } ?: ctx.resources.displayMetrics.widthPixels
+        tv.measure(View.MeasureSpec.makeMeasureSpec(minOf(dp(ctx, 380), screenW - dp(ctx, 16)), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val popupW = tv.measuredWidth
+        val popup = PopupWindow(tv, popupW, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
             elevation = dp(ctx, 12).toFloat()
             animationStyle = android.R.style.Animation_Dialog
         }
         tv.setOnClickListener { popup.dismiss() }
-        popup.showAsDropDown(anchor, -dp(ctx, 8), dp(ctx, 2))
+        val loc = IntArray(2)
+        anchor.getLocationOnScreen(loc)
+        // Right-align to the anchor when the pop-up would run past the screen edge
+        val xoff = if (loc[0] - dp(ctx, 8) + popupW > screenW - dp(ctx, 8)) anchor.width - popupW + dp(ctx, 4)
+                   else -dp(ctx, 8)
+        popup.showAsDropDown(anchor, xoff, dp(ctx, 2))
     }
 
     private fun dp(ctx: android.content.Context, v: Int): Int =

@@ -44,7 +44,6 @@ import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamContainer;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ExternalDisplayControlActivity;
-import com.limelight.utils.MouseModeOption;
 import com.limelight.utils.NetworkPresetPicker;
 import com.limelight.utils.NetworkProfileDetector;
 import com.limelight.utils.PanZoomHandler;
@@ -4649,70 +4648,39 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
      *
      * @param context The context to use to decide where to show the dialog.
      */
+    /** Mouse mode picker order: index into mouse_mode_names, its label and its description. */
+    private static final int[][] MOUSE_MODE_PICKER = {
+            {0, R.string.mouse_pick_multi_touch, R.string.mouse_pick_multi_touch_info},
+            {2, R.string.mouse_pick_trackpad_natural, R.string.mouse_pick_trackpad_natural_info},
+            {3, R.string.mouse_pick_trackpad_gaming, R.string.mouse_pick_trackpad_gaming_info},
+            {1, R.string.mouse_pick_absolute, R.string.mouse_pick_absolute_info},
+            {5, R.string.mouse_pick_absolute_swapped, R.string.mouse_pick_absolute_swapped_info},
+            {4, R.string.mouse_pick_off, R.string.mouse_pick_off_info},
+    };
+
     public void selectMouseMode(Context context){
-        String[] allModes = getResources().getStringArray(R.array.mouse_mode_names);
-
-        Set<String> allowedLabels = new HashSet<>(Arrays.asList(
-                getString(R.string.mouse_mode_track_pad_natural),
-                getString(R.string.mouse_mode_track_pad_gaming),
-                getString(R.string.mouse_mode_disabled)
-        ));
-
-        List<MouseModeOption> options = new ArrayList<>();
-
-        for (int i = 0; i < allModes.length; i++) {
-            String label = allModes[i];
-            boolean isAllowed = !isOnExternalDisplay() || allowedLabels.contains(label);
-            if (isAllowed) {
-                options.add(new MouseModeOption(i, label));
-            }
-        }
-
-        options.add(new MouseModeOption(-1, getString(R.string.toggle_local_mouse_cursor)));
-
-        String[] labels = new String[options.size()];
-        for (int i = 0; i < options.size(); i++) {
-            labels[i] = options.get(i).label;
-        }
-        final MouseModeOption[] optionArray = options.toArray(new MouseModeOption[0]);
-
         List<com.limelight.ui.DeckDialog.Item> deckItems = new ArrayList<>();
-        for (int i = 0; i < optionArray.length; i++) {
-            final int which = i;
-            // "✓ " marks the mode in use (DeckDialog draws it as the selected row)
-            String rowLabel = optionArray[i].index >= 0 && optionArray[i].index == currentMouseMode
-                    ? "✓ " + labels[i] : labels[i];
-            deckItems.add(new com.limelight.ui.DeckDialog.Item(rowLabel, () -> {
-                    MouseModeOption selected = optionArray[which];
-                    if (selected.index == -1) {
-                        toggleMouseLocalCursor();
-                    } else {
-                        applyMouseMode(selected.index);
-                        if (prefConfig.rememberMouseMode) {
-                            // Also update the profile in use, or its own value would hide this one
-                            ProfilesManager.getInstance().rememberSetting(this,
-                                    "mouse_mode_list", String.valueOf(selected.index));
-                        }
-                    }
-            }, null, false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.deck_ic_mouse));
+        for (int[] mode : MOUSE_MODE_PICKER) {
+            final int index = mode[0];
+            // An external display shows no touch on the stream: only the trackpads and off
+            if (isOnExternalDisplay() && index != 2 && index != 3 && index != 4) {
+                continue;
+            }
+            com.limelight.ui.DeckDialog.Item item = new com.limelight.ui.DeckDialog.Item(getString(mode[1]), () -> {
+                applyMouseMode(index);
+                if (prefConfig.rememberMouseMode) {
+                    // Also update the profile in use, or its own value would hide this one
+                    ProfilesManager.getInstance().rememberSetting(this,
+                            "mouse_mode_list", String.valueOf(index));
+                }
+            }, null, false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.deck_ic_mouse);
+            item.setSelected(index == currentMouseMode);
+            item.setInfo(getString(mode[2]));
+            deckItems.add(item);
         }
         deckItems.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null, null,
                 false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_action_close));
         com.limelight.ui.DeckDialog.list(context, getString(R.string.game_menu_select_mouse_mode), deckItems, null).show();
-    }
-
-    //本地鼠标光标切换
-    private void toggleMouseLocalCursor(){
-        if (!grabbedInput) {
-            inputCaptureProvider.enableCapture();
-            grabbedInput = true;
-        }
-        cursorVisible = !cursorVisible;
-        if (cursorVisible) {
-            inputCaptureProvider.showCursor();
-        } else {
-            inputCaptureProvider.hideCursor();
-        }
     }
 
     /** The mouse mode last applied, for the ✓ in the mouse mode picker; -1 before any. */

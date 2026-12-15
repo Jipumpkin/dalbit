@@ -1016,9 +1016,21 @@
     <string-array name="mouse_mode_short_names">
         <item>Multi-touch</item>
         <item>Absolute</item>
-        <item>Trackpad</item>
-        <item>Trackpad (game)</item>
+        <item>Natural trackpad</item>
+        <item>Gaming trackpad</item>
         <item>Off</item>
-        <item>Absolute (swapped)</item>
+        <item>Absolute 2</item>
     </string-array>
+    <string name="mouse_pick_multi_touch">Multi-touch</string>
+    <string name="mouse_pick_multi_touch_info">Where you touch becomes a touch on the PC.\nSeveral fingers and gestures such as pinch work.\n\nFor apps that support touch.</string>
+    <string name="mouse_pick_trackpad_natural">Natural trackpad</string>
+    <string name="mouse_pick_trackpad_natural_info">Push the cursor like a laptop touchpad.\nThe cursor glides on after you lift your finger.\n\nDouble-tap, then drag, to drag.</string>
+    <string name="mouse_pick_trackpad_gaming">Gaming trackpad</string>
+    <string name="mouse_pick_trackpad_gaming_info">Push the cursor to move it.\nNo glide: it stops where your finger stops.\n\nLong-press, then drag, to drag.</string>
+    <string name="mouse_pick_absolute">Absolute touch</string>
+    <string name="mouse_pick_absolute_info">The mouse cursor jumps to where you touch and clicks.\nLong-press for a right click.\n\nWorks in programs that only take a mouse.</string>
+    <string name="mouse_pick_absolute_swapped">Absolute touch 2</string>
+    <string name="mouse_pick_absolute_swapped_info">Like absolute touch, with left and right click swapped.\nA tap is a right click, a long press a left click.\n\nFor games where right click does most, such as moving units in an RTS.</string>
+    <string name="mouse_pick_off">Off</string>
+    <string name="mouse_pick_off_info">Screen touches are not sent to the PC.\n\nFor playing with Control Deck or a gamepad only.</string>
 </resources>

@@ -40,6 +40,10 @@ object DeckDialog {
         var toggleStatus: StatusText? = null
         /** False: drawn dimmed and does nothing (not available in the current mode). */
         var enabled = true
+        /** The choice in use: the row is filled in the light ink. */
+        var selected = false
+        /** Shown by an ⓘ at the row's end. */
+        var info: CharSequence? = null
     }
 
     fun interface ToggleListener { fun onToggle(on: Boolean) }
@@ -199,15 +203,36 @@ object DeckDialog {
                 isFocusable = true
                 isClickable = true
             }
+            val ink = ContextCompat.getColor(context,
+                if (item.selected) R.color.crown_on_accent else R.color.crown_text_primary)
+            if (item.selected) {
+                row.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(ContextCompat.getColor(context, R.color.ui_shell_accent))
+                    cornerRadius = dp(context, 12f).toFloat()
+                }
+            }
             if (item.icon != 0) row.addView(iconView(context, item.icon,
-                ContextCompat.getColor(context, R.color.crown_text_secondary)))
+                if (item.selected) ink else ContextCompat.getColor(context, R.color.crown_text_secondary)))
             row.addView(TextView(context).apply {
                 this.text = text
                 textSize = 15f
-                setTextColor(ContextCompat.getColor(context,
-                    if (checked) R.color.crown_section_label else R.color.crown_text_primary))
-                if (checked) typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (checked) ContextCompat.getColor(context, R.color.crown_section_label) else ink)
+                if (checked || item.selected) typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            item.info?.let { info ->
+                row.setPadding(row.paddingLeft, 0, dp(context, 4f), 0)
+                row.addView(android.widget.ImageView(context).apply {
+                    setImageResource(R.drawable.phc_info)
+                    setColorFilter(if (item.selected) ink
+                        else ContextCompat.getColor(context, R.color.crown_text_secondary))
+                    val pad = dp(context, 10f)
+                    setPadding(pad, pad, pad, pad)
+                    contentDescription = info
+                    background = null
+                    isClickable = true
+                    setOnClickListener { DeckInfoCollapser.showPopup(this, info) }
+                }, LinearLayout.LayoutParams(dp(context, 40f), dp(context, 40f)))
+            }
             if (checked) {
                 row.addView(TextView(context).apply {
                     this.text = "\u2713"

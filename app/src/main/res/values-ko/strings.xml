@@ -961,9 +961,21 @@
     <string-array name="mouse_mode_short_names">
         <item>멀티터치</item>
         <item>절대 좌표</item>
-        <item>트랙패드</item>
-        <item>트랙패드 (게임)</item>
+        <item>자연 트랙패드</item>
+        <item>게임 트랙패드</item>
         <item>끄기</item>
-        <item>절대 좌표 (클릭 바꿈)</item>
+        <item>절대 좌표 2</item>
     </string-array>
+    <string name="mouse_pick_multi_touch">멀티터치</string>
+    <string name="mouse_pick_multi_touch_info">누른 곳이 그대로 PC의 터치가 됩니다.\n여러 손가락과 확대 같은 제스처를 쓸 수 있습니다.\n\n터치를 지원하는 앱에 맞습니다.</string>
+    <string name="mouse_pick_trackpad_natural">자연스러운 트랙패드</string>
+    <string name="mouse_pick_trackpad_natural_info">노트북 터치패드처럼 커서를 밀어 움직입니다.\n손을 떼도 커서가 미끄러지는 관성이 있습니다.\n\n두 번 탭한 뒤 끌면 드래그합니다.</string>
+    <string name="mouse_pick_trackpad_gaming">게임용 트랙패드</string>
+    <string name="mouse_pick_trackpad_gaming_info">커서를 밀어 움직입니다.\n관성이 없어 손을 멈춘 곳에 바로 섭니다.\n\n길게 누른 뒤 끌면 드래그합니다.</string>
+    <string name="mouse_pick_absolute">절대 좌표 터치</string>
+    <string name="mouse_pick_absolute_info">누른 곳으로 마우스 커서가 옮겨 가 클릭합니다.\n길게 누르면 오른쪽 클릭입니다.\n\n마우스만 지원하는 프로그램에도 쓸 수 있습니다.</string>
+    <string name="mouse_pick_absolute_swapped">절대 좌표 터치 2</string>
+    <string name="mouse_pick_absolute_swapped_info">절대 좌표 터치와 같고, 좌/우 클릭이 반대입니다.\n탭이 오른쪽 클릭, 길게 누르면 왼쪽 클릭입니다.\n\nRTS 유닛 이동처럼 오른쪽 클릭이 주 조작일 때 씁니다.</string>
+    <string name="mouse_pick_off">끄기</string>
+    <string name="mouse_pick_off_info">화면 터치를 PC로 보내지 않습니다.\n\nControl Deck이나 게임패드만 쓸 때 씁니다.</string>
 </resources>
