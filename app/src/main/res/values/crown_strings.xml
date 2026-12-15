@@ -494,7 +494,7 @@
     <string name="home_add_pc">Add PC</string>
     <string name="home_settings">Settings</string>
     <string name="home_more">More</string>
-    <string name="home_network">Network</string>
+    <string name="home_network">Profile</string>
     <string name="update_check">Check for updates</string>
     <string name="update_title">Updates</string>
     <string name="update_checking">Checking for updates…</string>

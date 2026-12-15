@@ -397,8 +397,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         UiHelper.showDecoderCrashDialog(this);
 
         refreshProfileButton();
-        // Back from the app list: shrink back into the monitor
-        screenZoom.zoomOutIfCovered();
 
         inForeground = true;
         startComputerUpdates();
@@ -792,24 +790,8 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         i.putExtra(AppView.UUID_EXTRA, computer.uuid);
         i.putExtra(AppView.NEW_PAIR_EXTRA, newlyPaired);
         i.putExtra(AppView.SHOW_HIDDEN_APPS_EXTRA, showHiddenGames);
-        View card = pendingZoomCard;
-        pendingZoomCard = null;
-        View icon = card != null ? card.findViewById(R.id.grid_image) : null;
-        if (icon != null && screenZoom.enabled()) {
-            // Artemis KR: zoom into the PC's monitor, then open the app list behind it
-            i.putExtra(AppView.ZOOM_EXTRA, true);
-            screenZoom.zoomIn(card, icon, () -> {
-                startActivity(i);
-                overridePendingTransition(0, 0);
-            });
-        } else {
-            startActivity(i);
-        }
+        startActivity(i);
     }
-
-    /** The card just tapped, so opening its app list can zoom into its monitor icon. */
-    private View pendingZoomCard;
-    private final com.limelight.ui.ScreenZoomTransition screenZoom = new com.limelight.ui.ScreenZoomTransition(this);
 
     @Override
     public boolean onContextItemSelected(MenuItem item) {
@@ -998,7 +980,6 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                     // Pair an unpaired machine by default
                     doPair(computer.details, null, null);
                 } else {
-                    pendingZoomCard = arg1;
                     doAppList(computer.details, false, false);
                 }
             }

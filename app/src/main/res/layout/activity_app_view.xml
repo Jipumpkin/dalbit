@@ -30,11 +30,19 @@
             android:src="@drawable/phc_action_back"
             android:tint="@color/crown_text_primary" />
 
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="8dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_computer"
+            android:tint="@color/crown_text_secondary" />
+
         <TextView
             android:id="@+id/appListText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"

@@ -87,16 +87,6 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     public final static String UUID_EXTRA = "UUID";
     public final static String NEW_PAIR_EXTRA = "NewPair";
     public final static String SHOW_HIDDEN_APPS_EXTRA = "ShowHiddenApps";
-    /** Opened by zooming into the PC's monitor; the PC list plays the way back itself. */
-    public final static String ZOOM_EXTRA = "ZoomTransition";
-
-    @Override
-    public void finish() {
-        super.finish();
-        if (getIntent().getBooleanExtra(ZOOM_EXTRA, false)) {
-            overridePendingTransition(0, 0);
-        }
-    }
 
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
@@ -346,10 +336,24 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         // Show / hide the apps hidden on this device, to unhide them from their menu
         findViewById(R.id.hiddenAppsButton).setOnClickListener(v -> {
             showHiddenApps = !showHiddenApps;
-            if (appGridAdapter != null) {
+            // The eye flips over while the cards fade out, then the new list rises in
+            v.animate().cancel();
+            v.animate().rotationY(90f).setDuration(110).withEndAction(() -> {
+                updateHiddenAppsButton();
+                v.setRotationY(-90f);
+                v.animate().rotationY(0f).setDuration(130).start();
+            }).start();
+            final AbsListView grid = appListView;
+            if (grid != null && appGridAdapter != null) {
+                grid.animate().cancel();
+                grid.animate().alpha(0f).setDuration(120).withEndAction(() -> {
+                    appGridAdapter.setShowHiddenApps(showHiddenApps);
+                    grid.setAlpha(1f);
+                    grid.scheduleLayoutAnimation();
+                }).start();
+            } else if (appGridAdapter != null) {
                 appGridAdapter.setShowHiddenApps(showHiddenApps);
             }
-            updateHiddenAppsButton();
             // Replace the previous message instead of queueing one per tap
             if (hiddenAppsToast != null) {
                 hiddenAppsToast.cancel();
@@ -371,6 +375,8 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
      * The eye button: shown while some apps are hidden (or the hidden ones are on screen).
      */
     private Toast hiddenAppsToast;
+    /** The app grid, to replay the cards' rise when hidden apps are shown or hidden. */
+    private AbsListView appListView;
 
     /** Header pill icon: 18dp, tinted like the label (same as the PC list header). */
     private void setHeaderIcon(TextView view, int drawableRes) {
@@ -809,6 +815,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         rise.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
         android.view.animation.LayoutAnimationController cards = new android.view.animation.LayoutAnimationController(rise, 0.12f);
         listView.setLayoutAnimation(cards);
+        appListView = listView;
         listView.setOnItemClickListener(new OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
