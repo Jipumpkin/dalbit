@@ -48,7 +48,7 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         notifyDataSetChanged();
     }
 
-    private static final int DOT_ONLINE = 0xFF639922;
+    private static final int DOT_ONLINE = 0xFF34D399; // same green as LAN
     private static final int DOT_OFFLINE = 0xFF888780;
     private static final int DOT_UNKNOWN = 0xFFBA7517;
 

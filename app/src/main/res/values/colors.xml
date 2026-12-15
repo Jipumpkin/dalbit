@@ -2,12 +2,12 @@
 <resources>
     <color name="profileAccent">#FF4081</color>
     <!-- Settings screen: category titles, current values, show more / less -->
-    <color name="settingsAccent">#A78BFA</color>
+    <color name="settingsAccent">#ECE8E1</color>
     <!-- Show / hide advanced settings bar -->
-    <color name="settingsToggleText">#DDD6FE</color>
-    <color name="settingsToggleIcon">#C4B5FD</color>
+    <color name="settingsToggleText">#E6E3DD</color>
+    <color name="settingsToggleIcon">#DCD8D1</color>
     <!-- Profile list groups -->
-    <!-- Network profile groups share the app's one accent; the icons tell them apart -->
+    <!-- Network profile groups: each its own colour, also used for the Profile pill dot -->
     <color name="profileGroupLocal">#34D399</color>
     <color name="profileGroupRemote">#60A5FA</color>
     <color name="profileGroupMetered">#FBBF24</color>

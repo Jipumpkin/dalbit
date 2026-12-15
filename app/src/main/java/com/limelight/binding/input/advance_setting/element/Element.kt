@@ -72,7 +72,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val ELEMENT_TYPE_INVISIBLE_ANALOG_STICK = 32
         const val ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK = 33
         const val ELEMENT_TYPE_SIMPLIFY_PERFORMANCE = 50
-        const val EDIT_COLOR_EDIT = 0xf0a78bfa.toInt()
+        const val EDIT_COLOR_EDIT = 0xf0ece8e1.toInt()
         const val EDIT_COLOR_SELECT = 0xfffe9900.toInt()
         const val EDIT_COLOR_SELECTED = 0xff0112ff.toInt()
         const val ELEMENT_TYPE_WHEEL_PAD = 54
@@ -845,7 +845,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                         if (activeResizeCorner != CORNER_NONE || !elementController.isDragEditEnabled()) {
                             editColor = 0xff00f91a.toInt()
                         } else {
-                            editColor = 0xffa78bfa.toInt()
+                            editColor = 0xffece8e1.toInt()
                             elementController.getHandler().removeCallbacks(longPressRunnable)
                             elementController.getHandler().postDelayed(longPressRunnable, DRAG_EDIT_LONG_PRESS_TIMEOUT)
                         }

@@ -73,7 +73,7 @@ class MoonwaxLoaderView @JvmOverloads constructor(
     private val moonWarm = ContextCompat.getColor(context, R.color.loading_moon_warm)
     private val moonCrater = ContextCompat.getColor(context, R.color.loading_moon_crater)
 
-    private var accent = 0xFFA78BFA.toInt()
+    private var accent = 0xFFECE8E1.toInt()
 
     private var radius = 0f
     private var orbitRadius = 0f
@@ -169,7 +169,7 @@ class MoonwaxLoaderView @JvmOverloads constructor(
 
     /** 主题强调色变化后重新取色（跟随壁纸取色时使用）。 */
     fun refreshAccentColor() {
-        accent = 0xFFA78BFA.toInt()
+        accent = 0xFFECE8E1.toInt()
         arcPaint.color = accent
         cometPaint.color = accent
         headPaint.color = accent

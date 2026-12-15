@@ -490,7 +490,7 @@
     <string name="crown_cfg_multitouch_summary">On: touches go to the PC as is. Off: as mouse clicks</string>
     <string name="crown_cfg_game_vibration_summary">Plays the game\'s controller rumble on this device</string>
     <string name="crown_cfg_button_vibration_summary">A short vibration when an on-screen button is pressed</string>
-    <string name="home_title">Artemis KR</string>
+    <string name="home_title">Dalbit</string>
     <string name="home_add_pc">Add PC</string>
     <string name="home_settings">Settings</string>
     <string name="home_more">More</string>

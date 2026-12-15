@@ -397,7 +397,7 @@
     </style>
     <style name="AppDialogButtonStyle" parent="android:Widget.Button">
         <item name="android:background">@drawable/game_menu_button_bg</item>
-        <item name="android:textColor">@color/app_dialog_title_color</item>
+        <item name="android:textColor">@color/crown_on_accent</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:paddingLeft">12dp</item>

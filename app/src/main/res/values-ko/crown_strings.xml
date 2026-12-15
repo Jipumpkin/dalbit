@@ -490,7 +490,7 @@
     <string name="crown_cfg_multitouch_summary">켜면 터치를 그대로, 끄면 마우스 클릭으로 보냅니다</string>
     <string name="crown_cfg_game_vibration_summary">게임의 컨트롤러 진동을 이 기기에서 울립니다</string>
     <string name="crown_cfg_button_vibration_summary">화면 버튼을 누를 때 짧게 진동합니다</string>
-    <string name="home_title">Artemis KR</string>
+    <string name="home_title">Dalbit</string>
     <string name="home_add_pc">PC 추가</string>
     <string name="home_settings">설정</string>
     <string name="home_more">더보기</string>
