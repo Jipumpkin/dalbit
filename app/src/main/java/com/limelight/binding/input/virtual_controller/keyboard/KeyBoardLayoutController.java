@@ -232,7 +232,7 @@ public class KeyBoardLayoutController {
                         keyboardView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     }
                 }
-                v.setBackgroundResource(R.drawable.bg_ax_keyboard_button);
+                v.setBackgroundResource(restingBackground(keyCode));
             }
             return true;
         };
@@ -258,11 +258,24 @@ public class KeyBoardLayoutController {
         }
     }
 
+    /** The key's own look when not pressed: Enter in the accent, control keys a step darker. */
+    private static int restingBackground(int keyCode) {
+        if (keyCode == KeyEvent.KEYCODE_ENTER) {
+            return R.drawable.bg_ax_keyboard_button_enter;
+        }
+        boolean functionKey = keyCode >= KeyEvent.KEYCODE_F1 && keyCode <= KeyEvent.KEYCODE_F12;
+        if (keyCode != KeyEvent.KEYCODE_SPACE && (functionKey || SPECIAL_KEY_CODES.contains(keyCode)
+                || MODIFIER_KEY_CODES.contains(keyCode))) {
+            return R.drawable.bg_ax_keyboard_button_mod;
+        }
+        return R.drawable.bg_ax_keyboard_button;
+    }
+
     private void initKeyPopup() {
         // Create the popup window
         keyPopupText = new TextView(context);
         keyPopupText.setBackgroundResource(R.drawable.key_popup_background);
-        keyPopupText.setTextColor(Color.WHITE);
+        keyPopupText.setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.crown_text_primary));
         keyPopupText.setTextSize(32);
         keyPopupText.setGravity(Gravity.CENTER);
         keyPopupText.setPadding(24, 16, 24, 16);
