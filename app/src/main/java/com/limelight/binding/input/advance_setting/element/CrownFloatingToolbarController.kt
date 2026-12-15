@@ -231,6 +231,7 @@ class CrownFloatingToolbarController(
             tapBindBottomDp = 12f
             topBarOffsetX = 0f
             topBarOffsetY = 0f
+            topBarPinnedLeft = -1
             multiBarOffsetX = 0f
             multiBarOffsetY = 0f
             if (::multiSelectScroller.isInitialized) {
@@ -758,6 +759,9 @@ class CrownFloatingToolbarController(
         overlayRoot.viewTreeObserver.addOnGlobalLayoutListener { fitTopBarBesidePanel() }
     }
 
+    /** Once the bar has moved aside for the panel it stays there for this edit session (-1: not moved). */
+    private var topBarPinnedLeft = -1
+
     private fun fitTopBarBesidePanel() {
         val width = overlayRoot.width
         if (width <= 0 || topMiniBar.measuredWidth <= 0) return
@@ -769,12 +773,16 @@ class CrownFloatingToolbarController(
             if (span.first >= width - span.last) freeRight = span.first else freeLeft = span.last + 1
         }
         val natural = topMiniBar.measuredWidth
+        // Closing the panel leaves the bar where it is, instead of jumping back to the middle
+        if (topBarPinnedLeft >= 0 && freeLeft == 0 && freeRight == width) freeLeft = topBarPinnedLeft - margin
         val available = (freeRight - freeLeft - margin * 2).coerceAtLeast(dp(120))
         val barWidth = minOf(natural, available)
-        val centered = (width - barWidth) / 2 >= freeLeft + margin && (width + barWidth) / 2 <= freeRight - margin
+        val centered = topBarPinnedLeft < 0 &&
+            (width - barWidth) / 2 >= freeLeft + margin && (width + barWidth) / 2 <= freeRight - margin
         val lp = topBarScroller.layoutParams as FrameLayout.LayoutParams
         val gravity = Gravity.TOP or if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
         val left = if (centered) margin else freeLeft + margin
+        if (!centered) topBarPinnedLeft = left
         val newWidth = if (natural > available) available else ViewGroup.LayoutParams.WRAP_CONTENT
         if (lp.gravity != gravity || lp.leftMargin != left || lp.width != newWidth) {
             lp.gravity = gravity
