@@ -44,6 +44,18 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private var covered = false
     private var streamReady = false
 
+    /** Called once the screen is fully black (before the stream shows), e.g. to undo layout tricks. */
+    var onScreenBlack: Runnable? = null
+    private fun screenBlack() {
+        val r = onScreenBlack ?: return
+        onScreenBlack = null
+        r.run()
+    }
+
+    /** Space the camera cutout takes at the left; the panel's contents keep clear of it. */
+    private var cutoutLeft = 0
+    private val panelPadStart by lazy { panel.paddingStart }
+
     fun show(titleText: String, messageText: String, pcUuid: String?, appId: Int) {
         if (activity.isFinishing || showing) return
         showing = true
@@ -59,6 +71,19 @@ class StreamLoadingOverlay(private val activity: Activity) {
         // Above the floating button (elevation 9999dp)
         view.elevation = 10000f * activity.resources.displayMetrics.density
         if (view.parent == null) root.addView(view)
+        // The loading screen spans the whole display, the cutout area too (Game lays out under
+        // it while loading); only the panel's contents step aside
+        view.setOnApplyWindowInsetsListener { _, insets ->
+            val left = if (android.os.Build.VERSION.SDK_INT >= 28)
+                insets.displayCutout?.safeInsetLeft ?: 0 else 0
+            if (left != cutoutLeft) {
+                cutoutLeft = left
+                panel.setPaddingRelative(panelPadStart + left, panel.paddingTop, panel.paddingEnd, panel.paddingBottom)
+                if (!finaleStarted) sizePanel()
+            }
+            insets
+        }
+        view.requestApplyInsets()
         view.alpha = 1f
         view.visibility = View.VISIBLE
         sizePanel()
@@ -142,6 +167,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
         if (!showing) return
         if (panelWidth <= 0 || root.width <= 0) {
             covered = true
+            screenBlack()
             if (streamReady) dismissNow()
             return
         }
@@ -173,6 +199,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
                     .withEndAction {
                         if (!showing) return@withEndAction
                         covered = true
+                        screenBlack()
                         // Black until the stream is up
                         if (streamReady) revealStream()
                     }.start()
@@ -185,9 +212,9 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private fun sizePanel() {
         val screen = if (root.width > 0) root.width else activity.resources.displayMetrics.widthPixels
         val res = activity.resources
-        panelWidth = (screen * 0.34f).toInt()
+        panelWidth = ((screen * 0.34f).toInt()
             .coerceIn(res.getDimensionPixelSize(R.dimen.loading_panel_min),
-                res.getDimensionPixelSize(R.dimen.loading_panel_max))
+                res.getDimensionPixelSize(R.dimen.loading_panel_max)) + cutoutLeft)
             .coerceAtMost(screen)
         for (v in listOf(panelBg, panel)) {
             v.layoutParams = v.layoutParams.apply { width = panelWidth }
@@ -224,6 +251,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
                 view.visibility = View.GONE
                 posterBlur.setImageDrawable(null)
                 root.removeView(view)
+                screenBlack()
                 black.animate().alpha(0f).setStartDelay(BLACK_HOLD_MS).setDuration(BLACK_OUT_MS)
                     .setInterpolator(android.view.animation.DecelerateInterpolator())
                     .withEndAction { root.removeView(black) }

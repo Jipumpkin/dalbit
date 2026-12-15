@@ -496,6 +496,24 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
 
+        // While loading, the window spans the camera cutout too, so the loading screen fills
+        // the display as on a tablet; once it has gone black the stream's own setting returns
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && spinner != null) {
+            final int streamCutoutMode = getWindow().getAttributes().layoutInDisplayCutoutMode;
+            int loadingMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            if (streamCutoutMode != loadingMode) {
+                getWindow().getAttributes().layoutInDisplayCutoutMode = loadingMode;
+                spinner.setOnScreenBlack(() -> {
+                    if (isFinishing()) return;
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.layoutInDisplayCutoutMode = streamCutoutMode;
+                    getWindow().setAttributes(lp);
+                });
+            }
+        }
+
         //光标是否显示
         cursorVisible = prefConfig.enableMouseLocalCursor;
 
@@ -3497,7 +3515,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         String[] stages = com.limelight.utils.DebugStream.STAGES;
         for (int i = 0; i < stages.length; i++) {
             final String stage = stages[i];
-            timerHandler.postDelayed(() -> stageStarting(stage), 350L * (i + 1));
+            // About as fast as a real connection on a LAN
+            timerHandler.postDelayed(() -> stageStarting(stage), 550L * (i + 1));
         }
         timerHandler.postDelayed(() -> {
             if (isFinishing()) return;
@@ -3506,7 +3525,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             com.limelight.utils.DebugStream.drawTestPicture(streamContainer.getSurface());
             dismissLoadingNow();
             hideSystemUi(1000);
-        }, 350L * (stages.length + 1) + 600);
+        }, 550L * stages.length + 1400);
     }
 
     private void stopConnection() {
