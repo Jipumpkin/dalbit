@@ -588,4 +588,10 @@
     <string name="game_menu_settings_preset_chip">프리셋: %1$s  ›</string>
     <string name="game_preset_switched">%1$s 적용</string>
     <string name="game_preset_switched_later">%1$s 적용 · 일부 설정은 다음 연결부터</string>
+    <string name="category_profiles_overview">프로필</string>
+    <string name="title_profiles_overview">네트워크 프로필 · 설정 프리셋</string>
+    <string name="summary_profiles_overview">화질·연결은 네트워크 프로필이, 화면·조작은 설정 프리셋이 정합니다. 여기 값은 둘이 정하지 않을 때 쓰입니다.</string>
+    <string name="profiles_overview_counts">네트워크 프로필 %1$d개 · 설정 프리셋 %2$d개</string>
+    <string name="profiles_overview_default">기본 프리셋: %1$s</string>
+    <string name="preference_value_preset_holds">스트리밍에는 기본 프리셋(%1$s) 값이 우선합니다</string>
 </resources>

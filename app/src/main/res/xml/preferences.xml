@@ -23,6 +23,19 @@
             app:iconSpaceReserved="false" />
     </com.limelight.preferences.CollapsiblePreferenceCategory>
 
+    <!-- Main settings only: where the profiles and settings presets are, and what they decide -->
+    <com.limelight.preferences.CollapsiblePreferenceCategory
+        android:key="category_profiles_overview"
+        android:title="@string/category_profiles_overview"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:key="pref_profiles_overview"
+            android:persistent="false"
+            android:summary="@string/summary_profiles_overview"
+            android:title="@string/title_profiles_overview"
+            app:iconSpaceReserved="false" />
+    </com.limelight.preferences.CollapsiblePreferenceCategory>
+
     <com.limelight.preferences.CollapsiblePreferenceCategory
         android:key="category_onscreen_controls"
         android:title="@string/category_control_deck"

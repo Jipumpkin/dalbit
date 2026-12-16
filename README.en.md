@@ -13,6 +13,7 @@ This is an independent fork with additional features and UI modifications. It is
 - **Control Deck** — Custom on-screen buttons, joysticks, and touchpads with per-game profiles. Based on Crown from [Moonlight V+](https://github.com/qiin2333/moonlight-vplus).
 - **Gyro Aiming** — Gyroscope-based camera control. From Moonlight V+.
 - **Network Presets** — Separate streaming profiles for home Wi-Fi, external networks, and mobile data.
+- **Settings Presets** — Screen and control settings by use, such as game, remote monitor, or virtual desktop. Each app can have its own.
 - **Adaptive Bitrate** — Adjusts bitrate based on network conditions. Requires Vibepollo.
 - **PC Power Controls** — Wake-on-LAN and sleep commands. Sleep requires Vibepollo.
 - **Full Keyboard** — Extended on-screen keyboard with function keys, navigation keys, and right-side modifiers.
@@ -54,6 +55,16 @@ Available categories:
 
 Assign profiles under **Settings → Network profiles**.
 
+### Settings Presets
+
+A settings preset saves screen and control settings together: floating button, touch mode, virtual display, Control Deck and more.
+
+Create them under **Profiles → Settings presets** and pick a default one. **Make sample presets** creates three: game, remote monitor, and virtual desktop.
+
+Link a preset to an app from the app list with **⋮ → Settings preset**, for one PC or for the app of that name on every PC.
+
+While streaming, switch it with the **Preset** chip in the quick menu's title row. Settings fixed when a stream starts, such as the virtual display, apply from the next connection.
+
 ### Control Deck
 
 Enable Control Deck from the streaming quick menu.
@@ -73,7 +84,7 @@ Sleep requires Vibepollo and the appropriate client permissions.
 - Device compatibility has only been tested on a Lenovo Android tablet. Other form factors have primarily been tested using emulators.
 - Phones currently support landscape orientation only.
 - Seamless bitrate adjustment and PC sleep require Vibepollo.
-- Streaming profiles cannot be changed during an active session.
+- Network profiles cannot be changed during an active session.
 - Switching resolutions when reconnecting to an existing application may cause virtual display issues.
 
 ## Bug Reports

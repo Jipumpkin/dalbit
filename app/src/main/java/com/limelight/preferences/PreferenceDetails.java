@@ -171,6 +171,7 @@ public class PreferenceDetails {
                 bindRemoveIcon(holder.itemView, preference);
                 bindCurrentValue(holder, preference);
                 bindProfileState(holder, preference);
+                bindPresetState(holder, preference);
                 dimSummary(holder, preference);
             }
         };
@@ -308,6 +309,43 @@ public class PreferenceDetails {
         int start = text.length();
         text.append(line);
         text.setSpan(new android.text.style.ForegroundColorSpan(color),
+                start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new android.text.style.RelativeSizeSpan(0.9f),
+                start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        summary.setText(text);
+        summary.setVisibility(View.VISIBLE);
+        summary.setMaxLines(Integer.MAX_VALUE);
+    }
+
+    /**
+     * In the main settings, under a setting the default settings preset holds: streams use the
+     * preset's value, the one here is for when no preset is used.
+     */
+    private static void bindPresetState(PreferenceViewHolder holder, Preference preference) {
+        if (profileStateResolver != null || preference == null || preference.getKey() == null
+                || preference.getPreferenceDataStore() != null || !holdsValue(preference)
+                || !com.limelight.profiles.ProfileKeys.USAGE.contains(preference.getKey())) {
+            return;
+        }
+        com.limelight.profiles.SettingsProfile preset = com.limelight.profiles.ProfilesManager.getInstance().getDefaultPreset();
+        if (preset == null || preset.getOptions() == null || !preset.getOptions().containsKey(preference.getKey())) {
+            return;
+        }
+        View view = holder.findViewById(android.R.id.summary);
+        if (!(view instanceof TextView)) {
+            return;
+        }
+        TextView summary = (TextView) view;
+        Context context = summary.getContext();
+        CharSequence current = android.text.TextUtils.isEmpty(preference.getSummary())
+                && summary.getVisibility() != View.VISIBLE ? null : summary.getText();
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+        if (current != null && current.length() > 0) {
+            text.append(current).append('\n');
+        }
+        int start = text.length();
+        text.append(context.getString(R.string.preference_value_preset_holds, preset.getName()));
+        text.setSpan(new android.text.style.ForegroundColorSpan(SettingsStyler.getAccentColor(context)),
                 start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         text.setSpan(new android.text.style.RelativeSizeSpan(0.9f),
                 start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

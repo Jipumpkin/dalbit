@@ -361,6 +361,13 @@ public class StreamSettings extends AppCompatActivity {
             // Only the main settings: a profile is itself a preset and keeps its own values
             if (getClass() == SettingsFragment.class) {
                 setupNetworkPresetLock();
+                Preference overview = findPreference("pref_profiles_overview");
+                if (overview != null) {
+                    overview.setOnPreferenceClickListener(p -> {
+                        startActivity(new Intent(requireContext(), com.limelight.ProfilesActivity.class));
+                        return true;
+                    });
+                }
             }
         }
 
@@ -389,6 +396,27 @@ public class StreamSettings extends AppCompatActivity {
                 applyNetworkPresetLock((Boolean) newValue);
                 return true;
             });
+        }
+
+        /** "2 network profiles · 3 settings presets · default: Game" under the explanation. */
+        private void updateProfilesOverview() {
+            Preference overview = findPreference("pref_profiles_overview");
+            if (overview == null) {
+                return;
+            }
+            com.limelight.profiles.ProfilesManager mgr = com.limelight.profiles.ProfilesManager.getInstance();
+            String counts = getString(R.string.profiles_overview_counts,
+                    mgr.getProfiles().size(), mgr.getUsageProfiles().size());
+            com.limelight.profiles.SettingsProfile preset = mgr.getDefaultPreset();
+            if (preset != null) {
+                counts += " · " + getString(R.string.profiles_overview_default, preset.getName());
+            }
+            overview.setSummary(getString(R.string.summary_profiles_overview) + "\n" + counts);
+            // The rows under the settings the default preset holds
+            RecyclerView list = getListView();
+            if (list != null && list.getAdapter() != null) {
+                list.getAdapter().notifyDataSetChanged();
+            }
         }
 
         private void applyNetworkPresetLock(boolean presetsOn) {
@@ -508,6 +536,7 @@ public class StreamSettings extends AppCompatActivity {
             super.onResume();
             // Presets may have been assigned to networks in the profile manager meanwhile
             if (getClass() == SettingsFragment.class) {
+                updateProfilesOverview();
                 CheckBoxPreference presets = findPreference(PreferenceConfiguration.NETWORK_PRESETS_PREF_STRING);
                 if (presets != null) {
                     applyNetworkPresetLock(presets.isChecked());

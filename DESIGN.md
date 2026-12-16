@@ -115,7 +115,8 @@ The iOS Settings palette. Light is the reference; dark uses the iOS dark counter
 | Card on a page | #FFFFFF, no outline | #1C1C1E, no outline |
 | Pop-up / panel | #F2F2F7 at 97% | #1C1C1E at 97% |
 | Section inside a pop-up | #FFFFFF | #2C2C2E |
-| Raised / secondary button / segment track | #E9E9EB | #3A3A3C |
+| Raised / secondary button | #E9E9EB | #3A3A3C |
+| Segment track / selected segment | #E3E3E8 / #FFFFFF | #2C2C2E / #636366 |
 | Switch on / off | #34C759 / #E9E9EA | #30D158 / #39393D |
 | Outline / card divider | #3C3C43 at 18% / at 29% | #545458 at 36% / at 40% |
 | Text primary / secondary | #000000 / #8A8A8E | #FFFFFF / #8D8D93 |
@@ -190,6 +191,12 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 **Control Deck entry.** The split button in the quick menu: navy #1E3A8A in both themes, white icon and title, the switch on the right shows on and off (white track when on, white at 25% when off).
 
 **Header chip (Profile pill).** Raised surface, 1dp outline, pill. Network icon, label, then an 8dp status-light dot for the current network type.
+
+**Segmented switch.** Two or more choices in a track (profile kinds, Control Deck panel tabs): the selected one is a raised pill in the selected-segment tone, the others plain text on the track.
+
+**Quick menu preset chip.** At the end of the quick menu's title row: "⚙ Preset: name ›" on the segment track tone, pill, bold 13sp. It takes no extra height, so the phone menu still fits without scrolling. Hidden when there are no settings presets.
+
+**Preset note in settings.** Under a main-settings row the default settings preset holds: one line in the accent at 90% size, "streams use the default preset (name) value".
 
 **Control Deck panel.** Panel tone, 16dp corners, 1dp outline; sections inside on the surface tone at 12dp corners; section labels in the section-label tone.
 
