@@ -581,6 +581,7 @@
     <string name="presets_deck_profile_title">Control Deck 프로필</string>
     <string name="presets_deck_profile_summary">이 프리셋으로 연결할 때 쓸 Control Deck 배치입니다</string>
     <string name="applist_menu_settings_preset">설정 프리셋: %1$s</string>
+    <string name="applist_menu_settings_preset_title">설정 프리셋</string>
     <string name="app_preset_default_named">기본(%1$s)</string>
     <string name="app_preset_none">없음</string>
     <string name="app_preset_title">%1$s 설정 프리셋</string>

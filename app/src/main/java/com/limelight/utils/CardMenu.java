@@ -57,6 +57,15 @@ public final class CardMenu {
         }
     }
 
+    /**
+     * The setting's current value, shown in grey at the row's end ("설정 프리셋 … 전역 설정").
+     */
+    public static void setValue(MenuItem item, String value) {
+        if (item instanceof Item) {
+            ((Item) item).value = value;
+        }
+    }
+
     public static void open(Activity activity, View itemView, int position, long id) {
         Menu menu = new Menu();
         menu.context = activity;
@@ -91,6 +100,7 @@ public final class CardMenu {
                 activity.onContextMenuClosed(menu);
             }, null, false, com.limelight.ui.DeckDialog.TONE_NORMAL);
             row.setDestructive(item.danger);
+            row.setValue(item.value);
             rows.add(row);
         }
         rows.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.game_menu_close), null));
@@ -160,6 +170,7 @@ public final class CardMenu {
         final int order;
         CharSequence title;
         boolean checkable, checked, visible = true, enabled = true, danger;
+        String value;
         Drawable icon;
         Intent intent;
         OnMenuItemClickListener clickListener;

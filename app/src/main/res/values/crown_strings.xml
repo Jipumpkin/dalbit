@@ -591,6 +591,7 @@
     <string name="presets_deck_profile_title">Control Deck profile</string>
     <string name="presets_deck_profile_summary">The Control Deck layout used when connecting with this preset</string>
     <string name="applist_menu_settings_preset">Settings preset: %1$s</string>
+    <string name="applist_menu_settings_preset_title">Settings preset</string>
     <string name="app_preset_default_named">default (%1$s)</string>
     <string name="app_preset_none">none</string>
     <string name="app_preset_title">Settings preset of %1$s</string>

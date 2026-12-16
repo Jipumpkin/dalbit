@@ -573,7 +573,8 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
             hideAppItem.setChecked(selectedApp.isHidden);
         }
 
-        menu.add(Menu.NONE, SETTINGS_PRESET_ID, 4, com.limelight.utils.AppPresetDialog.menuLabel(this, computer, selectedApp.app));
+        MenuItem presetItem = menu.add(Menu.NONE, SETTINGS_PRESET_ID, 4, getString(R.string.applist_menu_settings_preset_title));
+        com.limelight.utils.CardMenu.setValue(presetItem, com.limelight.utils.AppPresetDialog.menuValue(this, computer, selectedApp.app));
         menu.add(Menu.NONE, VIEW_DETAILS_ID, 4, getResources().getString(R.string.applist_menu_details));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

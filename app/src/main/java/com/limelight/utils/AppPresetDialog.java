@@ -27,8 +27,8 @@ import java.util.List;
 public final class AppPresetDialog {
     private AppPresetDialog() {}
 
-    /** Label of the app menu row: the preset the app starts with. */
-    public static String menuLabel(Activity activity, ComputerDetails computer, NvApp app) {
+    /** Value of the app menu row: the preset the app starts with. */
+    public static String menuValue(Activity activity, ComputerDetails computer, NvApp app) {
         ProfilesManager mgr = ProfilesManager.getInstance();
         SettingsProfile linked = linked(mgr, computer, app);
         String name;
@@ -38,7 +38,7 @@ public final class AppPresetDialog {
         else {
             name = activity.getString(R.string.app_preset_global);
         }
-        return activity.getString(R.string.applist_menu_settings_preset, name);
+        return name;
     }
 
     private static SettingsProfile linked(ProfilesManager mgr, ComputerDetails computer, NvApp app) {
