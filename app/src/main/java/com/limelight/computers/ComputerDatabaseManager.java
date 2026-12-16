@@ -152,6 +152,15 @@ public class ComputerDatabaseManager {
             details.manualAddress = tupleFromJson(addresses, AddressFields.MANUAL);
             details.ipv6Address = tupleFromJson(addresses, AddressFields.IPv6);
             details.vpnAddress = tupleFromJson(addresses, AddressFields.VPN);
+            // Older versions kept a Tailscale address in the local or typed slot: move it last
+            if (details.manualAddress != null && com.limelight.utils.VpnAddress.isTailscale(details.manualAddress.address)) {
+                if (details.vpnAddress == null) details.vpnAddress = details.manualAddress;
+                details.manualAddress = null;
+            }
+            if (details.localAddress != null && com.limelight.utils.VpnAddress.isTailscale(details.localAddress.address)) {
+                if (details.vpnAddress == null) details.vpnAddress = details.localAddress;
+                details.localAddress = null;
+            }
         } catch (JSONException e) {
             throw new RuntimeException(e);
          }

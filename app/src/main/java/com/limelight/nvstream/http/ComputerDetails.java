@@ -131,7 +131,10 @@ public class ComputerDetails {
             this.activeAddress = details.activeAddress;
         }
         // We can get IPv4 loopback addresses with GS IPv6 Forwarder
-        if (details.localAddress != null && !details.localAddress.address.startsWith("127.")) {
+        // Polled through Tailscale, the host reports its Tailscale address as the local one:
+        // keep that out of the first-choice local slot
+        if (details.localAddress != null && !details.localAddress.address.startsWith("127.")
+                && !com.limelight.utils.VpnAddress.isTailscale(details.localAddress.address)) {
             this.localAddress = details.localAddress;
         }
         if (details.remoteAddress != null) {
