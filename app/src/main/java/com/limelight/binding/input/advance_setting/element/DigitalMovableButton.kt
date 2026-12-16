@@ -79,6 +79,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         private const val STICK_FULL_SPEED_DP_PER_MS = 1.2f
         private const val STICK_SMOOTHING = 0.6f
         private const val STICK_IDLE_MS = 45L
+        private const val STICK_MIN_SAMPLE_MS = 4L
 
         @JvmStatic
         fun getInitialInfo(): ContentValues = getInitialInfo(MODE_AIM)
@@ -180,6 +181,8 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     private var stickLastTime = 0L
     private var stickVx = 0f
     private var stickVy = 0f
+    private var stickPendingDx = 0f
+    private var stickPendingDy = 0f
     private val stickIdleRunnable = Runnable { centerStick() }
 
     // --- 用于在触控板模式下临时存储原始键值 ---
@@ -456,11 +459,22 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
      */
     private fun feedStick(dx: Float, dy: Float, eventTime: Long) {
         val sendHandler = stickSendHandler ?: return
+        // The same move can reach this element more than once, and touch samples can come
+        // closer together than a millisecond or two. Gather movement until a few ms have
+        // passed, so a repeated or too-close sample doesn't read as "finger stopped".
+        stickPendingDx += dx
+        stickPendingDy += dy
+        val elapsed = eventTime - stickLastTime
+        if (elapsed < STICK_MIN_SAMPLE_MS) return
         val density = resources.displayMetrics.density
-        val dt = (eventTime - stickLastTime).coerceIn(4L, 50L).toFloat()
+        val dt = elapsed.coerceAtMost(50L).toFloat()
         stickLastTime = eventTime
-        stickVx += (dx / density / dt - stickVx) * STICK_SMOOTHING
-        stickVy += (dy / density / dt - stickVy) * STICK_SMOOTHING
+        val moveX = stickPendingDx
+        val moveY = stickPendingDy
+        stickPendingDx = 0f
+        stickPendingDy = 0f
+        stickVx += (moveX / density / dt - stickVx) * STICK_SMOOTHING
+        stickVy += (moveY / density / dt - stickVy) * STICK_SMOOTHING
         val fullSpeed = STICK_FULL_SPEED_DP_PER_MS * 100f / sense.coerceAtLeast(1)
         var x = stickVx / fullSpeed
         var y = -stickVy / fullSpeed
@@ -483,6 +497,8 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         handler.removeCallbacks(stickIdleRunnable)
         stickVx = 0f
         stickVy = 0f
+        stickPendingDx = 0f
+        stickPendingDy = 0f
         stickSendHandler?.sendEvent(0, 0)
     }
 
