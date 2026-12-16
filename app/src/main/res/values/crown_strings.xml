@@ -582,7 +582,11 @@
     <string name="app_preset_note">Choose the settings preset this app starts with.</string>
     <string name="app_preset_follow_default">Follow the default preset (%1$s)</string>
     <string name="app_preset_follow_none">No preset (global settings)</string>
-    <string name="app_preset_all_pcs">Use for \'%1$s\' on every PC</string>
+    <string name="app_preset_scope">Applies to</string>
+    <string name="app_preset_scope_this">This PC only</string>
+    <string name="app_preset_scope_all">Same app on every PC</string>
+    <string name="app_preset_global_sub">The Settings screen values, no preset</string>
+    <string name="app_preset_item_count">%1$d settings</string>
     <string name="app_preset_save">Save</string>
     <string name="app_preset_linked">%1$s starts with %2$s</string>
     <string name="app_preset_unlinked">%1$s: uses the global settings</string>

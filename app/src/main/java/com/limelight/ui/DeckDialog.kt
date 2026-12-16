@@ -95,6 +95,12 @@ object DeckDialog {
     fun custom(context: Context, title: String, content: View, buttons: List<Button>, onCancel: Runnable?): Dialog =
         build(DeckScale.context(context), title, null, content, buttons, onCancel)
 
+    /** Like [custom], with [fixed] kept under the scrolling content, always in view. */
+    @JvmStatic
+    fun custom(context: Context, title: String, content: View, fixed: View, buttons: List<Button>,
+               onCancel: Runnable?): Dialog =
+        build(DeckScale.context(context), title, null, content, buttons, onCancel, fixed)
+
     private fun dp(context: Context, v: Float) =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics).toInt()
 
@@ -499,7 +505,7 @@ object DeckDialog {
     }
 
     private fun build(context: Context, title: String, message: String?, content: View?,
-                      buttons: List<Button>, onCancel: Runnable?): Dialog {
+                      buttons: List<Button>, onCancel: Runnable?, fixed: View? = null): Dialog {
         val dialog = Dialog(context)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 
@@ -544,6 +550,7 @@ object DeckDialog {
         // Natural height, shrunk (by the weight) only when the window is capped below
         panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (fixed != null) panel.addView(fixed)
 
         if (buttons.isNotEmpty()) {
             val bar = LinearLayout(context).apply {
