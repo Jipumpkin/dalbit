@@ -39,6 +39,15 @@
             android:summary="@string/deck_profiles_summary"
             android:title="@string/deck_profiles_title"
             app:iconSpaceReserved="false" />
+        <ListPreference
+            android:dependency="checkbox_enable_crown"
+            android:defaultValue="weak"
+            android:entries="@array/deck_veil_names"
+            android:entryValues="@array/deck_veil_values"
+            android:key="list_deck_veil"
+            android:summary="@string/deck_veil_summary"
+            android:title="@string/deck_veil_title"
+            app:iconSpaceReserved="false" />
     </com.limelight.preferences.CollapsiblePreferenceCategory>
 
     <com.limelight.preferences.CollapsiblePreferenceCategory

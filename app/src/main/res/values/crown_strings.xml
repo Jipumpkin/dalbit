@@ -530,4 +530,16 @@
     <string name="movable_output_stick_hint">The faster you drag, the further the stick tilts; it returns to center when you stop, so the camera turns like a mouse. A tap presses the key chosen above.</string>
     <string name="movable_stick_min_value">Minimum tilt: %1$d%%</string>
     <string name="movable_stick_min_hint">Raise this if slow drags do nothing. It skips past the game\'s stick dead zone.</string>
+    <string name="deck_veil_title">Lighten the stream behind the panel</string>
+    <string name="deck_veil_summary">While the Control Deck panel or layout editing is open, a light veil covers the game picture so the buttons stand out. Normal play is not affected.</string>
+    <string-array name="deck_veil_names">
+        <item>Off</item>
+        <item>Light</item>
+        <item>Strong</item>
+    </string-array>
+    <string-array name="deck_veil_values" translatable="false">
+        <item>off</item>
+        <item>weak</item>
+        <item>strong</item>
+    </string-array>
 </resources>

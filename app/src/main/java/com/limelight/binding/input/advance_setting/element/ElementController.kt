@@ -136,6 +136,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         this.pageEdit = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_edit, null) as SuperPageLayout
         controllerManager.superPagesController?.onPageChanged = {
             if (mode === Mode.Edit) floatingToolbarController.refresh()
+            updateDeckVeil()
         }
         (pageEdit.findViewById<View>(R.id.crown_page_title_text) as TextView)
             .setText(R.string.game_menu_edit_mode)
@@ -2108,6 +2109,58 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
     }
 
+    /**
+     * Lays a light veil over the stream (under the buttons) while the Control Deck panel is
+     * open or the layout is being edited, so the buttons stand out from a busy game picture.
+     * Strength comes from the app settings (list_deck_veil); off during normal play.
+     */
+    private var veilTarget = 0f
+
+    fun updateDeckVeil() {
+        val veil = (elementsLayout.parent as? ViewGroup)
+            ?.findViewById<View>(R.id.control_deck_veil) ?: return
+        val strength = when (androidx.preference.PreferenceManager
+            .getDefaultSharedPreferences(context).getString("list_deck_veil", "weak")) {
+            "strong" -> 0.34f
+            "weak" -> 0.18f
+            else -> 0f
+        }
+        val panelOpen = controllerManager.superPagesController?.visiblePanelSpan() != null
+        val show = strength > 0f && (panelOpen || mode !== Mode.Normal)
+        // The app is dark: a white veil lifts the picture. A light theme would darken it instead.
+        veil.setBackgroundColor(0xFFFFFFFF.toInt())
+        if (show) fitVeilToStream(veil)
+        val target = if (show) strength else 0f
+        // Compare with where the veil is heading, not where it is: a fade-out still running
+        // when the panel comes back must be turned around
+        if (veilTarget == target) return
+        veilTarget = target
+        veil.animate().cancel()
+        if (show) veil.visibility = View.VISIBLE
+        veil.animate().alpha(target).setDuration(180).withEndAction {
+            if (!show) veil.visibility = View.GONE
+        }.start()
+    }
+
+    /** Covers only the picture, not the black bars around a letterboxed stream. */
+    private fun fitVeilToStream(veil: View) {
+        val stream = game?.streamView ?: return
+        val parent = veil.parent as? View ?: return
+        if (stream.width == 0 || stream.height == 0) return
+        val streamPos = IntArray(2)
+        val parentPos = IntArray(2)
+        stream.getLocationInWindow(streamPos)
+        parent.getLocationInWindow(parentPos)
+        val lp = veil.layoutParams
+        if (lp.width != stream.width || lp.height != stream.height) {
+            lp.width = stream.width
+            lp.height = stream.height
+            veil.layoutParams = lp
+        }
+        veil.translationX = (streamPos[0] - parentPos[0]).toFloat()
+        veil.translationY = (streamPos[1] - parentPos[1]).toFloat()
+    }
+
     fun changeMode(mode: Mode) {
         if (this.mode === mode) {
             return
@@ -2117,6 +2170,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             elementList.forEach { it.releaseLatchedInput() }
         }
         this.mode = mode
+        updateDeckVeil()
         when (mode) {
             Mode.Normal -> {
                 selectedElement = null

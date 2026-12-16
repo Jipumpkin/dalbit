@@ -6,6 +6,17 @@
     android:layout_height="match_parent"
     android:visibility="gone">
     <include layout="@layout/layer_1_reserve"/>
+    <!-- Lifts the stream behind the buttons while the Control Deck panel or layout editing
+         is open (ElementController.updateDeckVeil). Never takes touches. -->
+    <View
+        android:id="@+id/control_deck_veil"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:visibility="gone"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no" />
     <include layout="@layout/layer_2_element"/>
     <include layout="@layout/super_pages_box"/>
 </FrameLayout>

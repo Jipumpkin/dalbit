@@ -530,4 +530,11 @@
     <string name="movable_output_stick_hint">손가락을 빨리 끌수록 스틱이 많이 기울고, 멈추면 가운데로 돌아옵니다. 마우스처럼 시점을 돌릴 수 있습니다. 탭하면 위에서 고른 키를 누릅니다.</string>
     <string name="movable_stick_min_value">최소 기울기: %1$d%%</string>
     <string name="movable_stick_min_hint">천천히 끌 때 반응이 없으면 올리세요. 게임의 스틱 데드존을 건너뜁니다.</string>
+    <string name="deck_veil_title">패널을 열 때 화면 밝게</string>
+    <string name="deck_veil_summary">Control Deck 패널이나 배치 편집을 여는 동안 게임 화면을 밝게 덮어 버튼이 잘 보이게 합니다. 평소 플레이에는 적용되지 않습니다.</string>
+    <string-array name="deck_veil_names">
+        <item>끄기</item>
+        <item>약하게</item>
+        <item>강하게</item>
+    </string-array>
 </resources>
