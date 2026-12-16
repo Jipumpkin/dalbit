@@ -392,6 +392,7 @@
     <color name="deck_tone_danger_fill">#FF3D1E1C</color>
     <color name="deck_tone_danger_pressed">#FF522724</color>
     <color name="deck_tone_danger_ink">#FFFF453A</color>
+    <color name="deck_tone_sleep_ink">#FF7D7AFF</color>
     <color name="ui_switch_track_off">#FF39393D</color>
     <color name="ui_segment_track">#FF2C2C2E</color>
     <!-- Selected segment (iOS segmented control) -->

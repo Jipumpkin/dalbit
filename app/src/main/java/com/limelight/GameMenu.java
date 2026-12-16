@@ -487,7 +487,7 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 .withTone(com.limelight.ui.DeckDialog.TONE_DANGER));
 
         options.add(new MenuOption(getString(R.string.game_menu_quit_and_sleep), game::quitAndSleep).withIcon(R.drawable.ic_pc_sleep)
-                .withTone(com.limelight.ui.DeckDialog.TONE_DANGER));
+                .withTone(com.limelight.ui.DeckDialog.TONE_SLEEP));
 
         // Two to a line on phones: mouse | zoom, keyboard | full keyboard, clipboard out | in, keys | advanced
         if (game.allowChangeMouseMode) {

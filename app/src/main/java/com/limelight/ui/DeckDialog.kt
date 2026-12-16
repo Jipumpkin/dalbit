@@ -56,6 +56,8 @@ object DeckDialog {
     const val TONE_WARNING = 1
     /** Red: ends the session on the host. */
     const val TONE_DANGER = 2
+    /** Indigo: ends the session and puts the PC to sleep. */
+    const val TONE_SLEEP = 3
 
     class Button @JvmOverloads constructor(val label: String, val primary: Boolean, val action: Runnable?,
                                            val alignStart: Boolean = false, val danger: Boolean = false,
@@ -135,16 +137,27 @@ object DeckDialog {
                 card = null
                 // All on one line; in the narrower tablet menu the icon sits above a smaller
                 // label, so long labels ("종료 후 PC 절전") stay on one line
+                // One white card like the other rows; only icon and label take the colour
                 val line = tonedLine ?: LinearLayout(context).apply {
                     setTag(R.id.deck_toned_tone, item.tone)
                     orientation = LinearLayout.HORIZONTAL
-                    container.addView(this)
+                    setBackgroundResource(R.drawable.crown_config_section_bg)
+                    setPadding(dp(context, 4f), dp(context, 4f), dp(context, 4f), dp(context, 4f))
+                    container.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        if (container.childCount > 0) topMargin = dp(context, 10f)
+                    })
                     tonedLine = this
                 }
+                if (line.childCount > 0) {
+                    line.addView(View(context).apply {
+                        setBackgroundColor(ContextCompat.getColor(context, R.color.ui_shell_outline))
+                    }, LinearLayout.LayoutParams(1, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                        topMargin = dp(context, 10f); bottomMargin = dp(context, 10f)
+                    })
+                }
                 line.addView(tonedRow(context, item, owner, !wide), LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                    if (line.childCount > 0) marginStart = dp(context, 6f)
-                })
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1f))
                 return@forEach
             }
             tonedLine = null
@@ -276,32 +289,20 @@ object DeckDialog {
             }
         }
 
-    /** A whole row filled with its tone: orange (leave stream) or red (end session). */
+    /** A button in the end/leave card: plain row, icon and label in the tone's colour. */
     private fun tonedRow(context: Context, item: Item, owner: Array<Dialog?>, stacked: Boolean = false): View {
-        val warning = item.tone == TONE_WARNING
-        val fill = context.getColor(if (warning) R.color.deck_tone_warning_fill else R.color.deck_tone_danger_fill)
-        val pressed = context.getColor(if (warning) R.color.deck_tone_warning_pressed else R.color.deck_tone_danger_pressed)
-        val ink = context.getColor(if (warning) R.color.deck_tone_warning_ink else R.color.deck_tone_danger_ink)
-        val radius = dp(context, 12f).toFloat()
-        fun shape(color: Int, stroke: Boolean) = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = radius
-            setColor(color)
-            // A thin outline in the button's own colour; focus makes it thicker
-            if (stroke) setStroke(dp(context, 2f), ink)
-            else setStroke(maxOf(1, dp(context, 1f)), androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 115))
-        }
-        val bg = android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), shape(pressed, false))
-            addState(intArrayOf(android.R.attr.state_focused), shape(fill, true))
-            addState(intArrayOf(), shape(fill, false))
-        }
+        val ink = context.getColor(when (item.tone) {
+            TONE_WARNING -> R.color.deck_tone_warning_ink
+            TONE_SLEEP -> R.color.deck_tone_sleep_ink
+            else -> R.color.deck_tone_danger_ink
+        })
         val row = LinearLayout(context).apply {
             orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-            gravity = if (stacked) Gravity.CENTER else Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
             minimumHeight = dp(context, if (stacked) 64f else 46f)
             if (stacked) setPadding(dp(context, 6f), dp(context, 10f), dp(context, 6f), dp(context, 10f))
-            else setPadding(dp(context, 16f), 0, dp(context, 16f), 0)
-            background = bg
+            else setPadding(dp(context, 10f), 0, dp(context, 10f), 0)
+            setBackgroundResource(R.drawable.deck_menu_row_bg)
             isFocusable = true
             isClickable = true
             setOnClickListener {
@@ -320,14 +321,12 @@ object DeckDialog {
             text = item.label
             textSize = if (stacked) 13f else 15f
             typeface = Typeface.DEFAULT_BOLD
-            maxLines = if (stacked) 1 else 2
+            maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             if (stacked) gravity = Gravity.CENTER
             setTextColor(ink)
         })
-        val wrap = FrameLayout(context).apply { setPadding(0, dp(context, 3f), 0, dp(context, 3f)) }
-        wrap.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return wrap
+        return row
     }
 
     /** A stand-alone navy button with the Control Deck mark, centred text. */
