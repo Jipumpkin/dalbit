@@ -680,6 +680,10 @@ public class GameMenu implements Game.GameMenuCallbacks {
             gyro.setInvertY(!gyro.getInvertY());
             showGyroMenu();
         }).withIcon(R.drawable.deck_ic_rotate));
+        options.add(new MenuOption(getString(gyro.getHighPerformance() ? R.string.gyro_high_perf_on : R.string.gyro_high_perf_off), () -> {
+            gyro.setHighPerformance(!gyro.getHighPerformance());
+            showGyroMenu();
+        }).withIcon(R.drawable.deck_ic_gyro).withInfo(getString(R.string.gyro_high_perf_info)));
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);

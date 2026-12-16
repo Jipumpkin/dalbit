@@ -23,6 +23,7 @@ public class RelativeTouchContext implements TouchContext {
     private boolean confirmedScroll;
     private double distanceMoved;
     private double xFactor, yFactor;
+    private double mouseRemainX, mouseRemainY;
     private int pointerCount;
     private int maxPointerCountInGesture;
 
@@ -158,6 +159,7 @@ public class RelativeTouchContext implements TouchContext {
         xFactor = referenceWidth / (double)targetView.getWidth();
         yFactor = referenceHeight / (double)targetView.getHeight();
 
+        mouseRemainX = mouseRemainY = 0;
         originalTouchX = lastTouchX = eventX;
         originalTouchY = lastTouchY = eventY;
 
@@ -285,7 +287,19 @@ public class RelativeTouchContext implements TouchContext {
                                 (short) targetView.getHeight());
                     }
                     else {
-                        conn.sendMouseMove((short) (deltaX*prefConfig.touchPadSensitivity*0.01f), (short) (deltaY*prefConfig.touchPadYSensitity*0.01f));
+                        // Keep what rounding leaves so slow drags still add up to motion
+                        mouseRemainX += (eventX - lastTouchX) * xFactor * prefConfig.touchPadSensitivity * 0.01;
+                        mouseRemainY += (eventY - lastTouchY) * yFactor * prefConfig.touchPadYSensitity * 0.01;
+                        int sendX = (int) mouseRemainX;
+                        int sendY = (int) mouseRemainY;
+                        mouseRemainX -= sendX;
+                        mouseRemainY -= sendY;
+                        if (sendX != 0 || sendY != 0) {
+                            conn.sendMouseMove((short) sendX, (short) sendY);
+                        }
+                        // The remainder holds the fraction, so the raw position moves on every event
+                        lastTouchX = eventX;
+                        lastTouchY = eventY;
                     }
                 }
 

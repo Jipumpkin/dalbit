@@ -459,6 +459,9 @@
     <string name="gyro_invert_x_off">Invert X: Off</string>
     <string name="gyro_invert_y_on">Invert Y: On</string>
     <string name="gyro_invert_y_off">Invert Y: Off</string>
+    <string name="gyro_high_perf_on">High-performance mode (experimental): On</string>
+    <string name="gyro_high_perf_off">High-performance mode (experimental): Off</string>
+    <string name="gyro_high_perf_info">Reads the gyro as fast as the sensor allows (200 Hz when off). Aim can feel slightly more responsive, but battery use rises, and in right-stick mode more packets go out, which can make a weak connection feel slower.</string>
     <string name="gyro_no_sensor">This device has no gyroscope.</string>
     <string name="title_floating_button_opacity">Floating button opacity</string>
     <string name="summary_floating_button_opacity">How see-through the floating menu button is while you are not touching it</string>

@@ -43,10 +43,13 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
         const val PREF_SENSITIVITY = "gyro_assist_sensitivity"
         const val PREF_INVERT_X = "gyro_assist_invert_x"
         const val PREF_INVERT_Y = "gyro_assist_invert_y"
+        const val PREF_HIGH_PERFORMANCE = "gyro_assist_high_performance"
         const val MIN_SENSITIVITY = 0.5f
         const val MAX_SENSITIVITY = 10f
         /** Gyro sampling period: 5 ms = 200 Hz. */
         const val GYRO_PERIOD_US = 5_000
+        /** High-performance mode: the sensor's fastest rate (needs HIGH_SAMPLING_RATE_SENSORS). */
+        const val GYRO_PERIOD_FASTEST_US = 0
         private const val TRIGGER_ACTIVATE_THRESHOLD = 0.2f
         private const val RAD_TO_DEG = 57.2957795f
     }
@@ -60,6 +63,8 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
     var sensitivity = prefs.getFloat(PREF_SENSITIVITY, 1f).coerceIn(MIN_SENSITIVITY, MAX_SENSITIVITY); private set
     var invertX = prefs.getBoolean(PREF_INVERT_X, false); private set
     var invertY = prefs.getBoolean(PREF_INVERT_Y, false); private set
+    /** Experimental: sample the gyro as fast as the sensor allows instead of 200 Hz. */
+    var highPerformance = prefs.getBoolean(PREF_HIGH_PERFORMANCE, false); private set
 
     /** Right-stick offset added to controller 0 while aiming (stick units). */
     @Volatile var stickX: Short = 0; private set
@@ -108,6 +113,18 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
         prefs.edit().putBoolean(PREF_INVERT_Y, value).apply()
     }
 
+    fun setHighPerformance(value: Boolean) {
+        highPerformance = value
+        prefs.edit().putBoolean(PREF_HIGH_PERFORMANCE, value).apply()
+        // Register again so the new rate takes effect
+        if (registered) {
+            sensorManager?.unregisterListener(listener)
+            registered = false
+        }
+        lastTimestamp = 0
+        updateRegistration()
+    }
+
     /** Stream is in the foreground. */
     fun start() {
         running = true
@@ -148,8 +165,9 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
         val want = running && mode != Mode.OFF && gyroSensor != null
         if (want && !registered) {
             // 200 Hz (SENSOR_DELAY_GAME is 50 Hz): smoother aim, less lag. Above 200 Hz
-            // Android 12+ needs the high sampling rate permission.
-            registered = sensorManager!!.registerListener(listener, gyroSensor, GYRO_PERIOD_US)
+            // Android 12+ needs the high sampling rate permission (in the manifest).
+            val period = if (highPerformance) GYRO_PERIOD_FASTEST_US else GYRO_PERIOD_US
+            registered = sensorManager!!.registerListener(listener, gyroSensor, period)
         } else if (!want && registered) {
             sensorManager?.unregisterListener(listener)
             registered = false
