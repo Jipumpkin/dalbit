@@ -62,7 +62,7 @@ class DalbitLoaderView @JvmOverloads constructor(
     }
 
     fun refreshAccentColor() {
-        inkColor = ContextCompat.getColor(context, R.color.ui_shell_accent)
+        inkColor = ContextCompat.getColor(context, R.color.loading_ink)
         // The unlit pixel: a faint trace of the ink, so the D reads before it fills
         unlitColor = Color.argb(46, Color.red(inkColor), Color.green(inkColor), Color.blue(inkColor))
         inkPaint.color = inkColor
@@ -81,7 +81,7 @@ class DalbitLoaderView @JvmOverloads constructor(
 
     /** Takes the finished D (and the bit) from its ink to black, [t] 0..1, as the panel blackens. */
     fun setDarken(t: Float) {
-        inkPaint.color = blend(inkColor, Color.BLACK, t.coerceIn(0f, 1f))
+        inkPaint.color = blend(inkColor, ContextCompat.getColor(context, R.color.loading_cover), t.coerceIn(0f, 1f))
         invalidate()
     }
 

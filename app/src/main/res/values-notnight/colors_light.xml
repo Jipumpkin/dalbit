@@ -64,4 +64,6 @@
     <color name="ui_segment_track">#FFE6E2DB</color>
     <color name="ui_deck_veil">#FF000000</color>
     <color name="ui_card_divider">#14000000</color>
+    <color name="loading_panel">#F23A3936</color>
+    <color name="loading_cover">#FFFFFFFF</color>
 </resources>

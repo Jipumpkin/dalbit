@@ -206,6 +206,12 @@ public class UiHelper {
             });
 
             activity.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            // The flags above clear the theme's light-bar flag: dark status icons in the light theme
+            boolean lightBars = activity.getResources().getBoolean(R.bool.ui_light_bars);
+            androidx.core.view.WindowInsetsControllerCompat bars = androidx.core.view.WindowCompat
+                    .getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
+            bars.setAppearanceLightStatusBars(lightBars);
+            bars.setAppearanceLightNavigationBars(lightBars);
         }
     }
 

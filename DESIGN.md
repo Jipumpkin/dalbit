@@ -142,8 +142,9 @@ Settings → UI 설정 → 테마 picks dark (default), light, or the system set
 | LAN / remote / data / forced | #34D399 / #60A5FA / #FBBF24 / #F472B6 | #0E9F6E / #2563EB / #B45309 / #DB2777 |
 | Danger | #FF9AAA | #C2334D |
 | Deck veil | white | black |
+| Loading panel → cover | #1A1A1A at 95% → black | #3A3936 at 95% → white |
 
-Stays the same in both themes: the stream and everything drawn on it (Control Deck buttons, the floating menu button, the performance overlay, the on-screen keyboard), the loading panel and its black transition, the Control Deck preview thumbnails and the offline layout editor's stream-like ground.
+Stays the same in both themes: the stream and everything drawn on it (Control Deck buttons, the floating menu button, the performance overlay, the on-screen keyboard), the loading screen's off-white D and text and its dark ground, the Control Deck preview thumbnails and the offline layout editor's stream-like ground.
 
 ### Named Rules
 **The One Ink Rule.** Every interactive or brand element uses the off-white ink; no second accent colour is added.

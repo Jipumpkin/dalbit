@@ -395,4 +395,9 @@
     <color name="ui_segment_track">#FF333338</color>
     <color name="ui_deck_veil">#FFFFFFFF</color>
     <color name="ui_card_divider">#16FFFFFF</color>
+    <color name="loading_panel">#F21A1A1A</color>
+    <color name="loading_cover">#FF000000</color>
+    <color name="loading_ink">#FFECE8E1</color>
+    <color name="loading_text_primary">#F7F3F7</color>
+    <color name="loading_text_secondary">#C9D0D8</color>
 </resources>

@@ -47,6 +47,10 @@ class StreamLoadingOverlay(private val activity: Activity) {
 
     /** Called once the screen is fully black (before the stream shows), e.g. to undo layout tricks. */
     var onScreenBlack: Runnable? = null
+    /** Dark theme: a charcoal panel that turns black. Light theme: a dark grey panel that turns white. */
+    private val panelColor get() = activity.getColor(R.color.loading_panel)
+    private val coverColor get() = activity.getColor(R.color.loading_cover)
+
     private fun screenBlack() {
         val r = onScreenBlack ?: return
         onScreenBlack = null
@@ -176,11 +180,11 @@ class StreamLoadingOverlay(private val activity: Activity) {
             v.animate().cancel()
             v.animate().alpha(0f).setStartDelay(0).setDuration(220).start()
         }
-        val ground = android.animation.ValueAnimator.ofArgb(PANEL_COLOR, android.graphics.Color.BLACK).apply {
+        val ground = android.animation.ValueAnimator.ofArgb(panelColor, coverColor).apply {
             duration = BLACKEN_MS
             addUpdateListener {
                 panelBg.setBackgroundColor(it.animatedValue as Int)
-                // The D goes black with the panel
+                // The D goes into the cover colour with the panel
                 moon.setDarken(it.animatedFraction)
             }
         }
@@ -192,7 +196,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
                 val featherMax = activity.resources.getDimensionPixelSize(R.dimen.loading_panel_edge).toFloat()
                 val start = panelWidth.toFloat()
                 val reach = root.width + featherMax
-                panelCover.color = android.graphics.Color.BLACK
+                panelCover.color = coverColor
                 panelCover.solidWidth = start
                 panelCover.feather = 0f
                 panelCover.visibility = View.VISIBLE
@@ -234,7 +238,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
         for (v in listOf(panelBg, panel)) {
             v.layoutParams = v.layoutParams.apply { width = panelWidth }
         }
-        panelBg.setBackgroundColor(PANEL_COLOR)
+        panelBg.setBackgroundColor(panelColor)
         panelBg.visibility = View.VISIBLE
         panelCover.visibility = View.GONE
     }
@@ -250,7 +254,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private fun fadeThroughBlack() {
         // The loading screen fades to black, then the black fades away to show the stream
         val black = View(activity).apply {
-            setBackgroundColor(android.graphics.Color.BLACK)
+            setBackgroundColor(coverColor)
             alpha = 0f
             isClickable = false
             // Above the loading screen (its elevation), or the fade happens out of sight
@@ -370,7 +374,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
     }
 
     companion object {
-        private const val PANEL_COLOR = 0xF21A1A1A.toInt()
         /** The PC and app lists' background, where the loading screen starts. */
         private const val LOADING_GROUND = 0xFF0B0B10.toInt()
         private const val SLIDE_MS = 420L
