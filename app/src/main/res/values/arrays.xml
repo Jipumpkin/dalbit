@@ -168,6 +168,26 @@
         <item>balanced</item>
     </string-array>
 
+    <string-array name="gyro_mode_setting_names">
+        <item>@string/gyro_mode_off</item>
+        <item>@string/gyro_mode_setting_stick</item>
+        <item>@string/gyro_mode_setting_mouse</item>
+    </string-array>
+    <string-array name="gyro_mode_setting_values" translatable="false">
+        <item>off</item>
+        <item>stick</item>
+        <item>mouse</item>
+    </string-array>
+    <string-array name="gyro_activation_setting_names">
+        <item>@string/gyro_activation_left_trigger</item>
+        <item>@string/gyro_activation_right_trigger</item>
+        <item>@string/gyro_activation_always</item>
+    </string-array>
+    <string-array name="gyro_activation_setting_values" translatable="false">
+        <item>l2</item>
+        <item>r2</item>
+        <item>always</item>
+    </string-array>
     <string-array name="analog_scrolling_names">
         <item>@string/analogscroll_none</item>
         <item>@string/analogscroll_right</item>

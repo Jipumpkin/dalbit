@@ -658,6 +658,12 @@ public class StreamSettings extends AppCompatActivity {
                 category.removePreference(findPreference(PreferenceConfiguration.DEVICE_MOTION_PREF_STRING));
             }
 
+            // Gyro aiming needs a gyroscope
+            if (!pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE)) {
+                Preference gyroAim = findPreference("category_gyro_aim");
+                if (gyroAim != null) getPreferenceScreen().removePreference(gyroAim);
+            }
+
             // Hide USB driver options on devices without USB host support
             if (!pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
                 PreferenceCategory category =

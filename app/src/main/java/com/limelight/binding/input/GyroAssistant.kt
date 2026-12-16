@@ -40,7 +40,10 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
     companion object {
         const val PREF_MODE = "gyro_assist_mode"
         const val PREF_ACTIVATION = "gyro_assist_activation"
-        const val PREF_SENSITIVITY = "gyro_assist_sensitivity"
+        /** Before 20.2.6.5: a float. Read once and moved to [PREF_SENSITIVITY_X10]. */
+        const val PREF_SENSITIVITY_OLD = "gyro_assist_sensitivity"
+        /** Sensitivity × 10 as an int, so the Settings slider can store it. */
+        const val PREF_SENSITIVITY_X10 = "gyro_assist_sensitivity_x10"
         const val PREF_INVERT_X = "gyro_assist_invert_x"
         const val PREF_INVERT_Y = "gyro_assist_invert_y"
         const val PREF_HIGH_PERFORMANCE = "gyro_assist_high_performance"
@@ -60,7 +63,7 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
 
     var mode = Mode.from(prefs.getString(PREF_MODE, null)); private set
     var activation = Activation.from(prefs.getString(PREF_ACTIVATION, null)); private set
-    var sensitivity = prefs.getFloat(PREF_SENSITIVITY, 1f).coerceIn(MIN_SENSITIVITY, MAX_SENSITIVITY); private set
+    var sensitivity = loadSensitivity(); private set
     var invertX = prefs.getBoolean(PREF_INVERT_X, false); private set
     var invertY = prefs.getBoolean(PREF_INVERT_Y, false); private set
     /** Experimental: sample the gyro as fast as the sensor allows instead of 200 Hz. */
@@ -85,6 +88,14 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
         override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
     }
 
+    private fun loadSensitivity(): Float {
+        if (!prefs.contains(PREF_SENSITIVITY_X10) && prefs.contains(PREF_SENSITIVITY_OLD)) {
+            val old = try { prefs.getFloat(PREF_SENSITIVITY_OLD, 1f) } catch (e: ClassCastException) { 1f }
+            prefs.edit().putInt(PREF_SENSITIVITY_X10, Math.round(old * 10)).remove(PREF_SENSITIVITY_OLD).apply()
+        }
+        return (prefs.getInt(PREF_SENSITIVITY_X10, 10) / 10f).coerceIn(MIN_SENSITIVITY, MAX_SENSITIVITY)
+    }
+
     fun setMode(newMode: Mode) {
         mode = newMode
         prefs.edit().putString(PREF_MODE, newMode.prefValue).apply()
@@ -100,7 +111,7 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
 
     fun setSensitivity(value: Float) {
         sensitivity = value.coerceIn(MIN_SENSITIVITY, MAX_SENSITIVITY)
-        prefs.edit().putFloat(PREF_SENSITIVITY, sensitivity).apply()
+        prefs.edit().putInt(PREF_SENSITIVITY_X10, Math.round(sensitivity * 10)).apply()
     }
 
     fun setInvertX(value: Boolean) {

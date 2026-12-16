@@ -470,6 +470,57 @@
     </com.limelight.preferences.CollapsiblePreferenceCategory>
 
     <com.limelight.preferences.CollapsiblePreferenceCategory
+        android:key="category_gyro_aim"
+        android:title="@string/gyro_menu_title"
+        android:summary="@string/summary_gyro_aim_category"
+        app:initialExpandedChildrenCount="3"
+        app:iconSpaceReserved="false">
+        <ListPreference
+            android:defaultValue="off"
+            android:entries="@array/gyro_mode_setting_names"
+            android:entryValues="@array/gyro_mode_setting_values"
+            android:key="gyro_assist_mode"
+            android:summary="@string/summary_gyro_mode"
+            android:title="@string/title_gyro_mode"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="l2"
+            android:entries="@array/gyro_activation_setting_names"
+            android:entryValues="@array/gyro_activation_setting_values"
+            android:key="gyro_assist_activation"
+            android:summary="@string/summary_gyro_activation"
+            android:title="@string/title_gyro_activation"
+            app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="10"
+            android:key="gyro_assist_sensitivity_x10"
+            android:max="100"
+            android:text="@string/suffix_gyro_sensitivity"
+            android:title="@string/title_gyro_sensitivity"
+            app:iconSpaceReserved="false"
+            seekbar:min="5"
+            seekbar:divisor="10" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="gyro_assist_invert_x"
+            android:summary="@string/summary_gyro_invert_x"
+            android:title="@string/gyro_invert_x"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="gyro_assist_invert_y"
+            android:summary="@string/summary_gyro_invert_y"
+            android:title="@string/gyro_invert_y"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="gyro_assist_high_performance"
+            android:summary="@string/gyro_high_perf_info"
+            android:title="@string/gyro_high_perf"
+            app:iconSpaceReserved="false" />
+    </com.limelight.preferences.CollapsiblePreferenceCategory>
+
+    <com.limelight.preferences.CollapsiblePreferenceCategory
         android:key="category_input_settings"
         android:title="@string/category_input_settings"
         app:initialExpandedChildrenCount="1"

@@ -685,14 +685,12 @@ public class GameMenu implements Game.GameMenuCallbacks {
         }).withIcon(R.drawable.phc_hand_tap));
         options.add(new MenuOption(game.getString(R.string.gyro_sensitivity_format, gyro.getSensitivity()),
                 () -> showGyroSensitivityDialog(gyro)).withIcon(R.drawable.phc_settings));
-        options.add(new MenuOption(getString(gyro.getInvertX() ? R.string.gyro_invert_x_on : R.string.gyro_invert_x_off), () -> {
-            gyro.setInvertX(!gyro.getInvertX());
-            showGyroMenu();
-        }).withIcon(R.drawable.deck_ic_rotate));
-        options.add(new MenuOption(getString(gyro.getInvertY() ? R.string.gyro_invert_y_on : R.string.gyro_invert_y_off), () -> {
-            gyro.setInvertY(!gyro.getInvertY());
-            showGyroMenu();
-        }).withIcon(R.drawable.deck_ic_rotate));
+        options.add(new MenuOption(getString(R.string.gyro_invert_x), () -> {})
+                .withIcon(R.drawable.deck_ic_rotate)
+                .withSwitch(gyro.getInvertX(), gyro::setInvertX));
+        options.add(new MenuOption(getString(R.string.gyro_invert_y), () -> {})
+                .withIcon(R.drawable.deck_ic_rotate)
+                .withSwitch(gyro.getInvertY(), gyro::setInvertY));
         options.add(new MenuOption(getString(R.string.gyro_high_perf), () -> {})
                 .withIcon(R.drawable.deck_ic_gyro)
                 .withSwitch(gyro.getHighPerformance(), gyro::setHighPerformance)
