@@ -542,6 +542,7 @@
         <item>weak</item>
         <item>strong</item>
     </string-array>
+    <string name="app_theme_summary">Shows the app in dark or light colours</string>
     <string name="app_theme_title">Theme</string>
     <string-array name="app_theme_names">
         <item>Dark</item>

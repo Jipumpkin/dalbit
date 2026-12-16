@@ -638,6 +638,7 @@
             android:entries="@array/app_theme_names"
             android:entryValues="@array/app_theme_values"
             android:key="list_app_theme"
+            android:summary="@string/app_theme_summary"
             android:title="@string/app_theme_title"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference

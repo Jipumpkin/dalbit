@@ -299,7 +299,8 @@ public class PreferenceDetails {
             line = context.getString(R.string.profile_state_main);
             color = (summary.getCurrentTextColor() & 0x00FFFFFF) | 0x8C000000;
         }
-        CharSequence current = summary.getText();
+        // A row without its own summary keeps the text of the row it was recycled from: ignore it
+        CharSequence current = android.text.TextUtils.isEmpty(preference.getSummary()) ? null : summary.getText();
         android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
         if (current != null && current.length() > 0) {
             text.append(current).append('\n');
@@ -466,7 +467,8 @@ public class PreferenceDetails {
                     ? context.getString(R.string.preference_value_metered_no_preset, value)
                     : context.getString(R.string.preference_value_metered_preset, android.text.TextUtils.join(", ", names), value);
         }
-        CharSequence current = summary.getText();
+        // A row without its own summary keeps the text of the row it was recycled from: ignore it
+        CharSequence current = android.text.TextUtils.isEmpty(preference.getSummary()) ? null : summary.getText();
         android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
         if (current != null && current.length() > 0) {
             text.append(current).append('\n');

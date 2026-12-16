@@ -537,6 +537,7 @@
         <item>약하게</item>
         <item>강하게</item>
     </string-array>
+    <string name="app_theme_summary">앱 화면을 어둡게 또는 밝게 표시합니다</string>
     <string name="app_theme_title">테마</string>
     <string-array name="app_theme_names">
         <item>다크</item>

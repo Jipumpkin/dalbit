@@ -6,4 +6,5 @@
     <item name="profile_row_info" type="id" />
     <item name="deck_info_attached" type="id" />
     <item name="deck_info_done" type="id" />
+    <item name="deck_toned_tone" type="id" />
 </resources>

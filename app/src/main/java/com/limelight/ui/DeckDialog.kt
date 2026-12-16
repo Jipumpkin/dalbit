@@ -131,8 +131,11 @@ object DeckDialog {
             }
             if (item.tone != TONE_NORMAL) {
                 card = null
-                if (wide) {
+                // Phones: all on one line. Tablets: leave on its own line, the two end buttons share one
+                if (wide || item.tone == TONE_DANGER) {
+                    if (!wide && tonedLine != null && (tonedLine!!.getTag(R.id.deck_toned_tone) as? Int) != TONE_DANGER) tonedLine = null
                     val line = tonedLine ?: LinearLayout(context).apply {
+                        setTag(R.id.deck_toned_tone, item.tone)
                         orientation = LinearLayout.HORIZONTAL
                         container.addView(this)
                         tonedLine = this
@@ -142,6 +145,7 @@ object DeckDialog {
                         if (line.childCount > 0) marginStart = dp(context, 6f)
                     })
                 } else {
+                    tonedLine = null
                     container.addView(tonedRow(context, item, owner))
                 }
                 return@forEach
@@ -284,7 +288,9 @@ object DeckDialog {
         fun shape(color: Int, stroke: Boolean) = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = radius
             setColor(color)
+            // A thin outline in the button's own colour; focus makes it thicker
             if (stroke) setStroke(dp(context, 2f), ink)
+            else setStroke(maxOf(1, dp(context, 1f)), androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 115))
         }
         val bg = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), shape(pressed, false))
@@ -317,7 +323,7 @@ object DeckDialog {
         return wrap
     }
 
-    /** A stand-alone violet button with the Control Deck mark, centred text. */
+    /** A stand-alone navy button with the Control Deck mark, centred text. */
     private fun highlightButton(context: Context, item: Item, owner: Array<Dialog?>): View {
         val button = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -360,8 +366,8 @@ object DeckDialog {
 
     /**
      * The Control Deck split button: the left part opens the panel, the switch at the right
-     * turns it on or off, split by a line. Always navy (deck_entry_fill), in both themes; the
-     * status line is a little brighter when on.
+     * turns it on or off, split by a line. Navy in both themes: bright when on (deck_entry_fill),
+     * a darker navy with dimmer text when off (deck_entry_fill_off).
      */
     private fun splitDeckButton(context: Context, item: Item, owner: Array<Dialog?>,
                                 onToggle: ToggleListener): View {
@@ -413,6 +419,7 @@ object DeckDialog {
         // The Control Deck entry has its own colour: a navy pill with white content in both
         // themes; on and off show only in the switch
         val deckFill = context.getColor(R.color.deck_entry_fill)
+        val deckFillOff = context.getColor(R.color.deck_entry_fill_off)
         val onDeck = Color.WHITE
         val switch = DeckMiniSwitch(context).apply {
             trackOn = onDeck
@@ -437,10 +444,11 @@ object DeckDialog {
         val alpha = androidx.core.graphics.ColorUtils::setAlphaComponent
         // Colours for a point between off (0) and on (1), so a toggle can fade across
         fun tint(p: Float) {
-            fill.setColor(deckFill)
-            title.setTextColor(onDeck)
-            status.setTextColor(alpha(onDeck, (150 + 50 * p).toInt()))
-            icon.setColorFilter(onDeck)
+            // Off is a darker navy with dimmer text, so on and off differ in brightness
+            fill.setColor(androidx.core.graphics.ColorUtils.blendARGB(deckFillOff, deckFill, p))
+            title.setTextColor(alpha(onDeck, (190 + 65 * p).toInt()))
+            status.setTextColor(alpha(onDeck, (130 + 70 * p).toInt()))
+            icon.setColorFilter(alpha(onDeck, (170 + 85 * p).toInt()))
             divider.setBackgroundColor(alpha(onDeck, 90))
         }
         var fade: android.animation.ValueAnimator? = null

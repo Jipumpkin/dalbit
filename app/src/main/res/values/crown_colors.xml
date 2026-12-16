@@ -404,4 +404,6 @@
     <color name="ui_switch_off">#FF39393D</color>
     <!-- The Control Deck entry in the quick menu: navy in both themes -->
     <color name="deck_entry_fill">#FF1E3A8A</color>
+    <color name="deck_entry_fill_off">#FF121F4A</color>
+    <color name="deck_entry_fill_pressed">#FF2B4BA8</color>
 </resources>
