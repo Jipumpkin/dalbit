@@ -63,7 +63,7 @@ Create them under **Settings → Manage settings presets** and pick a default on
 
 Link a preset to an app from the app list with **⋮ → Settings preset**, for one PC or for the app of that name on every PC.
 
-While streaming, switch it with the **Preset** chip in the quick menu's title row. Settings fixed when a stream starts, such as the virtual display, apply from the next connection.
+The preset is chosen when a stream starts and cannot be changed while streaming.
 
 ### Control Deck
 
@@ -84,7 +84,7 @@ Sleep requires Vibepollo and the appropriate client permissions.
 - Device compatibility has only been tested on a Lenovo Android tablet. Other form factors have primarily been tested using emulators.
 - Phones currently support landscape orientation only.
 - Seamless bitrate adjustment and PC sleep require Vibepollo.
-- Network profiles cannot be changed during an active session.
+- Network profiles and settings presets cannot be changed during an active session.
 - Switching resolutions when reconnecting to an existing application may cause virtual display issues.
 
 ## Bug Reports

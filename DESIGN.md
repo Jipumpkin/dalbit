@@ -194,8 +194,6 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Segmented switch.** Two or more choices in a track (profile kinds, Control Deck panel tabs): the selected one is a raised pill in the selected-segment tone, the others plain text on the track.
 
-**Quick menu preset chip.** At the end of the quick menu's title row: "⚙ Preset: name ›" on the segment track tone, pill, bold 13sp. It takes no extra height, so the phone menu still fits without scrolling. Hidden when there are no settings presets.
-
 **Preset note in settings.** Under a main-settings row the default settings preset holds: one line in the accent at 90% size, "streams use the default preset (name) value".
 
 **Control Deck panel.** Panel tone, 16dp corners, 1dp outline; sections inside on the surface tone at 12dp corners; section labels in the section-label tone.
