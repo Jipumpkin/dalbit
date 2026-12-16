@@ -27,7 +27,7 @@
     <dimen name="app_header_pc_icon">22dp</dimen>
     <dimen name="app_card_width">170dp</dimen>
     <dimen name="app_card_height">220dp</dimen>
-    <dimen name="app_card_margin">10dp</dimen>
+    <dimen name="app_card_margin">8dp</dimen>
     <dimen name="app_card_overlay">50dp</dimen>
     <dimen name="app_card_name_size">18sp</dimen>
     <dimen name="app_card_small_width">110dp</dimen>
