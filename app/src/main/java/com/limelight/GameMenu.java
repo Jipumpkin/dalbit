@@ -530,6 +530,44 @@ public class GameMenu implements Game.GameMenuCallbacks {
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
 
         showMenuDialog(getString(R.string.quick_menu_title), options.toArray(new MenuOption[options.size()]));
+        // The settings preset of this stream, at the end of the title row (when there are presets)
+        if (currentDialog != null && !com.limelight.profiles.ProfilesManager.getInstance().getUsageProfiles().isEmpty()) {
+            com.limelight.ui.DeckDialog.addHeaderChip(currentDialog, settingsPresetLabel(), R.drawable.ic_settings,
+                    this::showSettingsPresetPicker);
+        }
+    }
+
+    /** "Settings preset: Desktop": the preset of this stream. */
+    private String settingsPresetLabel() {
+        com.limelight.profiles.SettingsProfile p = com.limelight.profiles.ProfilesManager.getInstance().getPresetInUse();
+        return game.getString(R.string.game_menu_settings_preset_chip,
+                p != null ? p.getName() : game.getString(R.string.app_preset_none));
+    }
+
+    /** Picks another settings preset for this stream; back to the quick menu after. */
+    private void showSettingsPresetPicker() {
+        com.limelight.profiles.ProfilesManager mgr = com.limelight.profiles.ProfilesManager.getInstance();
+        com.limelight.profiles.SettingsProfile current = mgr.getPresetInUse();
+        List<com.limelight.ui.DeckDialog.Item> items = new ArrayList<>();
+        List<com.limelight.profiles.SettingsProfile> choices = new ArrayList<>(mgr.getUsageProfiles());
+        choices.add(null);
+        for (com.limelight.profiles.SettingsProfile p : choices) {
+            com.limelight.ui.DeckDialog.Item item = new com.limelight.ui.DeckDialog.Item(
+                    p != null ? p.getName() : game.getString(R.string.app_preset_none), () -> {
+                        game.switchSettingsPreset(p);
+                        backToQuickMenu();
+                    }, null, false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.ic_settings);
+            item.setSelected(p == current);
+            items.add(item);
+        }
+        items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null, null,
+                false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_action_close));
+        if (currentDialog != null) {
+            currentDialog.dismiss();
+        }
+        currentDialog = com.limelight.ui.DeckDialog.list(dialogScreenContext, getString(R.string.profiles_kind_preset),
+                items, this::hideMenu, getString(R.string.quick_menu_title), this::backToQuickMenu);
+        currentDialog.show();
     }
 
     /** "On · profile" or "Off" under the Control Deck button. */

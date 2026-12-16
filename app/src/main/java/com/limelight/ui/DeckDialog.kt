@@ -492,6 +492,47 @@ object DeckDialog {
         return pill
     }
 
+    /**
+     * A small pill at the end of the title row that opens something (e.g. the settings preset
+     * of the stream in the quick menu), so it takes no extra height.
+     */
+    @JvmStatic
+    fun addHeaderChip(dialog: Dialog, label: String, icon: Int, action: Runnable) {
+        val title = dialog.findViewById<TextView>(R.id.crown_page_title_text) ?: return
+        val header = (title.parent as? View)?.parent as? LinearLayout ?: return
+        val context = header.context
+        val ink = ContextCompat.getColor(context, R.color.crown_text_primary)
+        val chip = TextView(context).apply {
+            text = label
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            maxWidth = dp(context, 220f)
+            setTextColor(ink)
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(context, 34f)
+            setPadding(dp(context, 12f), 0, dp(context, 12f), 0)
+            compoundDrawablePadding = dp(context, 6f)
+            ContextCompat.getDrawable(context, icon)?.mutate()?.let { d ->
+                d.setTint(ContextCompat.getColor(context, R.color.crown_text_secondary))
+                val size = dp(context, 16f)
+                d.setBounds(0, 0, size, size)
+                setCompoundDrawablesRelative(d, null, null, null)
+            }
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(ContextCompat.getColor(context, R.color.ui_ripple)),
+                android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(context, 17f).toFloat()
+                    setColor(ContextCompat.getColor(context, R.color.ui_segment_track))
+                }, null)
+            isFocusable = true
+            setOnClickListener { action.run() }
+        }
+        header.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 8f) })
+    }
+
     private fun build(context: Context, title: String, message: String?, content: View?,
                       buttons: List<Button>, onCancel: Runnable?): Dialog {
         val dialog = Dialog(context)

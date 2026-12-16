@@ -595,4 +595,7 @@
     <string name="app_preset_make">Make presets</string>
     <string name="network_preset_settings_row">Settings preset: %1$s  ›</string>
     <string name="network_preset_connect_now">Connect</string>
+    <string name="game_menu_settings_preset_chip">Preset: %1$s  ›</string>
+    <string name="game_preset_switched">%1$s applied</string>
+    <string name="game_preset_switched_later">%1$s applied · some settings from the next connection</string>
 </resources>

@@ -585,4 +585,7 @@
     <string name="app_preset_make">프리셋 만들기</string>
     <string name="network_preset_settings_row">설정 프리셋: %1$s  ›</string>
     <string name="network_preset_connect_now">연결</string>
+    <string name="game_menu_settings_preset_chip">프리셋: %1$s  ›</string>
+    <string name="game_preset_switched">%1$s 적용</string>
+    <string name="game_preset_switched_later">%1$s 적용 · 일부 설정은 다음 연결부터</string>
 </resources>
