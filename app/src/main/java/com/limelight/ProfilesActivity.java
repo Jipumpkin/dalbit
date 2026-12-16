@@ -135,8 +135,30 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
         ProfilesManager.getInstance().addListener(this);
 
         updateUI();
+        showSplitNote();
 
         UiHelper.notifyNewRootView(this);
+    }
+
+    /**
+     * Once, after profiles were split into network and usage settings: what happened to the
+     * settings that left the network profiles.
+     */
+    private void showSplitNote() {
+        android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
+        int moved = prefs.getInt(ProfilesManager.SPLIT_MOVED_PREF, 0);
+        int dropped = prefs.getInt(ProfilesManager.SPLIT_DROPPED_PREF, 0);
+        if (moved == 0 && dropped == 0) {
+            return;
+        }
+        prefs.edit().remove(ProfilesManager.SPLIT_MOVED_PREF).remove(ProfilesManager.SPLIT_DROPPED_PREF).apply();
+        StringBuilder message = new StringBuilder(getString(R.string.profile_split_note));
+        if (moved > 0) message.append("\n\n").append(getString(R.string.profile_split_moved, moved));
+        if (dropped > 0) message.append("\n\n").append(getString(R.string.profile_split_dropped, dropped));
+        com.limelight.ui.DeckDialog.confirm(this, getString(R.string.profile_split_title), message.toString(),
+                java.util.Collections.singletonList(
+                        new com.limelight.ui.DeckDialog.Button(getString(android.R.string.ok), true, null)),
+                null).show();
     }
 
     @Override

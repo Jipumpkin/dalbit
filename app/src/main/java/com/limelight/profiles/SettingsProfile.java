@@ -4,11 +4,18 @@ import java.util.Map;
 import java.util.UUID;
 
 public class SettingsProfile {
+    /** Settings that depend on the connection; tagged for networks. */
+    public static final int KIND_NETWORK = 0;
+    /** Settings that depend on what the stream is used for. */
+    public static final int KIND_USAGE = 1;
+
     private UUID uuid;
     private String name;
     private long createdUtc;
     private long modifiedUtc;
     private Map<String, Object> options;
+    // KIND_NETWORK or KIND_USAGE (profiles saved before kinds existed read as network)
+    private int kind;
 
     // Per-network preset tags (bit = 1 << NetworkProfileDetector.PROFILE_*)
     private int networkMask;
@@ -55,6 +62,14 @@ public class SettingsProfile {
 
     public void setOptions(Map<String, Object> options) {
         this.options = options;
+    }
+
+    public int getKind() {
+        return kind;
+    }
+
+    public void setKind(int kind) {
+        this.kind = kind;
     }
 
     public int getNetworkMask() {

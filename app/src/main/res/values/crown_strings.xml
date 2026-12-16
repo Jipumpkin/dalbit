@@ -554,4 +554,8 @@
         <item>light</item>
         <item>system</item>
     </string-array>
+    <string name="profile_split_title">Network profiles tidied up</string>
+    <string name="profile_split_note">Network profiles now only hold settings that depend on the connection (resolution, FPS, bitrate, codec and so on).</string>
+    <string name="profile_split_moved">%1$d screen and control settings were moved to usage profiles of the same name. Usage profiles arrive in the next update.</string>
+    <string name="profile_split_dropped">%1$d device settings were taken out of profiles. They follow the main settings.</string>
 </resources>

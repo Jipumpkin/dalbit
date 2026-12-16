@@ -90,6 +90,7 @@ public class ProfilesManager {
                     activeProfileId = data.activeProfileId;
                     normalize();
                     migrated = pinCoreSettings(this.appContext);
+                    migrated |= splitByKind(this.appContext);
                 }
             } catch (IOException e) {
                 LimeLog.warning("ArtemisProfile: Failed to load profiles from file:" + e);
@@ -139,8 +140,28 @@ public class ProfilesManager {
         return true;
     }
 
+    /**
+     * The network profiles, in list order.
+     */
     public List<SettingsProfile> getProfiles() {
-        return new ArrayList<>(profiles.values());
+        return ofKind(SettingsProfile.KIND_NETWORK);
+    }
+
+    /**
+     * The usage profiles, in list order.
+     */
+    public List<SettingsProfile> getUsageProfiles() {
+        return ofKind(SettingsProfile.KIND_USAGE);
+    }
+
+    private List<SettingsProfile> ofKind(int kind) {
+        List<SettingsProfile> result = new ArrayList<>();
+        for (SettingsProfile p : profiles.values()) {
+            if (p.getKind() == kind) {
+                result.add(p);
+            }
+        }
+        return result;
     }
 
     public void add(SettingsProfile profile) {
@@ -183,8 +204,12 @@ public class ProfilesManager {
             return;
         }
         list.add(to, list.remove(from));
+        List<SettingsProfile> others = getUsageProfiles();
         profiles.clear();
         for (SettingsProfile p : list) {
+            profiles.put(p.getUuid(), p);
+        }
+        for (SettingsProfile p : others) {
             profiles.put(p.getUuid(), p);
         }
     }
@@ -385,6 +410,9 @@ public class ProfilesManager {
         Map<String, ?> main = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getAll();
         boolean changed = false;
         for (SettingsProfile profile : profiles.values()) {
+            if (profile.getKind() != SettingsProfile.KIND_NETWORK) {
+                continue;
+            }
             Map<String, Object> options = profile.getOptions();
             if (options == null) {
                 options = new java.util.HashMap<>();
@@ -412,6 +440,61 @@ public class ProfilesManager {
             }
         }
         return changed;
+    }
+
+    /** Settings moved to usage profiles by [splitByKind], for a one-time note in the profile list. */
+    public static final String SPLIT_MOVED_PREF = "profiles_split_moved";
+    /** Device settings dropped from profiles by [splitByKind], for the same note. */
+    public static final String SPLIT_DROPPED_PREF = "profiles_split_dropped";
+
+    /**
+     * Profiles saved before profiles had kinds hold almost every setting. Each becomes a network
+     * profile with only the network settings; its usage settings move to a usage profile of the
+     * same name, and device settings are dropped (the main settings apply to them).
+     */
+    private boolean splitByKind(Context context) {
+        int moved = 0;
+        int dropped = 0;
+        List<SettingsProfile> created = new ArrayList<>();
+        for (SettingsProfile profile : profiles.values()) {
+            if (profile.getKind() != SettingsProfile.KIND_NETWORK || profile.getOptions() == null) {
+                continue;
+            }
+            Map<String, Object> usage = new LinkedHashMap<>();
+            java.util.Iterator<Map.Entry<String, Object>> it = profile.getOptions().entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<String, Object> e = it.next();
+                if (ProfileKeys.NETWORK.contains(e.getKey())) {
+                    continue;
+                }
+                if (ProfileKeys.USAGE.contains(e.getKey())) {
+                    usage.put(e.getKey(), e.getValue());
+                    moved++;
+                } else {
+                    dropped++;
+                }
+                it.remove();
+            }
+            if (!usage.isEmpty()) {
+                long now = System.currentTimeMillis();
+                SettingsProfile u = new SettingsProfile(UUID.randomUUID(), profile.getName(), now, now, usage);
+                u.setKind(SettingsProfile.KIND_USAGE);
+                created.add(u);
+            }
+        }
+        for (SettingsProfile u : created) {
+            profiles.put(u.getUuid(), u);
+        }
+        if (moved == 0 && dropped == 0) {
+            return false;
+        }
+        LimeLog.info("ArtemisProfile: split profiles, " + moved + " usage settings moved, " + dropped + " device settings dropped");
+        SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        prefs.edit()
+                .putInt(SPLIT_MOVED_PREF, prefs.getInt(SPLIT_MOVED_PREF, 0) + moved)
+                .putInt(SPLIT_DROPPED_PREF, prefs.getInt(SPLIT_DROPPED_PREF, 0) + dropped)
+                .apply();
+        return true;
     }
 
     public void clearSessionProfile(UUID uuid) {
@@ -463,7 +546,7 @@ public class ProfilesManager {
         if (active == null || active.getOptions() == null) {
             return base;
         }
-        return new OverlaySharedPreferences(base, active.getOptions());
+        return new OverlaySharedPreferences(base, active);
     }
 
     /**
@@ -474,39 +557,22 @@ public class ProfilesManager {
         if (profile == null || profile.getOptions() == null) {
             return base;
         }
-        return new OverlaySharedPreferences(base, profile.getOptions());
+        return new OverlaySharedPreferences(base, profile);
     }
 
     /**
-     * Settings that never come from a settings profile. Control Deck has its own profiles
-     * (button layouts in its database), so its switch and options always follow the main
-     * settings, even for a profile saved with them by an older version.
+     * The options of a profile that its kind may hold (see ProfileKeys). Anything else an older
+     * profile still has is left out, so it never hides the main settings.
      */
-    public static final Set<String> GLOBAL_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
-            "checkbox_enable_crown",
-            "control_deck_profiles",
-            "control_deck_back_opens_panel",
-            "current_config_id",
-            "gyro_assist_mode",
-            "gyro_assist_activation",
-            "gyro_assist_sensitivity",
-            "gyro_assist_invert_x",
-            "gyro_assist_invert_y"));
-
-    private static Map<String, Object> withoutGlobalKeys(Map<String, Object> patch) {
-        boolean any = false;
-        for (String key : GLOBAL_KEYS) {
-            if (patch.containsKey(key)) {
-                any = true;
-                break;
+    private static Map<String, Object> allowedOptions(SettingsProfile profile) {
+        Set<String> allowed = ProfileKeys.forKind(profile.getKind());
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : profile.getOptions().entrySet()) {
+            if (allowed.contains(e.getKey())) {
+                result.put(e.getKey(), e.getValue());
             }
         }
-        if (!any) {
-            return patch;
-        }
-        Map<String, Object> copy = new LinkedHashMap<>(patch);
-        copy.keySet().removeAll(GLOBAL_KEYS);
-        return copy;
+        return result;
     }
 
     /**
@@ -515,9 +581,9 @@ public class ProfilesManager {
     private static class OverlaySharedPreferences implements SharedPreferences {
         private final SharedPreferences base;
         private final Map<String, Object> patch;
-        OverlaySharedPreferences(SharedPreferences base, Map<String, Object> patch) {
+        OverlaySharedPreferences(SharedPreferences base, SettingsProfile profile) {
             this.base = base;
-            this.patch = withoutGlobalKeys(patch);
+            this.patch = allowedOptions(profile);
         }
         @Override public Map<String, ?> getAll() {
             Map<String, Object> combined = new LinkedHashMap<>(base.getAll());

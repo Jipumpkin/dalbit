@@ -1,0 +1,142 @@
+# 프로필 개편 설계안: 네트워크 프로필 + 용도 프로필
+
+상태: 설계안 (구현 전) · 2026-12-16
+
+## 1. 목표
+
+- 지금은 네트워크 프로필 하나에 언어와 Control Deck 관련 몇 개를 뺀 거의 모든 설정(약 100개)이 들어간다. 자유도가 너무 높고, 테마처럼 네트워크와 상관없는 설정도 들어간다.
+- 설정을 **무엇에 따라 달라지는가**로 나눈다.
+
+| 분류 | 기준 | 바뀌는 때 |
+|---|---|---|
+| 네트워크 프로필 | 연결 품질(대역폭, 지연) | 집 Wi-Fi / 외부망 / 모바일 데이터 |
+| 용도 프로필 (신규) | 무엇을 하느냐 | 게임 / 원격 모니터 / 가상 데스크톱 등 |
+| 기기 설정 | 이 기기, 주변기기, 취향 | 프로필로 바뀌지 않음 |
+
+- 용도 프로필은 **클라이언트가 소유**한다. 호스트 앱에는 **연결**만 해 두며, 연결은 자동 선택을 위한 지름길이다. 앱이 없어지거나 다른 PC에 접속해도 용도 프로필은 그대로 쓸 수 있다.
+
+## 2. 설정 분류
+
+두 프로필은 **겹치는 설정이 없다**. 그래서 어느 쪽이 우선인지 정하는 규칙이 필요 없다.
+
+### 2.1 네트워크 프로필 (11개)
+
+| 묶음 | 키 |
+|---|---|
+| 화질, 대역폭 | `list_resolution`, `edit_diy_w_h`, `list_fps`, `custom_refresh_rate`, `seekbar_bitrate_kbps`, `checkbox_auto_bitrate`, `video_format` |
+| 지연, 안정성 | `frame_pacing`, `pref_low_latency_frame_balance`, `checkbox_ultra_low_latency`, `checkbox_prevent_packet_loss` |
+
+모바일 데이터 비트레이트, 데이터 사용량 경고, 집 Wi-Fi 목록은 지금처럼 네트워크 설정 화면에 둔다. 프로필에는 넣지 않는다.
+
+### 2.2 용도 프로필 (약 35개)
+
+| 묶음 | 키 |
+|---|---|
+| 화면 위 UI | `checkbox_enable_floating_button`, `seekbar_floating_button_opacity`, `checkbox_show_overlay_zoom_toggle_button`, `checkbox_enable_perf_overlay`, `checkbox_enable_perf_overlay_lite`, `checkbox_enable_perf_overlay_lite_dialog`, `checkbox_enable_perf_overlay_bottom` |
+| 화면 구성 | `checkbox_use_virtual_display`, `seekbar_resolution_scale_factor`, `list_video_scale_mode`, `checkbox_remember_zoom_pan` |
+| 터치 조작 | `mouse_mode_list`, `checkbox_remember_mouse_mode`, `checkbox_multi_touch_gestures`, `checkbox_absolute_mouse_mode`, `checkbox_mouse_local_cursor` |
+| 터치 감도 | `checkbox_enable_touch_sensitivity`, `checkbox_enable_global_touch_sensitivity`, `checkbox_enable_touch_sensitivity_rotation_auto`, `seekbar_touch_sensitivity_opacity_x`, `seekbar_touch_sensitivity_opacity_y`, `seekbar_touchpad_sensitivity_opacity`, `seekbar_touchpad_sensitivity_y_opacity`, `trackpad_speed_steps` |
+| 컨트롤러 활용 | `checkbox_mouse_emulation`, `analog_scrolling`, `checkbox_gamepad_touchpad_as_mouse`, `list_device_motion` |
+| 작업 보조 | `checkbox_smart_clipboard_sync`, `checkbox_smart_clipboard_sync_toast`, `checkbox_enable_sticky_modifier_key_virtual_keyboard` |
+| PC 쪽 동작 | `checkbox_enable_sops`, `checkbox_host_audio` |
+| Control Deck | `checkbox_enable_crown`, `current_config_id` (사용할 Control Deck 프로필) |
+
+Control Deck은 지금 `GLOBAL_KEYS`로 프로필에서 빠져 있다. 용도 프로필에서는 켜기/끄기와 Control Deck 프로필 선택만 받는다. 버튼 배치는 지금처럼 Control Deck 프로필이 갖는다. 자이로 보조(`gyro_assist_*`)와 `control_deck_back_opens_panel`은 기기 설정으로 남는다.
+
+### 2.3 기기 설정 (프로필 밖)
+
+| 묶음 | 키 |
+|---|---|
+| 앱 화면 | `list_app_theme`, `list_languages`, `checkbox_resume_without_confirm`, `checkbox_enable_quit_dialog`, `checkbox_disable_warnings`, `checkbox_small_icon_mode`, `checkbox_enable_pip`, `checkbox_enable_post_stream_toast`, `list_deck_veil`, `checkbox_confirm_pc_power`, `checkbox_hide_clipboard_content` |
+| 이 기기 화면 | `checkbox_full_screen`, `checkbox_auto_orientation`, `checkbox_auto_invert_video_resolution`, `checkbox_enable_view_top_center`, `checkbox_enforce_display_mode`, `checkbox_enable_fullexdisplay`, `checkbox_enable_hdr`, `checkbox_full_range`, `checkbox_reduce_refresh_rate`, `checkbox_unlock_fps`, 3D 4종 |
+| 오디오 | `list_audio_config`, `checkbox_enable_audiofx` |
+| 컨트롤러 하드웨어 | `seekbar_deadzone`, `checkbox_multi_controller`, `checkbox_usb_driver`, `checkbox_usb_bind_all`, `checkbox_flip_face_buttons`, `checkbox_gamepad_motion_sensors`, `checkbox_enable_joyconfix`, `checkbox_gamepad_enable_battery_report`, `checkbox_enable_rumble`, `list_device_vibration`, `seekbar_vibrate_fallback_strength` |
+| 키보드, 입력 장치 | `checkbox_mouse_nav_buttons`, `checkbox_force_qwerty`, `checkbox_back_as_meta`, `checkbox_right_alt_as_meta`, `checkbox_back_as_guide`, `checkbox_ignore_synth_events`, `checkbox_enable_commit_text`, 게임패드 터치패드 감도·드래그 5종 |
+| 가상 키보드 | 투명도, 자동 맞춤, 높이, 너비, 정렬 |
+| 성능 기록 | `checkbox_enable_perf_logging` |
+| 특수 키, 디버그 | 기타 항목 전부 |
+
+## 3. 데이터 구조
+
+`SettingsProfile`을 그대로 쓰고 종류 필드를 하나 더한다. 편집 화면, 저장, 덮어쓰기 구조를 재사용할 수 있다.
+
+```java
+public static final int KIND_NETWORK = 0;
+public static final int KIND_USAGE = 1;
+private int kind;
+```
+
+- 종류별로 **허용 키 목록**(`ProfileKeys.NETWORK`, `ProfileKeys.USAGE`)을 둔다. 저장할 때 목록 밖의 키는 버린다(`withoutGlobalKeys`를 일반화).
+- 앱 연결은 `ProfilesManager`가 따로 저장한다.
+
+```text
+appBindings: Map<String, UUID>
+  "<PC uuid>/<앱 uuid>"  → 용도 프로필   (이 PC의 이 앱)
+  "*/<앱 이름>"          → 용도 프로필   (모든 PC의 같은 이름 앱)
+defaultUsageProfile: UUID 또는 없음
+```
+
+- 앱 uuid는 Apollo/Vibepollo가 주는 값이다(`Game.EXTRA_APP_UUID`). uuid가 없는 호스트는 `<PC uuid>/#<appId>`로 대신한다.
+- 앱이 사라진 연결은 앱 목록을 받을 때 지우지 않고 그대로 둔다. 다시 생기면 다시 동작한다. 프로필을 지우면 그 프로필로 가는 연결도 함께 지운다.
+
+## 4. 적용 순서
+
+```text
+기본 설정  ←  용도 프로필  ←  네트워크 프로필
+```
+
+- `OverlaySharedPreferences`를 두 겹으로 쌓는다. 키가 겹치지 않으므로 순서는 결과에 영향이 없다. 순서는 문서상의 약속일 뿐이다.
+- 연결 시작 시 용도 프로필 고르는 순서:
+  1. 연결할 때 선택 화면에서 고른 것
+  2. 이 PC의 이 앱에 연결된 프로필
+  3. 모든 PC의 같은 이름 앱에 연결된 프로필
+  4. 기본 용도 프로필
+  5. 없음 (기본 설정)
+- 정해진 프로필은 `Game.EXTRA_USAGE_PROFILE`로 넘긴다. `setSessionProfile`은 네트워크용과 용도용 두 칸으로 나눈다.
+- `ServerHelper.createStartIntent`가 가상 디스플레이 여부를 정할 때도 두 프로필을 모두 반영한다. 지금은 네트워크 프리셋만 반영한다.
+
+## 5. 화면
+
+| 위치 | 변경 |
+|---|---|
+| 프로필 목록 | 위쪽에 "네트워크 / 용도" 전환. 용도 탭에서는 기본 프로필 지정과 연결된 앱 수 표시 |
+| 프로필 편집 | 종류별 허용 키만 보인다. 지금의 "기타 설정" 접힘 영역은 같은 종류 안에서만 동작 |
+| 앱 목록 길게 누르기 | "용도 프로필" 항목: 프로필 선택, "모든 PC에 적용" 체크, 연결 해제 |
+| 앱 카드 | 연결된 앱에 작은 프로필 이름 표시 (선택 사항) |
+| 연결할 때 선택 | 네트워크 프로필 아래에 용도 프로필 줄 추가. 앱 연결로 정해진 것이 미리 선택됨 |
+| 빠른 메뉴 | "용도: 가상 데스크톱 ▸"로 전환. 즉시 바뀌는 값은 바로 적용하고, 나머지는 "다음 연결부터"로 안내 |
+| 설정 화면 | 기기 설정만 남기고, 두 프로필 종류의 설정은 "기본값" 묶음으로 표시 (프로필이 없을 때 쓰이는 값) |
+
+스트리밍 중에 바로 바꿀 수 있는 값: 플로팅 버튼, 성능 오버레이, 확대 전환 버튼, 터치 모드, 터치 감도, Control Deck 켜기/끄기와 프로필, 클립보드 동기화. 가상 디스플레이, 해상도 배율, PC 쪽 동작은 다음 연결부터 적용된다.
+
+## 6. 기존 프로필 옮기기
+
+처음 실행할 때 한 번 실행한다.
+
+1. 기존 프로필은 모두 네트워크 프로필이 된다. 네트워크 연결(`networkMask`)도 그대로 유지한다.
+2. 각 프로필에서 용도 키를 꺼낸다. 하나라도 있으면 같은 이름의 용도 프로필을 만들어 옮긴다. 연결과 기본 지정은 없다.
+3. 기기 설정 키는 버린다. 기본 설정의 값이 그대로 쓰인다.
+4. 버린 키가 있으면 프로필 목록 위에 한 번만 안내를 띄운다: "프로필에서 기기 설정 N개를 정리했습니다".
+
+## 7. 호스트 기능과 겹치지 않게
+
+Vibepollo는 앱마다 가상 디스플레이, 해상도 등을 정할 수 있다. 용도 프로필은 클라이언트에서만 정할 수 있는 값이 중심이다. `checkbox_use_virtual_display`만은 예외로 둔다. 같은 앱(Desktop)을 원격 모니터와 가상 데스크톱 두 용도로 쓰는 경우가 있기 때문이다. 호스트 앱 설정이 가상 디스플레이를 강제하면 호스트 설정이 우선한다.
+
+## 8. 구현 단계
+
+| 단계 | 내용 | 결과 |
+|---|---|---|
+| 1 | `ProfileKeys` 허용 목록, `kind` 필드, 저장 시 필터, 기존 프로필 옮기기 | 네트워크 프로필이 11개 키로 줄어듦 |
+| 2 | 용도 프로필 만들기·편집·기본 지정, 두 겹 덮어쓰기, 시작 시 선택 순서 | 용도 프로필 사용 가능 |
+| 3 | 앱 길게 누르기 연결, 연결할 때 선택 화면에 용도 줄 | 앱별 자동 선택 |
+| 4 | 빠른 메뉴 전환, 즉시 적용 | 스트리밍 중 전환 |
+| 5 | 설정 화면 정리, 문서(DESIGN.md, README) 반영 | 마무리 |
+
+## 9. 정할 것
+
+| 항목 | 제안 |
+|---|---|
+| 해상도, FPS를 네트워크에 둘지 | 네트워크에 둔다. 대역폭에 직접 영향이 있기 때문이다. 용도별 해상도는 가상 디스플레이와 해상도 배율로 조절한다 |
+| 처음 제공할 용도 프로필 | 빈 상태로 시작하고, "게임 / 원격 모니터 / 가상 데스크톱" 견본 3개를 한 번에 만드는 버튼만 제공 |
+| `list_device_motion`(기기 자이로) 위치 | 용도. 게임에서만 쓰기 때문이다 |
+| `checkbox_host_audio` 위치 | 용도. 원격 모니터일 때 PC 스피커로 듣는 경우가 많다 |

@@ -183,6 +183,8 @@ public class EditProfileActivity extends AppCompatActivity {
         for (String key : RUNTIME_STATE_KEYS) {
             profileOptions.remove(key);
         }
+        // Only the settings this kind of profile holds
+        profileOptions.keySet().retainAll(com.limelight.profiles.ProfileKeys.NETWORK);
 
         String displayName;
 
@@ -605,6 +607,9 @@ public class EditProfileActivity extends AppCompatActivity {
                 }
             }
 
+            // A network profile only shows the settings it can hold
+            hideOtherKinds(getPreferenceScreen());
+
             // Pinned settings are saved in every profile: give them a value even if the main
             // settings never stored one (they still use their default)
             // Every setting a profile can hold, as the full list shows it
@@ -711,6 +716,24 @@ public class EditProfileActivity extends AppCompatActivity {
                     act.removeFromProfile(key);
                 }
             });
+        }
+
+        /**
+         * Hides every setting a network profile cannot hold (see ProfileKeys), except the rows
+         * about the profile itself. Categories left empty are hidden later.
+         */
+        private static void hideOtherKinds(PreferenceGroup group) {
+            for (int i = 0; i < group.getPreferenceCount(); i++) {
+                Preference p = group.getPreference(i);
+                if (p instanceof PreferenceGroup) {
+                    if (!"category_profile_network".equals(p.getKey())) {
+                        hideOtherKinds((PreferenceGroup) p);
+                    }
+                } else if (p.getKey() == null
+                        || !com.limelight.profiles.ProfileKeys.NETWORK.contains(p.getKey())) {
+                    p.setVisible(false);
+                }
+            }
         }
 
         private static void collectValueRows(PreferenceGroup group, String category,
