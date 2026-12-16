@@ -2,9 +2,9 @@
 <!-- Standard dialogs and ⋮ menus in the same look as the Control Deck pop-ups (DeckDialog) -->
 <resources>
     <!-- Deletes or ends something -->
-    <color name="deck_danger">#FFFF8787</color>
+    <color name="deck_danger">#FFFF453A</color>
     <!-- Secondary buttons (Cancel, Close, Back): a tonal fill on the pop-up surface -->
-    <color name="deck_secondary_fill">#FF36363C</color>
+    <color name="deck_secondary_fill">#FF3A3A3C</color>
 
     <style name="DeckAlertDialog" parent="ThemeOverlay.Material3.Dialog.Alert">
         <item name="android:windowBackground">@drawable/deck_alert_window_bg</item>

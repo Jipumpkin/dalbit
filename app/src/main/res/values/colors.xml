@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Settings screen: category titles, current values, show more / less -->
-    <color name="settingsAccent">#ECE8E1</color>
+    <color name="settingsAccent">#0A84FF</color>
     <!-- Show / hide advanced settings bar -->
-    <color name="settingsToggleText">#E6E3DD</color>
-    <color name="settingsToggleIcon">#DCD8D1</color>
+    <color name="settingsToggleText">#0A84FF</color>
+    <color name="settingsToggleIcon">#0A84FF</color>
     <!-- Profile list groups -->
     <!-- Network profile groups: each its own colour, also used for the Profile pill dot -->
-    <color name="profileGroupLocal">#34D399</color>
-    <color name="profileGroupRemote">#60A5FA</color>
-    <color name="profileGroupMetered">#FBBF24</color>
-    <color name="profileGroupOverride">#F472B6</color>
-    <color name="profileDefaultStar">#FACC15</color>
-    <color name="settingsCategoryTitle">@color/settingsAccent</color>
-    <color name="settingsCurrentValue">@color/settingsAccent</color>
+    <color name="profileGroupLocal">#30D158</color>
+    <color name="profileGroupRemote">#5E5CE6</color>
+    <color name="profileGroupMetered">#FF9F0A</color>
+    <color name="profileGroupOverride">#FF375F</color>
+    <color name="profileDefaultStar">#FFD60A</color>
+    <color name="settingsCategoryTitle">#8D8D93</color>
+    <color name="settingsCurrentValue">#8D8D93</color>
 </resources>

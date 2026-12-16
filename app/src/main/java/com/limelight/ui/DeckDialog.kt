@@ -360,16 +360,11 @@ object DeckDialog {
 
     /**
      * The Control Deck split button: the left part opens the panel, the switch at the right
-     * turns it on or off, split by a line. Violet when on, grey when off, with a status line.
+     * turns it on or off, split by a line. Always navy (deck_entry_fill), in both themes; the
+     * status line is a little brighter when on.
      */
     private fun splitDeckButton(context: Context, item: Item, owner: Array<Dialog?>,
                                 onToggle: ToggleListener): View {
-        val accent = ContextCompat.getColor(context, R.color.ui_shell_accent)
-        val onAccent = ContextCompat.getColor(context, R.color.crown_on_accent)
-        val offFill = ContextCompat.getColor(context, R.color.crown_surface_raised)
-        val textPrimary = ContextCompat.getColor(context, R.color.crown_text_primary)
-        val textSecondary = ContextCompat.getColor(context, R.color.crown_text_secondary)
-
         val fill = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = dp(context, 16f).toFloat()
         }
@@ -415,11 +410,15 @@ object DeckDialog {
         main.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         val divider = View(context)
+        // The Control Deck entry has its own colour: a navy pill with white content in both
+        // themes; on and off show only in the switch
+        val deckFill = context.getColor(R.color.deck_entry_fill)
+        val onDeck = Color.WHITE
         val switch = DeckMiniSwitch(context).apply {
-            trackOn = onAccent
-            thumbOn = accent
-            trackOff = context.getColor(R.color.ui_switch_track_off)
-            thumbOff = textSecondary
+            trackOn = onDeck
+            thumbOn = deckFill
+            trackOff = androidx.core.graphics.ColorUtils.setAlphaComponent(onDeck, 64)
+            thumbOff = androidx.core.graphics.ColorUtils.setAlphaComponent(onDeck, 210)
             setChecked(item.toggleOn == true, false)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
@@ -433,17 +432,16 @@ object DeckDialog {
         }
 
         fun ripple(on: Boolean) = android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(if (on) 0x33000000 else context.getColor(R.color.ui_ripple)), null,
+            android.content.res.ColorStateList.valueOf(0x33FFFFFF), null,
             ColorDrawable(Color.WHITE))
-        val blend = androidx.core.graphics.ColorUtils::blendARGB
         val alpha = androidx.core.graphics.ColorUtils::setAlphaComponent
         // Colours for a point between off (0) and on (1), so a toggle can fade across
         fun tint(p: Float) {
-            fill.setColor(blend(offFill, accent, p))
-            title.setTextColor(blend(textPrimary, onAccent, p))
-            status.setTextColor(blend(textSecondary, alpha(onAccent, 184), p))
-            icon.setColorFilter(blend(textSecondary, onAccent, p))
-            divider.setBackgroundColor(blend(context.getColor(R.color.ui_shell_outline), alpha(onAccent, 90), p))
+            fill.setColor(deckFill)
+            title.setTextColor(onDeck)
+            status.setTextColor(alpha(onDeck, (150 + 50 * p).toInt()))
+            icon.setColorFilter(onDeck)
+            divider.setBackgroundColor(alpha(onDeck, 90))
         }
         var fade: android.animation.ValueAnimator? = null
         var shown = if (switch.isChecked) 1f else 0f
