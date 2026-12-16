@@ -67,6 +67,8 @@ public class ComputerDetails {
     public AddressTuple remoteAddress;
     public AddressTuple manualAddress;
     public AddressTuple ipv6Address;
+    /** A VPN address (Tailscale): tried only after every other address has failed. */
+    public AddressTuple vpnAddress;
     public String macAddress;
     public X509Certificate serverCert;
 
@@ -146,6 +148,9 @@ public class ComputerDetails {
         }
         if (details.ipv6Address != null) {
             this.ipv6Address = details.ipv6Address;
+        }
+        if (details.vpnAddress != null) {
+            this.vpnAddress = details.vpnAddress;
         }
         if (details.macAddress != null && !details.macAddress.equals("00:00:00:00:00:00")) {
             this.macAddress = details.macAddress;
@@ -230,6 +235,7 @@ public class ComputerDetails {
                 "Remote Address: " + remoteAddress + "\n" +
                 "IPv6 Address: " + ipv6Address + "\n" +
                 "Manual Address: " + manualAddress + "\n" +
+                "VPN Address: " + vpnAddress + "\n" +
                 "MAC Address: " + macAddress + "\n" +
                 "Pair State: " + pairState + "\n" +
                 "Running Game ID: " + runningGameId + "\n" +

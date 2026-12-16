@@ -33,6 +33,8 @@
     <string name="pcview_menu_delete_pc">Delete PC</string>
     <string name="pcview_menu_test_network">Test Network Connection</string>
     <string name="pcview_menu_details">View Details</string>
+    <string name="pcview_menu_forget_vpn">Forget VPN address (%1$s)</string>
+    <string name="pcview_vpn_forgotten">VPN address forgotten</string>
     <string name="grid_more_options">More options</string>
     <string name="applist_show_hidden">Show hidden apps</string>
     <string name="toast_display_no_hdr10">Display does not support HDR10</string>

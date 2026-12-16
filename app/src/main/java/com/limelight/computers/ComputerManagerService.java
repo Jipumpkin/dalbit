@@ -265,6 +265,11 @@ public class ComputerManagerService extends Service {
             ComputerManagerService.this.removeComputer(computer);
         }
 
+        /** Forgets the PC's VPN address. */
+        public void clearVpnAddress(String uuid) {
+            ComputerManagerService.this.clearVpnAddress(uuid);
+        }
+
         public void stopPolling() {
             // Just call the unbind handler to cleanup
             ComputerManagerService.this.onUnbind(null);
@@ -500,6 +505,27 @@ public class ComputerManagerService extends Service {
         }
     }
 
+    private void clearVpnAddress(String uuid) {
+        synchronized (pollingTuples) {
+            for (PollingTuple tuple : pollingTuples) {
+                if (tuple.computer.uuid.equals(uuid)) {
+                    synchronized (tuple.networkLock) {
+                        tuple.computer.vpnAddress = null;
+                    }
+                }
+            }
+        }
+        if (!getLocalDatabaseReference()) {
+            return;
+        }
+        ComputerDetails stored = dbManager.getComputerByUUID(uuid);
+        if (stored != null) {
+            stored.vpnAddress = null;
+            dbManager.updateComputer(stored);
+        }
+        releaseLocalDatabaseReference();
+    }
+
     public void removeComputer(ComputerDetails computer) {
         if (!getLocalDatabaseReference()) {
             return;
@@ -629,6 +655,7 @@ public class ComputerManagerService extends Service {
         ParallelPollTuple manualInfo = new ParallelPollTuple(details.manualAddress, details);
         ParallelPollTuple remoteInfo = new ParallelPollTuple(details.remoteAddress, details);
         ParallelPollTuple ipv6Info = new ParallelPollTuple(details.ipv6Address, details);
+        ParallelPollTuple vpnInfo = new ParallelPollTuple(details.vpnAddress, details);
 
         // These must be started in order of precedence for the deduplication algorithm
         // to result in the correct behavior.
@@ -637,6 +664,7 @@ public class ComputerManagerService extends Service {
         startParallelPollThread(manualInfo, uniqueAddresses);
         startParallelPollThread(remoteInfo, uniqueAddresses);
         startParallelPollThread(ipv6Info, uniqueAddresses);
+        startParallelPollThread(vpnInfo, uniqueAddresses);
 
         try {
             // Check local first
@@ -686,6 +714,18 @@ public class ComputerManagerService extends Service {
                     return ipv6Info.returnedDetails;
                 }
             }
+
+            // Last, the VPN address: used only when no other address answers
+            synchronized (vpnInfo) {
+                while (!vpnInfo.complete) {
+                    vpnInfo.wait();
+                }
+
+                if (vpnInfo.returnedDetails != null) {
+                    vpnInfo.returnedDetails.activeAddress = vpnInfo.address;
+                    return vpnInfo.returnedDetails;
+                }
+            }
         } finally {
             // Stop any further polling if we've found a working address or we've been
             // interrupted by an attempt to stop polling.
@@ -693,6 +733,7 @@ public class ComputerManagerService extends Service {
             manualInfo.interrupt();
             remoteInfo.interrupt();
             ipv6Info.interrupt();
+            vpnInfo.interrupt();
         }
 
         return null;
@@ -700,7 +741,7 @@ public class ComputerManagerService extends Service {
 
     private boolean pollComputer(ComputerDetails details) throws InterruptedException {
         // Poll all addresses in parallel to speed up the process
-        LimeLog.info("Starting parallel poll for "+details.name+" ("+details.localAddress +", "+details.remoteAddress +", "+details.manualAddress+", "+details.ipv6Address+")");
+        LimeLog.info("Starting parallel poll for "+details.name+" ("+details.localAddress +", "+details.remoteAddress +", "+details.manualAddress+", "+details.ipv6Address+", "+details.vpnAddress+")");
         ComputerDetails polledDetails = parallelPollPc(details);
         LimeLog.info("Parallel poll for "+details.name+" returned address: "+details.activeAddress);
 

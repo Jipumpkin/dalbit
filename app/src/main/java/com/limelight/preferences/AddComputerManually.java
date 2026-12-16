@@ -147,7 +147,13 @@ public class AddComputerManually extends AppCompatActivity {
                     port = NvHTTP.DEFAULT_HTTP_PORT;
                 }
 
-                details.manualAddress = new ComputerDetails.AddressTuple(host, port);
+                // A Tailscale address goes in its own slot, tried last, so it doesn't
+                // replace the DDNS (or other) address typed before
+                if (com.limelight.utils.VpnAddress.isTailscale(host)) {
+                    details.vpnAddress = new ComputerDetails.AddressTuple(host, port);
+                } else {
+                    details.manualAddress = new ComputerDetails.AddressTuple(host, port);
+                }
                 success = managerBinder.addComputerBlocking(details);
                 if (!success){
                     wrongSiteLocal = isWrongSubnetSiteLocalAddress(host);

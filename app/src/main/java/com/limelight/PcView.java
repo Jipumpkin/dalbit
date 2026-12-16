@@ -135,6 +135,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
     private final static int GAMESTREAM_EOL_ID = 11;
     private final static int OPEN_MANAGEMENT_PAGE_ID = 20;
     private final static int SLEEP_PC_ID = 22;
+    private final static int FORGET_VPN_ID = 23;
     private final static int PAIR_ID_OTP = 21;
 
     private void initializeViews() {
@@ -552,6 +553,10 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         com.limelight.utils.CardMenu.setDanger(
                 menu.add(Menu.NONE, DELETE_ID, 6, getResources().getString(R.string.pcview_menu_delete_pc)));
         menu.add(Menu.NONE, VIEW_DETAILS_ID, 7,  getResources().getString(R.string.pcview_menu_details));
+        if (computer.details.vpnAddress != null) {
+            menu.add(Menu.NONE, FORGET_VPN_ID, 8, getString(R.string.pcview_menu_forget_vpn,
+                    computer.details.vpnAddress.address));
+        }
     }
 
     @Override
@@ -945,6 +950,14 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
             case TEST_NETWORK_ID:
                 ServerHelper.doNetworkTest(PcView.this);
+                return true;
+
+            case FORGET_VPN_ID:
+                if (managerBinder != null) {
+                    managerBinder.clearVpnAddress(computer.details.uuid);
+                    computer.details.vpnAddress = null;
+                    Toast.makeText(PcView.this, R.string.pcview_vpn_forgotten, Toast.LENGTH_SHORT).show();
+                }
                 return true;
 
             case GAMESTREAM_EOL_ID:
