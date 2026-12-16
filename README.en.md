@@ -17,7 +17,7 @@ This is an independent fork with additional features and UI modifications. It is
 - **Adaptive Bitrate** — Adjusts bitrate based on network conditions. Requires Vibepollo.
 - **PC Power Controls** — Wake-on-LAN and sleep commands. Sleep requires Vibepollo.
 - **Full Keyboard** — Extended on-screen keyboard with function keys, navigation keys, and right-side modifiers.
-- **Adaptive UI** — Layout adjustments for phones, tablets, and foldables.
+- **Adaptive UI** — Layout adjustments for phones, tablets, and foldables. Dark and light themes.
 - **Korean Translation** — Additional Korean translations.
 - **Standalone Package** — Can be installed alongside the official Artemis app.
 
@@ -44,7 +44,7 @@ Existing Artemis KR installations can be updated directly without losing setting
 
 Enable **Settings → Network & data → Per-network profiles**.
 
-Create profiles from the **Profiles** button on the PC list, assign a network category, and configure resolution, FPS, bitrate, and other streaming options.
+Create profiles from the **Network** button at the top of the PC and app lists, assign a network category, and configure resolution, FPS, bitrate, and other streaming options.
 
 Available categories:
 
@@ -78,6 +78,12 @@ Supports custom layouts, presets, import, and export.
 Wake-on-LAN and sleep controls are available on the PC list.
 
 Sleep requires Vibepollo and the appropriate client permissions.
+
+### Addresses
+
+**PC card ⋮ → View Details** lists the PC's addresses in the order they are tried; you can edit or remove them.
+
+A Tailscale address (100.x.x.x, *.ts.net) added with Add PC is kept as a separate VPN fallback. It doesn't replace a typed address such as DDNS and is used only when no other address answers.
 
 ## Known Limitations
 
