@@ -623,7 +623,7 @@
     <string name="render_mode_3d_sbs">AI SBS 3D</string>
     <string name="render_mode_3d_sbs_movie">AI SBS 3D Movie (Synced)</string>
     <string name="mouse_mode_absolute_touch">Absolute touch</string>
-    <string name="mouse_mode_track_pad_natural">Track pad(Natural/Double tap to drag)</string>
+    <string name="mouse_mode_track_pad_natural">Trackpad (momentum/double tap to drag)</string>
     <string name="mouse_mode_track_pad_gaming">Track pad(Gaming/Long press to drag)</string>
     <string name="mouse_mode_disabled">Disabled</string>
     <string name="mouse_mode_absolute_touch_swapped">Absolute touch (left/right click swapped)</string>
@@ -1036,20 +1036,21 @@
     <string name="touch_sens_toast_off">Touch scale off</string>
     <string name="touch_sens_toast_no_effect">On, but the touch scale in the settings is 100, so nothing changes</string>
     <string name="mouse_mode_menu_label">Mouse: %1$s</string>
+    <string name="mouse_mode_menu_title">Mouse</string>
     <string name="menu_section_input">Input</string>
     <string name="menu_section_display">Display</string>
     <string name="menu_section_pc">PC</string>
     <string-array name="mouse_mode_short_names">
         <item>Multi-touch</item>
         <item>Absolute</item>
-        <item>Natural trackpad</item>
+        <item>Momentum trackpad</item>
         <item>Gaming trackpad</item>
         <item>Off</item>
         <item>Absolute 2</item>
     </string-array>
     <string name="mouse_pick_multi_touch">Multi-touch</string>
     <string name="mouse_pick_multi_touch_info">Where you touch becomes a touch on the PC.\nSeveral fingers and gestures such as pinch work.\n\nFor apps that support touch.</string>
-    <string name="mouse_pick_trackpad_natural">Natural trackpad</string>
+    <string name="mouse_pick_trackpad_natural">Momentum trackpad</string>
     <string name="mouse_pick_trackpad_natural_info">Push the cursor like a laptop touchpad.\nThe cursor glides on after you lift your finger.\n\nDouble-tap, then drag, to drag.</string>
     <string name="mouse_pick_trackpad_gaming">Gaming trackpad</string>
     <string name="mouse_pick_trackpad_gaming_info">Push the cursor to move it.\nNo glide: it stops where your finger stops.\n\nLong-press, then drag, to drag.</string>

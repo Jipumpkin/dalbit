@@ -585,7 +585,7 @@
     <string name="render_mode_3d_sbs">AI SBS 3D</string>
     <string name="render_mode_3d_sbs_movie">AI SBS 3D 영화 (동기화)</string>
     <string name="mouse_mode_absolute_touch">절대 좌표 터치</string>
-    <string name="mouse_mode_track_pad_natural">트랙패드 (자연스러운/두 번 탭해서 드래그)</string>
+    <string name="mouse_mode_track_pad_natural">트랙패드 (관성/두 번 탭해서 드래그)</string>
     <string name="mouse_mode_track_pad_gaming">트랙패드 (게임용/길게 눌러 드래그)</string>
     <string name="mouse_mode_disabled">끄기</string>
     <string name="mouse_mode_absolute_touch_swapped">절대 좌표 터치 (왼쪽/오른쪽 클릭 바꿈)</string>
@@ -981,20 +981,21 @@
     <string name="touch_sens_toast_off">터치 배율을 껐습니다</string>
     <string name="touch_sens_toast_no_effect">켰지만 설정의 터치 배율이 100이라 변화가 없습니다</string>
     <string name="mouse_mode_menu_label">마우스: %1$s</string>
+    <string name="mouse_mode_menu_title">마우스</string>
     <string name="menu_section_input">입력</string>
     <string name="menu_section_display">화면</string>
     <string name="menu_section_pc">PC</string>
     <string-array name="mouse_mode_short_names">
         <item>멀티터치</item>
         <item>절대 좌표</item>
-        <item>자연 트랙패드</item>
+        <item>관성 트랙패드</item>
         <item>게임 트랙패드</item>
         <item>끄기</item>
         <item>절대 좌표 2</item>
     </string-array>
     <string name="mouse_pick_multi_touch">멀티터치</string>
     <string name="mouse_pick_multi_touch_info">누른 곳이 그대로 PC의 터치가 됩니다.\n여러 손가락과 확대 같은 제스처를 쓸 수 있습니다.\n\n터치를 지원하는 앱에 맞습니다.</string>
-    <string name="mouse_pick_trackpad_natural">자연스러운 트랙패드</string>
+    <string name="mouse_pick_trackpad_natural">관성 트랙패드</string>
     <string name="mouse_pick_trackpad_natural_info">노트북 터치패드처럼 커서를 밀어 움직입니다.\n손을 떼도 커서가 미끄러지는 관성이 있습니다.\n\n두 번 탭한 뒤 끌면 드래그합니다.</string>
     <string name="mouse_pick_trackpad_gaming">게임용 트랙패드</string>
     <string name="mouse_pick_trackpad_gaming_info">커서를 밀어 움직입니다.\n관성이 없어 손을 멈춘 곳에 바로 섭니다.\n\n길게 누른 뒤 끌면 드래그합니다.</string>

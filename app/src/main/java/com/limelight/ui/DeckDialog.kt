@@ -49,6 +49,8 @@ object DeckDialog {
         /** With [onSwitch]: an ordinary row with an on/off switch at its end; a tap flips it in place. */
         var switchOn: Boolean? = null
         var onSwitch: ToggleListener? = null
+        /** The setting's current value, in grey at the row's end (iOS style), instead of "Label: value". */
+        var value: CharSequence? = null
     }
 
     fun interface ToggleListener { fun onToggle(on: Boolean) }
@@ -239,6 +241,16 @@ object DeckDialog {
                 setTextColor(if (checked) ContextCompat.getColor(context, R.color.crown_section_label) else ink)
                 if (checked || item.selected) typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            item.value?.let { v ->
+                row.addView(TextView(context).apply {
+                    this.text = v
+                    textSize = 14f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(ContextCompat.getColor(context, R.color.crown_text_secondary))
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 8f) })
+            }
             if (item.selected) row.addView(checkBadge(context), LinearLayout.LayoutParams(dp(context, 18f), dp(context, 18f)).apply {
                 marginStart = dp(context, 8f)
                 if (item.info == null) marginEnd = dp(context, 0f)

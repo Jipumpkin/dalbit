@@ -86,6 +86,20 @@ public class GameMenu implements Game.GameMenuCallbacks {
         private String info;
         private Boolean switchOn;
         private com.limelight.ui.DeckDialog.ToggleListener onSwitch;
+        private String value;
+        private boolean selected;
+
+        /** The current value in grey at the row's end. */
+        public MenuOption withValue(String value) {
+            this.value = value;
+            return this;
+        }
+
+        /** The choice in use in a pick-one list (accent fill and round check). */
+        public MenuOption selected(boolean selected) {
+            this.selected = selected;
+            return this;
+        }
 
         /** An on/off switch at the row's end; a tap flips it without closing the menu. */
         public MenuOption withSwitch(boolean on, com.limelight.ui.DeckDialog.ToggleListener onSwitch) {
@@ -181,6 +195,8 @@ public class GameMenu implements Game.GameMenuCallbacks {
                     option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone, option.icon);
             item.setEnabled(option.enabled);
             item.setInfo(option.info);
+            item.setValue(option.value);
+            item.setSelected(option.selected);
             if (option.onSwitch != null) {
                 item.setSwitchOn(option.switchOn);
                 item.setOnSwitch(option.onSwitch);
@@ -200,14 +216,14 @@ public class GameMenu implements Game.GameMenuCallbacks {
         currentDialog.show();
     }
 
-    /** "Mouse: Trackpad": the mode in use, so it reads without opening the picker. */
-    private String mouseModeLabel() {
+    /** The mode in use, shown at the end of the "Mouse" row so it reads without opening the picker. */
+    private String mouseModeValue() {
         int mode = game.getCurrentMouseMode();
         String[] names = game.getResources().getStringArray(R.array.mouse_mode_short_names);
         if (mode < 0 || mode >= names.length) {
-            return getString(R.string.game_menu_select_mouse_mode);
+            return null;
         }
-        return game.getString(R.string.mouse_mode_menu_label, names[mode]);
+        return names[mode];
     }
 
     private void backToQuickMenu() {
@@ -504,8 +520,9 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         // Two to a line on phones: mouse | zoom, keyboard | full keyboard, clipboard out | in, keys | advanced
         if (game.allowChangeMouseMode) {
-            options.add(new MenuOption(mouseModeLabel(), true, () -> game.selectMouseMode(dialogScreenContext))
-                    .withIcon(R.drawable.deck_ic_mouse));
+            options.add(new MenuOption(getString(R.string.mouse_mode_menu_title),
+                    () -> game.selectMouseMode(dialogScreenContext, getString(R.string.quick_menu_title), this::backToQuickMenu))
+                    .withIcon(R.drawable.deck_ic_mouse).withValue(mouseModeValue()));
         } else if (dialogScreenContext == game) {
             options.add(new MenuOption(getString(R.string.game_menu_rotate_screen), true,
                     game::rotateScreen).withIcon(R.drawable.deck_ic_rotate));
@@ -659,32 +676,34 @@ public class GameMenu implements Game.GameMenuCallbacks {
         }
 
         List<MenuOption> options = new ArrayList<>();
-        options.add(new MenuOption(game.getString(R.string.gyro_menu_mode, gyroModeLabel(game, gyro.getMode())), () -> {
+        options.add(new MenuOption(getString(R.string.gyro_menu_mode_title), () -> {
             List<MenuOption> modes = new ArrayList<>();
             for (com.limelight.binding.input.GyroAssistant.Mode mode : com.limelight.binding.input.GyroAssistant.Mode.values()) {
-                String label = (mode == gyro.getMode() ? "\u2713 " : "    ") + gyroModeLabel(game, mode);
-                modes.add(new MenuOption(label, () -> {
+                // A pick goes back to the gyro menu, which shows the new value
+                modes.add(new MenuOption(gyroModeLabel(game, mode), () -> {
                     gyro.setMode(mode);
                     showGyroMenu();
-                }));
+                }).withIcon(R.drawable.deck_ic_gyro).selected(mode == gyro.getMode()));
             }
-            showMenuDialog(getString(R.string.gyro_menu_title), modes.toArray(new MenuOption[0]),
+            modes.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
+            showMenuDialog(getString(R.string.gyro_menu_mode_title), modes.toArray(new MenuOption[0]),
                     getString(R.string.gyro_menu_title), this::showGyroMenu);
-        }).withIcon(R.drawable.deck_ic_gyro));
-        options.add(new MenuOption(game.getString(R.string.gyro_menu_activation, gyroActivationLabel(game, gyro.getActivation())), () -> {
+        }).withIcon(R.drawable.deck_ic_gyro).withValue(gyroModeLabel(game, gyro.getMode())));
+        options.add(new MenuOption(getString(R.string.gyro_activation_method), () -> {
             List<MenuOption> items = new ArrayList<>();
             for (com.limelight.binding.input.GyroAssistant.Activation a : com.limelight.binding.input.GyroAssistant.Activation.values()) {
-                String label = (a == gyro.getActivation() ? "\u2713 " : "    ") + gyroActivationLabel(game, a);
-                items.add(new MenuOption(label, () -> {
+                items.add(new MenuOption(gyroActivationLabel(game, a), () -> {
                     gyro.setActivation(a);
                     showGyroMenu();
-                }));
+                }).withIcon(R.drawable.phc_hand_tap).selected(a == gyro.getActivation()));
             }
+            items.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
             showMenuDialog(getString(R.string.gyro_activation_method), items.toArray(new MenuOption[0]),
                     getString(R.string.gyro_menu_title), this::showGyroMenu);
-        }).withIcon(R.drawable.phc_hand_tap));
-        options.add(new MenuOption(game.getString(R.string.gyro_sensitivity_format, gyro.getSensitivity()),
-                () -> showGyroSensitivityDialog(gyro)).withIcon(R.drawable.phc_settings));
+        }).withIcon(R.drawable.phc_hand_tap).withValue(gyroActivationLabel(game, gyro.getActivation())));
+        options.add(new MenuOption(getString(R.string.gyro_sensitivity),
+                () -> showGyroSensitivityDialog(gyro)).withIcon(R.drawable.phc_settings)
+                .withValue(game.getString(R.string.gyro_sensitivity_value, gyro.getSensitivity())));
         options.add(new MenuOption(getString(R.string.gyro_invert_x), () -> {})
                 .withIcon(R.drawable.deck_ic_rotate)
                 .withSwitch(gyro.getInvertX(), gyro::setInvertX));
@@ -696,8 +715,9 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 .withSwitch(gyro.getHighPerformance(), gyro::setHighPerformance)
                 .withInfo(getString(R.string.gyro_high_perf_info)));
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
+        // Opened from the advanced menu, so back goes there
         showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]),
-                getString(R.string.quick_menu_title), this::backToQuickMenu);
+                getString(R.string.game_menu_advanced), () -> showAdvancedMenu(lastDevice));
     }
 
     private void showGyroSensitivityDialog(com.limelight.binding.input.GyroAssistant gyro) {

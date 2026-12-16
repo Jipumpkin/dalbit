@@ -4681,7 +4681,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             {4, R.string.mouse_pick_off, R.string.mouse_pick_off_info},
     };
 
-    public void selectMouseMode(Context context){
+    /** The mouse mode picker. A pick, or ‹ [backLabel], returns to the menu that opened it via [back]. */
+    public void selectMouseMode(Context context, String backLabel, Runnable back){
         List<com.limelight.ui.DeckDialog.Item> deckItems = new ArrayList<>();
         for (int[] mode : MOUSE_MODE_PICKER) {
             final int index = mode[0];
@@ -4696,6 +4697,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     ProfilesManager.getInstance().rememberSetting(this,
                             "mouse_mode_list", String.valueOf(index));
                 }
+                // Back to the menu, which shows the new mode, not straight to the stream
+                if (back != null) back.run();
             }, null, false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.deck_ic_mouse);
             item.setSelected(index == currentMouseMode);
             item.setInfo(getString(mode[2]));
@@ -4703,7 +4706,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         deckItems.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null, null,
                 false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_action_close));
-        com.limelight.ui.DeckDialog.list(context, getString(R.string.game_menu_select_mouse_mode), deckItems, null).show();
+        com.limelight.ui.DeckDialog.list(context, getString(R.string.game_menu_select_mouse_mode), deckItems, null,
+                backLabel, back).show();
     }
 
     /** The mouse mode last applied, for the ✓ in the mouse mode picker; -1 before any. */

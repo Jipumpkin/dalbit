@@ -190,7 +190,11 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Home grids.** The PC list and the app list share one spacing: grid edge in line with the header content (24dp tablet / 16dp phone), 16dp / 12dp below the header, 14dp / 10dp between cards both ways, left aligned. Cards are flat (no shadow, 16dp corners).
 
-**Choice in use.** In any pick-one list (Control Deck profiles, mouse mode, app settings preset) the row in use gets the soft accent fill with a 1dp accent outline and an 18dp round accent check with a white ✓ at its end; an ⓘ, if any, comes after the check.
+**Choice in use.** In any pick-one list (Control Deck profiles, mouse mode, gyro mode and activation, app settings preset) the row in use gets the soft accent fill with a 1dp accent outline and an 18dp round accent check with a white ✓ at its end; an ⓘ, if any, comes after the check. Build every new picker this way (DeckDialog `Item.selected`, `MenuOption.selected(...)`), never with a "✓ " label prefix. A pick returns to the menu that opened the picker, which shows the new value; it never closes the menus and drops back to the stream. The picker's footer has ‹ back to that menu.
+
+**Current value.** A row that opens a picker or a value dialog shows its name as the label and the value in use in grey at the row's end (`withValue(...)`, iOS Settings style): "마우스 … 관성 트랙패드", not "마우스: 관성 트랙패드". An on/off setting is a switch at the row's end (`withSwitch(...)`); a tap flips it and the menu stays open.
+
+**Menu back.** A sub-menu's ‹ back names and opens the menu it was opened from (the gyro menu goes back to the advanced menu, not the quick menu).
 
 **Quick menu end buttons.** Disconnect (orange), Quit session (red) and Sleep (indigo) share one white card at the top, like the other rows, split by thin dividers; only icon and label take the colour, no tinted fill or outline. Indigo here is an action colour, not the remote status light. On phones (wide menu) icon and label sit side by side; in the narrower tablet menu the icon sits above a 13sp label, so every label stays on one line. Quit & sleep reads just "절전" (Sleep).
 

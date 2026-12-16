@@ -445,6 +445,7 @@
     <string name="deck_profile_badge_undeletable">Can\'t delete</string>
     <string name="gyro_menu_title">Gyro aiming</string>
     <string name="gyro_menu_mode">Mode: %1$s</string>
+    <string name="gyro_menu_mode_title">Mode</string>
     <string name="gyro_mode_off">Off</string>
     <string name="gyro_mode_right_stick">Right stick</string>
     <string name="gyro_mode_mouse">Mouse</string>
@@ -455,6 +456,7 @@
     <string name="gyro_activation_right_trigger">While RT (R2) is held</string>
     <string name="gyro_sensitivity">Sensitivity</string>
     <string name="gyro_sensitivity_format">Sensitivity %.1fx</string>
+    <string name="gyro_sensitivity_value">%.1fx</string>
     <string name="gyro_invert_x">Invert X</string>
     <string name="gyro_invert_y">Invert Y</string>
     <string name="title_gyro_mode">Gyro mode</string>
