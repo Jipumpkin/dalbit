@@ -132,12 +132,51 @@ public class EditProfileActivity extends AppCompatActivity {
             .replace(R.id.preferences_container, prefsFragment)
             .commit();
 
+        // What the editor started with: leaving with changes asks whether to save them
+        openedState = editorState();
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                leave();
+            }
+        });
+
         UiHelper.notifyNewRootView(this);
+    }
+
+    private String openedState;
+
+    /** The values, the settings in the profile, the name and the networks, to spot changes. */
+    private String editorState() {
+        return new java.util.TreeMap<>(inMemoryPrefs.getAll()) + "|" + new java.util.TreeSet<>(includedKeys)
+                + "|" + pendingProfileName + "|" + pendingNetworkMask + "|" + pendingDefaultNetworkMask;
+    }
+
+    /** Back or ←: closes, after asking when something changed. */
+    private void leave() {
+        if (openedState == null || openedState.equals(editorState())) {
+            finish();
+            return;
+        }
+        com.limelight.ui.DeckDialog.confirm(this, getString(R.string.profile_unsaved_title), null,
+                java.util.Arrays.asList(
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.profile_unsaved_discard), false,
+                                this::finish, false, true),
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.cancel), false, null),
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.save), true, this::saveProfile)),
+                null).show();
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.edit_profile_menu, menu);
+        // The save tick in the accent, so it shows in both themes
+        MenuItem save = menu.findItem(R.id.action_save);
+        if (save != null && save.getIcon() != null) {
+            android.graphics.drawable.Drawable icon = save.getIcon().mutate();
+            icon.setTint(getColor(R.color.ui_shell_accent));
+            save.setIcon(icon);
+        }
         return true;
     }
 
@@ -146,7 +185,7 @@ public class EditProfileActivity extends AppCompatActivity {
         int id = item.getItemId();
 
         if (id == android.R.id.home) {
-            finish();
+            leave();
             return true;
         } else if (id == R.id.action_save) {
             saveProfile();
@@ -504,35 +543,74 @@ public class EditProfileActivity extends AppCompatActivity {
         pref.setSummary(summary);
     }
 
+    /** Name pop-up in the style of the other name pop-ups (Control Deck profiles). */
     void showRenameDialog() {
+        float density = getResources().getDisplayMetrics().density;
         final android.widget.EditText input = new android.widget.EditText(this);
         String initial = currentProfile != null ? currentProfile.getName() : (pendingProfileName != null ? pendingProfileName : "");
+        input.setBackgroundResource(R.drawable.crown_config_input_bg);
+        input.setTextColor(getColor(R.color.crown_text_primary));
+        input.setHintTextColor(getColor(R.color.crown_text_secondary));
+        input.setHint(R.string.profile_manager_edit_profile_name);
+        input.setTextSize(15);
+        input.setSingleLine(true);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+                | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        input.setPadding(Math.round(12 * density), 0, Math.round(12 * density), 0);
         input.setText(initial);
-        input.setSelection(initial.length());
+        input.selectAll();
+        final android.widget.TextView error = new android.widget.TextView(this);
+        error.setTextColor(getColor(R.color.deck_danger));
+        error.setTextSize(12);
+        error.setVisibility(View.GONE);
+        error.setPadding(0, Math.round(6 * density), 0, 0);
+        error.setText(R.string.profile_manager_name_cannot_be_blank);
+        android.widget.LinearLayout content = new android.widget.LinearLayout(this);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        content.addView(input, new android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.round(48 * density)));
+        content.addView(error);
 
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.profile_manager_edit_profile_name)
-                .setView(input)
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                    String newName = input.getText().toString().trim();
-                    if (newName.isEmpty()) {
-                        Toast.makeText(this, R.string.profile_manager_name_cannot_be_blank, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-
-                    if (currentProfile != null) {
-                        currentProfile.setName(newName);
-                        currentProfile.setModifiedUtc(System.currentTimeMillis());
-                        ProfilesManager.getInstance().update(currentProfile);
-                        setTitle(getString(R.string.profile_manager_edit_profile_with, newName));
-                    } else {
-                        pendingProfileName = newName;
-                        setTitle(getString(R.string.profile_manager_new_profile_with, newName));
-                    }
-                    bindNamePreference(prefsFragment.findPreference(PROFILE_NAME_PREF));
-                })
-                .setNegativeButton(getString(R.string.cancel), null)
-                .show();
+        final android.app.Dialog[] holder = new android.app.Dialog[1];
+        final Runnable apply = () -> {
+            String newName = input.getText().toString().trim();
+            if (newName.isEmpty()) {
+                error.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (holder[0] != null) holder[0].dismiss();
+            if (currentProfile != null) {
+                currentProfile.setName(newName);
+                currentProfile.setModifiedUtc(System.currentTimeMillis());
+                ProfilesManager.getInstance().update(currentProfile);
+                setTitle(getString(isPreset() ? R.string.presets_edit_title : R.string.profile_manager_edit_profile) + newName);
+            } else {
+                pendingProfileName = newName;
+                setTitle(getString(isPreset() ? R.string.presets_new_title : R.string.profile_manager_new_profile_with, newName));
+            }
+            bindNamePreference(prefsFragment.findPreference(PROFILE_NAME_PREF));
+        };
+        input.setOnEditorActionListener((v, action, event) -> {
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                apply.run();
+                return true;
+            }
+            return false;
+        });
+        android.app.Dialog dialog = com.limelight.ui.DeckDialog.custom(this,
+                getString(R.string.profile_manager_edit_profile_name), content,
+                java.util.Arrays.asList(
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.cancel), false, null),
+                        new com.limelight.ui.DeckDialog.Button(getString(R.string.save), true, apply,
+                                false, false, true)),
+                null);
+        holder[0] = dialog;
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                    | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        dialog.show();
+        input.requestFocus();
     }
 
     public SharedPreferences getInMemoryPrefs() {

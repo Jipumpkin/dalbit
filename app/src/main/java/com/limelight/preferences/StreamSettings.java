@@ -408,10 +408,6 @@ public class StreamSettings extends AppCompatActivity {
             }
             com.limelight.profiles.ProfilesManager mgr = com.limelight.profiles.ProfilesManager.getInstance();
             String counts = getString(R.string.profiles_overview_counts, mgr.getUsageProfiles().size());
-            com.limelight.profiles.SettingsProfile preset = mgr.getDefaultPreset();
-            if (preset != null) {
-                counts += " · " + getString(R.string.profiles_overview_default, preset.getName());
-            }
             overview.setSummary(getString(R.string.summary_profiles_overview) + "\n" + counts);
             // The rows under the settings the default preset holds
             RecyclerView list = getListView();

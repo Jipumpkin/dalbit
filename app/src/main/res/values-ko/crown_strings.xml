@@ -551,7 +551,7 @@
     <string name="profiles_screen_title">프로필</string>
     <string name="profiles_kind_network">네트워크 프로필</string>
     <string name="profiles_kind_preset">설정 프리셋</string>
-    <string name="presets_description">화면, 조작, Control Deck처럼 쓰는 방식에 따라 바꿀 설정을 묶어 둡니다. 화질(해상도, FPS, 비트레이트)은 네트워크 프로필이 정합니다.\n별 표시가 기본 프리셋이고, 연결할 때마다 쓰입니다. 기본 프리셋이 없으면 설정 화면의 값이 쓰입니다.\n손잡이를 끌거나 길게 눌러 순서를 바꿀 수 있습니다.</string>
+    <string name="presets_description">게임, 원격 모니터, 가상 데스크톱처럼 쓰임새마다 화면·조작 설정을 묶어 둡니다. 화질(해상도, FPS, 비트레이트)은 네트워크 프로필이 정합니다.\n앱 목록에서 앱의 ⋮ → 설정 프리셋으로 앱마다 연결합니다.\n프리셋을 연결하지 않은 앱은 전역 설정(설정 화면의 값)을 따릅니다.\n손잡이를 끌거나 길게 눌러 순서를 바꿀 수 있습니다.</string>
     <string name="presets_none_yet">아직 설정 프리셋이 없습니다</string>
     <string name="presets_none_hint">+를 눌러 만들거나, 견본 프리셋으로 시작하세요</string>
     <string name="presets_make_samples">견본 프리셋 만들기</string>
@@ -574,20 +574,23 @@
     <string name="app_preset_default_named">기본(%1$s)</string>
     <string name="app_preset_none">없음</string>
     <string name="app_preset_title">%1$s 설정 프리셋</string>
-    <string name="app_preset_note">이 앱을 시작할 때 쓸 설정 프리셋입니다. 앱이 PC에서 사라져도 프리셋은 그대로 남습니다.</string>
+    <string name="app_preset_note">이 앱을 시작할 때 쓸 설정 프리셋을 고릅니다.</string>
     <string name="app_preset_follow_default">기본 프리셋 따르기 (%1$s)</string>
-    <string name="app_preset_follow_none">기본 프리셋 따르기 (지금은 없음)</string>
+    <string name="app_preset_follow_none">프리셋 없음 (전역 설정)</string>
     <string name="app_preset_all_pcs">모든 PC의 \'%1$s\' 앱에 적용</string>
     <string name="app_preset_save">저장</string>
     <string name="app_preset_linked">%1$s: %2$s 프리셋으로 시작합니다</string>
-    <string name="app_preset_unlinked">%1$s: 기본 프리셋을 따릅니다</string>
-    <string name="app_preset_no_presets">아직 설정 프리셋이 없습니다. 프로필 화면의 설정 프리셋에서 만들 수 있습니다.</string>
+    <string name="app_preset_unlinked">%1$s: 전역 설정을 따릅니다</string>
+    <string name="app_preset_no_presets">아직 설정 프리셋이 없습니다. 설정 → 설정 프리셋 관리에서 만들 수 있습니다.</string>
     <string name="app_preset_make">프리셋 만들기</string>
     <string name="category_profiles_overview">설정 프리셋</string>
     <string name="title_profiles_overview">설정 프리셋 관리</string>
-    <string name="summary_profiles_overview">게임, 원격 모니터, 가상 데스크톱처럼 쓰임새마다 화면·조작 설정을 묶어 둡니다. 여기 값은 프리셋이 정하지 않은 항목에 쓰입니다.</string>
+    <string name="summary_profiles_overview">게임, 원격 모니터, 가상 데스크톱처럼 쓰임새마다 화면·조작 설정을 묶어 둡니다.\n앱 목록에서 앱마다 연결합니다. 연결하지 않은 앱은 이 화면의 값(전역 설정)을 따릅니다.</string>
     <string name="profiles_overview_counts">프리셋 %1$d개</string>
     <string name="profiles_overview_default">기본 프리셋: %1$s</string>
     <string name="preference_value_preset_holds">스트리밍에는 기본 프리셋(%1$s) 값이 우선합니다</string>
     <string name="presets_screen_title">설정 프리셋</string>
+    <string name="app_preset_global">전역 설정</string>
+    <string name="profile_unsaved_title">변경 사항을 저장할까요?</string>
+    <string name="profile_unsaved_discard">저장 안 함</string>
 </resources>

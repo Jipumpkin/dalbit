@@ -131,23 +131,18 @@ object DeckDialog {
             }
             if (item.tone != TONE_NORMAL) {
                 card = null
-                // Phones: all on one line. Tablets: leave on its own line, the two end buttons share one
-                if (wide || item.tone == TONE_DANGER) {
-                    if (!wide && tonedLine != null && (tonedLine!!.getTag(R.id.deck_toned_tone) as? Int) != TONE_DANGER) tonedLine = null
-                    val line = tonedLine ?: LinearLayout(context).apply {
-                        setTag(R.id.deck_toned_tone, item.tone)
-                        orientation = LinearLayout.HORIZONTAL
-                        container.addView(this)
-                        tonedLine = this
-                    }
-                    line.addView(tonedRow(context, item, owner), LinearLayout.LayoutParams(0,
-                        ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                        if (line.childCount > 0) marginStart = dp(context, 6f)
-                    })
-                } else {
-                    tonedLine = null
-                    container.addView(tonedRow(context, item, owner))
+                // All on one line; in the narrower tablet menu the icon sits above a smaller
+                // label, so long labels ("종료 후 PC 절전") stay on one line
+                val line = tonedLine ?: LinearLayout(context).apply {
+                    setTag(R.id.deck_toned_tone, item.tone)
+                    orientation = LinearLayout.HORIZONTAL
+                    container.addView(this)
+                    tonedLine = this
                 }
+                line.addView(tonedRow(context, item, owner, !wide), LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (line.childCount > 0) marginStart = dp(context, 6f)
+                })
                 return@forEach
             }
             tonedLine = null
@@ -279,7 +274,7 @@ object DeckDialog {
         }
 
     /** A whole row filled with its tone: orange (leave stream) or red (end session). */
-    private fun tonedRow(context: Context, item: Item, owner: Array<Dialog?>): View {
+    private fun tonedRow(context: Context, item: Item, owner: Array<Dialog?>, stacked: Boolean = false): View {
         val warning = item.tone == TONE_WARNING
         val fill = context.getColor(if (warning) R.color.deck_tone_warning_fill else R.color.deck_tone_danger_fill)
         val pressed = context.getColor(if (warning) R.color.deck_tone_warning_pressed else R.color.deck_tone_danger_pressed)
@@ -298,10 +293,11 @@ object DeckDialog {
             addState(intArrayOf(), shape(fill, false))
         }
         val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(context, 46f)
-            setPadding(dp(context, 16f), 0, dp(context, 16f), 0)
+            orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = if (stacked) Gravity.CENTER else Gravity.CENTER_VERTICAL
+            minimumHeight = dp(context, if (stacked) 64f else 46f)
+            if (stacked) setPadding(dp(context, 6f), dp(context, 10f), dp(context, 6f), dp(context, 10f))
+            else setPadding(dp(context, 16f), 0, dp(context, 16f), 0)
             background = bg
             isFocusable = true
             isClickable = true
@@ -310,12 +306,20 @@ object DeckDialog {
                 item.action?.run()
             }
         }
-        if (item.icon != 0) row.addView(iconView(context, item.icon, ink))
+        if (item.icon != 0) {
+            val icon = iconView(context, item.icon, ink)
+            row.addView(icon)
+            if (stacked) (icon.layoutParams as? LinearLayout.LayoutParams)?.let {
+                it.marginEnd = 0; it.bottomMargin = dp(context, 4f); it.gravity = Gravity.CENTER_HORIZONTAL
+            }
+        }
         row.addView(TextView(context).apply {
             text = item.label
-            textSize = 15f
+            textSize = if (stacked) 13f else 15f
             typeface = Typeface.DEFAULT_BOLD
-            maxLines = 2
+            maxLines = if (stacked) 1 else 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            if (stacked) gravity = Gravity.CENTER
             setTextColor(ink)
         })
         val wrap = FrameLayout(context).apply { setPadding(0, dp(context, 3f), 0, dp(context, 3f)) }

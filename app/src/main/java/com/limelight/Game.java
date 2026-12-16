@@ -3870,12 +3870,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     /**
-     * The settings preset of this stream: the one chosen when connecting, else the default one.
+     * The settings preset of this stream: the one linked to the app, or none (the main settings).
      */
     private void selectSettingsPreset() {
         ProfilesManager mgr = ProfilesManager.getInstance();
         String presetId = getIntent().getStringExtra(EXTRA_SETTINGS_PRESET);
-        SettingsProfile preset = mgr.getDefaultPreset();
+        SettingsProfile preset = null;
         if (presetId != null) {
             preset = null;
             try {

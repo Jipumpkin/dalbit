@@ -561,7 +561,7 @@
     <string name="profiles_screen_title">Profiles</string>
     <string name="profiles_kind_network">Network profiles</string>
     <string name="profiles_kind_preset">Settings presets</string>
-    <string name="presets_description">Group the settings that change with how you use a stream: screen, controls, Control Deck. Picture quality (resolution, FPS, bitrate) comes from network profiles.\nThe starred preset is the default one, used on every connection. Without one, the main settings apply.\nDrag the handle or long-press a row to change the order.</string>
+    <string name="presets_description">Screen and control settings saved per use, such as game, remote monitor or virtual desktop. Quality (resolution, FPS, bitrate) is set by the network profiles.\nLink a preset to an app from the app list: ⋮ → Settings preset.\nApps without a preset use the global settings (the values in Settings).\nDrag a handle or long-press to reorder.</string>
     <string name="presets_none_yet">No settings presets yet</string>
     <string name="presets_none_hint">Tap + to make one, or start from the sample presets</string>
     <string name="presets_make_samples">Make sample presets</string>
@@ -584,20 +584,23 @@
     <string name="app_preset_default_named">default (%1$s)</string>
     <string name="app_preset_none">none</string>
     <string name="app_preset_title">Settings preset of %1$s</string>
-    <string name="app_preset_note">The settings preset this app starts with. The preset stays even if the app is removed from the PC.</string>
+    <string name="app_preset_note">Choose the settings preset this app starts with.</string>
     <string name="app_preset_follow_default">Follow the default preset (%1$s)</string>
-    <string name="app_preset_follow_none">Follow the default preset (none now)</string>
+    <string name="app_preset_follow_none">No preset (global settings)</string>
     <string name="app_preset_all_pcs">Use for \'%1$s\' on every PC</string>
     <string name="app_preset_save">Save</string>
     <string name="app_preset_linked">%1$s starts with %2$s</string>
-    <string name="app_preset_unlinked">%1$s follows the default preset</string>
-    <string name="app_preset_no_presets">No settings presets yet. You can make them under Settings presets on the profile screen.</string>
+    <string name="app_preset_unlinked">%1$s: uses the global settings</string>
+    <string name="app_preset_no_presets">No settings presets yet. Create them in Settings → Manage settings presets.</string>
     <string name="app_preset_make">Make presets</string>
     <string name="category_profiles_overview">Settings presets</string>
     <string name="title_profiles_overview">Manage settings presets</string>
-    <string name="summary_profiles_overview">Screen and control settings saved per use, such as game, remote monitor or virtual desktop. The values here are used for what a preset does not decide.</string>
+    <string name="summary_profiles_overview">Screen and control settings saved per use, such as game, remote monitor or virtual desktop.\nLink them to apps from the app list. Apps without one use the values here (global settings).</string>
     <string name="profiles_overview_counts">%1$d presets</string>
     <string name="profiles_overview_default">default preset: %1$s</string>
     <string name="preference_value_preset_holds">Streams use the default preset (%1$s) value</string>
     <string name="presets_screen_title">Settings presets</string>
+    <string name="app_preset_global">Global settings</string>
+    <string name="profile_unsaved_title">Save your changes?</string>
+    <string name="profile_unsaved_discard">Discard</string>
 </resources>

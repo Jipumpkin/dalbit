@@ -251,10 +251,7 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
                 presets ? R.string.presets_none_hint : R.string.profile_manager_tap_create_profile);
         findViewById(R.id.samplePresetsButton).setVisibility(presets ? View.VISIBLE : View.GONE);
         if (presets) {
-            com.limelight.profiles.SettingsProfile def = ProfilesManager.getInstance().getDefaultPreset();
-            adapter.setStatus(def != null ? getString(R.string.presets_status_default, def.getName())
-                            : getString(R.string.presets_status_none),
-                    androidx.core.content.ContextCompat.getColor(this, R.color.settingsAccent));
+            adapter.setStatus(null, 0);
             adapter.rebuild();
             return;
         }

@@ -904,7 +904,7 @@
     <string name="host_setting_clipboard">• 클라이언트별 권한(클립보드 읽기·쓰기)</string>
     <string name="host_setting_gamepad">• 입력 설정의 게임패드 에뮬레이션 종류(DS4, DS5 등)와 모션·터치패드 옵션</string>
     <string name="profile_add_setting_title">설정 추가</string>
-    <string name="profile_add_setting_summary">이 프로필에서 따로 정할 설정을 고릅니다.\n추가하지 않은 설정은 기본 설정(설정 화면의 값)을 따릅니다.</string>
+    <string name="profile_add_setting_summary">이 프로필에서 따로 정할 설정을 고릅니다.\n추가하지 않은 설정은 전역 설정(설정 화면의 값)을 따릅니다.</string>
     <string name="profile_add_setting_category">%1$s (%2$d)</string>
     <string name="profile_add_setting_add">추가</string>
     <string name="profile_add_setting_none">더 추가할 설정이 없습니다.</string>
@@ -915,7 +915,7 @@
     <string name="profile_other_section_title">프로필에 추가되지 않은 기타 설정</string>
     <string name="profile_show_other_settings">모든 설정 보기</string>
     <string name="profile_hide_other_settings">모든 설정 접기</string>
-    <string name="profile_other_settings_summary">이 프로필에 추가하지 않은 설정은 기본 설정(설정 화면의 값)을 따릅니다.\n아래에서 값을 바꾸면 그 값은 이 프로필에 저장됩니다.\n설정을 위쪽 프로필 목록에 두려면 \"설정 추가\"를 사용하세요.</string>
+    <string name="profile_other_settings_summary">이 프로필에 추가하지 않은 설정은 전역 설정(설정 화면의 값)을 따릅니다.\n아래에서 값을 바꾸면 그 값은 이 프로필에 저장됩니다.\n설정을 위쪽 프로필 목록에 두려면 \"설정 추가\"를 사용하세요.</string>
     <string name="settings_screen_title">설정</string>
     <string name="network_profiles_screen_title">네트워크 프로필</string>
     <string name="game_menu_close">닫기</string>

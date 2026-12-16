@@ -38,9 +38,7 @@ public final class AppPresetDialog {
             name = linked.getName();
         }
         else {
-            SettingsProfile def = mgr.getDefaultPreset();
-            name = def != null ? activity.getString(R.string.app_preset_default_named, def.getName())
-                    : activity.getString(R.string.app_preset_none);
+            name = activity.getString(R.string.app_preset_global);
         }
         return activity.getString(R.string.applist_menu_settings_preset, name);
     }
@@ -83,12 +81,10 @@ public final class AppPresetDialog {
                 new int[][] {{android.R.attr.state_checked}, {}},
                 new int[] {activity.getColor(R.color.ui_shell_accent), activity.getColor(R.color.ui_shell_text_secondary)});
         RadioGroup group = new RadioGroup(activity);
-        SettingsProfile def = mgr.getDefaultPreset();
         RadioButton follow = new RadioButton(activity);
         follow.setId(android.view.View.generateViewId());
         follow.setButtonTintList(tint);
-        follow.setText(def != null ? activity.getString(R.string.app_preset_follow_default, def.getName())
-                : activity.getString(R.string.app_preset_follow_none));
+        follow.setText(R.string.app_preset_follow_none);
         group.addView(follow);
         final List<Integer> ids = new ArrayList<>();
         for (SettingsProfile p : presets) {

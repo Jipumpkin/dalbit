@@ -38,7 +38,6 @@ public class ProfilesManager {
     private boolean sessionOverride;
     private UUID sessionProfileId;
     // Settings preset used when nothing else picks one, or null
-    private UUID defaultPresetId;
     // Settings presets linked to host apps: appKey()/nameKey() -> preset uuid
     private final Map<String, String> appPresets = new LinkedHashMap<>();
     // Per-stream settings preset (chosen when connecting). Not persisted.
@@ -95,7 +94,7 @@ public class ProfilesManager {
                         profiles.put(p.getUuid(), p);
                     }
                     activeProfileId = data.activeProfileId;
-                    defaultPresetId = data.defaultPresetId;
+                    // No default settings preset any more: an app without one uses the main settings
                     appPresets.clear();
                     if (data.appPresets != null) {
                         appPresets.putAll(data.appPresets);
@@ -137,7 +136,7 @@ public class ProfilesManager {
                 ProfilesData data = new ProfilesData();
                 data.profiles = new ArrayList<>(profiles.values());
                 data.activeProfileId = activeProfileId;
-                data.defaultPresetId = defaultPresetId;
+
                 data.appPresets = new LinkedHashMap<>(appPresets);
                 gson.toJson(data, writer);
             } catch (IOException e) {
@@ -203,12 +202,12 @@ public class ProfilesManager {
 
     /**
      * The settings preset an app starts with: linked to this app of this PC, else to every
-     * app of its name, else the default preset (or null).
+     * app of its name, or null (the main settings).
      */
     public SettingsProfile presetForApp(String pcUuid, String appUuid, int appId, String appName) {
         SettingsProfile p = getPresetForThisApp(pcUuid, appUuid, appId);
         if (p == null) p = getPresetForAppName(appName);
-        return p != null ? p : getDefaultPreset();
+        return p;
     }
 
     /**
@@ -285,19 +284,6 @@ public class ProfilesManager {
         save(context);
     }
 
-    /**
-     * The settings preset used when nothing else picks one, or null.
-     */
-    public SettingsProfile getDefaultPreset() {
-        SettingsProfile p = defaultPresetId == null ? null : profiles.get(defaultPresetId);
-        return p != null && p.getKind() == SettingsProfile.KIND_USAGE ? p : null;
-    }
-
-    public void setDefaultPreset(UUID uuid) {
-        defaultPresetId = uuid;
-        notifyListeners();
-        saveIfPossible();
-    }
 
     /**
      * Use the given settings preset (or none, with null) for the current stream.
@@ -313,14 +299,14 @@ public class ProfilesManager {
     }
 
     /**
-     * The settings preset in use: the one of the current stream, else the default one.
+     * The settings preset of the current stream, or null (the main settings).
      */
     public SettingsProfile getPresetInUse() {
         if (sessionPresetOverride) {
             SettingsProfile p = sessionPresetId == null ? null : profiles.get(sessionPresetId);
             return p != null && p.getKind() == SettingsProfile.KIND_USAGE ? p : null;
         }
-        return getDefaultPreset();
+        return null;
     }
 
     public List<SettingsProfile> ofKind(int kind) {
@@ -351,9 +337,6 @@ public class ProfilesManager {
         profiles.remove(uuid);
         if (uuid.equals(activeProfileId)) {
             activeProfileId = null;
-        }
-        if (uuid.equals(defaultPresetId)) {
-            defaultPresetId = null;
         }
         appPresets.values().removeIf(id -> id.equals(uuid.toString()));
         normalize();

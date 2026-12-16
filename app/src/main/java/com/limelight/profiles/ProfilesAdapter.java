@@ -283,8 +283,12 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (item.type == TYPE_INTRO) {
             TextHolder h = (TextHolder) holder;
             // The intro view is reused across kinds: its description is the first child
-            ((TextView) ((LinearLayout) h.itemView).getChildAt(0)).setText(
-                    presets() ? R.string.presets_description : R.string.profile_manager_profiles_description);
+            TextView intro = (TextView) ((LinearLayout) h.itemView).getChildAt(0);
+            intro.setText(presets() ? R.string.presets_description : R.string.profile_manager_profiles_description);
+            // Korean breaks between words, not inside them
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                intro.setLineBreakWordStyle(android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE);
+            }
             h.title.setText(status);
             h.title.setTextColor(statusColor);
             h.title.setVisibility(status != null ? View.VISIBLE : View.GONE);
@@ -311,9 +315,9 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         ProfileViewHolder ph = (ProfileViewHolder) holder;
         SettingsProfile profile = item.profile;
         final int section = item.section;
-        SettingsProfile defaultPreset = profilesManager.getDefaultPreset();
+        // Settings presets have no default: an app without one uses the main settings
         boolean selected = section == PRESETS
-                ? defaultPreset != null && defaultPreset.getUuid().equals(profile.getUuid())
+                ? false
                 : section == UNASSIGNED
                 ? forced != null && forced.getUuid().equals(profile.getUuid())
                 : profile.isDefaultForNetwork(section);
@@ -373,7 +377,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         androidx.appcompat.widget.PopupMenu popup = new androidx.appcompat.widget.PopupMenu(context, anchor);
         final int idSelect = 1, idEdit = 2, idDelete = 3;
         if (section == PRESETS) {
-            popup.getMenu().add(0, idSelect, 0, selected ? R.string.presets_menu_default_off : R.string.presets_menu_default);
+            // Edit and delete only
         }
         else if (section == UNASSIGNED) {
             popup.getMenu().add(0, idSelect, 0, selected ? R.string.profiles_menu_override_off : R.string.profiles_menu_override);
@@ -387,12 +391,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         popup.setOnMenuItemClickListener(menuItem -> {
             switch (menuItem.getItemId()) {
                 case idSelect:
-                    if (section == PRESETS) {
-                        profilesManager.setDefaultPreset(selected ? null : profile.getUuid());
-                        Toast.makeText(context, selected ? context.getString(R.string.presets_default_cleared)
-                                : context.getString(R.string.presets_default_set, profile.getName()), Toast.LENGTH_SHORT).show();
-                    }
-                    else if (section == UNASSIGNED) {
+                    if (section == UNASSIGNED) {
                         profilesManager.setActive(selected ? null : profile.getUuid());
                         Toast.makeText(context, selected ? context.getString(R.string.profiles_forced_cleared)
                                 : context.getString(R.string.profiles_forced_set, profile.getName()), Toast.LENGTH_SHORT).show();
