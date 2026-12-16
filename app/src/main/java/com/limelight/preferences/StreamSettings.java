@@ -364,7 +364,9 @@ public class StreamSettings extends AppCompatActivity {
                 Preference overview = findPreference("pref_profiles_overview");
                 if (overview != null) {
                     overview.setOnPreferenceClickListener(p -> {
-                        startActivity(new Intent(requireContext(), com.limelight.ProfilesActivity.class));
+                        startActivity(new Intent(requireContext(), com.limelight.ProfilesActivity.class)
+                                .putExtra(com.limelight.ProfilesActivity.EXTRA_KIND,
+                                        com.limelight.profiles.SettingsProfile.KIND_USAGE));
                         return true;
                     });
                 }
@@ -405,8 +407,7 @@ public class StreamSettings extends AppCompatActivity {
                 return;
             }
             com.limelight.profiles.ProfilesManager mgr = com.limelight.profiles.ProfilesManager.getInstance();
-            String counts = getString(R.string.profiles_overview_counts,
-                    mgr.getProfiles().size(), mgr.getUsageProfiles().size());
+            String counts = getString(R.string.profiles_overview_counts, mgr.getUsageProfiles().size());
             com.limelight.profiles.SettingsProfile preset = mgr.getDefaultPreset();
             if (preset != null) {
                 counts += " · " + getString(R.string.profiles_overview_default, preset.getName());

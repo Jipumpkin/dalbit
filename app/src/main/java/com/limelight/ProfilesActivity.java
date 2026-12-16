@@ -36,9 +36,12 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_profiles);
-        com.limelight.utils.ScreenHeader.install(this, R.string.profiles_screen_title);
+        // One page per kind: network profiles from the lists' header, settings presets from the settings
         kind = savedInstanceState != null ? savedInstanceState.getInt(KIND_STATE, kind)
                 : getIntent().getIntExtra(EXTRA_KIND, kind);
+        com.limelight.utils.ScreenHeader.install(this,
+                kind == com.limelight.profiles.SettingsProfile.KIND_USAGE
+                        ? R.string.presets_screen_title : R.string.network_profiles_screen_title);
 
         // Setup RecyclerView
         recyclerView = findViewById(R.id.profilesRecyclerView);
@@ -119,6 +122,7 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
         // The switch above the list sits in the same column as the cards (also while the
         // list is hidden for being empty)
         View kindSwitch = findViewById(R.id.profileKindSwitch);
+        kindSwitch.setVisibility(View.GONE);
         ((View) kindSwitch.getParent()).addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             int side = Math.max(Math.round(12 * density), (right - left - Math.round(900 * density)) / 2);
             android.view.ViewGroup.MarginLayoutParams lp = (android.view.ViewGroup.MarginLayoutParams) kindSwitch.getLayoutParams();
@@ -165,7 +169,9 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
         ProfilesManager.getInstance().addListener(this);
 
         updateUI();
-        showSplitNote();
+        if (kind == com.limelight.profiles.SettingsProfile.KIND_NETWORK) {
+            showSplitNote();
+        }
 
         UiHelper.notifyNewRootView(this);
     }
