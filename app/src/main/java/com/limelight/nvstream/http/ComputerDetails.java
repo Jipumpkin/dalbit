@@ -70,6 +70,33 @@ public class ComputerDetails {
     /** A VPN address (Tailscale): tried only after every other address has failed. */
     public AddressTuple vpnAddress;
     public String macAddress;
+
+    /** Address slots, in the order the poll tries them. */
+    public static final int SLOT_LOCAL = 0;
+    public static final int SLOT_MANUAL = 1;
+    public static final int SLOT_REMOTE = 2;
+    public static final int SLOT_IPV6 = 3;
+    public static final int SLOT_VPN = 4;
+
+    public AddressTuple getAddress(int slot) {
+        switch (slot) {
+            case SLOT_LOCAL: return localAddress;
+            case SLOT_MANUAL: return manualAddress;
+            case SLOT_REMOTE: return remoteAddress;
+            case SLOT_IPV6: return ipv6Address;
+            default: return vpnAddress;
+        }
+    }
+
+    public void setAddress(int slot, AddressTuple address) {
+        switch (slot) {
+            case SLOT_LOCAL: localAddress = address; break;
+            case SLOT_MANUAL: manualAddress = address; break;
+            case SLOT_REMOTE: remoteAddress = address; break;
+            case SLOT_IPV6: ipv6Address = address; break;
+            default: vpnAddress = address; break;
+        }
+    }
     public X509Certificate serverCert;
 
     // Transient attributes

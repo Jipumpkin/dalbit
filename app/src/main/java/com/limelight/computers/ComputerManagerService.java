@@ -265,9 +265,14 @@ public class ComputerManagerService extends Service {
             ComputerManagerService.this.removeComputer(computer);
         }
 
-        /** Forgets the PC's VPN address. */
-        public void clearVpnAddress(String uuid) {
-            ComputerManagerService.this.clearVpnAddress(uuid);
+        /** Sets (or with null, clears) one address slot of a PC, in memory and in the database. */
+        public void setAddress(String uuid, int slot, ComputerDetails.AddressTuple address) {
+            ComputerManagerService.this.setAddress(uuid, slot, address);
+        }
+
+        /** Blocking: the PC's details when it answers at this address as itself, else null. */
+        public ComputerDetails probeAddress(ComputerDetails computer, ComputerDetails.AddressTuple address) {
+            return tryPollIp(computer, address);
         }
 
         public void stopPolling() {
@@ -505,12 +510,12 @@ public class ComputerManagerService extends Service {
         }
     }
 
-    private void clearVpnAddress(String uuid) {
+    private void setAddress(String uuid, int slot, ComputerDetails.AddressTuple address) {
         synchronized (pollingTuples) {
             for (PollingTuple tuple : pollingTuples) {
                 if (tuple.computer.uuid.equals(uuid)) {
                     synchronized (tuple.networkLock) {
-                        tuple.computer.vpnAddress = null;
+                        tuple.computer.setAddress(slot, address);
                     }
                 }
             }
@@ -520,7 +525,7 @@ public class ComputerManagerService extends Service {
         }
         ComputerDetails stored = dbManager.getComputerByUUID(uuid);
         if (stored != null) {
-            stored.vpnAddress = null;
+            stored.setAddress(slot, address);
             dbManager.updateComputer(stored);
         }
         releaseLocalDatabaseReference();
