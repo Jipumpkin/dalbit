@@ -44,6 +44,8 @@ object DeckDialog {
         var selected = false
         /** Shown by an ⓘ at the row's end. */
         var info: CharSequence? = null
+        /** Removes something: an ordinary row with red text (iOS destructive action). */
+        var destructive = false
     }
 
     fun interface ToggleListener { fun onToggle(on: Boolean) }
@@ -203,7 +205,8 @@ object DeckDialog {
                 isClickable = true
             }
             val ink = ContextCompat.getColor(context,
-                if (item.selected) R.color.crown_on_accent else R.color.crown_text_primary)
+                if (item.selected) R.color.crown_on_accent
+                else if (item.destructive) R.color.deck_danger else R.color.crown_text_primary)
             if (item.selected) {
                 row.background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(ContextCompat.getColor(context, R.color.ui_shell_accent))
@@ -211,7 +214,7 @@ object DeckDialog {
                 }
             }
             if (item.icon != 0) row.addView(iconView(context, item.icon,
-                if (item.selected) ink else ContextCompat.getColor(context, R.color.crown_text_secondary)))
+                if (item.selected || item.destructive) ink else ContextCompat.getColor(context, R.color.crown_text_secondary)))
             row.addView(TextView(context).apply {
                 this.text = text
                 textSize = 15f

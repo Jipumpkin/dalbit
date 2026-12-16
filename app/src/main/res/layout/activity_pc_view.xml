@@ -42,9 +42,25 @@
             android:layout_weight="1" />
 
         <TextView
+            android:id="@+id/manuallyAddPc"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/home_chip_height"
+            android:background="@drawable/home_header_primary_bg"
+            android:drawablePadding="6dp"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/home_chip_pad_start"
+            android:paddingEnd="@dimen/home_chip_pad_end"
+            android:text="@string/home_add_pc"
+            android:textColor="@color/crown_on_accent"
+            android:textSize="@dimen/home_chip_text" />
+
+        <TextView
             android:id="@+id/profilesButton"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/home_chip_height"
+            android:layout_marginStart="@dimen/home_chip_gap"
             android:background="@drawable/home_header_chip_bg"
             android:contentDescription="@string/profile_manager_choose_profile"
             android:drawablePadding="8dp"
@@ -56,22 +72,6 @@
             android:paddingStart="@dimen/home_chip_pad_start"
             android:paddingEnd="@dimen/home_chip_pad_end"
             android:textColor="@color/crown_text_primary"
-            android:textSize="@dimen/home_chip_text" />
-
-        <TextView
-            android:id="@+id/manuallyAddPc"
-            android:layout_width="wrap_content"
-            android:layout_height="@dimen/home_chip_height"
-            android:layout_marginStart="@dimen/home_chip_gap"
-            android:background="@drawable/home_header_primary_bg"
-            android:drawablePadding="6dp"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center_vertical"
-            android:paddingStart="@dimen/home_chip_pad_start"
-            android:paddingEnd="@dimen/home_chip_pad_end"
-            android:text="@string/home_add_pc"
-            android:textColor="@color/crown_on_accent"
             android:textSize="@dimen/home_chip_text" />
 
         <ImageButton

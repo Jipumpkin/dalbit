@@ -178,7 +178,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                 overridePendingTransition(0, 0);
             }
         });
-        moreButton.setOnClickListener(v -> showHomeMoreMenu());
+        moreButton.setOnClickListener(v -> showHomeMoreMenu(PcView.this));
         profilesButton.setOnClickListener(new OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -362,28 +362,29 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
     }
 
     /** Overflow: things rarely needed (help) and the update check. */
-    private void showHomeMoreMenu() {
+    /** The ⋮ of the PC and app list headers: update check, help, bug report. */
+    static void showHomeMoreMenu(android.app.Activity activity) {
         java.util.List<com.limelight.ui.DeckDialog.Item> items = new java.util.ArrayList<>();
-        items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.update_check), () ->
-                com.limelight.utils.UpdateChecker.check(PcView.this), null, false,
+        items.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.update_check), () ->
+                com.limelight.utils.UpdateChecker.check(activity), null, false,
                 com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_action_reset));
-        if (!getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
-            items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.help), () ->
-                    HelpLauncher.launchSetupGuide(PcView.this), null, false,
+        if (!activity.getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
+            items.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.help), () ->
+                    HelpLauncher.launchSetupGuide(activity), null, false,
                     com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_info));
         }
-        items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.report_bug), () ->
-                openBugReport(), null, false,
+        items.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.report_bug), () ->
+                openBugReport(activity), null, false,
                 com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_bug));
-        items.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null));
-        com.limelight.ui.DeckDialog.list(this, getString(R.string.home_more), items, null).show();
+        items.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.game_menu_close), null));
+        com.limelight.ui.DeckDialog.list(activity, activity.getString(R.string.home_more), items, null).show();
     }
 
     /** Opens the bug report form with the app version and the device already filled in. */
-    private void openBugReport() {
+    private static void openBugReport(android.app.Activity activity) {
         String version = "";
         try {
-            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            version = activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName;
         } catch (Exception ignored) {
         }
         String device = android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
@@ -394,9 +395,9 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
                 .appendQueryParameter("device", device)
                 .build();
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+            activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(this, uri.toString(), Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, uri.toString(), Toast.LENGTH_LONG).show();
         }
     }
 

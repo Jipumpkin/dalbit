@@ -74,7 +74,7 @@ public final class CardMenu {
         // Same order as the system menu: by order, then as added
         java.util.Collections.sort(items, (a, b) -> Integer.compare(a.order, b.order));
 
-        // Things that remove something go last, in their own red row
+        // Things that remove something go last, in red text
         List<Item> ordered = new ArrayList<>();
         for (Item item : items) if (!item.danger) ordered.add(item);
         for (Item item : items) if (item.danger) ordered.add(item);
@@ -84,12 +84,14 @@ public final class CardMenu {
         for (Item item : ordered) {
             if (!item.enabled) continue;
             String label = (item.checkable && item.checked ? "\u2713 " : "") + item.title;
-            rows.add(new com.limelight.ui.DeckDialog.Item(label, () -> {
+            com.limelight.ui.DeckDialog.Item row = new com.limelight.ui.DeckDialog.Item(label, () -> {
                 if (item.clickListener == null || !item.clickListener.onMenuItemClick(item)) {
                     activity.onContextItemSelected(item);
                 }
                 activity.onContextMenuClosed(menu);
-            }, null, false, item.danger ? com.limelight.ui.DeckDialog.TONE_DANGER : com.limelight.ui.DeckDialog.TONE_NORMAL));
+            }, null, false, com.limelight.ui.DeckDialog.TONE_NORMAL);
+            row.setDestructive(item.danger);
+            rows.add(row);
         }
         rows.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.game_menu_close), null));
         String title = menu.headerTitle != null ? menu.headerTitle.toString() : "";

@@ -328,6 +328,10 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         // Setup the profiles button
         findViewById(R.id.profilesButton)
             .setOnClickListener(v -> startActivity(new Intent(this, ProfilesActivity.class)));
+        // Settings and ⋮ as on the PC list
+        findViewById(R.id.settingsButton).setOnClickListener(v ->
+                startActivity(new Intent(this, com.limelight.preferences.StreamSettings.class)));
+        findViewById(R.id.homeMoreButton).setOnClickListener(v -> PcView.showHomeMoreMenu(this));
         findViewById(R.id.appBackButton).setOnClickListener(v -> getOnBackPressedDispatcherCompat());
 
         showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false);
