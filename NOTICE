@@ -27,6 +27,11 @@ Based on
   contributors. GPL-3.0.
   Files taken from it carry a "Ported from Moonlight V+" header.
 
+- VoidLink (design reference only, no code copied)
+  https://github.com/The-Fried-Fish/VoidLink-previously-moonlight-zwm
+  The virtual trackpad's stick output follows its velocity-based stick pad.
+  GPL-3.0.
+
 Modifications
 -------------
 
@@ -40,5 +45,8 @@ Made by Jipumpkin (https://github.com/Jipumpkin/dalbit), 2026-12-07 onward:
   wording); the old on-screen controller removed; gyro aiming.
 - 2026-12-15: renamed to Dalbit; new visual design, loading screen and icon;
   layouts for phones, 8-inch tablets and foldables.
+- 2026-12-16: quick and advanced menus regrouped, mouse mode picker with
+  descriptions, trackpad speed steps, Control Deck aim button / virtual
+  trackpad / touch view, trackpad stick output.
 
 The full list of changes is in the git history of the repository above.

@@ -15,7 +15,7 @@ import java.net.URL
 
 /**
  * Artemis KR: asks GitHub for the latest release of the KR fork and compares its tag
- * (e.g. "v20.2.6-kr.3") with this build's version name ("20.2.6-kr.2"). Nothing is
+ * (e.g. "v20.2.6.4") with this build's version name ("20.2.6-kr.3"). Nothing is
  * downloaded here: a newer release opens its page in the browser.
  */
 object UpdateChecker {
@@ -73,7 +73,7 @@ object UpdateChecker {
         }
     }
 
-    /** Compares the numbers in two version names in order: "20.2.6-kr.3" > "20.2.6-kr.2". */
+    /** Compares the numbers in two version names in order: "20.2.6.4" > "20.2.6-kr.3". */
     private fun compare(a: String, b: String): Int {
         val x = Regex("\\d+").findAll(a).map { it.value.toLong() }.toList()
         val y = Regex("\\d+").findAll(b).map { it.value.toLong() }.toList()
