@@ -114,8 +114,8 @@ public class SettingsStyler {
 
         CardDecoration(Context context) {
             boolean dark = isDarkTheme(context);
-            cardPaint.setColor(dark ? Color.argb(20, 255, 255, 255) : Color.argb(12, 0, 0, 0));
-            dividerPaint.setColor(dark ? Color.argb(22, 255, 255, 255) : Color.argb(20, 0, 0, 0));
+            cardPaint.setColor(context.getColor(com.limelight.R.color.ui_card_fill));
+            dividerPaint.setColor(context.getColor(com.limelight.R.color.ui_card_divider));
             // Tinted bar behind "show / hide advanced settings" at the bottom of a card
             int accent = getAccentColor(context);
             togglePaint.setColor(Color.argb(dark ? 38 : 28, Color.red(accent), Color.green(accent), Color.blue(accent)));

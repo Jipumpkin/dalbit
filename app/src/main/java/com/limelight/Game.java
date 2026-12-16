@@ -1241,7 +1241,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         com.limelight.ui.SoftEdgeCover sweep = new com.limelight.ui.SoftEdgeCover(this);
         sweep.setFromRight(true);
-        sweep.setColor(0xFF1A1A1A);
+        sweep.setColor(getColor(R.color.ui_shell_ground));
         sweep.setClickable(true);
         sweep.setElevation(10000f);
         decor.addView(sweep, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

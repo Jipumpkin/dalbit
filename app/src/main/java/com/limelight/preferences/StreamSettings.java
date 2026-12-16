@@ -959,6 +959,13 @@ public class StreamSettings extends AppCompatActivity {
                 }
             });
 
+            findPreference(com.limelight.ui.ThemeMode.KEY).setOnPreferenceChangeListener((preference, newValue) -> {
+                com.limelight.ui.ThemeMode.set((String) newValue);
+                // The settings screen itself comes back in the new theme right away
+                requireActivity().recreate();
+                return true;
+            });
+
             findPreference("checkbox_enable_perf_logging").setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                 @Override
                 public boolean onPreferenceChange(Preference preference, Object newValue) {

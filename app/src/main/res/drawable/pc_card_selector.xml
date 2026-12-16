@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Press and focus state of a PC card, with the card's rounded corners -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#33FFFFFF">
+    android:color="@color/ui_ripple">
     <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
             <solid android:color="#FFFFFFFF" />
@@ -12,7 +12,7 @@
         <selector>
             <item android:state_focused="true">
                 <shape android:shape="rectangle">
-                    <solid android:color="#1FFFFFFF" />
+                    <solid android:color="@color/ui_card_focus_fill" />
                     <stroke android:width="2dp" android:color="@color/settingsAccent" />
                     <corners android:radius="16dp" />
                 </shape>

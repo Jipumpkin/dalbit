@@ -194,7 +194,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             TextView description = new TextView(context);
             description.setText(R.string.profile_manager_profiles_description);
             description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            description.setTextColor(0xB3FFFFFF);
+            description.setTextColor(context.getColor(R.color.ui_shell_text_secondary));
             description.setLineSpacing(dp(2), 1f);
             TextView statusView = new TextView(context);
             statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -226,7 +226,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         TextView empty = new TextView(context);
         empty.setPadding(dp(16), dp(18), dp(16), dp(18));
         empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        empty.setTextColor(0x61FFFFFF);
+        empty.setTextColor(context.getColor(R.color.app_dialog_text_disabled));
         RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         empty.setLayoutParams(params);
@@ -394,9 +394,9 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         public CardDecoration(Context context) {
             float density = context.getResources().getDisplayMetrics().density;
-            // Same values as the settings cards (dark theme)
-            cardPaint.setColor(android.graphics.Color.argb(20, 255, 255, 255));
-            dividerPaint.setColor(android.graphics.Color.argb(22, 255, 255, 255));
+            // Same values as the settings cards
+            cardPaint.setColor(context.getColor(R.color.ui_card_fill));
+            dividerPaint.setColor(context.getColor(R.color.ui_card_divider));
             dividerPaint.setStrokeWidth(Math.max(1, Math.round(density) / 2f));
             radius = 16 * density;
             dividerInset = Math.round(16 * density);

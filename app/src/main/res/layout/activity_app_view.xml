@@ -3,7 +3,7 @@
      left, the actions on the right, a divider, then the grid. -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:background="#1A1A1A"
+    android:background="@color/ui_shell_ground"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     tools:context=".AppView">

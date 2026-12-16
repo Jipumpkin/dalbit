@@ -277,9 +277,9 @@ object DeckDialog {
     /** A whole row filled with its tone: orange (leave stream) or red (end session). */
     private fun tonedRow(context: Context, item: Item, owner: Array<Dialog?>): View {
         val warning = item.tone == TONE_WARNING
-        val fill = if (warning) 0xFF3A2C1F.toInt() else 0xFF3B2226.toInt()
-        val pressed = if (warning) 0xFF4D3824.toInt() else 0xFF4F2A2F.toInt()
-        val ink = if (warning) 0xFFFFA94D.toInt() else 0xFFFF8787.toInt()
+        val fill = context.getColor(if (warning) R.color.deck_tone_warning_fill else R.color.deck_tone_danger_fill)
+        val pressed = context.getColor(if (warning) R.color.deck_tone_warning_pressed else R.color.deck_tone_danger_pressed)
+        val ink = context.getColor(if (warning) R.color.deck_tone_warning_ink else R.color.deck_tone_danger_ink)
         val radius = dp(context, 12f).toFloat()
         fun shape(color: Int, stroke: Boolean) = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = radius
@@ -418,7 +418,7 @@ object DeckDialog {
         val switch = DeckMiniSwitch(context).apply {
             trackOn = onAccent
             thumbOn = accent
-            trackOff = 0xFF1A1A1A.toInt()
+            trackOff = context.getColor(R.color.ui_switch_track_off)
             thumbOff = textSecondary
             setChecked(item.toggleOn == true, false)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -433,7 +433,7 @@ object DeckDialog {
         }
 
         fun ripple(on: Boolean) = android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(if (on) 0x33000000 else 0x33FFFFFF), null,
+            android.content.res.ColorStateList.valueOf(if (on) 0x33000000 else context.getColor(R.color.ui_ripple)), null,
             ColorDrawable(Color.WHITE))
         val blend = androidx.core.graphics.ColorUtils::blendARGB
         val alpha = androidx.core.graphics.ColorUtils::setAlphaComponent
@@ -443,7 +443,7 @@ object DeckDialog {
             title.setTextColor(blend(textPrimary, onAccent, p))
             status.setTextColor(blend(textSecondary, alpha(onAccent, 184), p))
             icon.setColorFilter(blend(textSecondary, onAccent, p))
-            divider.setBackgroundColor(blend(alpha(Color.WHITE, 64), alpha(onAccent, 90), p))
+            divider.setBackgroundColor(blend(context.getColor(R.color.ui_shell_outline), alpha(onAccent, 90), p))
         }
         var fade: android.animation.ValueAnimator? = null
         var shown = if (switch.isChecked) 1f else 0f

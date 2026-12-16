@@ -22,7 +22,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/profile_manager_no_profiles_yet"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/ui_shell_text_primary"
             android:textSize="18sp"
             android:textStyle="bold" />
 
@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/profile_manager_tap_create_profile"
-            android:textColor="#CCCCCC"
+            android:textColor="@color/ui_shell_text_secondary"
             android:textSize="14sp" />
 
     </LinearLayout>

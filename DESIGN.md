@@ -1,6 +1,6 @@
 ---
 name: Dalbit
-description: Android client for streaming your own PC; dark, quiet chrome around the stream.
+description: Android client for streaming your own PC; quiet chrome around the stream, dark by default with a light theme.
 colors:
   ink-offwhite: "#ECE8E1"
   ink-offwhite-soft: "#33ECE8E1"
@@ -123,6 +123,28 @@ A charcoal ground, one warm off-white ink, and a small set of status lights.
 - **Danger rose** (#FF9AAA): destructive actions in sheets and dialogs.
 - **Edit guide blue** (#64B5F6) and **hazard red** (#FF5252): the Control Deck edit grid, guides and the unsafe zone only.
 
+### Light theme
+Settings → UI 설정 → 테마 picks dark (default), light, or the system setting. Dark stays the reference; light swaps each token in `res/values-notnight/` and keeps every role the same. In code and drawables, use the named colours (`ui_shell_*`, `ui_card_*`, `ui_ripple`, `ui_switch_track_off`, `deck_tone_*`), never a hard-coded hex, so both themes follow.
+
+| Role | Dark | Light |
+|---|---|---|
+| Ink (primary fill) | #ECE8E1 | #22201D (warm black) |
+| On-ink text | #1A1A1D | #F5F2EC |
+| Ground | #1A1A1A | #F1EFEA (paper) |
+| Card / surface | white 8% | #FBFAF7 |
+| Elevated pop-up | #262626 at 95% | #FFFFFF at 95% |
+| Raised / pressed | #2E2E2E | #E6E2DB |
+| Switch track off | #1A1A1A | #DEDAD3 |
+| Panel | #1A1A1A at 95% | #F7F5F1 at 95% |
+| Outline | white 18% | black 12% |
+| Text primary / secondary | #F7F3F7 / #C9D0D8 | #1C1B19 / #5E6168 |
+| Section label | #DCD8D1 | #4A4741 |
+| LAN / remote / data / forced | #34D399 / #60A5FA / #FBBF24 / #F472B6 | #0E9F6E / #2563EB / #B45309 / #DB2777 |
+| Danger | #FF9AAA | #C2334D |
+| Deck veil | white | black |
+
+Stays the same in both themes: the stream and everything drawn on it (Control Deck buttons, the floating menu button, the performance overlay, the on-screen keyboard), the loading panel and its black transition, the Control Deck preview thumbnails and the offline layout editor's stream-like ground.
+
 ### Named Rules
 **The One Ink Rule.** Every interactive or brand element uses the off-white ink; no second accent colour is added.
 
@@ -201,7 +223,7 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 - **Do** keep status colours to their one meaning: LAN #34D399, remote #60A5FA, mobile data #FBBF24, forced #F472B6.
 - **Do** separate surfaces with tone steps and a 1dp outline (white at 18%).
 - **Do** keep motion short and purposeful: 120–280ms for state changes, about 420ms for panel slides.
-- **Do** check every layout on a phone-width screen as well as the tablet.
+- **Do** check every layout on a phone-width screen as well as the tablet, in both themes.
 
 ### Don't:
 - **Don't** use violet, purple-to-blue gradients, or any second accent hue.

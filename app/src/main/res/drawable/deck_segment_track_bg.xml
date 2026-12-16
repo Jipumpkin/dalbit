@@ -2,6 +2,6 @@
 <!-- Segment control track: a soft fill without a border -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#FF333338" />
+    <solid android:color="@color/ui_segment_track" />
     <corners android:radius="12dp" />
 </shape>

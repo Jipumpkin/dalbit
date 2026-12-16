@@ -294,7 +294,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
         // Start in the PC and app lists' grey, so the window's fade-in never shows a black screen
         dim.animate().cancel()
         dim.alpha = 0f
-        view.setBackgroundColor(LIST_GROUND)
+        view.setBackgroundColor(activity.getColor(R.color.ui_shell_ground))
         view.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 view.viewTreeObserver.removeOnPreDrawListener(this)
@@ -311,7 +311,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
         // The panel slides in from the left, then its contents appear
         val slide = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
         // The grey ground darkens to the loading screen's as the panel comes in
-        android.animation.ValueAnimator.ofArgb(LIST_GROUND, LOADING_GROUND).apply {
+        android.animation.ValueAnimator.ofArgb(activity.getColor(R.color.ui_shell_ground), LOADING_GROUND).apply {
             duration = SLIDE_MS
             addUpdateListener { view.setBackgroundColor(it.animatedValue as Int) }
         }.start()
@@ -372,7 +372,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
     companion object {
         private const val PANEL_COLOR = 0xF21A1A1A.toInt()
         /** The PC and app lists' background, where the loading screen starts. */
-        private const val LIST_GROUND = 0xFF1A1A1A.toInt()
         private const val LOADING_GROUND = 0xFF0B0B10.toInt()
         private const val SLIDE_MS = 420L
         private const val ENTRY_DELAY_MS = 160L

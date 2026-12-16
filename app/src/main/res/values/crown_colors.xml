@@ -377,4 +377,22 @@
     <color name="ui_shell_surface_pressed">#33303033</color>
     <color name="appview_panel_surface">#F21A1A1A</color>
     <color name="crown_panel_footer_solid">#FF1A1A1A</color>
+    <!-- Dalbit: page ground and plain control tint (white in dark; ink in light) -->
+    <color name="ui_shell_ground">#FF1A1A1A</color>
+    <color name="ui_control_tint">#FFFFFFFF</color>
+    <color name="ui_card_fill">#14FFFFFF</color>
+    <color name="ui_card_stroke">#14FFFFFF</color>
+    <color name="ui_card_band">#33000000</color>
+    <color name="ui_ripple">#33FFFFFF</color>
+    <color name="ui_card_focus_fill">#1FFFFFFF</color>
+    <color name="deck_tone_warning_fill">#FF3A2C1F</color>
+    <color name="deck_tone_warning_pressed">#FF4D3824</color>
+    <color name="deck_tone_warning_ink">#FFFFA94D</color>
+    <color name="deck_tone_danger_fill">#FF3B2226</color>
+    <color name="deck_tone_danger_pressed">#FF4F2A2F</color>
+    <color name="deck_tone_danger_ink">#FFFF8787</color>
+    <color name="ui_switch_track_off">#FF1A1A1A</color>
+    <color name="ui_segment_track">#FF333338</color>
+    <color name="ui_deck_veil">#FFFFFFFF</color>
+    <color name="ui_card_divider">#16FFFFFF</color>
 </resources>

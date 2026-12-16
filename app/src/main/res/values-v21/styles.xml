@@ -5,7 +5,7 @@
         AppBaseTheme from BOTH res/values/styles.xml and
         res/values-v21/styles.xml on API 21+ devices.
     -->
-    <style name="AppBaseTheme" parent="Theme.MaterialComponents.NoActionBar">
+    <style name="AppBaseTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <!-- Crown touch controls (Moonlight V+) theme colours -->
         <item name="appAccent">@color/ui_shell_accent</item>
         <item name="appAccentSoft">@color/ui_shell_accent_soft</item>

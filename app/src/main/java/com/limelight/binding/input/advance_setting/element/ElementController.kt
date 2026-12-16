@@ -2127,8 +2127,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         val panelOpen = controllerManager.superPagesController?.visiblePanelSpan() != null
         val show = strength > 0f && (panelOpen || mode !== Mode.Normal)
-        // The app is dark: a white veil lifts the picture. A light theme would darken it instead.
-        veil.setBackgroundColor(0xFFFFFFFF.toInt())
+        // A white veil lifts the picture under dark panels; a black one sinks it under light panels
+        veil.setBackgroundColor(context.getColor(R.color.ui_deck_veil))
         if (show) fitVeilToStream(veil)
         val target = if (show) strength else 0f
         // Compare with where the veil is heading, not where it is: a fade-out still running

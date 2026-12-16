@@ -57,7 +57,7 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         circle.setColor(background);
         button.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x40FFFFFF), circle, null));
+                android.content.res.ColorStateList.valueOf(button.getContext().getColor(R.color.ui_ripple)), circle, null));
         button.setImageResource(iconRes);
         button.setImageTintList(android.content.res.ColorStateList.valueOf(iconColor));
     }
@@ -118,7 +118,9 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
             else if (obj.details.state == ComputerDetails.State.ONLINE
                     && obj.details.pairState != PairingManager.PairState.PAIRED) {
                 mode = MODE_PAIR;
-                setPowerButton(power, R.drawable.ic_lock, 0x1FFFFFFF, 0xFFD3D1C7);
+                setPowerButton(power, R.drawable.ic_lock,
+                        parentView.getContext().getColor(R.color.ui_card_focus_fill),
+                        parentView.getContext().getColor(R.color.ui_shell_text_secondary));
                 power.setContentDescription(parentView.getContext().getString(R.string.pcview_menu_pair_pc));
             }
             else if (obj.details.state == ComputerDetails.State.ONLINE && !obj.details.nvidiaServer) {
@@ -153,6 +155,8 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         }
 
         imgView.setImageResource(R.drawable.ic_computer);
+        imgView.setImageTintList(android.content.res.ColorStateList.valueOf(
+                imgView.getContext().getColor(R.color.ui_shell_text_primary)));
         if (obj.details.state == ComputerDetails.State.ONLINE) {
             imgView.setAlpha(1.0f);
         }
@@ -185,6 +189,8 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         else if (obj.details.state == ComputerDetails.State.ONLINE &&
                 obj.details.pairState == PairingManager.PairState.NOT_PAIRED) {
             overlayView.setImageResource(R.drawable.ic_lock);
+            overlayView.setImageTintList(android.content.res.ColorStateList.valueOf(
+                    overlayView.getContext().getColor(R.color.ui_shell_ground)));
             overlayView.setAlpha(1.0f);
             overlayView.setVisibility(View.VISIBLE);
         }
