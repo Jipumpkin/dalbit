@@ -17,6 +17,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import com.limelight.ui.DeckDialog;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -192,18 +193,30 @@ public class NetworkPresetPicker {
         final Handler handler = new Handler(Looper.getMainLooper());
         final boolean[] started = {false};
         final AlertDialog[] dialogRef = new AlertDialog[1];
+        // The settings preset can be changed here too: it starts as the app's own
+        final SettingsProfile[] settingsPreset = {ServerHelper.presetFor(computer, app)};
         final PresetLauncher launch = preset -> {
             if (started[0]) return;
             started[0] = true;
             handler.removeCallbacksAndMessages(null);
             if (dialogRef[0] != null && dialogRef[0].isShowing()) dialogRef[0].dismiss();
-            start(parent, computer, network, preset, callback);
+            start(parent, computer, network, preset, settingsPreset[0] != null
+                    ? settingsPreset[0].getUuid().toString() : "", callback);
+        };
+        // Choosing a settings preset stops the countdown: the user is making a choice
+        final Runnable stopCountdown = () -> {
+            handler.removeCallbacksAndMessages(null);
+            Button positive = dialogRef[0] != null ? dialogRef[0].getButton(AlertDialog.BUTTON_POSITIVE) : null;
+            if (positive != null && target != null) {
+                positive.setText(parent.getString(R.string.network_preset_connect_now));
+            }
         };
 
         int color = networkColor(parent, network);
         AlertDialog.Builder builder = new AlertDialog.Builder(parent)
                 .setCustomTitle(buildHeader(parent, network, color, rtt))
-                .setView(buildList(parent, presets, def, recommended, target, color, launch))
+                .setView(buildList(parent, presets, def, recommended, target, color, launch,
+                        settingsPreset, stopCountdown))
                 .setNegativeButton(R.string.cancel, null);
         if (target != null) {
             builder.setPositiveButton(parent.getString(targetLabel, AUTO_SELECT_SECONDS),
@@ -336,7 +349,8 @@ public class NetworkPresetPicker {
      */
     private static View buildList(Context context, List<SettingsProfile> presets, SettingsProfile def,
                                   SettingsProfile recommended, SettingsProfile target, int color,
-                                  PresetLauncher launch) {
+                                  PresetLauncher launch, SettingsProfile[] settingsPreset,
+                                  Runnable onSettingsPresetChange) {
         int text = primaryText(context);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -434,6 +448,43 @@ public class NetworkPresetPicker {
         noneLp.setMargins(0, dp(context, 6), 0, 0);
         root.addView(none, noneLp);
 
+        // The settings preset of this stream (screen, controls...), when there are any
+        final List<SettingsProfile> settingsPresets = ProfilesManager.getInstance().getUsageProfiles();
+        if (!settingsPresets.isEmpty()) {
+            final TextView presetRow = new TextView(context);
+            presetRow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            presetRow.setTextColor(text);
+            presetRow.setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14));
+            GradientDrawable rowBg = new GradientDrawable();
+            rowBg.setCornerRadius(dp(context, 16));
+            rowBg.setColor(withAlpha(text, 20));
+            presetRow.setBackground(new RippleDrawable(ColorStateList.valueOf(withAlpha(text, 40)), rowBg, null));
+            final Runnable refresh = () -> presetRow.setText(context.getString(R.string.network_preset_settings_row,
+                    settingsPreset[0] != null ? settingsPreset[0].getName() : context.getString(R.string.app_preset_none)));
+            refresh.run();
+            presetRow.setOnClickListener(v -> {
+                List<DeckDialog.Item> items = new java.util.ArrayList<>();
+                for (SettingsProfile p : settingsPresets) {
+                    items.add(new DeckDialog.Item((p == settingsPreset[0] ? "✓ " : "") + p.getName(), () -> {
+                        settingsPreset[0] = p;
+                        refresh.run();
+                        onSettingsPresetChange.run();
+                    }));
+                }
+                items.add(new DeckDialog.Item((settingsPreset[0] == null ? "✓ " : "") + context.getString(R.string.app_preset_none), () -> {
+                    settingsPreset[0] = null;
+                    refresh.run();
+                    onSettingsPresetChange.run();
+                }));
+                items.add(new DeckDialog.Item(context.getString(R.string.cancel), null));
+                DeckDialog.list(context, context.getString(R.string.profiles_kind_preset), items, null).show();
+            });
+            LinearLayout.LayoutParams presetLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            presetLp.setMargins(0, dp(context, 6), 0, 0);
+            root.addView(presetRow, presetLp);
+        }
+
         ScrollView scroll = new ScrollView(context);
         scroll.addView(root);
         return scroll;
@@ -464,9 +515,21 @@ public class NetworkPresetPicker {
 
     private static void start(Activity parent, ComputerDetails computer, int network,
                               SettingsProfile preset, StartCallback callback) {
+        start(parent, computer, network, preset, null, callback);
+    }
+
+    /**
+     * settingsPresetId: the settings preset chosen in the picker ("" for none), or null to
+     * let the app's own preset apply.
+     */
+    private static void start(Activity parent, ComputerDetails computer, int network,
+                              SettingsProfile preset, String settingsPresetId, StartCallback callback) {
         saveLastPreset(parent, computer.uuid, preset, network);
 
         Bundle extras = new Bundle();
+        if (settingsPresetId != null) {
+            extras.putString(Game.EXTRA_SETTINGS_PRESET, settingsPresetId);
+        }
         extras.putInt(Game.EXTRA_NETWORK_PROFILE, network);
         if (preset != null) {
             extras.putString(Game.EXTRA_NETWORK_PRESET, preset.getUuid().toString());

@@ -580,4 +580,19 @@
     <string name="presets_default_name">"Preset "</string>
     <string name="presets_deck_profile_title">Control Deck profile</string>
     <string name="presets_deck_profile_summary">The Control Deck layout used when connecting with this preset</string>
+    <string name="applist_menu_settings_preset">Settings preset: %1$s</string>
+    <string name="app_preset_default_named">default (%1$s)</string>
+    <string name="app_preset_none">none</string>
+    <string name="app_preset_title">Settings preset of %1$s</string>
+    <string name="app_preset_note">The settings preset this app starts with. The preset stays even if the app is removed from the PC.</string>
+    <string name="app_preset_follow_default">Follow the default preset (%1$s)</string>
+    <string name="app_preset_follow_none">Follow the default preset (none now)</string>
+    <string name="app_preset_all_pcs">Use for \'%1$s\' on every PC</string>
+    <string name="app_preset_save">Save</string>
+    <string name="app_preset_linked">%1$s starts with %2$s</string>
+    <string name="app_preset_unlinked">%1$s follows the default preset</string>
+    <string name="app_preset_no_presets">No settings presets yet. You can make them under Settings presets on the profile screen.</string>
+    <string name="app_preset_make">Make presets</string>
+    <string name="network_preset_settings_row">Settings preset: %1$s  ›</string>
+    <string name="network_preset_connect_now">Connect</string>
 </resources>

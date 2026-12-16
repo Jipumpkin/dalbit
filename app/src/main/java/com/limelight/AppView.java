@@ -80,6 +80,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     private final static int HIDE_APP_ID = 8;
     private final static int START_WITH_VDISPLAY = 20;
     private final static int START_WITH_QUIT_VDISPLAY = 21;
+    private final static int SETTINGS_PRESET_ID = 22;
 
     public final static String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
 
@@ -536,9 +537,11 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         AppObject selectedApp = (AppObject) appGridAdapter.getItem(info.position);
 
         menu.setHeaderTitle(selectedApp.app.getAppName());
+        // Its settings preset decides whether it starts on a virtual display
+        boolean appVirtualDisplay = ServerHelper.usesVirtualDisplay(this, computer, selectedApp.app);
 
         if (lastRunningAppId == 0) {
-            if (prefConfig.useVirtualDisplay) {
+            if (appVirtualDisplay) {
                 menu.add(Menu.NONE, START_OR_RESUME_ID, 1, getResources().getString(R.string.applist_menu_start_primarydisplay));
             } else {
                 menu.add(Menu.NONE, START_WITH_VDISPLAY, 1, getResources().getString(R.string.applist_menu_start_vdisplay));
@@ -549,7 +552,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                 menu.add(Menu.NONE, QUIT_ID, 2, getResources().getString(R.string.applist_menu_quit));
             }
             else {
-                if (prefConfig.useVirtualDisplay) {
+                if (appVirtualDisplay) {
                     menu.add(Menu.NONE, START_WITH_QUIT_VDISPLAY, 1, getResources().getString(R.string.applist_menu_quit_and_start));
                     menu.add(Menu.NONE, START_WITH_QUIT, 2, getResources().getString(R.string.applist_menu_quit_and_start_primarydisplay));
                 } else{
@@ -566,6 +569,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
             hideAppItem.setChecked(selectedApp.isHidden);
         }
 
+        menu.add(Menu.NONE, SETTINGS_PRESET_ID, 4, com.limelight.utils.AppPresetDialog.menuLabel(this, computer, selectedApp.app));
         menu.add(Menu.NONE, VIEW_DETAILS_ID, 4, getResources().getString(R.string.applist_menu_details));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -658,6 +662,11 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                                 });
                     }
                 }, null);
+                return true;
+            }
+
+            case SETTINGS_PRESET_ID: {
+                com.limelight.utils.AppPresetDialog.show(this, computer, app.app);
                 return true;
             }
 
@@ -856,14 +865,16 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                 }
 
                 // Only open the context menu if something is running, otherwise start it
+                // Its settings preset decides whether it starts on a virtual display
+                boolean appVirtualDisplay = ServerHelper.usesVirtualDisplay(AppView.this, computer, app.app);
                 if (lastRunningAppId != 0) {
                     if (prefConfig.resumeWithoutConfirm && lastRunningAppId == app.app.getAppId()) {
-                        ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, prefConfig.useVirtualDisplay);
+                        ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, appVirtualDisplay);
                     } else {
                         com.limelight.utils.CardMenu.open(AppView.this, arg1, pos, id);
                     }
                 } else {
-                    if (prefConfig.useVirtualDisplay && !(computer.vDisplaySupported && computer.vDisplayDriverReady)) {
+                    if (appVirtualDisplay && !(computer.vDisplaySupported && computer.vDisplayDriverReady)) {
                         UiHelper.displayVdisplayConfirmationDialog(
                                 AppView.this,
                                 computer,
@@ -871,7 +882,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                                 null
                         );
                     } else {
-                        ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, prefConfig.useVirtualDisplay);
+                        ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, appVirtualDisplay);
                     }
                 }
             }

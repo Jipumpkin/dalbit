@@ -67,6 +67,9 @@ object DebugStream {
             putExtra(Game.EXTRA_PC_UUID, PC_UUID)
             putExtra(Game.EXTRA_UNIQUEID, "0123456789ABCDEF")
             putExtra(Game.EXTRA_APP_ID, appId)
+            // The settings preset linked to the pretend app, like a real start
+            val preset = com.limelight.profiles.ProfilesManager.getInstance().presetForApp(PC_UUID, null, appId, appName)
+            putExtra(Game.EXTRA_SETTINGS_PRESET, preset?.uuid?.toString() ?: "")
         }
 
     /** The pretend apps: two with cover art (one portrait game, one desktop), one without. */

@@ -329,7 +329,7 @@ object DeckDialog {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             minimumHeight = dp(context, 52f)
-            setBackgroundResource(R.drawable.deck_menu_button_bg)
+            setBackgroundResource(R.drawable.deck_entry_button_bg)
             elevation = dp(context, 3f).toFloat()
             isFocusable = true
             isClickable = true

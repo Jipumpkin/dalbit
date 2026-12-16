@@ -39,6 +39,8 @@ public class ProfilesManager {
     private UUID sessionProfileId;
     // Settings preset used when nothing else picks one, or null
     private UUID defaultPresetId;
+    // Settings presets linked to host apps: appKey()/nameKey() -> preset uuid
+    private final Map<String, String> appPresets = new LinkedHashMap<>();
     // Per-stream settings preset (chosen when connecting). Not persisted.
     private boolean sessionPresetOverride;
     private UUID sessionPresetId;
@@ -94,6 +96,10 @@ public class ProfilesManager {
                     }
                     activeProfileId = data.activeProfileId;
                     defaultPresetId = data.defaultPresetId;
+                    appPresets.clear();
+                    if (data.appPresets != null) {
+                        appPresets.putAll(data.appPresets);
+                    }
                     normalize();
                     migrated = pinCoreSettings(this.appContext);
                     migrated |= splitByKind(this.appContext);
@@ -132,6 +138,7 @@ public class ProfilesManager {
                 data.profiles = new ArrayList<>(profiles.values());
                 data.activeProfileId = activeProfileId;
                 data.defaultPresetId = defaultPresetId;
+                data.appPresets = new LinkedHashMap<>(appPresets);
                 gson.toJson(data, writer);
             } catch (IOException e) {
                 LimeLog.warning("ArtemisProfile: Failed to save profiles to file:" + e);
@@ -159,6 +166,82 @@ public class ProfilesManager {
      */
     public List<SettingsProfile> getUsageProfiles() {
         return ofKind(SettingsProfile.KIND_USAGE);
+    }
+
+    /**
+     * Key of an app of one PC. Apollo / Vibepollo give apps a uuid; other hosts only an id.
+     */
+    public static String appKey(String pcUuid, String appUuid, int appId) {
+        return pcUuid + "/" + (appUuid != null && !appUuid.isEmpty() ? appUuid : "#" + appId);
+    }
+
+    /** Key of every app with this name, on any PC. */
+    public static String nameKey(String appName) {
+        return "*/" + appName;
+    }
+
+    private SettingsProfile presetAt(String key) {
+        String id = key == null ? null : appPresets.get(key);
+        if (id == null) return null;
+        try {
+            SettingsProfile p = profiles.get(UUID.fromString(id));
+            return p != null && p.getKind() == SettingsProfile.KIND_USAGE ? p : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** The preset linked to this app of this PC only, or null. */
+    public SettingsProfile getPresetForThisApp(String pcUuid, String appUuid, int appId) {
+        return pcUuid == null ? null : presetAt(appKey(pcUuid, appUuid, appId));
+    }
+
+    /** The preset linked to every app with this name, or null. */
+    public SettingsProfile getPresetForAppName(String appName) {
+        return appName == null ? null : presetAt(nameKey(appName));
+    }
+
+    /**
+     * The settings preset an app starts with: linked to this app of this PC, else to every
+     * app of its name, else the default preset (or null).
+     */
+    public SettingsProfile presetForApp(String pcUuid, String appUuid, int appId, String appName) {
+        SettingsProfile p = getPresetForThisApp(pcUuid, appUuid, appId);
+        if (p == null) p = getPresetForAppName(appName);
+        return p != null ? p : getDefaultPreset();
+    }
+
+    /**
+     * Links a preset to an app (null: no link, the default preset applies). With allPcs, the
+     * link is for every app of that name; otherwise for this app of this PC only.
+     */
+    public void setAppPreset(String pcUuid, String appUuid, int appId, String appName, UUID preset, boolean allPcs) {
+        String thisApp = pcUuid != null ? appKey(pcUuid, appUuid, appId) : null;
+        String byName = appName != null ? nameKey(appName) : null;
+        if (thisApp != null) appPresets.remove(thisApp);
+        if (byName != null) appPresets.remove(byName);
+        String key = allPcs ? byName : thisApp;
+        if (preset != null && key != null) {
+            appPresets.put(key, preset.toString());
+        }
+        notifyListeners();
+        saveIfPossible();
+    }
+
+    /** How many apps a preset is linked to. */
+    public int countAppLinks(UUID preset) {
+        int count = 0;
+        for (String id : appPresets.values()) {
+            if (id.equals(preset.toString())) count++;
+        }
+        return count;
+    }
+
+    /**
+     * The main settings with the given settings preset and the network profile in use on top.
+     */
+    public SharedPreferences overlayForPreset(Context context, SettingsProfile preset) {
+        return overlay(context, sessionOverride ? profiles.get(sessionProfileId) : getActive(), preset);
     }
 
     /**
@@ -272,6 +355,7 @@ public class ProfilesManager {
         if (uuid.equals(defaultPresetId)) {
             defaultPresetId = null;
         }
+        appPresets.values().removeIf(id -> id.equals(uuid.toString()));
         normalize();
         notifyListeners();
         saveIfPossible();
@@ -642,6 +726,7 @@ public class ProfilesManager {
         List<SettingsProfile> profiles;
         UUID activeProfileId;
         UUID defaultPresetId;
+        Map<String, String> appPresets;
     }
 
     public interface ProfileChangeListener {

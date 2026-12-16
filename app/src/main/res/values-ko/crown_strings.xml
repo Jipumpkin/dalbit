@@ -570,4 +570,19 @@
     <string name="presets_default_name">"프리셋 "</string>
     <string name="presets_deck_profile_title">Control Deck 프로필</string>
     <string name="presets_deck_profile_summary">이 프리셋으로 연결할 때 쓸 Control Deck 배치입니다</string>
+    <string name="applist_menu_settings_preset">설정 프리셋: %1$s</string>
+    <string name="app_preset_default_named">기본(%1$s)</string>
+    <string name="app_preset_none">없음</string>
+    <string name="app_preset_title">%1$s 설정 프리셋</string>
+    <string name="app_preset_note">이 앱을 시작할 때 쓸 설정 프리셋입니다. 앱이 PC에서 사라져도 프리셋은 그대로 남습니다.</string>
+    <string name="app_preset_follow_default">기본 프리셋 따르기 (%1$s)</string>
+    <string name="app_preset_follow_none">기본 프리셋 따르기 (지금은 없음)</string>
+    <string name="app_preset_all_pcs">모든 PC의 \'%1$s\' 앱에 적용</string>
+    <string name="app_preset_save">저장</string>
+    <string name="app_preset_linked">%1$s: %2$s 프리셋으로 시작합니다</string>
+    <string name="app_preset_unlinked">%1$s: 기본 프리셋을 따릅니다</string>
+    <string name="app_preset_no_presets">아직 설정 프리셋이 없습니다. 프로필 화면의 설정 프리셋에서 만들 수 있습니다.</string>
+    <string name="app_preset_make">프리셋 만들기</string>
+    <string name="network_preset_settings_row">설정 프리셋: %1$s  ›</string>
+    <string name="network_preset_connect_now">연결</string>
 </resources>

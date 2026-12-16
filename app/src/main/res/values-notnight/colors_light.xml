@@ -5,6 +5,7 @@
     <color name="ui_control_tint">#FF007AFF</color>
     <color name="crown_on_accent">#FFFFFFFF</color>
     <color name="ui_shell_accent">#FF007AFF</color>
+    <color name="ui_shell_accent_pressed">#FF0062CC</color>
     <color name="ui_shell_accent_soft">#1A007AFF</color>
     <color name="ui_shell_accent_focus">#33007AFF</color>
     <color name="ui_shell_text_primary">#FF000000</color>
