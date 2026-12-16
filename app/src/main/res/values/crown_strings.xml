@@ -413,8 +413,10 @@
     <string name="deck_menu_disable">Turn off Control Deck</string>
     <string name="deck_menu_hide_buttons">Hide buttons</string>
     <string name="deck_menu_show_buttons">Show buttons</string>
+    <string name="deck_menu_touch">Touch input</string>
     <string name="deck_menu_touch_on">Touch input: on</string>
     <string name="deck_menu_touch_off">Touch input: off</string>
+    <string name="deck_menu_back_panel">Back opens the panel</string>
     <string name="deck_menu_back_panel_on">Back opens the panel: on</string>
     <string name="deck_menu_back_panel_off">Back opens the panel: off</string>
     <string name="category_control_deck">Control Deck</string>

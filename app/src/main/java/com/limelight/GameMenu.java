@@ -370,9 +370,10 @@ public class GameMenu implements Game.GameMenuCallbacks {
     private MenuOption touchSensitivityOption() {
         int mode = game.getCurrentMouseMode();
         if (mode == 0) {
-            return new MenuOption(getString(game.isTouchSensitivityOn()
-                    ? R.string.touch_sens_menu_multitouch_on : R.string.touch_sens_menu_multitouch_off),
-                    true, game::switchTouchSensitivity).withIcon(R.drawable.phc_hand_tap)
+            return new MenuOption(getString(R.string.touch_sens_menu_multitouch), () -> {})
+                    .withSwitch(game.isTouchSensitivityOn(), on -> {
+                        if (on != game.isTouchSensitivityOn()) game.switchTouchSensitivity();
+                    }).withIcon(R.drawable.phc_hand_tap)
                     .withInfo(game.getString(R.string.touch_sens_multitouch_info,
                             game.getPrefConfig().touchSensitivityX, game.getPrefConfig().touchSensitivityY));
         }
@@ -629,16 +630,15 @@ public class GameMenu implements Game.GameMenuCallbacks {
                 return options;
             }
             if (cm.getPageConfigController() != null) {
-                boolean touch = cm.getPageConfigController().isTouchEnabled();
-                options.add(new MenuOption(getString(touch ? R.string.deck_menu_touch_on : R.string.deck_menu_touch_off), () -> {
-                    boolean now = cm.getPageConfigController().toggleTouchEnabled();
-                    Toast.makeText(game, now ? R.string.toast_touch_enabled : R.string.toast_touch_disabled,
-                            Toast.LENGTH_SHORT).show();
-                }));
+                options.add(new MenuOption(getString(R.string.deck_menu_touch), () -> {})
+                        .withSwitch(cm.getPageConfigController().isTouchEnabled(), on -> {
+                            if (on != cm.getPageConfigController().isTouchEnabled()) {
+                                cm.getPageConfigController().toggleTouchEnabled();
+                            }
+                        }));
             }
-            options.add(new MenuOption(getString(game.isBackOpensDeckPanel()
-                    ? R.string.deck_menu_back_panel_on : R.string.deck_menu_back_panel_off),
-                    game::toggleBackKeyMenuType));
+            options.add(new MenuOption(getString(R.string.deck_menu_back_panel), () -> {})
+                    .withSwitch(game.isBackOpensDeckPanel(), on -> game.setBackOpensDeckPanel(on, false)));
             options.add(new MenuOption(getString(R.string.deck_menu_disable), () -> {
                 game.setCrownFeatureEnabled(false);
                 Toast.makeText(game, R.string.crown_mode_normal, Toast.LENGTH_SHORT).show();

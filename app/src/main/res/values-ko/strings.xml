@@ -973,6 +973,7 @@
     <string name="trackpad_speed_slow">느림</string>
     <string name="trackpad_speed_fast">빠름</string>
     <string name="trackpad_speed_value">%1$d단계 · %2$d</string>
+    <string name="touch_sens_menu_multitouch">터치 배율</string>
     <string name="touch_sens_menu_multitouch_on">터치 배율: 켜짐</string>
     <string name="touch_sens_menu_multitouch_off">터치 배율: 꺼짐</string>
     <string name="touch_sens_menu_trackpad">트랙패드 속도</string>

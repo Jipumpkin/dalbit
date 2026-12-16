@@ -39,8 +39,10 @@
     <string name="deck_menu_disable">Control Deck 끄기</string>
     <string name="deck_menu_hide_buttons">버튼 숨기기</string>
     <string name="deck_menu_show_buttons">버튼 보이기</string>
+    <string name="deck_menu_touch">터치 입력</string>
     <string name="deck_menu_touch_on">터치 입력: 켜짐</string>
     <string name="deck_menu_touch_off">터치 입력: 꺼짐</string>
+    <string name="deck_menu_back_panel">뒤로가기로 패널 열기</string>
     <string name="deck_menu_back_panel_on">뒤로가기로 패널 열기: 켜짐</string>
     <string name="deck_menu_back_panel_off">뒤로가기로 패널 열기: 꺼짐</string>
     <string name="crown_mode_crown">Control Deck 켜짐</string>

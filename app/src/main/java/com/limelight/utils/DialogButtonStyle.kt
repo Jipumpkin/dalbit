@@ -7,7 +7,7 @@ import androidx.core.content.ContextCompat
 import com.limelight.R
 
 /**
- * The one look for pop-up footer buttons: filled violet for the action, filled tonal grey
+ * The one look for pop-up footer buttons: filled accent for the action, text only (no fill)
  * for Cancel / Close / Back, red for a destructive action. 44dp tall, 12dp corners, 13sp bold.
  */
 object DialogButtonStyle {

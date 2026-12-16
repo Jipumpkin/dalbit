@@ -186,7 +186,7 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Primary button.** The one action on a surface. Accent fill, white text, pill on headers and 12dp elsewhere. Pressed: soft accent fill. Disabled: secondary text at 40%.
 
-**Secondary button.** Cancel, Close, Back: raised fill, primary text, 12dp corners.
+**Secondary button.** Cancel, Close, Back in pop-up footers: text only, no fill, in both themes (a filled grey read too close to the light-theme panel). Primary text, 13sp bold; a press shows a 12dp ripple, focus a 1dp accent outline. Filled buttons (Save, Add, Delete) stay as they are.
 
 **Home grids.** The PC list and the app list share one spacing: grid edge in line with the header content (24dp tablet / 16dp phone), 16dp / 12dp below the header, 14dp / 10dp between cards both ways, left aligned. Cards are flat (no shadow, 16dp corners).
 
