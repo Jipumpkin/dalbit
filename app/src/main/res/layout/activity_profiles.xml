@@ -74,22 +74,6 @@
             android:textColor="@color/ui_shell_text_secondary"
             android:textSize="14sp" />
 
-        <TextView
-            android:id="@+id/samplePresetsButton"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/home_header_primary_bg"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="@string/presets_make_samples"
-            android:textColor="@color/crown_on_accent"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
     </LinearLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton

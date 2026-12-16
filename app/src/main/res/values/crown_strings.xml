@@ -563,12 +563,7 @@
     <string name="profiles_kind_preset">Settings presets</string>
     <string name="presets_description">Screen and control settings saved per use, such as game, remote monitor or virtual desktop. Quality (resolution, FPS, bitrate) is set by the network profiles.\nLink a preset to an app from the app list: ⋮ → Settings preset.\nApps without a preset use the global settings (the values in Settings).\nDrag a handle or long-press to reorder.</string>
     <string name="presets_none_yet">No settings presets yet</string>
-    <string name="presets_none_hint">Tap + to make one, or start from the sample presets</string>
-    <string name="presets_make_samples">Make sample presets</string>
-    <string name="presets_samples_made">Made the Game, Remote monitor and Virtual desktop presets</string>
-    <string name="presets_sample_game">Game</string>
-    <string name="presets_sample_monitor">Remote monitor</string>
-    <string name="presets_sample_desktop">Virtual desktop</string>
+    <string name="presets_none_hint">Tap + to make one</string>
     <string name="presets_status_default">Default preset: %1$s</string>
     <string name="presets_status_none">No default preset: the main settings apply</string>
     <string name="presets_menu_default">Make default</string>

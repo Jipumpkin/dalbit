@@ -59,7 +59,7 @@ Assign profiles under **Settings → Network profiles**.
 
 A settings preset saves screen and control settings together: floating button, touch mode, virtual display, Control Deck and more.
 
-Create them under **Settings → Manage settings presets**. **Make sample presets** creates three: game, remote monitor, and virtual desktop.
+Create them under **Settings → Manage settings presets**.
 
 Link a preset to an app from the app list with **⋮ → Settings preset**, for one PC or for the app of that name on every PC. Apps without a preset use the global settings (the values in Settings).
 

@@ -159,10 +159,6 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
 
         findViewById(R.id.profileKindNetwork).setOnClickListener(v -> setKind(com.limelight.profiles.SettingsProfile.KIND_NETWORK));
         findViewById(R.id.profileKindPreset).setOnClickListener(v -> setKind(com.limelight.profiles.SettingsProfile.KIND_USAGE));
-        findViewById(R.id.samplePresetsButton).setOnClickListener(v -> {
-            ProfilesManager.getInstance().addSamplePresets(this);
-            android.widget.Toast.makeText(this, R.string.presets_samples_made, android.widget.Toast.LENGTH_SHORT).show();
-        });
         adapter.setKind(kind);
 
         // Register for profile changes
@@ -249,7 +245,6 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
                 presets ? R.string.presets_none_yet : R.string.profile_manager_no_profiles_yet);
         ((android.widget.TextView) findViewById(R.id.emptyStateHint)).setText(
                 presets ? R.string.presets_none_hint : R.string.profile_manager_tap_create_profile);
-        findViewById(R.id.samplePresetsButton).setVisibility(presets ? View.VISIBLE : View.GONE);
         if (presets) {
             adapter.setStatus(null, 0);
             adapter.rebuild();

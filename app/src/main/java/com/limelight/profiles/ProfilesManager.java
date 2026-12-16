@@ -244,48 +244,6 @@ public class ProfilesManager {
     }
 
     /**
-     * Adds three ready-made settings presets (game, remote monitor, virtual desktop) to start from.
-     */
-    public void addSamplePresets(Context context) {
-        Object[][] samples = {
-                {com.limelight.R.string.presets_sample_game, new Object[] {
-                        "checkbox_enable_crown", true,
-                        "checkbox_enable_floating_button", false,
-                        "checkbox_use_virtual_display", false,
-                        "mouse_mode_list", "0",
-                        "checkbox_enable_sops", true}},
-                {com.limelight.R.string.presets_sample_monitor, new Object[] {
-                        "checkbox_enable_crown", false,
-                        "checkbox_enable_floating_button", false,
-                        "checkbox_use_virtual_display", false,
-                        "mouse_mode_list", "2",
-                        "checkbox_host_audio", true}},
-                {com.limelight.R.string.presets_sample_desktop, new Object[] {
-                        "checkbox_enable_crown", false,
-                        "checkbox_enable_floating_button", true,
-                        "checkbox_use_virtual_display", true,
-                        "mouse_mode_list", "2",
-                        "checkbox_smart_clipboard_sync", true,
-                        "checkbox_host_audio", false}},
-        };
-        long now = System.currentTimeMillis();
-        for (Object[] sample : samples) {
-            Map<String, Object> options = new LinkedHashMap<>();
-            Object[] values = (Object[]) sample[1];
-            for (int i = 0; i < values.length; i += 2) {
-                options.put((String) values[i], values[i + 1]);
-            }
-            SettingsProfile preset = new SettingsProfile(UUID.randomUUID(),
-                    context.getString((Integer) sample[0]), now, now, options);
-            preset.setKind(SettingsProfile.KIND_USAGE);
-            profiles.put(preset.getUuid(), preset);
-        }
-        notifyListeners();
-        save(context);
-    }
-
-
-    /**
      * Use the given settings preset (or none, with null) for the current stream.
      */
     public void setSessionPreset(UUID uuid) {
