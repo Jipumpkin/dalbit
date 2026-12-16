@@ -46,6 +46,9 @@ object DeckDialog {
         var info: CharSequence? = null
         /** Removes something: an ordinary row with red text (iOS destructive action). */
         var destructive = false
+        /** With [onSwitch]: an ordinary row with an on/off switch at its end; a tap flips it in place. */
+        var switchOn: Boolean? = null
+        var onSwitch: ToggleListener? = null
     }
 
     fun interface ToggleListener { fun onToggle(on: Boolean) }
@@ -253,6 +256,20 @@ object DeckDialog {
                     setOnClickListener { DeckInfoCollapser.showPopup(this, info) }
                 }, LinearLayout.LayoutParams(dp(context, 40f), dp(context, 40f)))
             }
+            val onSwitch = item.onSwitch
+            val switch = if (onSwitch != null) DeckMiniSwitch(context).apply {
+                trackOn = ContextCompat.getColor(context, R.color.ui_switch_on)
+                trackOff = ContextCompat.getColor(context, R.color.ui_switch_off)
+                thumbOn = Color.WHITE
+                thumbOff = Color.WHITE
+                setChecked(item.switchOn == true, false)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            } else null
+            if (switch != null) {
+                row.setPadding(row.paddingLeft, 0, dp(context, 14f), 0)
+                row.addView(switch, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(context, 8f) })
+            }
             if (checked) {
                 row.addView(TextView(context).apply {
                     this.text = "\u2713"
@@ -261,7 +278,13 @@ object DeckDialog {
                     setTextColor(ContextCompat.getColor(context, R.color.ui_shell_accent))
                 })
             }
-            if (item.enabled) {
+            if (item.enabled && switch != null && onSwitch != null) {
+                row.setOnClickListener {
+                    val on = !switch.isChecked
+                    switch.setChecked(on, true)
+                    onSwitch.onToggle(on)
+                }
+            } else if (item.enabled) {
                 row.setOnClickListener {
                     owner[0]?.let { d -> d.setOnCancelListener(null); d.dismiss() }
                     item.action?.run()

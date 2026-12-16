@@ -84,6 +84,15 @@ public class GameMenu implements Game.GameMenuCallbacks {
 
         private boolean enabled = true;
         private String info;
+        private Boolean switchOn;
+        private com.limelight.ui.DeckDialog.ToggleListener onSwitch;
+
+        /** An on/off switch at the row's end; a tap flips it without closing the menu. */
+        public MenuOption withSwitch(boolean on, com.limelight.ui.DeckDialog.ToggleListener onSwitch) {
+            this.switchOn = on;
+            this.onSwitch = onSwitch;
+            return this;
+        }
 
         /** An ⓘ at the row's end that shows [info]. */
         public MenuOption withInfo(String info) {
@@ -172,6 +181,10 @@ public class GameMenu implements Game.GameMenuCallbacks {
                     option.runnable == null ? null : () -> run(option), option.section, option.highlight, option.tone, option.icon);
             item.setEnabled(option.enabled);
             item.setInfo(option.info);
+            if (option.onSwitch != null) {
+                item.setSwitchOn(option.switchOn);
+                item.setOnSwitch(option.onSwitch);
+            }
             if (option.onToggle != null) {
                 item.setToggleOn(option.toggleOn);
                 item.setOnToggle(option.onToggle);
@@ -680,10 +693,10 @@ public class GameMenu implements Game.GameMenuCallbacks {
             gyro.setInvertY(!gyro.getInvertY());
             showGyroMenu();
         }).withIcon(R.drawable.deck_ic_rotate));
-        options.add(new MenuOption(getString(gyro.getHighPerformance() ? R.string.gyro_high_perf_on : R.string.gyro_high_perf_off), () -> {
-            gyro.setHighPerformance(!gyro.getHighPerformance());
-            showGyroMenu();
-        }).withIcon(R.drawable.deck_ic_gyro).withInfo(getString(R.string.gyro_high_perf_info)));
+        options.add(new MenuOption(getString(R.string.gyro_high_perf), () -> {})
+                .withIcon(R.drawable.deck_ic_gyro)
+                .withSwitch(gyro.getHighPerformance(), gyro::setHighPerformance)
+                .withInfo(getString(R.string.gyro_high_perf_info)));
         options.add(new MenuOption(getString(R.string.game_menu_close), null).withIcon(R.drawable.phc_action_close));
         showMenuDialog(getString(R.string.gyro_menu_title), options.toArray(new MenuOption[0]),
                 getString(R.string.quick_menu_title), this::backToQuickMenu);
