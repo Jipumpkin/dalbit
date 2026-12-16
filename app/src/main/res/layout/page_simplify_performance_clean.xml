@@ -177,6 +177,7 @@
                     android:paddingBottom="4dp"/>
                 <EditText
                     android:id="@+id/page_simplify_performance_text"
+                    android:imeOptions="flagNoExtractUi"
                     android:layout_width="match_parent"
                     android:layout_height="50dp"
                     android:background="@drawable/crown_config_input_bg"

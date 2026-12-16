@@ -189,8 +189,9 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         else if (obj.details.state == ComputerDetails.State.ONLINE &&
                 obj.details.pairState == PairingManager.PairState.NOT_PAIRED) {
             overlayView.setImageResource(R.drawable.ic_lock);
+            // The same ink as the monitor: white on white in dark, black on black in light
             overlayView.setImageTintList(android.content.res.ColorStateList.valueOf(
-                    overlayView.getContext().getColor(R.color.ui_shell_ground)));
+                    overlayView.getContext().getColor(R.color.ui_shell_text_primary)));
             overlayView.setAlpha(1.0f);
             overlayView.setVisibility(View.VISIBLE);
         }

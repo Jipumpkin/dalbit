@@ -132,6 +132,7 @@ class ColorPickerDialog(
 
         hexInput = EditText(context).apply {
             isSingleLine = true
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             minEms = 9
             textSize = 13f
             setTextColor(color(R.color.crown_text_primary))
@@ -213,6 +214,7 @@ class ColorPickerDialog(
         })
 
         val valueInput = EditText(context).apply {
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             setText("0")
             maxLines = 1
             minWidth = dpToPx(44)

@@ -1305,6 +1305,7 @@ public class StreamSettings extends AppCompatActivity {
         private static EditText newSizeField(Context context, int hint) {
             EditText field = new EditText(context);
             field.setInputType(InputType.TYPE_CLASS_NUMBER);
+            field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(5)});
             field.setHint(hint);
             field.setSingleLine(true);

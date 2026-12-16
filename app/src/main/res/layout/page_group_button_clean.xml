@@ -514,6 +514,7 @@
                     android:layout_marginBottom="8dp">
                     <EditText
                         android:id="@+id/page_group_button_delete_edittext"
+                    android:imeOptions="flagNoExtractUi"
                         android:layout_width="0dp"
                         android:layout_height="44dp"
                         android:layout_weight="1"

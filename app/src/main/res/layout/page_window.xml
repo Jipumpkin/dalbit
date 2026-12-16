@@ -24,6 +24,7 @@
                 android:text="@string/editor_title"/>
             <EditText
                 android:id="@+id/window_edittext"
+                    android:imeOptions="flagNoExtractUi"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:background="@drawable/crown_config_input_bg"

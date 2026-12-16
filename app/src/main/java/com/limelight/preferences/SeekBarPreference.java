@@ -201,6 +201,7 @@ public class SeekBarPreference extends Preference
 
     private void showManualInputDialog() {
         final EditText input = new EditText(context);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         input.setInputType(divisor != 1 ?
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL :
                 InputType.TYPE_CLASS_NUMBER);

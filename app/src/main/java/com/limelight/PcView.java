@@ -686,11 +686,13 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         final EditText otpInput = new EditText(context);
         otpInput.setHint("PIN");
         otpInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        otpInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         otpInput.setFilters(new InputFilter[] { new InputFilter.LengthFilter(4) });
 
         final EditText passphraseInput = new EditText(context);
         passphraseInput.setHint(getString(R.string.pair_passphrase_hint));
         passphraseInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passphraseInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
 
         layout.addView(otpInput);
         layout.addView(passphraseInput);

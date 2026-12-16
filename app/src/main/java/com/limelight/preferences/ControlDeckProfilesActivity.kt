@@ -251,6 +251,7 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
     private fun askName(titleRes: Int, initial: String, onName: (String) -> Unit) {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             setSingleLine()
             setText(initial)
             setSelection(text.length)
