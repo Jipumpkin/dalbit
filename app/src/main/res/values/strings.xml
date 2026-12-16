@@ -931,7 +931,7 @@
     <string name="summary_profile_network">Choose the network this profile is for.\nAn override profile is used on every network once it is selected in the profile list.</string>
     <string name="summary_category_video_fallback">Network profiles are on: networks without a profile use the values below.</string>
     <string name="title_profile_name">Profile name</string>
-    <string name="game_menu_quit_and_sleep">Quit &amp; Sleep PC</string>
+    <string name="game_menu_quit_and_sleep">Sleep</string>
     <string name="pcview_menu_sleep_pc">Sleep PC</string>
     <string name="pc_sleep_confirm_title">Sleep PC</string>
     <string name="pc_sleep_confirm_button">Sleep</string>

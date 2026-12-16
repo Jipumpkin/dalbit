@@ -188,7 +188,7 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Secondary button.** Cancel, Close, Back: raised fill, primary text, 12dp corners.
 
-**Quick menu end buttons.** Disconnect (orange), Quit session and Quit & sleep PC (red) share one line at the top. On phones (wide menu) icon and label sit side by side; in the narrower tablet menu the icon sits above a 13sp label, so every label stays on one line.
+**Quick menu end buttons.** Disconnect (orange), Quit session and Quit & sleep PC (red) share one line at the top. On phones (wide menu) icon and label sit side by side; in the narrower tablet menu the icon sits above a 13sp label, so every label stays on one line. Quit & sleep reads just "절전" (Sleep).
 
 **Control Deck entry.** The split button in the quick menu: navy #1E3A8A in both themes, white icon and title, the switch on the right shows on and off (white track when on, white at 25% when off).
 
