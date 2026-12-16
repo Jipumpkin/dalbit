@@ -25,14 +25,14 @@
     <dimen name="pc_grid_spacing">14dp</dimen>
     <dimen name="app_header_pad_start">8dp</dimen>
     <dimen name="app_header_pc_icon">22dp</dimen>
-    <dimen name="app_card_width">170dp</dimen>
-    <dimen name="app_card_height">220dp</dimen>
-    <dimen name="app_card_margin">6dp</dimen>
+    <dimen name="app_card_width">150dp</dimen>
+    <dimen name="app_card_height">200dp</dimen>
+    <dimen name="app_card_margin">0dp</dimen>
     <dimen name="app_card_overlay">50dp</dimen>
     <dimen name="app_card_name_size">18sp</dimen>
-    <dimen name="app_card_small_width">110dp</dimen>
-    <dimen name="app_card_small_height">143dp</dimen>
-    <dimen name="app_card_small_margin">5dp</dimen>
+    <dimen name="app_card_small_width">100dp</dimen>
+    <dimen name="app_card_small_height">133dp</dimen>
+    <dimen name="app_card_small_margin">0dp</dimen>
     <dimen name="app_card_small_overlay">33dp</dimen>
     <dimen name="loading_panel_min">300dp</dimen>
     <dimen name="loading_panel_max">440dp</dimen>
@@ -50,4 +50,7 @@
     <dimen name="loading_tip_size">12sp</dimen>
     <dimen name="app_grid_padding">7dp</dimen>
     <dimen name="pc_grid_padding">14dp</dimen>
+    <dimen name="home_grid_pad_start">24dp</dimen>
+    <dimen name="home_grid_pad_top">16dp</dimen>
+    <dimen name="home_grid_spacing">14dp</dimen>
 </resources>

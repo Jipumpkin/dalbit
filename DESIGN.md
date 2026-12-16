@@ -188,6 +188,8 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Secondary button.** Cancel, Close, Back: raised fill, primary text, 12dp corners.
 
+**Home grids.** The PC list and the app list share one spacing: grid edge in line with the header content (24dp tablet / 16dp phone), 16dp / 12dp below the header, 14dp / 10dp between cards both ways, left aligned. Cards are flat (no shadow, 16dp corners).
+
 **Choice in use.** In any pick-one list (Control Deck profiles, mouse mode, app settings preset) the row in use gets the soft accent fill with a 1dp accent outline and an 18dp round accent check with a white ✓ at its end; an ⓘ, if any, comes after the check.
 
 **Quick menu end buttons.** Disconnect (orange), Quit session (red) and Sleep (indigo) share one white card at the top, like the other rows, split by thin dividers; only icon and label take the colour, no tinted fill or outline. Indigo here is an action colour, not the remote status light. On phones (wide menu) icon and label sit side by side; in the narrower tablet menu the icon sits above a 13sp label, so every label stays on one line. Quit & sleep reads just "절전" (Sleep).
