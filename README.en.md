@@ -11,7 +11,7 @@ This is an independent fork with additional features and UI modifications. It is
 ## Features
 
 - **Control Deck** — Custom on-screen buttons, joysticks, and touchpads with per-game profiles. Based on Crown from [Moonlight V+](https://github.com/qiin2333/moonlight-vplus).
-- **Gyro Aiming** — Gyroscope-based camera control. From Moonlight V+.
+- **Gyro Aiming** — Aim by tilting the device, as mouse or right-stick input. From Moonlight V+.
 - **Network Presets** — Separate streaming profiles for home Wi-Fi, external networks, and mobile data.
 - **Settings Presets** — Screen and control settings by use, such as game, remote monitor, or virtual desktop. Each app can have its own.
 - **Adaptive Bitrate** — Adjusts bitrate based on network conditions. Requires Vibepollo.
@@ -72,6 +72,17 @@ Enable Control Deck from the streaming quick menu.
 Profiles can be edited during a session or independently through **Settings → Control Deck profiles**.
 
 Supports custom layouts, presets, import, and export.
+
+### Gyro Aiming
+
+Set it up before streaming under **Settings → Gyro aiming**, or change it from the quick menu while streaming.
+
+- Gyro mode: off / mouse / right stick
+- Activation: while LT (L2) or RT (R2) is held, or always
+- Sensitivity, invert X and Y
+- High-performance mode (experimental): reads the gyro as fast as the sensor allows instead of 200 Hz. Uses more battery.
+
+The section is hidden on devices without a gyroscope.
 
 ### PC Power Controls
 
