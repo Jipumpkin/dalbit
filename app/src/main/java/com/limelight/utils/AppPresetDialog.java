@@ -186,6 +186,7 @@ public final class AppPresetDialog {
             for (View row : rows) {
                 boolean on = row.getTag() == chosen[0];
                 row.findViewWithTag("check").setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+                row.setBackgroundResource(on ? R.drawable.crown_picker_row_selected_bg : R.drawable.deck_menu_row_bg);
                 ((TextView) row.findViewWithTag("title")).setTypeface(on ? android.graphics.Typeface.DEFAULT_BOLD
                         : android.graphics.Typeface.DEFAULT);
             }
@@ -264,12 +265,13 @@ public final class AppPresetDialog {
             texts.addView(s);
         }
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.ImageView check = new android.widget.ImageView(ctx);
+        // Picked: the round check of the Control Deck profile picker
+        View check = DeckDialog.checkBadge(ctx);
         check.setTag("check");
-        check.setImageResource(R.drawable.ic_check);
-        check.setImageTintList(android.content.res.ColorStateList.valueOf(accent));
-        int c = Math.round(20 * density);
-        row.addView(check, new LinearLayout.LayoutParams(c, c));
+        int c = Math.round(18 * density);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(c, c);
+        clp.setMarginStart(Math.round(8 * density));
+        row.addView(check, clp);
         return row;
     }
 

@@ -224,28 +224,27 @@ object DeckDialog {
                 isClickable = true
             }
             val ink = ContextCompat.getColor(context,
-                if (item.selected) R.color.crown_on_accent
-                else if (item.destructive) R.color.deck_danger else R.color.crown_text_primary)
-            if (item.selected) {
-                row.background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(ContextCompat.getColor(context, R.color.ui_shell_accent))
-                    cornerRadius = dp(context, 12f).toFloat()
-                }
-            }
+                if (item.destructive) R.color.deck_danger else R.color.crown_text_primary)
+            // The choice in use looks like the picked Control Deck profile: soft accent, outline, round check
+            if (item.selected) row.setBackgroundResource(R.drawable.crown_picker_row_selected_bg)
             if (item.icon != 0) row.addView(iconView(context, item.icon,
-                if (item.selected || item.destructive) ink else ContextCompat.getColor(context, R.color.crown_text_secondary)))
+                if (item.selected) ContextCompat.getColor(context, R.color.ui_shell_accent)
+                else if (item.destructive) ink else ContextCompat.getColor(context, R.color.crown_text_secondary)))
             row.addView(TextView(context).apply {
                 this.text = text
                 textSize = 15f
                 setTextColor(if (checked) ContextCompat.getColor(context, R.color.crown_section_label) else ink)
                 if (checked || item.selected) typeface = Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (item.selected) row.addView(checkBadge(context), LinearLayout.LayoutParams(dp(context, 18f), dp(context, 18f)).apply {
+                marginStart = dp(context, 8f)
+                if (item.info == null) marginEnd = dp(context, 0f)
+            })
             item.info?.let { info ->
                 row.setPadding(row.paddingLeft, 0, dp(context, 4f), 0)
                 row.addView(android.widget.ImageView(context).apply {
                     setImageResource(R.drawable.phc_info)
-                    setColorFilter(if (item.selected) ink
-                        else ContextCompat.getColor(context, R.color.crown_text_secondary))
+                    setColorFilter(ContextCompat.getColor(context, R.color.crown_text_secondary))
                     val pad = dp(context, 10f)
                     setPadding(pad, pad, pad, pad)
                     contentDescription = info
@@ -333,6 +332,17 @@ object DeckDialog {
             setTextColor(ink)
         })
         return row
+    }
+
+    /** The round accent check of the picked Control Deck profile. */
+    @JvmStatic
+    fun checkBadge(context: Context): View = TextView(context).apply {
+        text = "\u2713"
+        gravity = Gravity.CENTER
+        textSize = 10f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(ContextCompat.getColor(context, R.color.crown_on_accent))
+        setBackgroundResource(R.drawable.crown_picker_check_on_bg)
     }
 
     /** A stand-alone navy button with the Control Deck mark, centred text. */
