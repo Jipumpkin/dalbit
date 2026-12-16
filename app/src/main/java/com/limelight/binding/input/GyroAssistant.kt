@@ -45,6 +45,8 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
         const val PREF_INVERT_Y = "gyro_assist_invert_y"
         const val MIN_SENSITIVITY = 0.5f
         const val MAX_SENSITIVITY = 10f
+        /** Gyro sampling period: 5 ms = 200 Hz. */
+        const val GYRO_PERIOD_US = 5_000
         private const val TRIGGER_ACTIVATE_THRESHOLD = 0.2f
         private const val RAD_TO_DEG = 57.2957795f
     }
@@ -145,7 +147,9 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
     private fun updateRegistration() {
         val want = running && mode != Mode.OFF && gyroSensor != null
         if (want && !registered) {
-            registered = sensorManager!!.registerListener(listener, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
+            // 200 Hz (SENSOR_DELAY_GAME is 50 Hz): smoother aim, less lag. Above 200 Hz
+            // Android 12+ needs the high sampling rate permission.
+            registered = sensorManager!!.registerListener(listener, gyroSensor, GYRO_PERIOD_US)
         } else if (!want && registered) {
             sensorManager?.unregisterListener(listener)
             registered = false

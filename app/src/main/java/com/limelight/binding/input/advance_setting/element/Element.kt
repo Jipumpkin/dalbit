@@ -816,6 +816,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             ElementController.Mode.Normal -> {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     elementController.notifyElementUserActivity()
+                    // Moves of this touch arrive as they happen, not batched to the next frame
+                    requestUnbufferedDispatch(event)
                 }
                 elementController.beginElementEvent(this, event.actionMasked)
                 try {

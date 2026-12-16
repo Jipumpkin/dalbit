@@ -53,21 +53,24 @@ class TouchController(
         game?.setEnhancedTouch(enableRelativeTouch)
     }
 
+    /** What rounding left over from the last moves, so slow drags still add up to motion. */
+    private var mouseRemainX = 0.0
+    private var mouseRemainY = 0.0
+
     fun mouseMove(deltaX: Float, deltaY: Float, sense: Double) {
         val activeGame = game ?: return
-        val preDeltaX = deltaX
-        val preDeltaY = deltaY
         xFactor = Game.REFERENCE_HORIZ_RES / touchView.width.toDouble() * sense
         yFactor = Game.REFERENCE_VERT_RES / touchView.height.toDouble() * sense
-        var adjustedDeltaX = Math.round(Math.abs(deltaX).toDouble() * xFactor).toInt()
-        var adjustedDeltaY = Math.round(Math.abs(deltaY).toDouble() * yFactor).toInt()
-        if (preDeltaX < 0) {
-            adjustedDeltaX = -adjustedDeltaX
+        mouseRemainX += deltaX * xFactor
+        mouseRemainY += deltaY * yFactor
+        // Whole pixels go out now; the fraction waits for the next move
+        val sendX = mouseRemainX.toInt()
+        val sendY = mouseRemainY.toInt()
+        mouseRemainX -= sendX
+        mouseRemainY -= sendY
+        if (sendX != 0 || sendY != 0) {
+            activeGame.mouseMove(sendX, sendY)
         }
-        if (preDeltaY < 0) {
-            adjustedDeltaY = -adjustedDeltaY
-        }
-        activeGame.mouseMove(adjustedDeltaX, adjustedDeltaY)
     }
 
     /**
