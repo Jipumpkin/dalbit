@@ -12,4 +12,6 @@
     <color name="profileGroupMetered">#FBBF24</color>
     <color name="profileGroupOverride">#F472B6</color>
     <color name="profileDefaultStar">#FACC15</color>
+    <color name="settingsCategoryTitle">@color/settingsAccent</color>
+    <color name="settingsCurrentValue">@color/settingsAccent</color>
 </resources>

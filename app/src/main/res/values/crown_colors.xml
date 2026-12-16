@@ -400,4 +400,6 @@
     <color name="loading_ink">#FFECE8E1</color>
     <color name="loading_text_primary">#F7F3F7</color>
     <color name="loading_text_secondary">#C9D0D8</color>
+    <color name="ui_switch_on">#D1ECE8E1</color>
+    <color name="ui_switch_off">@color/ui_shell_accent_soft</color>
 </resources>

@@ -474,7 +474,7 @@ public class PreferenceDetails {
         int start = text.length();
         text.append(line);
         // The current value stands out in the accent color (not when the setting doesn't apply)
-        if (!presetControlled && !forcedLine) text.setSpan(new android.text.style.ForegroundColorSpan(SettingsStyler.getAccentColor(summary.getContext())),
+        if (!presetControlled && !forcedLine) text.setSpan(new android.text.style.ForegroundColorSpan(androidx.core.content.ContextCompat.getColor(summary.getContext(), R.color.settingsCurrentValue)),
                 start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
                 start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

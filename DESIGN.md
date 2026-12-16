@@ -126,21 +126,20 @@ A charcoal ground, one warm off-white ink, and a small set of status lights.
 ### Light theme
 Settings → UI 설정 → 테마 picks dark (default), light, or the system setting. Dark stays the reference; light swaps each token in `res/values-notnight/` and keeps every role the same. In code and drawables, use the named colours (`ui_shell_*`, `ui_card_*`, `ui_ripple`, `ui_switch_track_off`, `deck_tone_*`), never a hard-coded hex, so both themes follow.
 
-| Role | Dark | Light |
+| Role | Dark | Light (iOS Settings palette) |
 |---|---|---|
-| Ink (primary fill) | #ECE8E1 | #22201D (warm black) |
-| On-ink text | #1A1A1D | #F5F2EC |
-| Ground | #1A1A1A | #F1EFEA (paper) |
-| Card / surface | white 8% | #FBFAF7 |
-| Elevated pop-up | #262626 at 95% | #FFFFFF at 95% |
-| Raised / pressed | #2E2E2E | #E6E2DB |
-| Switch track off | #1A1A1A | #DEDAD3 |
-| Panel | #1A1A1A at 95% | #F7F5F1 at 95% |
-| Outline | white 18% | black 12% |
-| Text primary / secondary | #F7F3F7 / #C9D0D8 | #1C1B19 / #5E6168 |
-| Section label | #DCD8D1 | #4A4741 |
-| LAN / remote / data / forced | #34D399 / #60A5FA / #FBBF24 / #F472B6 | #0E9F6E / #2563EB / #B45309 / #DB2777 |
-| Danger | #FF9AAA | #C2334D |
+| Ink (primary fill, links, selection) | #ECE8E1 | #007AFF (iOS blue) |
+| On-ink text | #1A1A1D | #FFFFFF |
+| Ground | #1A1A1A | #F2F2F7 (grouped background) |
+| Card / surface | white 8% | #FFFFFF, no outline |
+| Elevated pop-up / panel | #262626 / #1A1A1A at 95% | #F2F2F7 at 97% |
+| Raised / pressed / secondary button | #2E2E2E | #E9E9EB |
+| Switch on / off | ink at 82% / ink at 20% | #34C759 / #E9E9EA |
+| Outline / card divider | white 18% / white 9% | #3C3C43 at 18% / at 29% |
+| Text primary / secondary | #F7F3F7 / #C9D0D8 | #000000 / #8A8A8E |
+| Section label, settings category, current value | #DCD8D1 / ink / ink | #6D6D72 / #6D6D72 / #8A8A8E |
+| LAN / remote / data / forced | #34D399 / #60A5FA / #FBBF24 / #F472B6 | #34C759 / #5856D6 (indigo, apart from the blue ink) / #FF9500 / #FF2D55 |
+| Danger | #FF9AAA | #FF3B30 |
 | Deck veil | white | black |
 | Loading panel → cover | #1A1A1A at 95% → black | #3A3936 at 95% → white |
 

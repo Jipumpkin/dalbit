@@ -21,8 +21,9 @@ object AppSwitchStyle {
         val palette = AppTheme.paletteContext(switch.context)
         val density = switch.resources.displayMetrics.density
         fun dp(value: Int) = (value * density + 0.5f).toInt()
-        val active = UiHelper.accentColor(palette)
-        val soft = UiHelper.accentSoftColor(palette)
+        // Track colours: ink in the dark theme, iOS green and grey in the light theme
+        val active = ContextCompat.getColor(palette, R.color.ui_switch_on)
+        val soft = ContextCompat.getColor(palette, R.color.ui_switch_off)
         val outline = ContextCompat.getColor(palette, R.color.game_menu_list_item_border)
         val existingTrack = switch.trackDrawable as? SwitchTrackDrawable
         // Preference rows rebind after toggling; keep their in-flight animation.
@@ -111,7 +112,7 @@ private class SwitchTrackDrawable(
     }
 
     private fun updateColors() {
-        setColor(if (enabled) ColorUtils.blendARGB(soft, ColorUtils.setAlphaComponent(active, 209), progress)
+        setColor(if (enabled) ColorUtils.blendARGB(soft, active, progress)
             else ColorUtils.setAlphaComponent(soft, 26))
         val border = if (enabled) ColorUtils.blendARGB(outline,
             ColorUtils.setAlphaComponent(active, 117), progress) else outline

@@ -159,7 +159,7 @@ public class CollapsiblePreferenceCategory extends PreferenceCategory {
         View titleView = holder.findViewById(android.R.id.title);
         if (titleView instanceof TextView) {
             TextView title = (TextView) titleView;
-            title.setTextColor(SettingsStyler.getAccentColor(itemView.getContext()));
+            title.setTextColor(androidx.core.content.ContextCompat.getColor(itemView.getContext(), com.limelight.R.color.settingsCategoryTitle));
             title.setTypeface(Typeface.DEFAULT_BOLD);
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         }
