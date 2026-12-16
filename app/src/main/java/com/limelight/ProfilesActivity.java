@@ -26,12 +26,19 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
     private ProfilesAdapter adapter;
     private RecyclerView recyclerView;
     private View emptyState;
+    // Network profiles or settings presets
+    private int kind = com.limelight.profiles.SettingsProfile.KIND_NETWORK;
+    private static final String KIND_STATE = "profileKind";
+    /** Intent extra: open on this kind (SettingsProfile.KIND_*). */
+    public static final String EXTRA_KIND = "profileKind";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_profiles);
-        com.limelight.utils.ScreenHeader.install(this, R.string.network_profiles_screen_title);
+        com.limelight.utils.ScreenHeader.install(this, R.string.profiles_screen_title);
+        kind = savedInstanceState != null ? savedInstanceState.getInt(KIND_STATE, kind)
+                : getIntent().getIntExtra(EXTRA_KIND, kind);
 
         // Setup RecyclerView
         recyclerView = findViewById(R.id.profilesRecyclerView);
@@ -50,6 +57,7 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
             if (v.getPaddingLeft() != side || v.getPaddingRight() != side || v.getPaddingBottom() != end) {
                 v.post(() -> v.setPadding(side, v.getPaddingTop(), side, end));
             }
+
         });
 
         // Drag a row (by its handle, or after a long press) to change the order of the profiles
@@ -108,6 +116,19 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
         touchHelper.attachToRecyclerView(recyclerView);
         adapter.setDragStarter(touchHelper::startDrag);
 
+        // The switch above the list sits in the same column as the cards (also while the
+        // list is hidden for being empty)
+        View kindSwitch = findViewById(R.id.profileKindSwitch);
+        ((View) kindSwitch.getParent()).addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            int side = Math.max(Math.round(12 * density), (right - left - Math.round(900 * density)) / 2);
+            android.view.ViewGroup.MarginLayoutParams lp = (android.view.ViewGroup.MarginLayoutParams) kindSwitch.getLayoutParams();
+            if (lp.leftMargin != side || lp.rightMargin != side) {
+                lp.leftMargin = side;
+                lp.rightMargin = side;
+                kindSwitch.post(() -> kindSwitch.setLayoutParams(lp));
+            }
+        });
+
         // Setup empty state
         emptyState = findViewById(R.id.emptyState);
 
@@ -128,8 +149,17 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
         });
         fab.setOnClickListener(v -> {
             Intent intent = new Intent(this, EditProfileActivity.class);
+            intent.putExtra(EditProfileActivity.EXTRA_KIND, kind);
             startActivity(intent);
         });
+
+        findViewById(R.id.profileKindNetwork).setOnClickListener(v -> setKind(com.limelight.profiles.SettingsProfile.KIND_NETWORK));
+        findViewById(R.id.profileKindPreset).setOnClickListener(v -> setKind(com.limelight.profiles.SettingsProfile.KIND_USAGE));
+        findViewById(R.id.samplePresetsButton).setOnClickListener(v -> {
+            ProfilesManager.getInstance().addSamplePresets(this);
+            android.widget.Toast.makeText(this, R.string.presets_samples_made, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        adapter.setKind(kind);
 
         // Register for profile changes
         ProfilesManager.getInstance().addListener(this);
@@ -172,14 +202,55 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
         runOnUiThread(this::updateUI);
     }
 
+    @Override
+    protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KIND_STATE, kind);
+    }
+
+    private void setKind(int kind) {
+        if (this.kind == kind) return;
+        this.kind = kind;
+        adapter.setKind(kind);
+        updateUI();
+        recyclerView.scrollToPosition(0);
+    }
+
+    private void updateKindSwitch() {
+        boolean presets = kind == com.limelight.profiles.SettingsProfile.KIND_USAGE;
+        android.widget.TextView network = findViewById(R.id.profileKindNetwork);
+        android.widget.TextView preset = findViewById(R.id.profileKindPreset);
+        network.setBackgroundResource(presets ? R.drawable.crown_segment_unselected_bg : R.drawable.crown_segment_selected_bg);
+        preset.setBackgroundResource(presets ? R.drawable.crown_segment_selected_bg : R.drawable.crown_segment_unselected_bg);
+        network.setTextColor(getColor(presets ? R.color.crown_text_secondary : R.color.crown_text_primary));
+        preset.setTextColor(getColor(presets ? R.color.crown_text_primary : R.color.crown_text_secondary));
+        network.setSelected(!presets);
+        preset.setSelected(presets);
+    }
+
     private void updateUI() {
-        int profileCount = ProfilesManager.getInstance().getProfiles().size();
+        updateKindSwitch();
+        boolean presets = kind == com.limelight.profiles.SettingsProfile.KIND_USAGE;
+        int profileCount = ProfilesManager.getInstance().ofKind(kind).size();
         if (profileCount == 0) {
             recyclerView.setVisibility(View.GONE);
             emptyState.setVisibility(View.VISIBLE);
         } else {
             recyclerView.setVisibility(View.VISIBLE);
             emptyState.setVisibility(View.GONE);
+        }
+        ((android.widget.TextView) findViewById(R.id.emptyStateTitle)).setText(
+                presets ? R.string.presets_none_yet : R.string.profile_manager_no_profiles_yet);
+        ((android.widget.TextView) findViewById(R.id.emptyStateHint)).setText(
+                presets ? R.string.presets_none_hint : R.string.profile_manager_tap_create_profile);
+        findViewById(R.id.samplePresetsButton).setVisibility(presets ? View.VISIBLE : View.GONE);
+        if (presets) {
+            com.limelight.profiles.SettingsProfile def = ProfilesManager.getInstance().getDefaultPreset();
+            adapter.setStatus(def != null ? getString(R.string.presets_status_default, def.getName())
+                            : getString(R.string.presets_status_none),
+                    androidx.core.content.ContextCompat.getColor(this, R.color.settingsAccent));
+            adapter.rebuild();
+            return;
         }
         // What applies right now: an override, or network groups that are off
         com.limelight.profiles.SettingsProfile forced = ProfilesManager.getInstance().getForced();

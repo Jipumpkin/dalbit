@@ -392,7 +392,9 @@
     <color name="deck_tone_danger_pressed">#FF522724</color>
     <color name="deck_tone_danger_ink">#FFFF453A</color>
     <color name="ui_switch_track_off">#FF39393D</color>
-    <color name="ui_segment_track">#FF3A3A3C</color>
+    <color name="ui_segment_track">#FF2C2C2E</color>
+    <!-- Selected segment (iOS segmented control) -->
+    <color name="ui_segment_selected">#FF636366</color>
     <color name="ui_deck_veil">#FFFFFFFF</color>
     <color name="ui_card_divider">#66545458</color>
     <color name="loading_panel">#F21C1C1E</color>

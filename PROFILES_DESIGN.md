@@ -1,6 +1,8 @@
-# 프로필 개편 설계안: 네트워크 프로필 + 용도 프로필
+# 프로필 개편 설계안: 네트워크 프로필 + 설정 프리셋
 
-상태: 설계안 (구현 전) · 2026-12-16
+상태: 1·2단계 구현 · 2026-12-16
+
+이름: 사용자에게는 **설정 프리셋**으로 보인다. 코드에서는 `SettingsProfile.KIND_USAGE`, `ProfileKeys.USAGE`로 부른다. 앞선 초안의 "용도 프로필"은 모두 설정 프리셋을 뜻한다.
 
 ## 1. 목표
 
@@ -10,7 +12,7 @@
 | 분류 | 기준 | 바뀌는 때 |
 |---|---|---|
 | 네트워크 프로필 | 연결 품질(대역폭, 지연) | 집 Wi-Fi / 외부망 / 모바일 데이터 |
-| 용도 프로필 (신규) | 무엇을 하느냐 | 게임 / 원격 모니터 / 가상 데스크톱 등 |
+| 설정 프리셋 (신규) | 무엇을 하느냐 | 게임 / 원격 모니터 / 가상 데스크톱 등 |
 | 기기 설정 | 이 기기, 주변기기, 취향 | 프로필로 바뀌지 않음 |
 
 - 용도 프로필은 **클라이언트가 소유**한다. 호스트 앱에는 **연결**만 해 두며, 연결은 자동 선택을 위한 지름길이다. 앱이 없어지거나 다른 PC에 접속해도 용도 프로필은 그대로 쓸 수 있다.
@@ -28,14 +30,14 @@
 
 모바일 데이터 비트레이트, 데이터 사용량 경고, 집 Wi-Fi 목록은 지금처럼 네트워크 설정 화면에 둔다. 프로필에는 넣지 않는다.
 
-### 2.2 용도 프로필 (약 35개)
+### 2.2 설정 프리셋 (34개)
 
 | 묶음 | 키 |
 |---|---|
 | 화면 위 UI | `checkbox_enable_floating_button`, `seekbar_floating_button_opacity`, `checkbox_show_overlay_zoom_toggle_button`, `checkbox_enable_perf_overlay`, `checkbox_enable_perf_overlay_lite`, `checkbox_enable_perf_overlay_lite_dialog`, `checkbox_enable_perf_overlay_bottom` |
 | 화면 구성 | `checkbox_use_virtual_display`, `seekbar_resolution_scale_factor`, `list_video_scale_mode`, `checkbox_remember_zoom_pan` |
 | 터치 조작 | `mouse_mode_list`, `checkbox_remember_mouse_mode`, `checkbox_multi_touch_gestures`, `checkbox_absolute_mouse_mode`, `checkbox_mouse_local_cursor` |
-| 터치 감도 | `checkbox_enable_touch_sensitivity`, `checkbox_enable_global_touch_sensitivity`, `checkbox_enable_touch_sensitivity_rotation_auto`, `seekbar_touch_sensitivity_opacity_x`, `seekbar_touch_sensitivity_opacity_y`, `seekbar_touchpad_sensitivity_opacity`, `seekbar_touchpad_sensitivity_y_opacity`, `trackpad_speed_steps` |
+| 터치 감도 | `checkbox_enable_touch_sensitivity`, `checkbox_enable_global_touch_sensitivity`, `checkbox_enable_touch_sensitivity_rotation_auto`, `seekbar_touch_sensitivity_opacity_x`, `seekbar_touch_sensitivity_opacity_y`, `seekbar_touchpad_sensitivity_opacity`, `seekbar_touchpad_sensitivity_y_opacity` |
 | 컨트롤러 활용 | `checkbox_mouse_emulation`, `analog_scrolling`, `checkbox_gamepad_touchpad_as_mouse`, `list_device_motion` |
 | 작업 보조 | `checkbox_smart_clipboard_sync`, `checkbox_smart_clipboard_sync_toast`, `checkbox_enable_sticky_modifier_key_virtual_keyboard` |
 | PC 쪽 동작 | `checkbox_enable_sops`, `checkbox_host_audio` |
@@ -53,6 +55,7 @@ Control Deck은 지금 `GLOBAL_KEYS`로 프로필에서 빠져 있다. 용도 �
 | 컨트롤러 하드웨어 | `seekbar_deadzone`, `checkbox_multi_controller`, `checkbox_usb_driver`, `checkbox_usb_bind_all`, `checkbox_flip_face_buttons`, `checkbox_gamepad_motion_sensors`, `checkbox_enable_joyconfix`, `checkbox_gamepad_enable_battery_report`, `checkbox_enable_rumble`, `list_device_vibration`, `seekbar_vibrate_fallback_strength` |
 | 키보드, 입력 장치 | `checkbox_mouse_nav_buttons`, `checkbox_force_qwerty`, `checkbox_back_as_meta`, `checkbox_right_alt_as_meta`, `checkbox_back_as_guide`, `checkbox_ignore_synth_events`, `checkbox_enable_commit_text`, 게임패드 터치패드 감도·드래그 5종 |
 | 가상 키보드 | 투명도, 자동 맞춤, 높이, 너비, 정렬 |
+| 트랙패드 속도 단계 | `trackpad_speed_steps` (값을 저장하는 방식이 달라 프리셋에 담을 수 없음) |
 | 성능 기록 | `checkbox_enable_perf_logging` |
 | 특수 키, 디버그 | 기타 항목 전부 |
 
@@ -132,11 +135,19 @@ Vibepollo는 앱마다 가상 디스플레이, 해상도 등을 정할 수 있�
 | 4 | 빠른 메뉴 전환, 즉시 적용 | 스트리밍 중 전환 |
 | 5 | 설정 화면 정리, 문서(DESIGN.md, README) 반영 | 마무리 |
 
-## 9. 정할 것
+## 9. 정한 것 (2026-12-16)
 
-| 항목 | 제안 |
+| 항목 | 결정 |
 |---|---|
 | 해상도, FPS를 네트워크에 둘지 | 네트워크에 둔다. 대역폭에 직접 영향이 있기 때문이다. 용도별 해상도는 가상 디스플레이와 해상도 배율로 조절한다 |
-| 처음 제공할 용도 프로필 | 빈 상태로 시작하고, "게임 / 원격 모니터 / 가상 데스크톱" 견본 3개를 한 번에 만드는 버튼만 제공 |
+| 처음 제공할 설정 프리셋 | 빈 상태로 시작하고, "게임 / 원격 모니터 / 가상 데스크톱" 견본 3개를 한 번에 만드는 버튼만 제공 |
 | `list_device_motion`(기기 자이로) 위치 | 용도. 게임에서만 쓰기 때문이다 |
 | `checkbox_host_audio` 위치 | 용도. 원격 모니터일 때 PC 스피커로 듣는 경우가 많다 |
+
+## 10. 구현 메모 (2단계)
+
+- 프로필 화면 위에 "네트워크 프로필 / 설정 프리셋" 전환. 프리셋 목록은 한 묶음이고, 별 표시가 기본 프리셋이다.
+- 편집 화면은 종류별 허용 키만 보인다. 프리셋의 Control Deck 프로필은 편집 화면에서만 쓰는 `preset_deck_config`(문자열) 줄로 고르고, 저장할 때 `current_config_id`(숫자)로 바꾼다.
+- 연결 시작: `Game.EXTRA_SETTINGS_PRESET`(uuid, 빈 문자열은 없음)이 있으면 그것, 없으면 기본 프리셋. 3단계에서 앱 연결과 연결할 때 선택이 이 값을 채운다.
+- Control Deck 프로필은 스트림 시작 때 한 번만 프리셋 값으로 고른다. 그 뒤 직접 바꾼 프로필은 그대로 유지된다.
+- 스트리밍 중 "기억" 설정(마우스 모드 등)은 그 값을 가진 프로필이나 프리셋에 저장된다.

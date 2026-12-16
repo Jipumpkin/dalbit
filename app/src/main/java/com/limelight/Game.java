@@ -259,6 +259,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean debugStream;
     public static final String EXTRA_NETWORK_PROFILE = "NetworkProfile";
     public static final String EXTRA_NETWORK_PRESET = "NetworkPreset";
+    // Settings preset chosen for this stream: a uuid, or "" for none. Absent: the default preset.
+    public static final String EXTRA_SETTINGS_PRESET = "SettingsPreset";
     public static final String DATA_WARNING_PREF_STRING = "list_data_warning_mb";
     public static final String AUTO_BITRATE_PREF_STRING = "checkbox_auto_bitrate";
     public static final String EXTRA_PORT = "Port";
@@ -381,6 +383,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Per-network presets (LAN / WAN / mobile data): use the chosen settings profile
         // for this stream. This must happen before any preferences are read.
         selectNetworkPreset();
+        selectSettingsPreset();
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
@@ -1898,6 +1901,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (networkPreset != null) {
             ProfilesManager.getInstance().clearSessionProfile(networkPreset.getUuid());
         }
+        ProfilesManager.getInstance().clearSessionPreset();
 
         if (dataStartBytes >= 0) {
             long used = getAppTrafficBytes() - dataStartBytes;
@@ -3863,6 +3867,25 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
             }
         });
+    }
+
+    /**
+     * The settings preset of this stream: the one chosen when connecting, else the default one.
+     */
+    private void selectSettingsPreset() {
+        ProfilesManager mgr = ProfilesManager.getInstance();
+        String presetId = getIntent().getStringExtra(EXTRA_SETTINGS_PRESET);
+        SettingsProfile preset = mgr.getDefaultPreset();
+        if (presetId != null) {
+            preset = null;
+            try {
+                if (!presetId.isEmpty()) {
+                    preset = mgr.getProfile(java.util.UUID.fromString(presetId));
+                }
+            } catch (IllegalArgumentException ignored) {}
+        }
+        mgr.setSessionPreset(preset != null ? preset.getUuid() : null);
+        LimeLog.info("Settings preset: " + (preset != null ? preset.getName() : "(none)"));
     }
 
     private void selectNetworkPreset() {

@@ -55,7 +55,6 @@ public final class ProfileKeys {
             "seekbar_touch_sensitivity_opacity_y",
             "seekbar_touchpad_sensitivity_opacity",
             "seekbar_touchpad_sensitivity_y_opacity",
-            "trackpad_speed_steps",
             // Controllers used as something else
             "checkbox_mouse_emulation",
             "analog_scrolling",

@@ -228,7 +228,17 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             return targets
         }
 
+    // Whether the Control Deck profile of the settings preset was applied (once per stream,
+    // so a manual switch afterwards still sticks)
+    private var presetConfigApplied = false
+
     private fun loadCurrentConfig() {
+        if (!presetConfigApplied) {
+            presetConfigApplied = true
+            val preset = com.limelight.profiles.ProfilesManager.getInstance().presetInUse
+            val id = (preset?.options?.get(CURRENT_CONFIG_KEY) as? Number)?.toLong()
+            if (id != null && id in configIds) sessionConfigId = id
+        }
         sessionConfigId = sessionConfigId?.takeIf { it in configIds }
         val nextId = sessionConfigId ?: preferences.getLong(CURRENT_CONFIG_KEY, 0L).takeIf { it in configIds } ?: 0L
         if (currentConfigId != nextId) {

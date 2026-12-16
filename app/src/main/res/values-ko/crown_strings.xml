@@ -546,6 +546,28 @@
     </string-array>
     <string name="profile_split_title">네트워크 프로필 정리</string>
     <string name="profile_split_note">이제 네트워크 프로필에는 화질과 지연에 관련된 설정(해상도, FPS, 비트레이트, 코덱 등)만 들어갑니다.</string>
-    <string name="profile_split_moved">화면과 조작에 관련된 설정 %1$d개는 같은 이름의 용도 프로필로 옮겨 두었습니다. 용도 프로필은 다음 업데이트에서 사용할 수 있습니다.</string>
+    <string name="profile_split_moved">화면과 조작에 관련된 설정 %1$d개는 같은 이름의 설정 프리셋으로 옮겨 두었습니다. 위쪽의 설정 프리셋에서 볼 수 있습니다.</string>
     <string name="profile_split_dropped">기기에 관련된 설정 %1$d개는 프로필에서 뺐습니다. 이 설정들은 설정 화면의 값을 따릅니다.</string>
+    <string name="profiles_screen_title">프로필</string>
+    <string name="profiles_kind_network">네트워크 프로필</string>
+    <string name="profiles_kind_preset">설정 프리셋</string>
+    <string name="presets_description">화면, 조작, Control Deck처럼 쓰는 방식에 따라 바꿀 설정을 묶어 둡니다. 화질(해상도, FPS, 비트레이트)은 네트워크 프로필이 정합니다.\n별 표시가 기본 프리셋이고, 연결할 때마다 쓰입니다. 기본 프리셋이 없으면 설정 화면의 값이 쓰입니다.\n손잡이를 끌거나 길게 눌러 순서를 바꿀 수 있습니다.</string>
+    <string name="presets_none_yet">아직 설정 프리셋이 없습니다</string>
+    <string name="presets_none_hint">+를 눌러 만들거나, 견본 프리셋으로 시작하세요</string>
+    <string name="presets_make_samples">견본 프리셋 만들기</string>
+    <string name="presets_samples_made">게임, 원격 모니터, 가상 데스크톱 프리셋을 만들었습니다</string>
+    <string name="presets_sample_game">게임</string>
+    <string name="presets_sample_monitor">원격 모니터</string>
+    <string name="presets_sample_desktop">가상 데스크톱</string>
+    <string name="presets_status_default">기본 프리셋: %1$s</string>
+    <string name="presets_status_none">기본 프리셋이 없어 설정 화면의 값이 쓰입니다</string>
+    <string name="presets_menu_default">기본 프리셋으로 지정</string>
+    <string name="presets_menu_default_off">기본 프리셋 해제</string>
+    <string name="presets_default_set">기본 프리셋: %1$s</string>
+    <string name="presets_default_cleared">기본 프리셋을 해제했습니다</string>
+    <string name="presets_edit_title">"프리셋 편집: "</string>
+    <string name="presets_new_title">새 설정 프리셋</string>
+    <string name="presets_default_name">"프리셋 "</string>
+    <string name="presets_deck_profile_title">Control Deck 프로필</string>
+    <string name="presets_deck_profile_summary">이 프리셋으로 연결할 때 쓸 Control Deck 배치입니다</string>
 </resources>

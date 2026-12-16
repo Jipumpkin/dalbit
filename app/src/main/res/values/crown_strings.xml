@@ -556,6 +556,28 @@
     </string-array>
     <string name="profile_split_title">Network profiles tidied up</string>
     <string name="profile_split_note">Network profiles now only hold settings that depend on the connection (resolution, FPS, bitrate, codec and so on).</string>
-    <string name="profile_split_moved">%1$d screen and control settings were moved to usage profiles of the same name. Usage profiles arrive in the next update.</string>
+    <string name="profile_split_moved">%1$d screen and control settings were moved to settings presets of the same name, under Settings presets above.</string>
     <string name="profile_split_dropped">%1$d device settings were taken out of profiles. They follow the main settings.</string>
+    <string name="profiles_screen_title">Profiles</string>
+    <string name="profiles_kind_network">Network profiles</string>
+    <string name="profiles_kind_preset">Settings presets</string>
+    <string name="presets_description">Group the settings that change with how you use a stream: screen, controls, Control Deck. Picture quality (resolution, FPS, bitrate) comes from network profiles.\nThe starred preset is the default one, used on every connection. Without one, the main settings apply.\nDrag the handle or long-press a row to change the order.</string>
+    <string name="presets_none_yet">No settings presets yet</string>
+    <string name="presets_none_hint">Tap + to make one, or start from the sample presets</string>
+    <string name="presets_make_samples">Make sample presets</string>
+    <string name="presets_samples_made">Made the Game, Remote monitor and Virtual desktop presets</string>
+    <string name="presets_sample_game">Game</string>
+    <string name="presets_sample_monitor">Remote monitor</string>
+    <string name="presets_sample_desktop">Virtual desktop</string>
+    <string name="presets_status_default">Default preset: %1$s</string>
+    <string name="presets_status_none">No default preset: the main settings apply</string>
+    <string name="presets_menu_default">Make default</string>
+    <string name="presets_menu_default_off">Clear default</string>
+    <string name="presets_default_set">Default preset: %1$s</string>
+    <string name="presets_default_cleared">Default preset cleared</string>
+    <string name="presets_edit_title">"Edit preset: "</string>
+    <string name="presets_new_title">New settings preset</string>
+    <string name="presets_default_name">"Preset "</string>
+    <string name="presets_deck_profile_title">Control Deck profile</string>
+    <string name="presets_deck_profile_summary">The Control Deck layout used when connecting with this preset</string>
 </resources>

@@ -2,6 +2,6 @@
 <!-- Corner = track corner minus its 3dp padding, so the curves run parallel -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/crown_surface_raised" />
+    <solid android:color="@color/ui_segment_selected" />
     <corners android:radius="9dp" />
 </shape>

@@ -33,6 +33,8 @@ import java.util.function.Consumer;
  */
 public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public static final int UNASSIGNED = -1;
+    /** The one group of the settings presets list. */
+    public static final int PRESETS = 10;
     private static final int[] SECTIONS = {0, 1, 2, UNASSIGNED};
 
     private static final int TYPE_HEADER = 0;
@@ -61,6 +63,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private Consumer<RecyclerView.ViewHolder> dragStarter;
     private CharSequence status;
     private int statusColor;
+    private int kind = SettingsProfile.KIND_NETWORK;
 
     public ProfilesAdapter(Context context) {
         this.context = context;
@@ -83,8 +86,35 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         this.statusColor = color;
     }
 
+    /**
+     * Shows network profiles or settings presets.
+     */
+    public void setKind(int kind) {
+        this.kind = kind;
+        rebuild();
+    }
+
+    private boolean presets() {
+        return kind == SettingsProfile.KIND_USAGE;
+    }
+
     public void rebuild() {
         items.clear();
+        if (presets()) {
+            items.add(new Item(TYPE_INTRO, PRESETS, null));
+            items.add(new Item(TYPE_HEADER, PRESETS, null));
+            int firstCard = items.size();
+            for (SettingsProfile p : profilesManager.getUsageProfiles()) {
+                items.add(new Item(TYPE_PROFILE, PRESETS, p));
+            }
+            if (items.size() == firstCard) {
+                items.add(new Item(TYPE_EMPTY, PRESETS, null));
+            }
+            items.get(firstCard).first = true;
+            items.get(items.size() - 1).last = true;
+            notifyDataSetChanged();
+            return;
+        }
         items.add(new Item(TYPE_INTRO, UNASSIGNED, null));
         List<SettingsProfile> all = profilesManager.getProfiles();
         for (int section : SECTIONS) {
@@ -119,8 +149,8 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     public void moveItem(int from, int to) {
-        List<SettingsProfile> all = profilesManager.getProfiles();
-        profilesManager.move(all.indexOf(items.get(from).profile), all.indexOf(items.get(to).profile));
+        List<SettingsProfile> all = profilesManager.ofKind(kind);
+        profilesManager.move(kind, all.indexOf(items.get(from).profile), all.indexOf(items.get(to).profile));
         // The card edges stay with the positions, not with the moved rows
         Item a = items.get(from), b = items.get(to);
         boolean aFirst = a.first, aLast = a.last;
@@ -138,6 +168,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     private String sectionName(int section) {
+        if (section == PRESETS) return context.getString(R.string.profiles_kind_preset);
         return section == UNASSIGNED ? context.getString(R.string.profiles_section_unassigned)
                 : NetworkPresetPicker.getNetworkName(context, section);
     }
@@ -163,6 +194,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             case 0: res = R.color.profileGroupLocal; break;
             case 1: res = R.color.profileGroupRemote; break;
             case 2: res = R.color.profileGroupMetered; break;
+            case PRESETS: res = R.color.settingsAccent; break;
             default: res = R.color.profileGroupOverride; break;
         }
         return androidx.core.content.ContextCompat.getColor(context, res);
@@ -173,6 +205,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             case 0: return R.drawable.ic_net_local;
             case 1: return R.drawable.ic_net_remote;
             case 2: return R.drawable.ic_net_metered;
+            case PRESETS: return R.drawable.ic_advanced_settings;
             default: return R.drawable.ic_net_override;
         }
     }
@@ -238,7 +271,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         Item item = items.get(position);
         SettingsProfile forced = profilesManager.getForced();
         // Network groups are not used while a profile is forced
-        boolean groupOff = item.section != UNASSIGNED && forced != null;
+        boolean groupOff = item.section != UNASSIGNED && item.section != PRESETS && forced != null;
         int color = groupColor(item.section);
         // Read by the card background: group, card row, highlighted, first, last
         boolean card = item.type == TYPE_PROFILE || item.type == TYPE_EMPTY;
@@ -249,6 +282,9 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         if (item.type == TYPE_INTRO) {
             TextHolder h = (TextHolder) holder;
+            // The intro view is reused across kinds: its description is the first child
+            ((TextView) ((LinearLayout) h.itemView).getChildAt(0)).setText(
+                    presets() ? R.string.presets_description : R.string.profile_manager_profiles_description);
             h.title.setText(status);
             h.title.setTextColor(statusColor);
             h.title.setVisibility(status != null ? View.VISIBLE : View.GONE);
@@ -265,7 +301,8 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
         if (item.type == TYPE_EMPTY) {
             TextHolder h = (TextHolder) holder;
-            h.title.setText(item.section == UNASSIGNED ? R.string.profiles_section_empty_unassigned
+            h.title.setText(item.section == PRESETS ? R.string.presets_none_yet
+                    : item.section == UNASSIGNED ? R.string.profiles_section_empty_unassigned
                     : R.string.profiles_section_empty_network);
             h.itemView.setAlpha(groupOff ? 0.4f : 1f);
             return;
@@ -274,7 +311,10 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         ProfileViewHolder ph = (ProfileViewHolder) holder;
         SettingsProfile profile = item.profile;
         final int section = item.section;
-        boolean selected = section == UNASSIGNED
+        SettingsProfile defaultPreset = profilesManager.getDefaultPreset();
+        boolean selected = section == PRESETS
+                ? defaultPreset != null && defaultPreset.getUuid().equals(profile.getUuid())
+                : section == UNASSIGNED
                 ? forced != null && forced.getUuid().equals(profile.getUuid())
                 : profile.isDefaultForNetwork(section);
 
@@ -299,7 +339,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if (selected) {
             tags.append(context.getString(section == UNASSIGNED ? R.string.profiles_section_unassigned : R.string.profiles_default_mark));
         }
-        for (int net = 0; net < 3; net++) {
+        for (int net = 0; net < 3 && section != PRESETS; net++) {
             if (profile.isForNetwork(net) && net != section) {
                 if (tags.length() > 0) tags.append(", ");
                 tags.append(NetworkPresetPicker.getNetworkName(context, net));
@@ -332,7 +372,10 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private void showMenu(View anchor, int section, SettingsProfile profile, boolean selected, boolean groupOff) {
         androidx.appcompat.widget.PopupMenu popup = new androidx.appcompat.widget.PopupMenu(context, anchor);
         final int idSelect = 1, idEdit = 2, idDelete = 3;
-        if (section == UNASSIGNED) {
+        if (section == PRESETS) {
+            popup.getMenu().add(0, idSelect, 0, selected ? R.string.presets_menu_default_off : R.string.presets_menu_default);
+        }
+        else if (section == UNASSIGNED) {
             popup.getMenu().add(0, idSelect, 0, selected ? R.string.profiles_menu_override_off : R.string.profiles_menu_override);
         }
         else {
@@ -344,7 +387,12 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         popup.setOnMenuItemClickListener(menuItem -> {
             switch (menuItem.getItemId()) {
                 case idSelect:
-                    if (section == UNASSIGNED) {
+                    if (section == PRESETS) {
+                        profilesManager.setDefaultPreset(selected ? null : profile.getUuid());
+                        Toast.makeText(context, selected ? context.getString(R.string.presets_default_cleared)
+                                : context.getString(R.string.presets_default_set, profile.getName()), Toast.LENGTH_SHORT).show();
+                    }
+                    else if (section == UNASSIGNED) {
                         profilesManager.setActive(selected ? null : profile.getUuid());
                         Toast.makeText(context, selected ? context.getString(R.string.profiles_forced_cleared)
                                 : context.getString(R.string.profiles_forced_set, profile.getName()), Toast.LENGTH_SHORT).show();

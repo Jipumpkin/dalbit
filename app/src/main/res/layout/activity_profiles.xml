@@ -4,10 +4,47 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- Network profiles / settings presets -->
+    <LinearLayout
+        android:id="@+id/profileKindSwitch"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/deck_segment_track_bg"
+        android:orientation="horizontal"
+        android:padding="3dp">
+
+        <TextView
+            android:id="@+id/profileKindNetwork"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/crown_segment_unselected_bg"
+            android:gravity="center"
+            android:text="@string/profiles_kind_network"
+            android:textColor="@color/crown_text_secondary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/profileKindPreset"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/crown_segment_unselected_bg"
+            android:gravity="center"
+            android:text="@string/profiles_kind_preset"
+            android:textColor="@color/crown_text_secondary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/profilesRecyclerView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:layout_below="@id/profileKindSwitch" />
 
     <LinearLayout
         android:id="@+id/emptyState"
@@ -19,6 +56,7 @@
         android:visibility="gone">
 
         <TextView
+            android:id="@+id/emptyStateTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/profile_manager_no_profiles_yet"
@@ -27,12 +65,30 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/emptyStateHint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:gravity="center"
             android:text="@string/profile_manager_tap_create_profile"
             android:textColor="@color/ui_shell_text_secondary"
             android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/samplePresetsButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/home_header_primary_bg"
+            android:focusable="true"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="@string/presets_make_samples"
+            android:textColor="@color/crown_on_accent"
+            android:textSize="14sp"
+            android:visibility="gone" />
 
     </LinearLayout>
 

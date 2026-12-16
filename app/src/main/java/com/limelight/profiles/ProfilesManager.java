@@ -37,6 +37,11 @@ public class ProfilesManager {
     // Per-stream override of the active profile (network presets). Not persisted.
     private boolean sessionOverride;
     private UUID sessionProfileId;
+    // Settings preset used when nothing else picks one, or null
+    private UUID defaultPresetId;
+    // Per-stream settings preset (chosen when connecting). Not persisted.
+    private boolean sessionPresetOverride;
+    private UUID sessionPresetId;
     private final List<ProfileChangeListener> listeners = new ArrayList<>();
     private Context appContext; // Application context for auto-save
 
@@ -88,6 +93,7 @@ public class ProfilesManager {
                         profiles.put(p.getUuid(), p);
                     }
                     activeProfileId = data.activeProfileId;
+                    defaultPresetId = data.defaultPresetId;
                     normalize();
                     migrated = pinCoreSettings(this.appContext);
                     migrated |= splitByKind(this.appContext);
@@ -125,6 +131,7 @@ public class ProfilesManager {
                 ProfilesData data = new ProfilesData();
                 data.profiles = new ArrayList<>(profiles.values());
                 data.activeProfileId = activeProfileId;
+                data.defaultPresetId = defaultPresetId;
                 gson.toJson(data, writer);
             } catch (IOException e) {
                 LimeLog.warning("ArtemisProfile: Failed to save profiles to file:" + e);
@@ -154,7 +161,86 @@ public class ProfilesManager {
         return ofKind(SettingsProfile.KIND_USAGE);
     }
 
-    private List<SettingsProfile> ofKind(int kind) {
+    /**
+     * Adds three ready-made settings presets (game, remote monitor, virtual desktop) to start from.
+     */
+    public void addSamplePresets(Context context) {
+        Object[][] samples = {
+                {com.limelight.R.string.presets_sample_game, new Object[] {
+                        "checkbox_enable_crown", true,
+                        "checkbox_enable_floating_button", false,
+                        "checkbox_use_virtual_display", false,
+                        "mouse_mode_list", "0",
+                        "checkbox_enable_sops", true}},
+                {com.limelight.R.string.presets_sample_monitor, new Object[] {
+                        "checkbox_enable_crown", false,
+                        "checkbox_enable_floating_button", false,
+                        "checkbox_use_virtual_display", false,
+                        "mouse_mode_list", "2",
+                        "checkbox_host_audio", true}},
+                {com.limelight.R.string.presets_sample_desktop, new Object[] {
+                        "checkbox_enable_crown", false,
+                        "checkbox_enable_floating_button", true,
+                        "checkbox_use_virtual_display", true,
+                        "mouse_mode_list", "2",
+                        "checkbox_smart_clipboard_sync", true,
+                        "checkbox_host_audio", false}},
+        };
+        long now = System.currentTimeMillis();
+        for (Object[] sample : samples) {
+            Map<String, Object> options = new LinkedHashMap<>();
+            Object[] values = (Object[]) sample[1];
+            for (int i = 0; i < values.length; i += 2) {
+                options.put((String) values[i], values[i + 1]);
+            }
+            SettingsProfile preset = new SettingsProfile(UUID.randomUUID(),
+                    context.getString((Integer) sample[0]), now, now, options);
+            preset.setKind(SettingsProfile.KIND_USAGE);
+            profiles.put(preset.getUuid(), preset);
+        }
+        notifyListeners();
+        save(context);
+    }
+
+    /**
+     * The settings preset used when nothing else picks one, or null.
+     */
+    public SettingsProfile getDefaultPreset() {
+        SettingsProfile p = defaultPresetId == null ? null : profiles.get(defaultPresetId);
+        return p != null && p.getKind() == SettingsProfile.KIND_USAGE ? p : null;
+    }
+
+    public void setDefaultPreset(UUID uuid) {
+        defaultPresetId = uuid;
+        notifyListeners();
+        saveIfPossible();
+    }
+
+    /**
+     * Use the given settings preset (or none, with null) for the current stream.
+     */
+    public void setSessionPreset(UUID uuid) {
+        sessionPresetOverride = true;
+        sessionPresetId = uuid;
+    }
+
+    public void clearSessionPreset() {
+        sessionPresetOverride = false;
+        sessionPresetId = null;
+    }
+
+    /**
+     * The settings preset in use: the one of the current stream, else the default one.
+     */
+    public SettingsProfile getPresetInUse() {
+        if (sessionPresetOverride) {
+            SettingsProfile p = sessionPresetId == null ? null : profiles.get(sessionPresetId);
+            return p != null && p.getKind() == SettingsProfile.KIND_USAGE ? p : null;
+        }
+        return getDefaultPreset();
+    }
+
+    public List<SettingsProfile> ofKind(int kind) {
         List<SettingsProfile> result = new ArrayList<>();
         for (SettingsProfile p : profiles.values()) {
             if (p.getKind() == kind) {
@@ -183,6 +269,9 @@ public class ProfilesManager {
         if (uuid.equals(activeProfileId)) {
             activeProfileId = null;
         }
+        if (uuid.equals(defaultPresetId)) {
+            defaultPresetId = null;
+        }
         normalize();
         notifyListeners();
         saveIfPossible();
@@ -199,12 +288,20 @@ public class ProfilesManager {
      * picker). Not saved until saveOrder(), so a drag can move it step by step.
      */
     public void move(int from, int to) {
-        List<SettingsProfile> list = getProfiles();
+        move(SettingsProfile.KIND_NETWORK, from, to);
+    }
+
+    /**
+     * Moves a profile within the list of its kind (positions in that list).
+     */
+    public void move(int kind, int from, int to) {
+        List<SettingsProfile> list = ofKind(kind);
         if (from < 0 || from >= list.size() || to < 0 || to >= list.size()) {
             return;
         }
         list.add(to, list.remove(from));
-        List<SettingsProfile> others = getUsageProfiles();
+        List<SettingsProfile> others = ofKind(kind == SettingsProfile.KIND_NETWORK
+                ? SettingsProfile.KIND_USAGE : SettingsProfile.KIND_NETWORK);
         profiles.clear();
         for (SettingsProfile p : list) {
             profiles.put(p.getUuid(), p);
@@ -349,19 +446,32 @@ public class ProfilesManager {
     public void rememberSetting(Context context, String key, String value) {
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
                 .edit().putString(key, value).apply();
-        SettingsProfile profile = sessionOverride ? profiles.get(sessionProfileId) : getActive();
-        if (profile != null && profile.getOptions() != null && profile.getOptions().containsKey(key)) {
+        SettingsProfile profile = holderOf(key);
+        if (profile != null) {
             profile.getOptions().put(key, value);
             save(context);
         }
+    }
+
+    /** The profile or preset in use that has its own value for a setting, or null. */
+    private SettingsProfile holderOf(String key) {
+        SettingsProfile network = sessionOverride ? profiles.get(sessionProfileId) : getActive();
+        SettingsProfile preset = getPresetInUse();
+        for (SettingsProfile p : new SettingsProfile[] {network, preset}) {
+            if (p != null && p.getOptions() != null && p.getOptions().containsKey(key)
+                    && ProfileKeys.forKind(p.getKind()).contains(key)) {
+                return p;
+            }
+        }
+        return null;
     }
 
     /** [rememberSetting] for an int setting such as a seek bar. */
     public void rememberIntSetting(Context context, String key, int value) {
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
                 .edit().putInt(key, value).apply();
-        SettingsProfile profile = sessionOverride ? profiles.get(sessionProfileId) : getActive();
-        if (profile != null && profile.getOptions() != null && profile.getOptions().containsKey(key)) {
+        SettingsProfile profile = holderOf(key);
+        if (profile != null) {
             profile.getOptions().put(key, value);
             save(context);
         }
@@ -531,6 +641,7 @@ public class ProfilesManager {
     private static class ProfilesData {
         List<SettingsProfile> profiles;
         UUID activeProfileId;
+        UUID defaultPresetId;
     }
 
     public interface ProfileChangeListener {
@@ -541,23 +652,30 @@ public class ProfilesManager {
      * Returns a SharedPreferences that overlays the active profile's options on top of the real prefs.
      */
     public SharedPreferences getOverlayingSharedPreferences(Context context) {
-        SharedPreferences base = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
         SettingsProfile active = sessionOverride ? profiles.get(sessionProfileId) : getActive();
-        if (active == null || active.getOptions() == null) {
-            return base;
-        }
-        return new OverlaySharedPreferences(base, active);
+        return overlay(context, active, getPresetInUse());
     }
 
     /**
-     * Returns a SharedPreferences that overlays the given profile's options on top of the real prefs.
+     * The main settings with a settings preset and then a network profile on top (either may
+     * be null). Their settings never overlap (see ProfileKeys), so the order makes no difference.
+     */
+    public SharedPreferences overlay(Context context, SettingsProfile network, SettingsProfile preset) {
+        SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        if (preset != null && preset.getOptions() != null) {
+            prefs = new OverlaySharedPreferences(prefs, preset);
+        }
+        if (network != null && network.getOptions() != null) {
+            prefs = new OverlaySharedPreferences(prefs, network);
+        }
+        return prefs;
+    }
+
+    /**
+     * The main settings with the settings preset in use and the given network profile on top.
      */
     public SharedPreferences getOverlayingSharedPreferences(Context context, SettingsProfile profile) {
-        SharedPreferences base = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
-        if (profile == null || profile.getOptions() == null) {
-            return base;
-        }
-        return new OverlaySharedPreferences(base, profile);
+        return overlay(context, profile, getPresetInUse());
     }
 
     /**

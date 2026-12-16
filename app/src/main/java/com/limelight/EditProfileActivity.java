@@ -35,8 +35,18 @@ public class EditProfileActivity extends AppCompatActivity {
         // Smaller on phones, at the Control Deck scale
         super.attachBaseContext(com.limelight.ui.DeckScale.activityBase(newBase));
     }
+    /** Intent extra for a new profile: its kind (SettingsProfile.KIND_*). */
+    public static final String EXTRA_KIND = "profileKind";
+    /**
+     * Editor-only key of the Control Deck profile of a settings preset: a list row needs a
+     * string, while the preset stores the id as a number under "current_config_id".
+     */
+    static final String PRESET_DECK_KEY = "preset_deck_config";
+    static final String DECK_CONFIG_KEY = "current_config_id";
+
     private String profileUuid;
     private SettingsProfile currentProfile;
+    private int kind = SettingsProfile.KIND_NETWORK;
     private InMemorySharedPreferences inMemoryPrefs;
     private ProfilePreferenceFragment prefsFragment;
     private String pendingProfileName; // Holds new name for unsaved profiles
@@ -67,16 +77,15 @@ public class EditProfileActivity extends AppCompatActivity {
 
         if (profileUuid != null) {
             // Editing existing profile
-            List<SettingsProfile> profiles = ProfilesManager.getInstance().getProfiles();
-            for (SettingsProfile profile : profiles) {
-                if (profile.getUuid().toString().equals(profileUuid)) {
-                    currentProfile = profile;
-                    break;
-                }
-            }
+            // A network profile or a settings preset
+            try {
+                currentProfile = ProfilesManager.getInstance().getProfile(UUID.fromString(profileUuid));
+            } catch (IllegalArgumentException ignored) {}
 
             if (currentProfile != null) {
-                setTitle(getString(R.string.profile_manager_edit_profile) + currentProfile.getName());
+                kind = currentProfile.getKind();
+                setTitle(getString(isPreset() ? R.string.presets_edit_title : R.string.profile_manager_edit_profile)
+                        + currentProfile.getName());
                 pendingNetworkMask = currentProfile.getNetworkMask();
                 pendingDefaultNetworkMask = currentProfile.getDefaultNetworkMask();
                 // Profiles only store the options that differ from the main settings,
@@ -85,6 +94,13 @@ public class EditProfileActivity extends AppCompatActivity {
                 if (currentProfile.getOptions() != null) {
                     merged.putAll(currentProfile.getOptions());
                     includedKeys.addAll(currentProfile.getOptions().keySet());
+                    Object deck = currentProfile.getOptions().get(DECK_CONFIG_KEY);
+                    merged.remove(DECK_CONFIG_KEY);
+                    includedKeys.remove(DECK_CONFIG_KEY);
+                    if (deck instanceof Number) {
+                        merged.put(PRESET_DECK_KEY, String.valueOf(((Number) deck).longValue()));
+                        includedKeys.add(PRESET_DECK_KEY);
+                    }
                     for (String key : RUNTIME_STATE_KEYS) {
                         includedKeys.remove(key);
                     }
@@ -97,8 +113,15 @@ public class EditProfileActivity extends AppCompatActivity {
             }
         } else {
             // Creating new profile
-            setTitle(getString(R.string.profile_manager_new_profile));
-            inMemoryPrefs = new InMemorySharedPreferences(PreferenceManager.getDefaultSharedPreferences(this).getAll());
+            kind = getIntent().getIntExtra(EXTRA_KIND, SettingsProfile.KIND_NETWORK);
+            setTitle(getString(isPreset() ? R.string.presets_new_title : R.string.profile_manager_new_profile));
+            if (isPreset()) {
+                // A preset is not tied to a network
+                pendingNetworkMask = 0;
+            }
+            Map<String, Object> main = new HashMap<>(PreferenceManager.getDefaultSharedPreferences(this).getAll());
+            main.remove(DECK_CONFIG_KEY);
+            inMemoryPrefs = new InMemorySharedPreferences(main);
         }
 
         prefsFragment = new ProfilePreferenceFragment(this, inMemoryPrefs);
@@ -146,9 +169,25 @@ public class EditProfileActivity extends AppCompatActivity {
         ).commitAllowingStateLoss();
     }
 
+    boolean isPreset() {
+        return kind == SettingsProfile.KIND_USAGE;
+    }
+
+    /**
+     * The settings this editor shows: those its kind of profile holds.
+     */
+    java.util.Set<String> editorKeys() {
+        java.util.Set<String> keys = new java.util.HashSet<>(com.limelight.profiles.ProfileKeys.forKind(kind));
+        if (isPreset()) {
+            keys.remove(DECK_CONFIG_KEY);
+            keys.add(PRESET_DECK_KEY);
+        }
+        return keys;
+    }
+
     private void saveProfile() {
         // Every profile belongs to one category
-        if (pendingNetworkMask < 0) {
+        if (!isPreset() && pendingNetworkMask < 0) {
             Toast.makeText(this, R.string.network_tags_required, Toast.LENGTH_SHORT).show();
             showNetworkTagsDialog();
             return;
@@ -167,7 +206,9 @@ public class EditProfileActivity extends AppCompatActivity {
         // setting that was added to it, even with the same value as the main settings
         Map<String, ?> current = inMemoryPrefs.getAll();
         java.util.Set<String> kept = new java.util.HashSet<>(includedKeys);
-        kept.addAll(java.util.Arrays.asList(PINNED_PROFILE_KEYS));
+        if (!isPreset()) {
+            kept.addAll(java.util.Arrays.asList(PINNED_PROFILE_KEYS));
+        }
         kept.remove(PreferenceConfiguration.METERED_BITRATE_PREF_STRING);
         for (String key : kept) {
             Object value = current.get(key);
@@ -183,8 +224,15 @@ public class EditProfileActivity extends AppCompatActivity {
         for (String key : RUNTIME_STATE_KEYS) {
             profileOptions.remove(key);
         }
+        // The Control Deck profile of a preset is stored as its id
+        Object deck = profileOptions.remove(PRESET_DECK_KEY);
+        if (deck != null && includedKeys.contains(PRESET_DECK_KEY)) {
+            try {
+                profileOptions.put(DECK_CONFIG_KEY, Long.parseLong(String.valueOf(deck)));
+            } catch (NumberFormatException ignored) {}
+        }
         // Only the settings this kind of profile holds
-        profileOptions.keySet().retainAll(com.limelight.profiles.ProfileKeys.NETWORK);
+        profileOptions.keySet().retainAll(com.limelight.profiles.ProfileKeys.forKind(kind));
 
         String displayName;
 
@@ -193,13 +241,15 @@ public class EditProfileActivity extends AppCompatActivity {
             currentProfile.setOptions(profileOptions);
             currentProfile.setModifiedUtc(System.currentTimeMillis());
             displayName = currentProfile.getName();
-            ProfilesManager.getInstance().setNetworkTags(currentProfile, pendingNetworkMask, pendingDefaultNetworkMask);
+            if (!isPreset()) {
+                ProfilesManager.getInstance().setNetworkTags(currentProfile, pendingNetworkMask, pendingDefaultNetworkMask);
+            }
             ProfilesManager.getInstance().update(currentProfile);
         } else {
             // Create new profile
             String profileName = pendingProfileName != null ? pendingProfileName.trim() : null;
             if (profileName == null || profileName.isEmpty()) {
-                profileName = getString(R.string.profile_manager_profile) + (ProfilesManager.getInstance().getProfiles().size() + 1);
+                profileName = defaultName();
             }
             long now = System.currentTimeMillis();
             SettingsProfile newProfile = new SettingsProfile(
@@ -210,7 +260,10 @@ public class EditProfileActivity extends AppCompatActivity {
                 profileOptions
             );
             displayName = profileName;
-            ProfilesManager.getInstance().setNetworkTags(newProfile, pendingNetworkMask, pendingDefaultNetworkMask);
+            newProfile.setKind(kind);
+            if (!isPreset()) {
+                ProfilesManager.getInstance().setNetworkTags(newProfile, pendingNetworkMask, pendingDefaultNetworkMask);
+            }
             ProfilesManager.getInstance().add(newProfile);
         }
 
@@ -431,8 +484,13 @@ public class EditProfileActivity extends AppCompatActivity {
     private String effectiveName() {
         if (currentProfile != null) return currentProfile.getName();
         String name = pendingProfileName != null ? pendingProfileName.trim() : "";
-        return !name.isEmpty() ? name
-                : getString(R.string.profile_manager_profile) + (ProfilesManager.getInstance().getProfiles().size() + 1);
+        return !name.isEmpty() ? name : defaultName();
+    }
+
+    /** A numbered name for a new profile or preset. */
+    private String defaultName() {
+        return getString(isPreset() ? R.string.presets_default_name : R.string.profile_manager_profile)
+                + (ProfilesManager.getInstance().ofKind(kind).size() + 1);
     }
 
     /**
@@ -571,7 +629,10 @@ public class EditProfileActivity extends AppCompatActivity {
                 });
             }
             _pref = findPreference(PROFILE_NETWORK_PREF);
-            if (_pref != null) {
+            if (_pref != null && act.isPreset()) {
+                _pref.setVisible(false);
+            }
+            else if (_pref != null) {
                 act.bindNetworkPreference(_pref);
                 _pref.setOnPreferenceClickListener(p -> {
                     act.showNetworkTagsDialog();
@@ -579,10 +640,14 @@ public class EditProfileActivity extends AppCompatActivity {
                 });
             }
 
-            // Control Deck keeps its own profiles, so it is not part of settings profiles
+            // Control Deck keeps its own profiles: a network profile has no Control Deck setting,
+            // a settings preset has the switch and which Control Deck profile to use
             _pref = findPreference("category_onscreen_controls");
-            if (_pref != null) {
+            if (_pref != null && !act.isPreset()) {
                 _pref.setVisible(false);
+            }
+            else if (_pref instanceof PreferenceGroup) {
+                addDeckProfileRow((PreferenceGroup) _pref);
             }
 
             // Network preset options are global, not per profile
@@ -607,8 +672,8 @@ public class EditProfileActivity extends AppCompatActivity {
                 }
             }
 
-            // A network profile only shows the settings it can hold
-            hideOtherKinds(getPreferenceScreen());
+            // A profile or preset only shows the settings it can hold
+            hideOtherKinds(getPreferenceScreen(), act.editorKeys());
 
             // Pinned settings are saved in every profile: give them a value even if the main
             // settings never stored one (they still use their default)
@@ -719,21 +784,59 @@ public class EditProfileActivity extends AppCompatActivity {
         }
 
         /**
-         * Hides every setting a network profile cannot hold (see ProfileKeys), except the rows
-         * about the profile itself. Categories left empty are hidden later.
+         * Hides every setting the edited kind of profile cannot hold (see ProfileKeys), except
+         * the rows about the profile itself. Categories left empty are hidden later.
          */
-        private static void hideOtherKinds(PreferenceGroup group) {
+        private static void hideOtherKinds(PreferenceGroup group, java.util.Set<String> keys) {
             for (int i = 0; i < group.getPreferenceCount(); i++) {
                 Preference p = group.getPreference(i);
                 if (p instanceof PreferenceGroup) {
                     if (!"category_profile_network".equals(p.getKey())) {
-                        hideOtherKinds((PreferenceGroup) p);
+                        hideOtherKinds((PreferenceGroup) p, keys);
                     }
-                } else if (p.getKey() == null
-                        || !com.limelight.profiles.ProfileKeys.NETWORK.contains(p.getKey())) {
+                } else if (p.getKey() == null || !keys.contains(p.getKey())) {
                     p.setVisible(false);
                 }
             }
+        }
+
+        /**
+         * The Control Deck profile a settings preset uses, listed by name.
+         */
+        private void addDeckProfileRow(PreferenceGroup group) {
+            android.content.Context ctx = getPreferenceManager().getContext();
+            List<String> names = new java.util.ArrayList<>();
+            List<String> ids = new java.util.ArrayList<>();
+            com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper db =
+                    new com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper(ctx);
+            try {
+                List<Long> all = db.queryAllConfigIds();
+                // The default Control Deck profile always exists, even before the first stream
+                if (!all.contains(0L)) all.add(0, 0L);
+                for (Long id : com.limelight.binding.input.advance_setting.config.PageConfigController
+                        .sortByUserOrder(ctx, all)) {
+                    Object name = db.queryConfigAttribute(id,
+                            com.limelight.binding.input.advance_setting.config.PageConfigController.COLUMN_STRING_CONFIG_NAME, "default");
+                    names.add(id == 0L && (name == null || "default".equals(name))
+                            ? ctx.getString(R.string.deck_profile_default_name) : String.valueOf(name));
+                    ids.add(String.valueOf(id));
+                }
+            } finally {
+                db.close();
+            }
+            if (ids.isEmpty()) {
+                return;
+            }
+            androidx.preference.ListPreference row = new androidx.preference.ListPreference(ctx);
+            row.setKey(PRESET_DECK_KEY);
+            row.setPersistent(true);
+            row.setTitle(R.string.presets_deck_profile_title);
+            row.setDialogTitle(R.string.presets_deck_profile_title);
+            row.setSummary(R.string.presets_deck_profile_summary);
+            row.setEntries(names.toArray(new CharSequence[0]));
+            row.setEntryValues(ids.toArray(new CharSequence[0]));
+            row.setIconSpaceReserved(false);
+            group.addPreference(row);
         }
 
         private static void collectValueRows(PreferenceGroup group, String category,
