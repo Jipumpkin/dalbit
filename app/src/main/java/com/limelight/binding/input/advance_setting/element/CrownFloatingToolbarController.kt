@@ -45,6 +45,9 @@ import kotlin.math.roundToInt
  * 5) Material theme & canvas visuals popover (4 themes, Auto-Color, Idle Fade, Safe Area)
  * 6) Bottom tap-to-bind keyboard/mouse/gamepad key strip
  */
+/** The icon picker shows every icon at once, this many to a row. */
+private const val ICON_COLUMNS = 10
+
 class CrownFloatingToolbarController(
     private val context: Context,
     private val elementController: ElementController
@@ -388,7 +391,7 @@ class CrownFloatingToolbarController(
         }
         if (iconPopoverVisible) {
             iconPopoverVisible = false
-            iconPopover.visibility = View.GONE
+            fadeOut(iconPopover)
             changed = true
         }
         if (::multiAlignPopup.isInitialized && isAnyMultiPopupVisible()) {
@@ -645,10 +648,19 @@ class CrownFloatingToolbarController(
         val topSafe = topMiniBar.height.coerceAtLeast(dp(44)) + dp(14)
 
         val elCenterX = selected.x + selected.width * 0.5f
-        val preferredLeft = if (elCenterX > hostW * 0.5f) {
-            (selected.x - popW - dp(12)).roundToInt()
-        } else {
-            (selected.x + selected.width + dp(12)).roundToInt()
+        val leftSide = (selected.x - popW - dp(12)).roundToInt()
+        val rightSide = (selected.x + selected.width + dp(12)).roundToInt()
+        // Keep clear of an open side panel: the popover must not slide under it.
+        val span = elementController.superPagesController.visiblePanelSpan()
+        val minLeft = if (span != null && span.first < hostW / 2) span.last + 1 + dp(12) else dp(12)
+        val maxLeft = (if (span != null && span.first >= hostW / 2) span.first - dp(12) else hostW - dp(12)) - popW
+        fun fits(x: Int) = x in minLeft..maxLeft
+        val preferredLeft = when {
+            elCenterX > hostW * 0.5f && fits(leftSide) -> leftSide
+            elCenterX <= hostW * 0.5f && fits(rightSide) -> rightSide
+            fits(leftSide) -> leftSide
+            fits(rightSide) -> rightSide
+            else -> maxLeft
         }
         val left = preferredLeft.coerceIn(dp(12), (hostW - popW - dp(12)).coerceAtLeast(dp(12)))
         val top = (selected.y + selected.height * 0.5f - popH * 0.5f)
@@ -1218,18 +1230,25 @@ class CrownFloatingToolbarController(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        headerRow.addView(createTextChip(context.getString(R.string.crown_back)) {
-            dismissPopovers()
-            refresh()
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginEnd = dp(6) })
         headerRow.addView(TextView(context).apply {
             text = context.getString(R.string.crown_icon_title)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(color(R.color.crown_text_primary))
-        })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // Close: a bare × at the top right, no chip behind it.
+        headerRow.addView(ImageView(context).apply {
+            setImageResource(R.drawable.phc_action_close)
+            imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.crown_text_secondary))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            contentDescription = context.getString(R.string.crown_close)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                dismissPopovers()
+                refresh()
+            }
+        }, LinearLayout.LayoutParams(dp(30), dp(30)))
         iconPopover.addView(headerRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(6) })
@@ -1261,11 +1280,11 @@ class CrownFloatingToolbarController(
         ).apply { bottomMargin = dp(8) })
 
         val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        for (rowIcons in CrownSurfaceRenderer.ALL_ICONS.chunked(6)) {
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
+        // Every icon at once (ten to a row): no scrolling, so no card is ever cut off.
+        for (rowIcons in CrownSurfaceRenderer.ALL_ICONS.chunked(ICON_COLUMNS)) {
+            // No vertical centring here: with a bottom margin it shifts each card
+            // up past the row's top edge and clips the card's top border.
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             for (icon in rowIcons) {
                 row.addView(IconChipView(icon), LinearLayout.LayoutParams(dp(40), dp(40)).apply {
                     marginEnd = dp(4)
@@ -1274,20 +1293,37 @@ class CrownFloatingToolbarController(
             }
             grid.addView(row)
         }
+        // Scrolls only when the screen is too short for all rows.
         val scroller = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(grid)
         }
         iconPopover.addView(scroller, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(152)
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
 
         val params = FrameLayout.LayoutParams(
-            dp(300),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.START
         )
         overlayRoot.addView(iconPopover, params)
+    }
+
+    private fun fadeIn(view: View) {
+        view.animate().cancel()
+        view.alpha = 0f
+        view.visibility = View.VISIBLE
+        view.animate().alpha(1f).setDuration(160).withEndAction(null).start()
+    }
+
+    private fun fadeOut(view: View) {
+        view.animate().cancel()
+        view.animate().alpha(0f).setDuration(120).withEndAction {
+            view.visibility = View.GONE
+            view.alpha = 1f
+        }.start()
     }
 
     private fun repositionIconPopover() {
@@ -1296,17 +1332,26 @@ class CrownFloatingToolbarController(
         val hostH = overlayRoot.height
         if (hostW <= 0 || hostH <= 0) return
         iconPopover.measure(
-            View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(hostW - dp(24), View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(hostH, View.MeasureSpec.AT_MOST)
         )
         val popW = iconPopover.measuredWidth
         val popH = iconPopover.measuredHeight
         val topSafe = topMiniBar.height.coerceAtLeast(dp(44)) + dp(16)
         val elCenterX = selected.x + selected.width * 0.5f
-        val preferredLeft = if (elCenterX > hostW * 0.5f) {
-            (selected.x - popW - dp(12)).roundToInt()
-        } else {
-            (selected.x + selected.width + dp(12)).roundToInt()
+        val leftSide = (selected.x - popW - dp(12)).roundToInt()
+        val rightSide = (selected.x + selected.width + dp(12)).roundToInt()
+        // Keep clear of an open side panel: the popover must not slide under it.
+        val span = elementController.superPagesController.visiblePanelSpan()
+        val minLeft = if (span != null && span.first < hostW / 2) span.last + 1 + dp(12) else dp(12)
+        val maxLeft = (if (span != null && span.first >= hostW / 2) span.first - dp(12) else hostW - dp(12)) - popW
+        fun fits(x: Int) = x in minLeft..maxLeft
+        val preferredLeft = when {
+            elCenterX > hostW * 0.5f && fits(leftSide) -> leftSide
+            elCenterX <= hostW * 0.5f && fits(rightSide) -> rightSide
+            fits(leftSide) -> leftSide
+            fits(rightSide) -> rightSide
+            else -> maxLeft
         }
         val left = preferredLeft.coerceIn(dp(12), (hostW - popW - dp(12)).coerceAtLeast(dp(12)))
         val top = (selected.y + selected.height * 0.5f - popH * 0.5f)
@@ -1338,7 +1383,7 @@ class CrownFloatingToolbarController(
             popoverElement = selected
             iconPopoverVisible = true
             syncIconPopover()
-            iconPopover.visibility = View.VISIBLE
+            fadeIn(iconPopover)
             contextualBar.visibility = View.GONE
             focusPopover(iconPopover, opener)
             overlayRoot.post { repositionIconPopover() }

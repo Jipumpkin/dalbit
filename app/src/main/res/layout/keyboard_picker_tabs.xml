@@ -2,39 +2,36 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/keyboard_picker_tabs"
     android:layout_width="match_parent"
-    android:layout_height="36dp"
-    android:layout_marginBottom="2dp"
+    android:layout_height="38dp"
+    android:layout_marginBottom="8dp"
     android:orientation="horizontal"
     android:padding="3dp"
-    android:background="@drawable/keyboard_refined_bg">
+    android:background="@drawable/crown_chip_bg">
 
     <TextView
         android:id="@+id/keyboard_picker_tab_main"
-        style="@style/KeyboardKeyRefined.Modifier"
+        style="@style/CrownSegmentItem"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:background="@drawable/keyboard_picker_tab_selector"
+        android:layout_weight="1"
         android:contentDescription="@string/keyboard_picker_main_description"
         android:text="@string/keyboard_picker_main" />
 
     <TextView
         android:id="@+id/keyboard_picker_tab_nav"
-        style="@style/KeyboardKeyRefined.Modifier"
+        style="@style/CrownSegmentItem"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:background="@drawable/keyboard_picker_tab_selector"
+        android:layout_weight="1"
         android:contentDescription="@string/keyboard_picker_nav_description"
         android:text="@string/keyboard_picker_nav" />
 
     <TextView
         android:id="@+id/keyboard_picker_tab_num"
-        style="@style/KeyboardKeyRefined.Modifier"
+        style="@style/CrownSegmentItem"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:background="@drawable/keyboard_picker_tab_selector"
+        android:layout_weight="1"
         android:contentDescription="@string/keyboard_picker_num_description"
         android:text="@string/keyboard_picker_num" />
 </LinearLayout>

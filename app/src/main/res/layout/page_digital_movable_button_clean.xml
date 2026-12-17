@@ -100,6 +100,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="4dp"/>
+                <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
+                    android:id="@+id/page_digital_movable_button_sense"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="14dp"
+                    app:text="@string/apptext_pg_digital_movable_button_e12e7"
+                    app:max="500"
+                    app:min="0"
+                    app:progress="100" />
             </LinearLayout>
             
             <!-- 位置和尺寸卡片 -->
@@ -176,15 +185,6 @@
                     style="@style/CrownSectionLabel"
                     android:layout_marginBottom="8dp"/>
                 
-                <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-                    android:id="@+id/page_digital_movable_button_sense"
-                    android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:layout_marginBottom="6dp"
-                    app:text="@string/apptext_pg_digital_movable_button_e12e7"
-                    app:max="500"
-                    app:min="0"
-                    app:progress="100" />
                 
                 <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                     android:id="@+id/page_digital_movable_button_radius"

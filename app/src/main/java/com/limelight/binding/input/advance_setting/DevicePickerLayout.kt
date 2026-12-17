@@ -60,9 +60,8 @@ class DevicePickerLayout @JvmOverloads constructor(
         // Keep the illustrations at the 560dp design width inside the active page.
         // The old viewport-width assignment stretched the gamepad body across the
         // entire panel and left the mouse drawing visually under-weighted.
-        for (id in intArrayOf(R.id.mouse_drawing, R.id.gamepad_drawing)) {
-            findViewById<View>(id).layoutParams.width = minOf(dp(560), viewportWidth)
-        }
+        // The gamepad is drawn at a fixed 540dp, its buttons placed like a real controller.
+        findViewById<View>(R.id.mouse_drawing).layoutParams.width = minOf(dp(560), viewportWidth)
 
         // The six-column, three-row numpad needs its own proportions inside
         // the wider keyboard panel, rather than stretching across that panel.

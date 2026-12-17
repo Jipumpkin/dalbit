@@ -156,6 +156,14 @@
                         android:textSize="15sp"
                         android:textStyle="bold"/>
                 </LinearLayout>
+                <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
+                    android:id="@+id/page_digital_stick_sense"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    app:text="@string/apptext_pg_analog_stick_4b26d"
+                    app:max="100"
+                    app:min="0"
+                    app:progress="30" />
             </LinearLayout>
             
             <!-- 位置和尺寸卡片 -->
@@ -212,15 +220,6 @@
                     style="@style/CrownSectionLabel"
                     android:layout_marginBottom="8dp"/>
                 
-                <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-                    android:id="@+id/page_digital_stick_sense"
-                    android:layout_width="match_parent"
-                    android:layout_height="40dp"
-                    android:layout_marginBottom="6dp"
-                    app:text="@string/apptext_pg_analog_stick_4b26d"
-                    app:max="100"
-                    app:min="0"
-                    app:progress="30" />
                 
                 <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                     android:id="@+id/page_digital_stick_radius"

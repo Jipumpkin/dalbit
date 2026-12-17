@@ -920,6 +920,10 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             setLineSpacing(px(2).toFloat(), 1f)
             setTextColor(ctx.resources.getColor(R.color.crown_text_secondary))
             setPadding(0, px(6), 0, 0)
+            // Break Korean between phrases, not in the middle of a word.
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
+            }
         }
         fun chips(labels: List<Int>, selected: Int, onPick: (Int) -> Unit) = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL

@@ -1156,24 +1156,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 title.text = titleText
             }
         }
-        val headerRow = title?.parent as? ViewGroup ?: return
-        if (headerRow.findViewWithTag<View>("crown_inspector_close") == null) {
-            val close = TextView(pageContext).apply {
-                text = "×"
-                tag = "crown_inspector_close"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                setTextColor(context.resources.getColor(R.color.crown_text_secondary))
-                gravity = Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                contentDescription = context.getString(R.string.crown_back)
-                setOnClickListener {
-                    controllerManager.superPagesController!!.openNewPage(controllerManager.superPagesController!!.pageNull)
-                    floatingToolbarController.refresh()
-                }
-            }
-            headerRow.addView(close, LinearLayout.LayoutParams(pageDp(36), pageDp(36)))
-        }
+        // No × here: the panel closes on 완료 or a tap outside, like the other panels.
     }
 
     private fun bindCrownInspectorPreview(page: SuperPageLayout, element: Element?) {
@@ -1220,7 +1203,71 @@ class ElementController(private val controllerManager: ControllerManager, layout
         setupInspectorBatchStyleBar(page, rootContainer)
         setupInspectorL1Tools(page, rootContainer)
         setupInspectorAdvancedDisclosure(rootContainer)
+        mergePositionIntoAppearance(rootContainer)
+        // Cards scrolled under the panel's rounded top must not show past its corners.
+        val cornerRadius = context.resources.getDimension(R.dimen.corner_radius_overlay)
+        scrollView.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, cornerRadius)
+            }
+        }
+        scrollView.clipToOutline = true
         scrollView.tag = CROWN_INSPECTOR_COMPACT_TAG
+    }
+
+    private fun sectionHeader(card: View): com.limelight.binding.input.advance_setting.superpage.CrownSectionTextView? {
+        if (card !is ViewGroup || card.background == null) return null
+        for (i in 0 until card.childCount) {
+            val child = card.getChildAt(i)
+            if (child is com.limelight.binding.input.advance_setting.superpage.CrownSectionTextView) return child
+        }
+        return null
+    }
+
+    /**
+     * Position, size and look read as one "Appearance" section. The look card's
+     * rows move into the position card; the empty card stays in the page (GONE)
+     * so nothing the element pages look up by id leaves the hierarchy.
+     */
+    private fun mergePositionIntoAppearance(rootContainer: ViewGroup) {
+        val positionLabel = context.getString(R.string.page_section_position_size)
+        val lookLabels = setOf(
+            context.getString(R.string.page_section_appearance),
+            context.getString(R.string.page_section_appearance_settings),
+            context.getString(R.string.page_section_style_settings),
+            context.getString(R.string.page_section_outer_ring_style),
+            context.getString(R.string.page_section_stick_style)
+        )
+        for (i in 0 until rootContainer.childCount) {
+            val positionCard = rootContainer.getChildAt(i) as? ViewGroup ?: continue
+            val positionHeader = sectionHeader(positionCard) ?: continue
+            if (positionHeader.text.toString() != positionLabel) continue
+            val lookCard = (i + 1 until rootContainer.childCount)
+                .map { rootContainer.getChildAt(it) }
+                .firstOrNull { sectionHeader(it) != null } as? ViewGroup ?: return
+            if (sectionHeader(lookCard)!!.text.toString() !in lookLabels) return
+            val moving = (0 until lookCard.childCount).map { lookCard.getChildAt(it) }
+                .filter { it !is com.limelight.binding.input.advance_setting.superpage.CrownSectionTextView }
+            for (view in moving) {
+                lookCard.removeView(view)
+                positionCard.addView(view)
+            }
+            for (view in (0 until positionCard.childCount).map { positionCard.getChildAt(it) }) {
+                // A slider left alone in a two-column row keeps its column gap; let it run full width.
+                if (view is LinearLayout && view.orientation == LinearLayout.HORIZONTAL && view.childCount == 1) {
+                    (view.getChildAt(0).layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+                        it.marginStart = 0
+                        it.marginEnd = 0
+                        view.getChildAt(0).layoutParams = it
+                    }
+                }
+            }
+            lookCard.visibility = View.GONE
+            positionHeader.setText(R.string.page_section_appearance)
+            positionHeader.setIcon(R.drawable.phc_stack)
+            positionCard.visibility = if (hasMeaningfulContent(positionCard)) View.VISIBLE else View.GONE
+            return
+        }
     }
 
     private fun setupInspectorL1Tools(page: SuperPageLayout, rootContainer: ViewGroup) {
@@ -1320,11 +1367,17 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
         if (owner.supportsCrownIcon()) {
             val iconButton = createCrownTextActionButton(
-                context.getString(R.string.crown_ctx_icon) + "…", false
+                context.getString(R.string.crown_change_icon), false
             ) {
                 setSelectedElement(owner)
                 floatingToolbarController.showIconPicker()
             }
+            // Say what the button does: a picture glyph ahead of "아이콘 변경".
+            iconButton.addView(ImageView(pageContext).apply {
+                setImageResource(R.drawable.phc_image)
+                imageTintList = android.content.res.ColorStateList.valueOf(
+                    context.resources.getColor(R.color.crown_text_secondary))
+            }, 0, LinearLayout.LayoutParams(pageDp(16), pageDp(16)).apply { marginEnd = pageDp(4) })
             quickCard.addView(iconButton, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, pageDp(36)
             ).apply { bottomMargin = pageDp(8) })

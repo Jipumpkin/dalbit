@@ -381,7 +381,10 @@
     <string name="keyboard_picker_main_description">Main keyboard keys</string>
     <string name="keyboard_picker_main">Main</string>
     <string name="keyboard_picker_nav_description">Function and navigation keys</string>
-    <string name="keyboard_picker_nav">Navigation</string>
+    <string name="crown_close">Close</string>
+    <string name="crown_change_icon">Change icon</string>
+    <string name="crown_device_title">Assign key</string>
+    <string name="keyboard_picker_nav">Special</string>
     <string name="keyboard_picker_num_description">Numeric keypad</string>
     <string name="keyboard_picker_num">Numpad</string>
     <string name="keyboard_key_right_win" translatable="false">R-Win</string>

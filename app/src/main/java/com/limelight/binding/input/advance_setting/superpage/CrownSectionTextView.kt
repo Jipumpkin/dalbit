@@ -22,6 +22,10 @@ class CrownSectionTextView @JvmOverloads constructor(
         val attributes = context.obtainStyledAttributes(attrs, R.styleable.CrownSectionTextView, defStyleAttr, 0)
         val iconRes = attributes.getResourceId(R.styleable.CrownSectionTextView_crownSectionIcon, 0)
         attributes.recycle()
+        setIcon(iconRes)
+    }
+
+    fun setIcon(iconRes: Int) {
         if (iconRes != 0) {
             ContextCompat.getDrawable(context, iconRes)?.mutate()?.let { icon ->
                 val drawable = DrawableCompat.wrap(icon)
