@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Liquid glass redesign colours for View code (in-stream overlays). Same values as ui/glass/GlassTheme.kt. -->
+<resources>
+    <color name="gl_accent">#FF0A84FF</color>
+    <color name="gl_accent_2">#FF64AFFF</color>
+    <color name="gl_ok">#FF30D158</color>
+    <color name="gl_warn">#FFFF9F0A</color>
+    <color name="gl_danger">#FFFF453A</color>
+    <color name="gl_danger_text">#FFFF8A84</color>
+    <color name="gl_warn_text">#FFFFC46B</color>
+    <color name="gl_text_1">#FFFFFFFF</color>
+    <color name="gl_text_2">#BDFFFFFF</color>
+    <color name="gl_text_3">#99FFFFFF</color>
+    <color name="gl_line">#24FFFFFF</color>
+    <color name="gl_tint">#D11E1E1E</color>
+    <color name="gl_tile">#14FFFFFF</color>
+    <color name="gl_fill_2">#1FFFFFFF</color>
+    <color name="gl_danger_fill">#29FF453A</color>
+    <color name="gl_warn_fill">#29FF9F0A</color>
+</resources>

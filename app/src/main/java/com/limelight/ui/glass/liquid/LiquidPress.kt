@@ -1,0 +1,69 @@
+// Press motion from Kyant0/AndroidLiquidGlass (catalog LiquidButton), Apache License 2.0,
+// https://github.com/Kyant0/AndroidLiquidGlass. Split out so every button shares it.
+package com.limelight.ui.glass.liquid
+
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceAtMost
+import androidx.compose.ui.util.lerp
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tanh
+
+/** The press state of one button: how far it is pressed and where the finger is. */
+@Composable
+fun rememberLiquidPress(): InteractiveHighlight {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { InteractiveHighlight(scope) }
+}
+
+/**
+ * While pressed the button swells by 4dp and leans a little towards the finger, stretching
+ * along the drag, as the reference's LiquidButton does. Use as a graphics layer block.
+ */
+fun GraphicsLayerScope.liquidPress(press: InteractiveHighlight) {
+    val width = size.width
+    val height = size.height
+    if (width <= 0f || height <= 0f) return
+
+    val progress = press.pressProgress
+    val scale = lerp(1f, 1f + 4.dp.toPx() / height, progress)
+
+    val maxOffset = size.minDimension
+    val initialDerivative = 0.05f
+    val offset = press.offset
+    translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
+    translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
+
+    val maxDragScale = 4.dp.toPx() / height
+    val offsetAngle = atan2(offset.y, offset.x)
+    scaleX = scale +
+        maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) *
+        (width / height).fastCoerceAtMost(1f)
+    scaleY = scale +
+        maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
+        (height / width).fastCoerceAtMost(1f)
+}
+
+/** Click handling plus the light that gathers under the finger. Put it after the surface. */
+fun Modifier.liquidClickable(
+    press: InteractiveHighlight,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    role: Role = Role.Button,
+    label: String? = null,
+): Modifier =
+    this
+        .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+        .clickable(interactionSource = null, indication = null, enabled = enabled, role = role, onClick = onClick)
+        .then(if (enabled) press.modifier.then(press.gestureModifier) else Modifier)

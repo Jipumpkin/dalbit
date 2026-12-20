@@ -1,0 +1,70 @@
+package com.limelight.ui.tint
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.util.AttributeSet
+import android.view.View
+
+/**
+ * The black gradient that in-stream overlays sit on instead of a panel (liquid glass redesign):
+ * from the bottom edge under the quick menu dock, from the right or left edge under the Control
+ * Deck panel, the editor's layout panel and the inspector. It draws only; touches pass through.
+ */
+class EdgeGradientView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : View(context, attrs) {
+
+    enum class Edge { BOTTOM, RIGHT, LEFT }
+
+    var edge: Edge = Edge.RIGHT
+        set(value) { field = value; shader = null; invalidate() }
+
+    /** Multiplies every stop's alpha (1 = the prototype's values). */
+    var strength: Float = 1f
+        set(value) { field = value.coerceIn(0f, 1.2f); shader = null; invalidate() }
+
+    private val paint = Paint()
+    private var shader: Shader? = null
+
+    init {
+        isClickable = false
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        shader = null
+    }
+
+    private fun build(): Shader {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        // Stops from the edge inwards, as in the prototype.
+        val (alphas, positions) = when (edge) {
+            Edge.BOTTOM -> floatArrayOf(0.78f, 0.5f, 0f) to floatArrayOf(0f, 0.45f, 1f)
+            else -> floatArrayOf(0.86f, 0.74f, 0.35f, 0f) to floatArrayOf(0f, 0.5f, 0.78f, 1f)
+        }
+        val colors = IntArray(alphas.size) { i ->
+            val a = (alphas[i] * strength).coerceIn(0f, 1f)
+            ((a * 255f).toInt() shl 24)
+        }
+        val (x0, y0, x1, y1) = when (edge) {
+            Edge.BOTTOM -> listOf(0f, h, 0f, 0f)
+            Edge.RIGHT -> listOf(w, 0f, 0f, 0f)
+            Edge.LEFT -> listOf(0f, 0f, w, 0f)
+        }
+        return LinearGradient(x0, y0, x1, y1, colors, positions, Shader.TileMode.CLAMP)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (width == 0 || height == 0) return
+        val s = shader ?: build().also { shader = it }
+        paint.shader = s
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+    }
+}

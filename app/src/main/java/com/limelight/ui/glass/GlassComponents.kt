@@ -1,0 +1,530 @@
+package com.limelight.ui.glass
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import com.kyant.backdrop.isRenderEffectSupported
+import androidx.compose.ui.graphics.graphicsLayer
+import com.limelight.ui.glass.liquid.InteractiveHighlight
+import com.limelight.ui.glass.liquid.liquidClickable
+import com.limelight.ui.glass.liquid.liquidPress
+import com.limelight.ui.glass.liquid.rememberLiquidPress
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// ---- press feedback -------------------------------------------------------------------------
+
+/** The kit's press: scale to .94 with a slight overshoot back (`.gbtn:active`). */
+@Composable
+fun Modifier.pressable(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    role: Role = Role.Button,
+    label: String? = null,
+): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.94f else 1f,
+        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
+        label = "press",
+    )
+    return this
+        .scale(scale)
+        .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+        .clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
+}
+
+/** True inside a dialog: secondary text is drawn with the Plus blend mode. */
+val LocalGlassPlusText = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+// ---- icons and text -------------------------------------------------------------------------
+
+@Composable
+fun GlassIcon(@DrawableRes icon: Int, size: Dp = 20.dp, tint: Color = Color.Unspecified, modifier: Modifier = Modifier) {
+    val local = LocalGlassContentColor.current
+    val color = when {
+        tint != Color.Unspecified -> tint
+        local != Color.Unspecified -> local
+        else -> GlassColors.T1
+    }
+    Image(
+        painterResource(icon),
+        contentDescription = null,
+        modifier = modifier.size(size),
+        colorFilter = ColorFilter.tint(color),
+    )
+}
+
+@Composable
+fun GlassText(
+    text: String,
+    style: TextStyle = GlassType.Label,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    // Inside an adaptive surface the kit's white turns black over light pictures, keeping each
+    // style's own transparency.
+    val local = LocalGlassContentColor.current
+    val resolved = when {
+        color != Color.Unspecified -> style.copy(color = color)
+        local != Color.Unspecified -> style.copy(color = local.copy(alpha = local.alpha * style.color.alpha))
+        else -> style
+    }
+    // Secondary text in dialogs is added onto the glass ("plus lighter"), as catalog DialogContent.
+    val plus = LocalGlassPlusText.current && resolved.color.alpha < 1f
+    BasicText(
+        text,
+        if (plus) modifier.graphicsLayer(blendMode = androidx.compose.ui.graphics.BlendMode.Plus) else modifier,
+        style = resolved,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+// ---- buttons --------------------------------------------------------------------------------
+
+/** Fill of a pill or round button. Colour only for emphasis: accent, wake (ok), sleep (warn), danger. */
+/**
+ * Button colours. [glassTint] makes the button coloured glass (catalog LiquidButton's tint: hue
+ * blend, then the colour at [tintAlpha]); [fill] is its solid look where there is no glass.
+ */
+enum class ButtonTone(val fill: Color?, val text: Color, val glassTint: Color? = null, val tintAlpha: Float = 0.75f) {
+    /** Glass over a wallpaper. */
+    Glass(null, GlassColors.T1),
+    Neutral(Color.White.copy(alpha = 0.14f), GlassColors.T1),
+    Fill2(GlassColors.Fill2, GlassColors.T1),
+    Accent(GlassColors.Accent, Color.White, GlassColors.Accent),
+    Ok(GlassColors.Ok, Color.White, GlassColors.Ok),
+    Warn(Color(0xE0FF9F0A), Color.White, Color(0xFFFF9F0A)),
+    /** Lightly tinted: red text on faintly red glass, so a delete never shouts. */
+    Danger(Color(0x33FF453A), GlassColors.DangerText, Color(0xFFFF453A), 0.22f),
+    Ghost(Color.Transparent, GlassColors.T1),
+}
+
+@Composable
+private fun Modifier.buttonSurface(
+    tone: ButtonTone,
+    shape: Shape,
+    press: InteractiveHighlight? = null,
+    luminance: GlassLuminance? = null,
+): Modifier {
+    val glassOn = LocalGlassBackdrop.current != null && isRenderEffectSupported()
+    val block: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = press?.let { p -> { liquidPress(p) } }
+    return if (tone == ButtonTone.Glass) this.glass(shape, layerBlock = block, luminance = luminance)
+    else if (glassOn && tone.glassTint != null) this.glass(shape, layerBlock = block, tint = tone.glassTint, tintAlpha = tone.tintAlpha)
+    else this.then(if (press != null) Modifier.graphicsLayer { liquidPress(press) } else Modifier)
+        .clip(shape).background(tone.fill!!).then(
+        if (tone == ButtonTone.Accent || tone == ButtonTone.Ok || tone == ButtonTone.Warn) Modifier.topSheen(shape) else Modifier
+    )
+}
+
+/** The 1px light line on the top edge of solid emphasis buttons (`inset 0 1px 0 rgba(255,255,255,.35)`). */
+fun Modifier.topSheen(shape: Shape): Modifier =
+    this.border(0.5.dp, Color.White.copy(alpha = 0.22f), shape)
+
+/** Round icon button: 44 (default), 52 (lg) or 60 (xl) dp. */
+@Composable
+fun GlassIconButton(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 52.dp,
+    tone: ButtonTone = ButtonTone.Glass,
+    iconTint: Color = Color.Unspecified,
+    iconSize: Dp = 20.dp,
+    /** Over cover art: the glass and icon adapt to a light picture (see [GlassLuminance]). */
+    adaptive: Boolean = false,
+) {
+    val press = rememberLiquidPress()
+    val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance() else null
+    val tint = when {
+        iconTint != Color.Unspecified -> iconTint
+        luminance != null -> luminance.contentColor
+        else -> tone.text
+    }
+    Box(
+        modifier
+            .size(size)
+            .buttonSurface(tone, CircleShape, press, luminance)
+            .liquidClickable(press, onClick, label = label),
+        contentAlignment = Alignment.Center,
+    ) { GlassIcon(icon, iconSize, tint) }
+}
+
+/** Capsule button with optional leading icon: 44 dp, or 52 dp bold when [large]. */
+@Composable
+fun GlassPill(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+    tone: ButtonTone = ButtonTone.Neutral,
+    large: Boolean = false,
+    enabled: Boolean = true,
+    /** Over cover art: the glass and text adapt to a light picture (see [GlassLuminance]). */
+    adaptive: Boolean = false,
+) {
+    val press = rememberLiquidPress()
+    val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance() else null
+    val textColor = luminance?.contentColor ?: tone.text
+    Row(
+        modifier
+            .height(if (large) 52.dp else 44.dp)
+            .buttonSurface(tone, GlassShapes.Pill, press, luminance)
+            .liquidClickable(press, onClick, enabled)
+            .padding(horizontal = if (large) 24.dp else 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        if (icon != null) GlassIcon(icon, 18.dp, textColor)
+        GlassText(
+            text,
+            if (large) GlassType.Label.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold) else GlassType.Label,
+            color = textColor,
+            maxLines = 1,
+        )
+    }
+}
+
+// ---- small status pieces --------------------------------------------------------------------
+
+enum class BadgeTone(val fill: Color, val text: Color) {
+    Neutral(GlassColors.Fill2, GlassColors.T2),
+    Ok(Color(0x3830D158), GlassColors.OkText),
+    /** App level ("이 앱에서 변경"). */
+    Accent(Color(0x470A84FF), GlassColors.AccentText),
+    /** PC level ("이 PC"). */
+    Teal(Color(0x3840C8E0), GlassColors.TealText),
+    Warn(Color(0x38FF9F0A), GlassColors.WarnText),
+    Danger(Color(0x38FF453A), GlassColors.DangerText),
+}
+
+@Composable
+fun GlassBadge(text: String, tone: BadgeTone = BadgeTone.Neutral, modifier: Modifier = Modifier) {
+    Box(
+        modifier.height(22.dp).clip(GlassShapes.Pill).background(tone.fill).padding(horizontal = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) { GlassText(text, GlassType.Cap.copy(fontWeight = FontWeight.Medium), color = tone.text, maxLines = 1) }
+}
+
+enum class DotTone(val color: Color, val glow: Boolean) {
+    Online(GlassColors.Ok, true), Offline(Color(0xFF8E8E93), false), Warn(GlassColors.Warn, true)
+}
+
+@Composable
+fun StatusDot(tone: DotTone = DotTone.Online, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(9.dp)
+            .then(if (tone.glow) Modifier.shadow(6.dp, CircleShape, ambientColor = tone.color, spotColor = tone.color) else Modifier)
+            .clip(CircleShape)
+            .background(tone.color)
+    )
+}
+
+// ---- controls -------------------------------------------------------------------------------
+
+/** iOS switch, 51x31, green when on. */
+@Composable
+internal fun FlatToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
+    val knob by animateDpAsState(if (checked) 22.dp else 2.dp, spring(dampingRatio = 0.7f), label = "knob")
+    Box(
+        modifier
+            .size(51.dp, 31.dp)
+            .pressable({ onChange(!checked) }, role = Role.Switch, label = label)
+            .clip(GlassShapes.Pill)
+            .background(if (checked) GlassColors.Ok else Color(0x5C787880)),
+    ) {
+        Box(
+            Modifier
+                .offset(x = knob, y = 2.dp)
+                .size(27.dp)
+                .shadow(3.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color.White)
+        )
+    }
+}
+
+/** Track with accent fill and a white 28dp knob; [value] is 0..1. */
+@Composable
+internal fun FlatSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .padding(horizontal = 14.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { onChange((it.x / size.width).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures { change, _ -> onChange((change.position.x / size.width).coerceIn(0f, 1f)) }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val w = maxWidth
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.18f)))
+        Box(Modifier.width(w * value.coerceIn(0f, 1f)).height(6.dp).clip(GlassShapes.Pill).background(GlassColors.Accent))
+        Box(
+            Modifier
+                .offset(x = w * value.coerceIn(0f, 1f) - 14.dp)
+                .size(28.dp)
+                .shadow(4.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color.White)
+        )
+    }
+}
+
+@Composable
+fun GlassRadio(selected: Boolean, modifier: Modifier = Modifier) {
+    val ring by animateDpAsState(if (selected) 7.dp else 2.dp, label = "radio")
+    Box(
+        modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(if (selected) GlassColors.Accent else Color.White.copy(alpha = 0.4f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(24.dp - ring * 2).clip(CircleShape).background(if (selected) Color.White else GlassColors.Ground))
+    }
+}
+
+// ---- rows, cards, fields --------------------------------------------------------------------
+
+@Composable
+fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    GlassText(text, GlassType.Sect, modifier.padding(start = 6.dp, top = 6.dp, end = 6.dp))
+}
+
+@Composable
+fun GlassCard(modifier: Modifier = Modifier, fill: Color = GlassColors.Fill, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.clip(GlassShapes.Card).background(fill), content = content)
+}
+
+/**
+ * A settings row (`.row`): title with an optional badge, a sub line, the value, and trailing
+ * pieces (reset button, chevron).
+ */
+@Composable
+fun SettingRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    badge: String? = null,
+    badgeTone: BadgeTone = BadgeTone.Neutral,
+    sub: String? = null,
+    value: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 74.dp)
+            .then(if (onClick != null) Modifier.pressable(onClick) else Modifier)
+            .clip(GlassShapes.Row)
+            .background(Color.White.copy(alpha = 0.06f))
+            .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                GlassText(title, GlassType.Row, maxLines = 1)
+                if (badge != null) GlassBadge(badge, badgeTone)
+            }
+            if (sub != null) GlassText(sub, GlassType.Small)
+        }
+        if (value != null) GlassText(value, GlassType.Row.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+        trailing()
+    }
+}
+
+/** Text field look (`.field`); [focused] draws the 2dp accent ring. */
+@Composable
+fun GlassFieldBox(
+    modifier: Modifier = Modifier,
+    focused: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier
+            .height(52.dp)
+            .clip(GlassShapes.Field)
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) GlassColors.Accent else Color.White.copy(alpha = 0.14f),
+                GlassShapes.Field,
+            )
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
+
+// ---- menus and dialogs ----------------------------------------------------------------------
+
+/** A popover menu (`.menu`): strong glass, 38dp squircle, 8dp padding. */
+@Composable
+fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    if (tinted) {
+        Column(modifier.widthIn(min = 260.dp).tint(GlassShapes.Menu).padding(8.dp), content = content)
+    } else {
+        GlassPanel(
+            modifier.widthIn(min = 260.dp),
+            shape = GlassShapes.Menu,
+            kind = GlassKind.Strong,
+            surfaceModifier = Modifier.padding(8.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+fun GlassMenuTitle(text: String, @DrawableRes icon: Int? = null) {
+    Row(
+        Modifier.padding(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) GlassIcon(icon, 16.dp, Color.White.copy(alpha = 0.7f))
+        GlassText(text, GlassType.Small.copy(fontWeight = FontWeight.Medium), color = Color.White.copy(alpha = 0.7f))
+    }
+}
+
+@Composable
+fun GlassMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    @DrawableRes icon: Int? = null,
+    end: String? = null,
+    danger: Boolean = false,
+    selected: Boolean = false,
+) {
+    val color = if (danger) GlassColors.DangerText else GlassColors.T1
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .pressable(onClick)
+            .clip(GlassShapes.MenuItem)
+            .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (icon != null) GlassIcon(icon, 18.dp, color)
+        GlassText(text, GlassType.Row.copy(fontWeight = FontWeight.Normal), Modifier.weight(1f), color = color, maxLines = 1)
+        if (end != null) GlassText(end, GlassType.Small)
+    }
+}
+
+@Composable
+fun GlassMenuSeparator() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).height(1.dp).background(GlassColors.Line))
+}
+
+/**
+ * A dialog card (`.dialog`): strong glass (or tint over the stream), 44dp squircle, 26dp padding.
+ * Place it inside [GlassScrim].
+ */
+@Composable
+fun GlassDialogCard(
+    modifier: Modifier = Modifier,
+    tinted: Boolean = false,
+    padding: PaddingValues = PaddingValues(26.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (tinted) {
+        Column(
+            modifier.tint(GlassShapes.Dialog).padding(padding),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
+        return
+    }
+    // Catalog DialogContent: the wallpaper dims under the dialog's glass too, the glass is the
+    // dialog kind (Highlight.Plain), and secondary text is added onto it.
+    DimWallpaperWhileShown()
+    GlassPanel(modifier, shape = GlassShapes.Dialog, kind = GlassKind.Dialog) {
+        CompositionLocalProvider(LocalGlassPlusText provides true) {
+            Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        }
+    }
+}
+
+/** Dims what is behind a menu or dialog; a tap on it calls [onDismiss]. */
+@Composable
+fun GlassScrim(onDismiss: () -> Unit, color: Color = GlassColors.Scrim, content: @Composable () -> Unit = {}) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(color)
+            .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Composable
+fun DialogActions(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), content = content)
+}
+
+@Composable
+fun ColumnScope.Grow() = Spacer(Modifier.weight(1f))

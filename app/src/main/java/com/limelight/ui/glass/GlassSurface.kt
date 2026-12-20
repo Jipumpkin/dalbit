@@ -1,0 +1,266 @@
+package com.limelight.ui.glass
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
+import com.limelight.ui.glass.liquid.UISensor
+import com.limelight.ui.glass.liquid.rememberUISensor
+import com.kyant.backdrop.isRenderEffectSupported
+import com.kyant.backdrop.shadow.Shadow
+import kotlin.math.sign
+
+/**
+ * The glass fills of the kit. Values follow the Kyant catalog: buttons as LiquidButton (little
+ * blur, so the edge refraction reads), panels as the playground sheet, dialogs as DialogContent.
+ * The lens height stays at or under the shape's corner radius (Kyant docs, backdrop effects).
+ */
+enum class GlassKind(
+    val fill: Color,
+    val blurDp: Float,
+    /** How far in from the edge the glass bends what is behind it, and by how much. */
+    val lensHeightDp: Float,
+    val lensAmountDp: Float,
+    val fallback: Color,
+    /**
+     * How the rim light falls: 1 is the catalog LiquidButton's light, 2 the softer light of its
+     * ControlCenter panels, 0 Highlight.Plain (no direction; dialogs, as catalog DialogContent).
+     */
+    val lightFalloff: Float,
+) {
+    /** Buttons and chips. */
+    Plain(GlassColors.GlassPlain, 3f, 18f, 36f, Color(0xE63A3A3C), 1f),
+    /** Large panels on a wallpaper (settings columns, PC rows). */
+    Panel(GlassColors.GlassPanel, 16f, 24f, 40f, Color(0xEB222224), 2f),
+    /** Menus and popovers. */
+    Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xF2262628), 2f),
+    /** Dialogs: catalog DialogContent, dark theme (saturation 1.5, blur 8, lens 24/48, depth). */
+    Dialog(Color(0xFF121212).copy(alpha = 0.4f), 8f, 24f, 48f, Color(0xF2202022), 0f),
+}
+
+/** Text and icon colour inside an adaptive glass surface; Unspecified means the kit's white. */
+val LocalGlassContentColor = staticCompositionLocalOf { Color.Unspecified }
+
+/** Counts open dialogs, so the screen can dim its wallpaper where the glass samples it. */
+@Stable
+internal class GlassDim {
+    var open by mutableIntStateOf(0)
+}
+
+internal val LocalGlassDim = staticCompositionLocalOf<GlassDim?> { null }
+
+/** The screen's tilt sensor; the rim light of every glass surface follows it (catalog ControlCenter). */
+internal val LocalGlassLight = staticCompositionLocalOf<UISensor?> { null }
+
+/** What dialogs dim the wallpaper to (catalog DialogContent, dark theme). */
+private val DimColor = Color(0xFF121212).copy(alpha = 0.56f)
+
+/**
+ * A screen whose [wallpaper] the glass surfaces in [content] sample. The wallpaper is recorded once
+ * into a layer; every [glass] surface draws a blurred, refracted copy of the part behind it.
+ * While a dialog is open the wallpaper is dimmed inside that layer, so the dialog's glass sees
+ * the dimmed picture too (as the catalog's dialog does).
+ */
+@Composable
+fun GlassScreen(
+    modifier: Modifier = Modifier,
+    wallpaper: @Composable BoxScope.() -> Unit,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val backdrop = rememberLayerBackdrop()
+    val dim = remember { GlassDim() }
+    val light = rememberUISensor()
+    val dimAmount = remember { Animatable(0f) }
+    LaunchedEffect(dim) {
+        snapshotFlow { dim.open > 0 }.collect { dimAmount.animateTo(if (it) 1f else 0f, tween(220)) }
+    }
+    Box(modifier.fillMaxSize().background(GlassColors.Ground)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .drawWithContent {
+                    drawContent()
+                    if (dimAmount.value > 0f) drawRect(DimColor, alpha = dimAmount.value)
+                },
+            content = wallpaper,
+        )
+        CompositionLocalProvider(LocalGlassDim provides dim, LocalGlassLight provides light) {
+            ProvideGlassBackdrop(backdrop) {
+                Box(Modifier.fillMaxSize(), content = content)
+            }
+        }
+    }
+}
+
+/** Keeps the screen's wallpaper dimmed while this is in the composition (dialogs, menus). */
+@Composable
+internal fun DimWallpaperWhileShown() {
+    val dim = LocalGlassDim.current ?: return
+    DisposableEffect(dim) {
+        dim.open++
+        onDispose { dim.open-- }
+    }
+}
+
+/**
+ * Draws this element as glass of [kind] in [shape]. Below Android 12 (no RenderEffect) or outside a
+ * [GlassScreen] it falls back to an opaque grey of the same shape, so layouts stay the same.
+ *
+ * - [tint]: coloured glass, as the catalog's tinted LiquidButton (hue blend, then the colour at
+ *   [tintAlpha]). Without glass the fallback is the solid colour.
+ * - [exported]: records this surface (not its content) so glass inside it samples it; see [GlassPanel].
+ * - [luminance]: samples what is behind and adapts the glass and its content colour to it.
+ * - [layerBlock]: scale and move the glass with its backdrop (Kyant docs: not graphicsLayer).
+ */
+@Composable
+fun Modifier.glass(
+    shape: Shape,
+    kind: GlassKind = GlassKind.Plain,
+    fill: Color? = null,
+    layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
+    tint: Color? = null,
+    tintAlpha: Float = 0.75f,
+    exported: LayerBackdrop? = null,
+    luminance: GlassLuminance? = null,
+): Modifier {
+    val backdrop = LocalGlassBackdrop.current
+    val light = LocalGlassLight.current
+    val surface = fill ?: kind.fill
+    if (backdrop == null || !isRenderEffectSupported()) {
+        return this
+            .then(if (layerBlock != null) Modifier.graphicsLayer(layerBlock) else Modifier)
+            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
+            .clip(shape)
+            .background(if (tint != null) tint else kind.fallback)
+            .background(if (fill != null) fill else Color.Transparent)
+    }
+    return this.drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            if (luminance != null) {
+                // Catalog AdaptiveLuminanceGlassContent: brighter and flatter over light pictures,
+                // a little darker and sharper over dark ones.
+                val l = (luminance.luminance.value * 2f - 1f).let { sign(it) * it * it }
+                colorControls(
+                    brightness = if (l > 0f) lerp(0.1f, 0.5f, l) else lerp(0.1f, -0.2f, -l),
+                    contrast = if (l > 0f) lerp(1f, 0f, l) else 1f,
+                    saturation = 1.5f,
+                )
+                val b = kind.blurDp.dp.toPx()
+                blur(if (l > 0f) lerp(b, b * 2f, l) else lerp(b, b / 4f, -l))
+            } else {
+                vibrancy()
+                blur(kind.blurDp.dp.toPx())
+            }
+            lens(
+                refractionHeight = kind.lensHeightDp.dp.toPx(),
+                refractionAmount = kind.lensAmountDp.dp.toPx(),
+                depthEffect = true,
+            )
+        },
+        // Read while drawing, so a tilt redraws the rims without recomposing anything.
+        highlight = {
+            if (kind.lightFalloff == 0f) Highlight.Plain
+            else Highlight(style = HighlightStyle.Default(angle = light?.gravityAngle ?: 45f, falloff = kind.lightFalloff))
+        },
+        shadow = { Shadow(radius = 30.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.30f)) },
+        layerBlock = layerBlock,
+        exportedBackdrop = exported,
+        onDrawBackdrop = if (luminance != null) {
+            { drawBackdrop ->
+                drawBackdrop()
+                luminance.layer.record { drawBackdrop() }
+                luminance.dirty = true
+            }
+        } else {
+            { drawBackdrop -> drawBackdrop() }
+        },
+        onDrawSurface = {
+            if (tint != null) {
+                drawRect(tint, blendMode = BlendMode.Hue)
+                drawRect(tint.copy(alpha = tintAlpha))
+            } else {
+                drawRect(surface)
+            }
+        },
+    )
+}
+
+/**
+ * A glass surface whose children sample it rather than the wallpaper behind it: a toggle or
+ * button inside a panel refracts the panel (Kyant docs, "Glass Bottom Sheet": exportedBackdrop;
+ * never layerBackdrop on the surface itself, which crashes the render thread).
+ */
+@Composable
+fun GlassPanel(
+    modifier: Modifier = Modifier,
+    shape: Shape = GlassShapes.Panel,
+    kind: GlassKind = GlassKind.Panel,
+    fill: Color? = null,
+    luminance: GlassLuminance? = null,
+    surfaceModifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val panelBackdrop = rememberLayerBackdrop()
+    Column(modifier.glass(shape, kind, fill, exported = panelBackdrop, luminance = luminance).then(surfaceModifier)) {
+        ProvideGlassBackdrop(panelBackdrop) {
+            if (luminance != null) {
+                CompositionLocalProvider(LocalGlassContentColor provides luminance.contentColor) { content() }
+            } else {
+                content()
+            }
+        }
+    }
+}
+
+/** In-stream tint: translucent dark fill with a hairline rim, no blur (`.tint`). */
+fun Modifier.tint(shape: Shape, fill: Color = GlassColors.Tint): Modifier =
+    this
+        .shadow(30.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+        .clip(shape)
+        .background(fill)
+        .hairline(shape, Color.White.copy(alpha = 0.12f))
+
+/** A 0.5dp inner rim, as the kit's `inset 0 0 0 .5px`. */
+fun Modifier.hairline(shape: Shape, color: Color = GlassColors.Line): Modifier =
+    this.border(0.5.dp, color, shape)

@@ -1,0 +1,87 @@
+package com.limelight.ui.glass
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.Backdrop
+import com.kyant.shapes.Capsule
+import com.kyant.shapes.RoundedCornerStyle
+import com.kyant.shapes.RoundedRectangle
+
+/**
+ * Design values of the liquid glass redesign, one for one with the prototype kit
+ * (ui-prototype/build/base.css). Backgrounds stay neutral grey; colour is only for emphasis and status.
+ */
+object GlassColors {
+    val Accent = Color(0xFF0A84FF)
+    val Accent2 = Color(0xFF64AFFF)
+    val Ok = Color(0xFF30D158)
+    val Warn = Color(0xFFFF9F0A)
+    val Danger = Color(0xFFFF453A)
+    val DangerText = Color(0xFFFF8A84)
+    val WarnText = Color(0xFFFFC46B)
+    val OkText = Color(0xFF6BE08A)
+    val AccentText = Color(0xFF9FD0FF)
+    val Teal = Color(0xFF40C8E0)
+    val TealText = Color(0xFF7FDDEB)
+
+    val T1 = Color.White
+    val T2 = Color.White.copy(alpha = 0.74f)
+    val T3 = Color.White.copy(alpha = 0.60f)
+    val Line = Color.White.copy(alpha = 0.14f)
+
+    /** The app's ground behind wallpapers. */
+    val Ground = Color(0xFF111112)
+    val Fill = Color.White.copy(alpha = 0.07f)
+    val Fill2 = Color.White.copy(alpha = 0.12f)
+    val Scrim = Color.Black.copy(alpha = 0.28f)
+
+    /** Glass surface fills (over the blurred backdrop). */
+    val GlassPlain = Color.White.copy(alpha = 0.10f)
+    val GlassPanel = Color(0x5C1C1C1E)
+    val GlassStrong = Color(0x85242426)
+
+    /** In-stream tint (no blur: the video can't be sampled). */
+    val Tint = Color(0xD11E1E1E)
+}
+
+object GlassType {
+    val H1 = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = GlassColors.T1)
+    val H2 = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GlassColors.T1)
+    val H3 = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = GlassColors.T1)
+    val Body = TextStyle(fontSize = 15.sp, lineHeight = 22.5.sp, color = GlassColors.T2)
+    val Label = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = GlassColors.T1)
+    val Row = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = GlassColors.T1)
+    val Small = TextStyle(fontSize = 13.sp, color = GlassColors.T3)
+    val Cap = TextStyle(fontSize = 12.sp, color = GlassColors.T3)
+    val Sect = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.66f))
+}
+
+/** Squircle (continuous) corners for cards, menus, sheets and tiles; capsules stay fully round. */
+object GlassShapes {
+    val Pill = Capsule(RoundedCornerStyle.Circular)
+    val Field = RoundedRectangle(18.dp)
+    val Row = RoundedRectangle(22.dp)
+    val Tile = RoundedRectangle(24.dp)
+    val Card = RoundedRectangle(26.dp)
+    val Panel = RoundedRectangle(36.dp)
+    val Menu = RoundedRectangle(38.dp)
+    val Dialog = RoundedRectangle(44.dp)
+    val MenuItem = RoundedRectangle(18.dp)
+
+    /** A highlight capsule sits this far inside its outer capsule (checked against iOS). */
+    val CapsuleInset = 4.dp
+}
+
+/** The backdrop glass surfaces sample: set by [GlassScreen] around the screen's wallpaper. */
+val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+@Composable
+internal fun ProvideGlassBackdrop(backdrop: Backdrop, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalGlassBackdrop provides backdrop, content = content)
+}
