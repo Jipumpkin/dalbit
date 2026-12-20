@@ -72,7 +72,7 @@ class ControllerManager(layout: FrameLayout, context: Context) {
         get() {
             if (field == null) {
                 val layerElement =
-                    advanceSettingView!!.findViewById<FrameLayout?>(R.id.layer_2_element)
+                    advanceSettingView!!.findViewById<FrameLayout>(R.id.layer_2_element)!!
                 field = ElementController(this, layerElement, context)
             }
             return field

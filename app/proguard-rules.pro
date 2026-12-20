@@ -1,5 +1,7 @@
 # Don't obfuscate code
 -dontobfuscate
+# AGP 9 dropped proguard-android.txt; keep its no-optimize behaviour until release builds are rechecked
+-dontoptimize
 
 # Our code
 -keep class com.limelight.binding.input.evdev.* {*;}

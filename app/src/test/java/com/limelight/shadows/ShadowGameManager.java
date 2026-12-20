@@ -7,7 +7,7 @@ import android.content.Context;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 
-@Implements(value = GameManager.class, isInAndroidSdk = true, callThroughByDefault = false)
+@Implements(GameManager.class)
 public class ShadowGameManager {
 
     @Implementation
