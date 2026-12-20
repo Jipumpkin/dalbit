@@ -21,6 +21,9 @@ public class SettingsProfile {
     private int networkMask;
     // Networks for which this profile is the default preset
     private int defaultNetworkMask;
+    // The PC whose display preset list this profile is in, or null: the shared list, used by
+    // every PC that has no list of its own (and the list a PC's own list starts from)
+    private String pcUuid;
 
     private transient boolean isActive;
 
@@ -86,6 +89,19 @@ public class SettingsProfile {
 
     public void setDefaultNetworkMask(int defaultNetworkMask) {
         this.defaultNetworkMask = defaultNetworkMask;
+    }
+
+    public String getPcUuid() {
+        return pcUuid;
+    }
+
+    public void setPcUuid(String pcUuid) {
+        this.pcUuid = pcUuid;
+    }
+
+    /** Whether this profile is in the list of the given PC (null: the shared list). */
+    public boolean isOwnedBy(String pc) {
+        return pc == null ? pcUuid == null : pc.equals(pcUuid);
     }
 
     public boolean isForNetwork(int networkProfile) {

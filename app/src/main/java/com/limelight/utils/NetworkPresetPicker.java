@@ -59,10 +59,8 @@ public class NetworkPresetPicker {
     }
 
     public static boolean isEnabled(Context context) {
-        // A forced profile is used on every network instead of the presets
         return PreferenceManager.getDefaultSharedPreferences(context)
-                .getBoolean(PreferenceConfiguration.NETWORK_PRESETS_PREF_STRING, false)
-                && ProfilesManager.getInstance().getForced() == null;
+                .getBoolean(PreferenceConfiguration.NETWORK_PRESETS_PREF_STRING, false);
     }
 
     private static boolean isPickerEnabled(Context context) {
@@ -140,8 +138,14 @@ public class NetworkPresetPicker {
     private static void choose(final Activity parent, NvApp app, final ComputerDetails computer,
                                final int network, int rtt, final StartCallback callback) {
         ProfilesManager mgr = ProfilesManager.getInstance();
-        final List<SettingsProfile> presets = mgr.getPresetsForNetwork(network);
-        final SettingsProfile def = mgr.getDefaultPresetForNetwork(network);
+        if (!com.limelight.profiles.SettingsLayers.of(parent).presetsEnabled(computer.uuid)) {
+            // Display presets are off for this PC: its own and the app's settings decide
+            start(parent, computer, network, null, callback);
+            return;
+        }
+        // The PC's own preset list, or the shared one
+        final List<SettingsProfile> presets = mgr.getPresetsForNetwork(computer.uuid, network);
+        final SettingsProfile def = mgr.getDefaultPresetForNetwork(computer.uuid, network);
 
         // Resuming a running app on the same network: keep the previous preset so the
         // host's (virtual) display mode doesn't change underneath the running app.
@@ -464,21 +468,9 @@ public class NetworkPresetPicker {
 
     private static void start(Activity parent, ComputerDetails computer, int network,
                               SettingsProfile preset, StartCallback callback) {
-        start(parent, computer, network, preset, null, callback);
-    }
-
-    /**
-     * settingsPresetId: the settings preset chosen in the picker ("" for none), or null to
-     * let the app's own preset apply.
-     */
-    private static void start(Activity parent, ComputerDetails computer, int network,
-                              SettingsProfile preset, String settingsPresetId, StartCallback callback) {
         saveLastPreset(parent, computer.uuid, preset, network);
 
         Bundle extras = new Bundle();
-        if (settingsPresetId != null) {
-            extras.putString(Game.EXTRA_SETTINGS_PRESET, settingsPresetId);
-        }
         extras.putInt(Game.EXTRA_NETWORK_PROFILE, network);
         if (preset != null) {
             extras.putString(Game.EXTRA_NETWORK_PRESET, preset.getUuid().toString());

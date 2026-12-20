@@ -33,16 +33,19 @@ public class ProfilesManager {
     static ProfilesManager instance;
 
     private final Map<UUID, SettingsProfile> profiles = new LinkedHashMap<>();
+    // The profile used on every network, before that was removed; read from old files only
+    // and moved into the main settings by migrateToLayers()
     private UUID activeProfileId;
     // Per-stream override of the active profile (network presets). Not persisted.
     private boolean sessionOverride;
     private UUID sessionProfileId;
-    // Settings preset used when nothing else picks one, or null
-    // Settings presets linked to host apps: appKey()/nameKey() -> preset uuid
+    // Settings presets linked to host apps: appKey()/nameKey() -> preset uuid. Before settings
+    // layers; emptied by migrateToLayers(), kept only to read files saved before it.
     private final Map<String, String> appPresets = new LinkedHashMap<>();
-    // Per-stream settings preset (chosen when connecting). Not persisted.
-    private boolean sessionPresetOverride;
-    private UUID sessionPresetId;
+    // The PC and app of the current stream: which settings layers apply. Not persisted.
+    private StreamTarget sessionTarget;
+    // Tests replace the PC / app list the migration reads
+    static LayerMigration.AppDirectory directoryForTests;
     private final List<ProfileChangeListener> listeners = new ArrayList<>();
     private Context appContext; // Application context for auto-save
 
@@ -102,6 +105,7 @@ public class ProfilesManager {
                     normalize();
                     migrated = pinCoreSettings(this.appContext);
                     migrated |= splitByKind(this.appContext);
+                    migrated |= migrateToLayers(this.appContext, file);
                 }
             } catch (IOException e) {
                 LimeLog.warning("ArtemisProfile: Failed to load profiles from file:" + e);
@@ -135,7 +139,6 @@ public class ProfilesManager {
                 Gson gson = new Gson();
                 ProfilesData data = new ProfilesData();
                 data.profiles = new ArrayList<>(profiles.values());
-                data.activeProfileId = activeProfileId;
 
                 data.appPresets = new LinkedHashMap<>(appPresets);
                 gson.toJson(data, writer);
@@ -154,10 +157,91 @@ public class ProfilesManager {
     }
 
     /**
-     * The network profiles, in list order.
+     * The network profiles of the shared list (the one every PC without its own list uses), in
+     * list order.
      */
     public List<SettingsProfile> getProfiles() {
-        return ofKind(SettingsProfile.KIND_NETWORK);
+        return networkOf(null);
+    }
+
+    /** The network profiles (display presets) of a PC's own list, or of the shared list (null). */
+    private List<SettingsProfile> networkOf(String owner) {
+        List<SettingsProfile> result = new ArrayList<>();
+        for (SettingsProfile p : profiles.values()) {
+            if (p.getKind() == SettingsProfile.KIND_NETWORK && p.isOwnedBy(owner)) {
+                result.add(p);
+            }
+        }
+        return result;
+    }
+
+    // --- Display presets of each PC ---
+
+    /** Whether a PC has its own list of display presets (else it uses the shared list). */
+    public boolean hasOwnPresets(String pcUuid) {
+        return pcUuid != null && !networkOf(pcUuid).isEmpty();
+    }
+
+    /** Whose list a PC uses: its own (its uuid), or the shared one (null). */
+    public String presetOwner(String pcUuid) {
+        return hasOwnPresets(pcUuid) ? pcUuid : null;
+    }
+
+    /** Every display preset a PC uses, in list order. */
+    public List<SettingsProfile> getPcPresets(String pcUuid) {
+        return networkOf(presetOwner(pcUuid));
+    }
+
+    /** The presets of a network in the list a PC uses. */
+    public List<SettingsProfile> getPresetsForNetwork(String pcUuid, int networkProfile) {
+        return presetsOf(presetOwner(pcUuid), networkProfile);
+    }
+
+    /** The default preset of a network in the list a PC uses, or null. */
+    public SettingsProfile getDefaultPresetForNetwork(String pcUuid, int networkProfile) {
+        for (SettingsProfile p : getPresetsForNetwork(pcUuid, networkProfile)) {
+            if (p.isDefaultForNetwork(networkProfile)) return p;
+        }
+        return null;
+    }
+
+    /**
+     * Gives a PC its own list, a copy of the shared one (with new ids), unless it has one.
+     * Editing a PC's presets starts here. Returns the PC's list.
+     */
+    public List<SettingsProfile> ensureOwnPresets(String pcUuid) {
+        if (pcUuid == null) throw new IllegalArgumentException("No PC");
+        if (!hasOwnPresets(pcUuid)) {
+            long now = System.currentTimeMillis();
+            for (SettingsProfile shared : networkOf(null)) {
+                SettingsProfile copy = new SettingsProfile(UUID.randomUUID(), shared.getName(), now, now,
+                        shared.getOptions() != null ? new LinkedHashMap<>(shared.getOptions()) : new LinkedHashMap<>());
+                copy.setKind(SettingsProfile.KIND_NETWORK);
+                copy.setNetworkMask(shared.getNetworkMask());
+                copy.setDefaultNetworkMask(shared.getDefaultNetworkMask());
+                copy.setPcUuid(pcUuid);
+                profiles.put(copy.getUuid(), copy);
+            }
+            normalize();
+            notifyListeners();
+            saveIfPossible();
+        }
+        return networkOf(pcUuid);
+    }
+
+    /** Drops a PC's own list (the PC goes back to the shared one, or the PC is forgotten). */
+    public void dropOwnPresets(String pcUuid) {
+        if (pcUuid == null || !hasOwnPresets(pcUuid)) return;
+        for (SettingsProfile p : networkOf(pcUuid)) {
+            profiles.remove(p.getUuid());
+        }
+        notifyListeners();
+        saveIfPossible();
+    }
+
+    /** [setPresetsForNetwork] for the list a PC uses. */
+    public void setPresetsForNetwork(String pcUuid, int networkProfile, Set<UUID> presets, UUID defaultPreset) {
+        setPresetsOf(presetOwner(pcUuid), networkProfile, presets, defaultPreset);
     }
 
     /**
@@ -211,20 +295,40 @@ public class ProfilesManager {
     }
 
     /**
-     * Links a preset to an app (null: no link, the default preset applies). With allPcs, the
-     * link is for every app of that name; otherwise for this app of this PC only.
+     * Gives an app the settings of a preset: they become the app's own settings (its settings
+     * layer), replacing the preset settings it had; null clears them. With allPcs, every known
+     * app of that name on every PC gets them. Presets are no longer linked to apps.
      */
     public void setAppPreset(String pcUuid, String appUuid, int appId, String appName, UUID preset, boolean allPcs) {
-        String thisApp = pcUuid != null ? appKey(pcUuid, appUuid, appId) : null;
-        String byName = appName != null ? nameKey(appName) : null;
-        if (thisApp != null) appPresets.remove(thisApp);
-        if (byName != null) appPresets.remove(byName);
-        String key = allPcs ? byName : thisApp;
-        if (preset != null && key != null) {
-            appPresets.put(key, preset.toString());
+        if (appContext == null) return;
+        SettingsProfile p = getProfile(preset);
+        java.util.List<String> keys = new ArrayList<>();
+        if (pcUuid != null) keys.add(appKey(pcUuid, appUuid, appId));
+        if (allPcs && appName != null) {
+            LayerMigration.AppDirectory directory = directory(appContext);
+            for (String pc : directory.pcUuids()) {
+                for (LayerMigration.App app : directory.apps(pc)) {
+                    String key = appKey(pc, app.getUuid(), app.getId());
+                    if (appName.equals(app.getName()) && !keys.contains(key)) keys.add(key);
+                }
+            }
+        }
+        SettingsLayers layers = SettingsLayers.of(appContext);
+        for (String key : keys) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            for (String k : ProfileKeys.USAGE) values.put(k, null);
+            if (p != null && p.getOptions() != null) {
+                for (Map.Entry<String, Object> e : p.getOptions().entrySet()) {
+                    if (ProfileKeys.USAGE.contains(e.getKey()) && e.getValue() != null) values.put(e.getKey(), e.getValue());
+                }
+            }
+            layers.putAll(SettingsLayers.Layer.app(key), values);
         }
         notifyListeners();
-        saveIfPossible();
+    }
+
+    private static LayerMigration.AppDirectory directory(Context context) {
+        return directoryForTests != null ? directoryForTests : new LayerMigration.CachedAppDirectory(context);
     }
 
     /** How many apps a preset is linked to. */
@@ -237,34 +341,28 @@ public class ProfilesManager {
     }
 
     /**
-     * The main settings with the given settings preset and the network profile in use on top.
+     * The settings of a PC or an app (its layers) with the network profile in use on top.
      */
-    public SharedPreferences overlayForPreset(Context context, SettingsProfile preset) {
-        return overlay(context, sessionOverride ? profiles.get(sessionProfileId) : getActive(), preset);
+    public SharedPreferences overlayFor(Context context, StreamTarget target) {
+        return overlay(context, networkInUse(), target);
     }
 
-    /**
-     * Use the given settings preset (or none, with null) for the current stream.
-     */
-    public void setSessionPreset(UUID uuid) {
-        sessionPresetOverride = true;
-        sessionPresetId = uuid;
+    /** The PC and app of the current stream (null: the main settings alone). */
+    public void setSessionTarget(StreamTarget target) {
+        sessionTarget = target;
     }
 
-    public void clearSessionPreset() {
-        sessionPresetOverride = false;
-        sessionPresetId = null;
+    public void clearSessionTarget() {
+        sessionTarget = null;
     }
 
-    /**
-     * The settings preset of the current stream, or null (the main settings).
-     */
-    public SettingsProfile getPresetInUse() {
-        if (sessionPresetOverride) {
-            SettingsProfile p = sessionPresetId == null ? null : profiles.get(sessionPresetId);
-            return p != null && p.getKind() == SettingsProfile.KIND_USAGE ? p : null;
-        }
-        return null;
+    public StreamTarget getSessionTarget() {
+        return sessionTarget;
+    }
+
+    /** The display preset of the current stream, or null. */
+    private SettingsProfile networkInUse() {
+        return sessionOverride ? profiles.get(sessionProfileId) : null;
     }
 
     public List<SettingsProfile> ofKind(int kind) {
@@ -293,17 +391,8 @@ public class ProfilesManager {
 
     public void delete(UUID uuid) {
         profiles.remove(uuid);
-        if (uuid.equals(activeProfileId)) {
-            activeProfileId = null;
-        }
         appPresets.values().removeIf(id -> id.equals(uuid.toString()));
         normalize();
-        notifyListeners();
-        saveIfPossible();
-    }
-
-    public void setActive(UUID uuid) {
-        activeProfileId = uuid;
         notifyListeners();
         saveIfPossible();
     }
@@ -317,16 +406,19 @@ public class ProfilesManager {
     }
 
     /**
-     * Moves a profile within the list of its kind (positions in that list).
+     * Moves a profile within the list of its kind (positions in that list; for network
+     * profiles, the shared list).
      */
     public void move(int kind, int from, int to) {
-        List<SettingsProfile> list = ofKind(kind);
+        List<SettingsProfile> list = kind == SettingsProfile.KIND_NETWORK ? networkOf(null) : ofKind(kind);
         if (from < 0 || from >= list.size() || to < 0 || to >= list.size()) {
             return;
         }
         list.add(to, list.remove(from));
-        List<SettingsProfile> others = ofKind(kind == SettingsProfile.KIND_NETWORK
-                ? SettingsProfile.KIND_USAGE : SettingsProfile.KIND_NETWORK);
+        List<SettingsProfile> others = new ArrayList<>();
+        for (SettingsProfile p : profiles.values()) {
+            if (!list.contains(p)) others.add(p);
+        }
         profiles.clear();
         for (SettingsProfile p : list) {
             profiles.put(p.getUuid(), p);
@@ -342,11 +434,16 @@ public class ProfilesManager {
     }
 
     /**
-     * Sets which profiles are the presets of a network, and its default preset (or null).
+     * Sets which profiles of the shared list are the presets of a network, and its default
+     * preset (or null).
      */
     public void setPresetsForNetwork(int networkProfile, Set<UUID> presets, UUID defaultPreset) {
+        setPresetsOf(null, networkProfile, presets, defaultPreset);
+    }
+
+    private void setPresetsOf(String owner, int networkProfile, Set<UUID> presets, UUID defaultPreset) {
         int bit = 1 << networkProfile;
-        for (SettingsProfile p : profiles.values()) {
+        for (SettingsProfile p : networkOf(owner)) {
             boolean use = presets.contains(p.getUuid());
             boolean def = use && p.getUuid().equals(defaultPreset);
             p.setNetworkMask(use ? p.getNetworkMask() | bit : p.getNetworkMask() & ~bit);
@@ -362,11 +459,15 @@ public class ProfilesManager {
     }
 
     /**
-     * Profiles tagged for the given network, in list order.
+     * Profiles of the shared list tagged for the given network, in list order.
      */
     public List<SettingsProfile> getPresetsForNetwork(int networkProfile) {
+        return presetsOf(null, networkProfile);
+    }
+
+    private List<SettingsProfile> presetsOf(String owner, int networkProfile) {
         List<SettingsProfile> result = new ArrayList<>();
-        for (SettingsProfile p : profiles.values()) {
+        for (SettingsProfile p : networkOf(owner)) {
             if (p.isForNetwork(networkProfile)) {
                 result.add(p);
             }
@@ -374,9 +475,10 @@ public class ProfilesManager {
         return result;
     }
 
+    /** The default preset of a network in the shared list, or null. */
     public SettingsProfile getDefaultPresetForNetwork(int networkProfile) {
-        for (SettingsProfile p : profiles.values()) {
-            if (p.isForNetwork(networkProfile) && p.isDefaultForNetwork(networkProfile)) {
+        for (SettingsProfile p : presetsOf(null, networkProfile)) {
+            if (p.isDefaultForNetwork(networkProfile)) {
                 return p;
             }
         }
@@ -384,12 +486,12 @@ public class ProfilesManager {
     }
 
     /**
-     * Updates the network tags of a profile. A network can only have one default preset,
-     * so the default bits are removed from every other profile.
+     * Updates the network tags of a profile. A network can only have one default preset in a
+     * list, so the default bits are removed from every other profile of the same list.
      */
     public void setNetworkTags(SettingsProfile profile, int networkMask, int defaultMask) {
         defaultMask &= networkMask;
-        for (SettingsProfile p : profiles.values()) {
+        for (SettingsProfile p : networkOf(profile.getPcUuid())) {
             if (!p.getUuid().equals(profile.getUuid())) {
                 p.setDefaultNetworkMask(p.getDefaultNetworkMask() & ~defaultMask);
             }
@@ -404,7 +506,8 @@ public class ProfilesManager {
      */
     public void setDefaultForNetwork(int networkProfile, UUID uuid) {
         int bit = 1 << networkProfile;
-        for (SettingsProfile p : profiles.values()) {
+        SettingsProfile chosen = getProfile(uuid);
+        for (SettingsProfile p : networkOf(chosen != null ? chosen.getPcUuid() : null)) {
             boolean def = p.getUuid().equals(uuid) && p.isForNetwork(networkProfile);
             p.setDefaultNetworkMask(def ? p.getDefaultNetworkMask() | bit : p.getDefaultNetworkMask() & ~bit);
         }
@@ -414,25 +517,27 @@ public class ProfilesManager {
     }
 
     /**
-     * The profile used whatever the network ("not assigned" profile chosen in the profile list),
-     * or null. Network presets are not used while there is one.
-     */
-    public SettingsProfile getForced() {
-        SettingsProfile active = getActive();
-        return active != null && active.getNetworkMask() == 0 ? active : null;
-    }
-
-    /**
-     * Keeps the rules of the profile list: every network that has profiles has exactly one
-     * default (the first one in the list if none was chosen), and only a profile that is not
-     * assigned to a network can be the forced profile.
+     * Keeps the rules of the profile list: in each list (shared, or a PC's own) every network
+     * that has profiles has exactly one default (the first one in the list if none was chosen).
      */
     private void normalize() {
+        java.util.Set<String> owners = new java.util.LinkedHashSet<>();
+        owners.add(null);
+        for (SettingsProfile p : profiles.values()) {
+            if (p.getPcUuid() != null) owners.add(p.getPcUuid());
+        }
+        for (String owner : owners) {
+            normalizeList(networkOf(owner));
+        }
+    }
+
+    /** [normalize] for one list of display presets. */
+    private static void normalizeList(List<SettingsProfile> list) {
         for (int network = 0; network < 3; network++) {
             int bit = 1 << network;
             SettingsProfile first = null;
             boolean hasDefault = false;
-            for (SettingsProfile p : profiles.values()) {
+            for (SettingsProfile p : list) {
                 if (!p.isForNetwork(network)) {
                     p.setDefaultNetworkMask(p.getDefaultNetworkMask() & ~bit);
                     continue;
@@ -449,10 +554,6 @@ public class ProfilesManager {
                 first.setDefaultNetworkMask(first.getDefaultNetworkMask() | bit);
             }
         }
-        SettingsProfile active = getActive();
-        if (active != null && active.getNetworkMask() != 0) {
-            activeProfileId = null;
-        }
     }
 
     /**
@@ -465,39 +566,34 @@ public class ProfilesManager {
 
     /**
      * Saves a setting changed during a stream (e.g. a remembered mouse mode). It goes to the main
-     * settings, and also to the profile in use when that profile has its own value for it, since
-     * the profile's value would otherwise keep hiding the new one.
+     * settings, and also to every layer and profile in use that has its own value for it, since
+     * their value would otherwise keep hiding the new one.
      */
     public void rememberSetting(Context context, String key, String value) {
-        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
-                .edit().putString(key, value).apply();
-        SettingsProfile profile = holderOf(key);
-        if (profile != null) {
-            profile.getOptions().put(key, value);
-            save(context);
-        }
-    }
-
-    /** The profile or preset in use that has its own value for a setting, or null. */
-    private SettingsProfile holderOf(String key) {
-        SettingsProfile network = sessionOverride ? profiles.get(sessionProfileId) : getActive();
-        SettingsProfile preset = getPresetInUse();
-        for (SettingsProfile p : new SettingsProfile[] {network, preset}) {
-            if (p != null && p.getOptions() != null && p.getOptions().containsKey(key)
-                    && ProfileKeys.forKind(p.getKind()).contains(key)) {
-                return p;
-            }
-        }
-        return null;
+        remember(context, key, value);
     }
 
     /** [rememberSetting] for an int setting such as a seek bar. */
     public void rememberIntSetting(Context context, String key, int value) {
-        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
-                .edit().putInt(key, value).apply();
-        SettingsProfile profile = holderOf(key);
-        if (profile != null) {
-            profile.getOptions().put(key, value);
+        remember(context, key, value);
+    }
+
+    private void remember(Context context, String key, Object value) {
+        SettingsLayers.writeSettings(androidx.preference.PreferenceManager.getDefaultSharedPreferences(context),
+                java.util.Collections.singletonMap(key, value));
+        StreamTarget target = sessionTarget;
+        if (target != null && SettingsLayers.OVERRIDABLE.contains(key)) {
+            SettingsLayers layers = SettingsLayers.of(context);
+            SettingsLayers.Layer app = target.getAppLayer();
+            for (SettingsLayers.Layer layer : app != null
+                    ? new SettingsLayers.Layer[] {target.getPcLayer(), app} : new SettingsLayers.Layer[] {target.getPcLayer()}) {
+                if (layers.has(layer, key)) layers.put(layer, key, value);
+            }
+        }
+        SettingsProfile network = networkInUse();
+        if (network != null && network.getOptions() != null && network.getOptions().containsKey(key)
+                && ProfileKeys.forKind(network.getKind()).contains(key)) {
+            network.getOptions().put(key, value);
             save(context);
         }
     }
@@ -632,21 +728,75 @@ public class ProfilesManager {
         return true;
     }
 
+    /**
+     * Moves settings presets linked to apps into the apps' settings layers, once
+     * ([LayerMigration]). The profile file and the main settings are backed up first; nothing
+     * is changed if the move fails.
+     */
+    boolean migrateToLayers(Context context, File profilesFile) {
+        SharedPreferences main = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        if (main.getInt(LayerMigration.DONE_PREF, 0) >= LayerMigration.VERSION) {
+            return false;
+        }
+        LayerMigration.Result result;
+        try {
+            result = LayerMigration.plan(profiles, appPresets, activeProfileId, directory(context));
+        } catch (Exception e) {
+            LimeLog.warning("Settings layers: migration failed, settings kept as they were: " + e);
+            return false;
+        }
+        activeProfileId = null;
+        if (!result.isEmpty() || !appPresets.isEmpty()) {
+            if (!backup(context, profilesFile, main)) {
+                LimeLog.warning("Settings layers: backup failed, migration skipped for now");
+                return false;
+            }
+            SettingsLayers layers = SettingsLayers.of(context);
+            for (Map.Entry<SettingsLayers.Layer, Map<String, Object>> e : result.getLayers().entrySet()) {
+                layers.putAll(e.getKey(), new LinkedHashMap<>(e.getValue()));
+            }
+            SettingsLayers.writeSettings(main, new LinkedHashMap<>(result.getMainSettings()));
+            appPresets.clear();
+            LimeLog.info("Settings layers: " + result.getLayers().size() + " apps got their settings, "
+                    + result.getUnmatchedNames().size() + " name links matched no app " + result.getUnmatchedNames());
+        }
+        main.edit().putInt(LayerMigration.DONE_PREF, LayerMigration.VERSION).apply();
+        return true;
+    }
+
+    /** Names of the backups [migrateToLayers] leaves next to the profile file. */
+    static final String BACKUP_PROFILES = "profiles-before-layers.json";
+    static final String BACKUP_MAIN = "main-settings-before-layers.json";
+
+    private static boolean backup(Context context, File profilesFile, SharedPreferences main) {
+        File dir = profilesFile.getParentFile();
+        try {
+            java.nio.file.Files.copy(profilesFile.toPath(), new File(dir, BACKUP_PROFILES).toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            // Files.copy needs API 26; copy by hand below it
+            try (java.io.InputStream in = new java.io.FileInputStream(profilesFile);
+                 java.io.OutputStream out = new java.io.FileOutputStream(new File(dir, BACKUP_PROFILES))) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            } catch (IOException e2) {
+                return false;
+            }
+        }
+        try (Writer writer = new FileWriter(new File(dir, BACKUP_MAIN))) {
+            new Gson().toJson(main.getAll(), writer);
+        } catch (Exception e) {
+            return false;
+        }
+        return true;
+    }
+
     public void clearSessionProfile(UUID uuid) {
         if (sessionOverride && (uuid == null ? sessionProfileId == null : uuid.equals(sessionProfileId))) {
             sessionOverride = false;
             sessionProfileId = null;
         }
-    }
-
-    public SettingsProfile getActive() {
-        return activeProfileId == null ? null : profiles.get(activeProfileId);
-    }
-
-    @NonNull
-    public String getActiveName() {
-        SettingsProfile active = getActive();
-        return active == null ? "" : active.getName();
     }
 
     public void addListener(ProfileChangeListener listener) {
@@ -675,33 +825,44 @@ public class ProfilesManager {
     }
 
     /**
-     * Returns a SharedPreferences that overlays the active profile's options on top of the real prefs.
+     * The settings of the current stream: the main settings, its PC's and app's layers, and the
+     * network profile in use on top.
      */
     public SharedPreferences getOverlayingSharedPreferences(Context context) {
-        SettingsProfile active = sessionOverride ? profiles.get(sessionProfileId) : getActive();
-        return overlay(context, active, getPresetInUse());
+        return overlay(context, networkInUse(), sessionTarget);
     }
 
     /**
-     * The main settings with a settings preset and then a network profile on top (either may
-     * be null). Their settings never overlap (see ProfileKeys), so the order makes no difference.
+     * The settings layers, lowest first: main settings, then the PC, then the app, then the
+     * display preset (network profile). A display preset holds only network settings
+     * (ProfileKeys.NETWORK) and wins for them, unless presets are turned off for the PC; every
+     * other setting is the app's, else the PC's, else the main one. Any argument may be null.
      */
-    public SharedPreferences overlay(Context context, SettingsProfile network, SettingsProfile preset) {
+    public SharedPreferences overlay(Context context, SettingsProfile network, StreamTarget target) {
         SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
-        if (preset != null && preset.getOptions() != null) {
-            prefs = new OverlaySharedPreferences(prefs, preset);
+        boolean presets = true;
+        if (target != null) {
+            SettingsLayers layers = SettingsLayers.of(context);
+            Map<String, Object> pc = layers.values(target.getPcLayer());
+            if (!pc.isEmpty()) prefs = new OverlaySharedPreferences(prefs, pc);
+            SettingsLayers.Layer appLayer = target.getAppLayer();
+            if (appLayer != null) {
+                Map<String, Object> app = layers.values(appLayer);
+                if (!app.isEmpty()) prefs = new OverlaySharedPreferences(prefs, app);
+            }
+            presets = layers.presetsEnabled(target.getPcUuid());
         }
-        if (network != null && network.getOptions() != null) {
-            prefs = new OverlaySharedPreferences(prefs, network);
+        if (presets && network != null && network.getOptions() != null) {
+            prefs = new OverlaySharedPreferences(prefs, allowedOptions(network));
         }
         return prefs;
     }
 
     /**
-     * The main settings with the settings preset in use and the given network profile on top.
+     * The settings of the current stream with the given network profile in place of the one in use.
      */
     public SharedPreferences getOverlayingSharedPreferences(Context context, SettingsProfile profile) {
-        return overlay(context, profile, getPresetInUse());
+        return overlay(context, profile, sessionTarget);
     }
 
     /**
@@ -720,14 +881,14 @@ public class ProfilesManager {
     }
 
     /**
-     * Wraps a SharedPreferences to override and shadow values from a profile's options map.
+     * Wraps a SharedPreferences to override and shadow values from a layer or a profile's options.
      */
     private static class OverlaySharedPreferences implements SharedPreferences {
         private final SharedPreferences base;
         private final Map<String, Object> patch;
-        OverlaySharedPreferences(SharedPreferences base, SettingsProfile profile) {
+        OverlaySharedPreferences(SharedPreferences base, Map<String, Object> patch) {
             this.base = base;
-            this.patch = allowedOptions(profile);
+            this.patch = patch;
         }
         @Override public Map<String, ?> getAll() {
             Map<String, Object> combined = new LinkedHashMap<>(base.getAll());

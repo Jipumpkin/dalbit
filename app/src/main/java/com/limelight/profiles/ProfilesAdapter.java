@@ -28,8 +28,8 @@ import java.util.function.Consumer;
 
 /**
  * Profile list grouped by network: LAN, WAN, mobile data and "not assigned".
- * In a network group the selected profile is the default preset of that network; in the
- * "not assigned" group it is the forced profile, used on every network.
+ * In a network group the selected profile is the default preset of that network; a profile
+ * in the "not assigned" group is used by no network.
  */
 public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public static final int UNASSIGNED = -1;
@@ -269,14 +269,11 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Item item = items.get(position);
-        SettingsProfile forced = profilesManager.getForced();
-        // Network groups are not used while a profile is forced
-        boolean groupOff = item.section != UNASSIGNED && item.section != PRESETS && forced != null;
+        boolean groupOff = false;
         int color = groupColor(item.section);
         // Read by the card background: group, card row, highlighted, first, last
         boolean card = item.type == TYPE_PROFILE || item.type == TYPE_EMPTY;
-        boolean highlighted = item.type == TYPE_PROFILE && item.section == UNASSIGNED && forced != null
-                && forced.getUuid().equals(item.profile.getUuid());
+        boolean highlighted = false;
         holder.itemView.setTag(R.id.profile_row_info, card ? new int[] {item.section,
                 highlighted ? color : 0, item.first ? 1 : 0, item.last ? 1 : 0} : null);
 
@@ -316,11 +313,7 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         SettingsProfile profile = item.profile;
         final int section = item.section;
         // Settings presets have no default: an app without one uses the main settings
-        boolean selected = section == PRESETS
-                ? false
-                : section == UNASSIGNED
-                ? forced != null && forced.getUuid().equals(profile.getUuid())
-                : profile.isDefaultForNetwork(section);
+        boolean selected = section != PRESETS && section != UNASSIGNED && profile.isDefaultForNetwork(section);
 
         TypedValue ripple = new TypedValue();
         if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
@@ -376,11 +369,8 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private void showMenu(View anchor, int section, SettingsProfile profile, boolean selected, boolean groupOff) {
         androidx.appcompat.widget.PopupMenu popup = new androidx.appcompat.widget.PopupMenu(context, anchor);
         final int idSelect = 1, idEdit = 2, idDelete = 3;
-        if (section == PRESETS) {
+        if (section == PRESETS || section == UNASSIGNED) {
             // Edit and delete only
-        }
-        else if (section == UNASSIGNED) {
-            popup.getMenu().add(0, idSelect, 0, selected ? R.string.profiles_menu_override_off : R.string.profiles_menu_override);
         }
         else {
             // The default of a network can only move to another profile, not be cleared
@@ -391,16 +381,9 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         popup.setOnMenuItemClickListener(menuItem -> {
             switch (menuItem.getItemId()) {
                 case idSelect:
-                    if (section == UNASSIGNED) {
-                        profilesManager.setActive(selected ? null : profile.getUuid());
-                        Toast.makeText(context, selected ? context.getString(R.string.profiles_forced_cleared)
-                                : context.getString(R.string.profiles_forced_set, profile.getName()), Toast.LENGTH_SHORT).show();
-                    }
-                    else {
-                        profilesManager.setDefaultForNetwork(section, profile.getUuid());
-                        Toast.makeText(context, context.getString(R.string.profiles_default_set,
-                                sectionName(section), profile.getName()), Toast.LENGTH_SHORT).show();
-                    }
+                    profilesManager.setDefaultForNetwork(section, profile.getUuid());
+                    Toast.makeText(context, context.getString(R.string.profiles_default_set,
+                            sectionName(section), profile.getName()), Toast.LENGTH_SHORT).show();
                     profilesManager.save(context);
                     return true;
                 case idEdit:

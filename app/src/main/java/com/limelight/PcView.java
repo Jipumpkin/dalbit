@@ -408,12 +408,10 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         if (profilesButton == null) {
             return;
         }
-        String activeProfileName = ProfilesManager.getInstance().getActiveName();
         // Always labelled; the dot after it shows the kind of network we are on
         String host = firstPcAddress();
         pillHasPcAddress = host != null;
-        com.limelight.utils.ProfilePill.refresh(this, profilesButton, activeProfileName.isEmpty()
-                ? getString(R.string.home_network) : activeProfileName, host);
+        com.limelight.utils.ProfilePill.refresh(this, profilesButton, getString(R.string.home_network), host);
     }
 
     @Override

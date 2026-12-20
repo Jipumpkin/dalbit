@@ -55,18 +55,6 @@ public class ProfilesManagerTest {
     }
 
     @Test
-    public void setActivePersists() {
-        SettingsProfile p = new SettingsProfile(UUID.randomUUID(), "Active", System.currentTimeMillis(), System.currentTimeMillis(), null);
-        manager.add(p);
-        manager.setActive(p.getUuid());
-        // Reload from disk to verify persistence
-        ProfilesManager fresh = ProfilesManager.getInstance();
-        fresh.load(context);
-        assertNotNull(fresh.getActive());
-        assertEquals(p.getUuid(), fresh.getActive().getUuid());
-    }
-
-    @Test
     public void updateAndSaveProfile() {
         SettingsProfile p = new SettingsProfile(UUID.randomUUID(), "Original", System.currentTimeMillis(), System.currentTimeMillis(), null);
         manager.add(p);
@@ -86,22 +74,6 @@ public class ProfilesManagerTest {
 
         manager.delete(p.getUuid());
         assertEquals(0, manager.getProfiles().size());
-    }
-
-    @Test
-    public void deleteActiveProfile_resetsActive() {
-        SettingsProfile p = new SettingsProfile(UUID.randomUUID(), "ActiveToDelete", System.currentTimeMillis(), System.currentTimeMillis(), null);
-        manager.add(p);
-        manager.setActive(p.getUuid());
-        assertNotNull(manager.getActive());
-
-        manager.delete(p.getUuid());
-        assertNull(manager.getActive());
-
-        // Verify persistence
-        ProfilesManager fresh = ProfilesManager.getInstance();
-        fresh.load(context);
-        assertNull(fresh.getActive());
     }
 
     private void deleteRecursively(File f) {

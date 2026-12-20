@@ -538,6 +538,11 @@ public class ComputerManagerService extends Service {
 
         // Remove it from the database
         dbManager.deleteComputer(computer);
+        // and forget the settings of the PC and its apps
+        if (computer.uuid != null) {
+            com.limelight.profiles.SettingsLayers.of(this).purgePc(computer.uuid);
+            com.limelight.profiles.ProfilesManager.getInstance().dropOwnPresets(computer.uuid);
+        }
 
         synchronized (pollingTuples) {
             // Remove the computer from the computer list

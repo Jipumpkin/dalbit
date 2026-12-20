@@ -493,10 +493,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         if (profilesButton == null) {
             return;
         }
-        String activeProfileName = ProfilesManager.getInstance().getActiveName();
-        com.limelight.utils.ProfilePill.refresh(this, profilesButton, activeProfileName.isEmpty()
-                ? getString(R.string.home_network) : activeProfileName,
-                pillAddress());
+        com.limelight.utils.ProfilePill.refresh(this, profilesButton, getString(R.string.home_network), pillAddress());
     }
 
     /** The PC's address for the network dot. The Debug PC has none: it acts as a PC on the home network. */

@@ -417,19 +417,11 @@ public class StreamSettings extends AppCompatActivity {
         }
 
         private void applyNetworkPresetLock(boolean presetsOn) {
-            boolean forced = com.limelight.profiles.ProfilesManager.getInstance().getForced() != null;
             // The mobile data bitrate stays editable: it is used when there is no mobile data preset
             // With network presets on, the video settings are the fallback for networks without a preset
             Preference video = findPreference("category_video_settings");
             if (video != null) {
                 video.setSummary(presetsOn ? getString(R.string.summary_category_video_fallback) : null);
-            }
-            // A forced profile is used on every network, so the network presets are not used
-            for (int network = 0; network < 3; network++) {
-                Preference assign = findPreference(PreferenceConfiguration.NETWORK_PRESET_ASSIGN_PREFIX + network);
-                if (assign != null) {
-                    assign.setEnabled(!forced);
-                }
             }
             // The texts under the mobile data bitrate and the network presets show the preset names
             RecyclerView list = getListView();

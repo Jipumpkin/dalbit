@@ -250,15 +250,10 @@ public class ProfilesActivity extends AppCompatActivity implements ProfilesManag
             adapter.rebuild();
             return;
         }
-        // What applies right now: an override, or network groups that are off
-        com.limelight.profiles.SettingsProfile forced = ProfilesManager.getInstance().getForced();
+        // What applies right now: network groups that are off
         boolean presetsOn = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
                 .getBoolean(com.limelight.preferences.PreferenceConfiguration.NETWORK_PRESETS_PREF_STRING, false);
-        if (forced != null) {
-            adapter.setStatus(getString(R.string.profiles_status_override, forced.getName()),
-                    androidx.core.content.ContextCompat.getColor(this, R.color.profileGroupOverride));
-        }
-        else if (!presetsOn) {
+        if (!presetsOn) {
             adapter.setStatus(getString(R.string.profiles_status_presets_off),
                     androidx.core.content.ContextCompat.getColor(this, R.color.settingsAccent));
         }

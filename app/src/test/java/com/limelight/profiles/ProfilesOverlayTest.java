@@ -55,7 +55,7 @@ public class ProfilesOverlayTest {
         SettingsProfile profile = new SettingsProfile(UUID.randomUUID(), "Test", System.currentTimeMillis(), System.currentTimeMillis(), patch);
         ProfilesManager pm = ProfilesManager.getInstance();
         pm.add(profile);
-        pm.setActive(profile.getUuid());
+        pm.setSessionProfile(profile.getUuid());
 
         SharedPreferences overlay = pm.getOverlayingSharedPreferences(context);
         assertTrue(overlay.getBoolean("checkbox_ultra_low_latency", false));
@@ -70,13 +70,13 @@ public class ProfilesOverlayTest {
         SettingsProfile profile = new SettingsProfile(UUID.randomUUID(), "Persist", System.currentTimeMillis(), System.currentTimeMillis(), patch);
         ProfilesManager pm = ProfilesManager.getInstance();
         pm.add(profile);
-        pm.setActive(profile.getUuid());
         pm.save(context);
 
         // Simulate app restart by resetting singleton
         ProfilesManager.instance = null;
         ProfilesManager fresh = ProfilesManager.getInstance();
         fresh.load(context);
+        fresh.setSessionProfile(profile.getUuid());
 
         SharedPreferences overlay = fresh.getOverlayingSharedPreferences(context);
         assertTrue(overlay.getBoolean("checkbox_ultra_low_latency", false));

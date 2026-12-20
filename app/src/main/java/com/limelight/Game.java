@@ -260,7 +260,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public static final String EXTRA_NETWORK_PROFILE = "NetworkProfile";
     public static final String EXTRA_NETWORK_PRESET = "NetworkPreset";
     // Settings preset chosen for this stream: a uuid, or "" for none. Absent: the default preset.
-    public static final String EXTRA_SETTINGS_PRESET = "SettingsPreset";
     public static final String DATA_WARNING_PREF_STRING = "list_data_warning_mb";
     public static final String AUTO_BITRATE_PREF_STRING = "checkbox_auto_bitrate";
     public static final String EXTRA_PORT = "Port";
@@ -383,7 +382,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Per-network presets (LAN / WAN / mobile data): use the chosen settings profile
         // for this stream. This must happen before any preferences are read.
         selectNetworkPreset();
-        selectSettingsPreset();
+        selectSessionTarget();
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
@@ -849,8 +848,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             chosenFrameRate *= prefConfig.framePacingWarpFactor;
         }
 
-        // Without a network preset (and no forced profile), metered networks use the metered bitrate setting
-        if (isMetered && networkPreset == null && ProfilesManager.getInstance().getForced() == null) {
+        // Without a network preset, metered networks use the metered bitrate setting
+        if (isMetered && networkPreset == null) {
             prefConfig.bitrate = prefConfig.meteredBitrate;
         }
 
@@ -1901,7 +1900,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (networkPreset != null) {
             ProfilesManager.getInstance().clearSessionProfile(networkPreset.getUuid());
         }
-        ProfilesManager.getInstance().clearSessionPreset();
+        ProfilesManager.getInstance().clearSessionTarget();
 
         if (dataStartBytes >= 0) {
             long used = getAppTrafficBytes() - dataStartBytes;
@@ -3870,22 +3869,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     /**
-     * The settings preset of this stream: the one linked to the app, or none (the main settings).
+     * The PC and app of this stream: their settings layers apply on top of the main settings.
      */
-    private void selectSettingsPreset() {
-        ProfilesManager mgr = ProfilesManager.getInstance();
-        String presetId = getIntent().getStringExtra(EXTRA_SETTINGS_PRESET);
-        SettingsProfile preset = null;
-        if (presetId != null) {
-            preset = null;
-            try {
-                if (!presetId.isEmpty()) {
-                    preset = mgr.getProfile(java.util.UUID.fromString(presetId));
-                }
-            } catch (IllegalArgumentException ignored) {}
-        }
-        mgr.setSessionPreset(preset != null ? preset.getUuid() : null);
-        LimeLog.info("Settings preset: " + (preset != null ? preset.getName() : "(none)"));
+    private void selectSessionTarget() {
+        com.limelight.profiles.StreamTarget target = com.limelight.profiles.StreamTarget.app(
+                getIntent().getStringExtra(EXTRA_PC_UUID),
+                getIntent().getStringExtra(EXTRA_APP_UUID),
+                getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID));
+        ProfilesManager.getInstance().setSessionTarget(target);
+        LimeLog.info("Settings layers: " + (target != null ? target : "(main settings only)"));
     }
 
     private void selectNetworkPreset() {
@@ -3898,7 +3890,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (networkProfile < 0) {
             // Started without the picker (e.g. from a shortcut): use the default preset
             networkProfile = NetworkProfileDetector.detect(this, getIntent().getStringExtra(EXTRA_HOST));
-            SettingsProfile def = ProfilesManager.getInstance().getDefaultPresetForNetwork(networkProfile);
+            SettingsProfile def = ProfilesManager.getInstance().getDefaultPresetForNetwork(
+                    getIntent().getStringExtra(EXTRA_PC_UUID), networkProfile);
             presetId = def != null ? def.getUuid().toString() : null;
         }
 
@@ -4117,8 +4110,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             // No network preset in use: still show what the stream will run at, in the same order
             String stats = getString(R.string.stream_settings_applied,
                     prefConfig.bitrate / 1000f, prefConfig.height, Math.round(prefConfig.fps));
-            String active = com.limelight.profiles.ProfilesManager.getInstance().getActiveName();
-            return active == null || active.isEmpty() ? stats : active + "\n" + stats;
+            return stats;
         }
 
         int profileNameRes;

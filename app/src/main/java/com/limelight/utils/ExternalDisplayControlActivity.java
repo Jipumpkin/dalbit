@@ -116,19 +116,24 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
      */
     private PreferenceConfiguration readLaunchPreferences() {
         Intent gameIntent = getIntent().getParcelableExtra(EXTRA_LAUNCH_INTENT);
-        String presetId = gameIntent != null ? gameIntent.getStringExtra(com.limelight.Game.EXTRA_NETWORK_PRESET) : null;
+        if (gameIntent == null) {
+            return PreferenceConfiguration.readPreferences(this);
+        }
+        com.limelight.profiles.ProfilesManager profiles = com.limelight.profiles.ProfilesManager.getInstance();
+        com.limelight.profiles.StreamTarget target = com.limelight.profiles.StreamTarget.app(
+                gameIntent.getStringExtra(com.limelight.Game.EXTRA_PC_UUID),
+                gameIntent.getStringExtra(com.limelight.Game.EXTRA_APP_UUID),
+                gameIntent.getIntExtra(com.limelight.Game.EXTRA_APP_ID, -1));
+        com.limelight.profiles.SettingsProfile preset = null;
+        String presetId = gameIntent.getStringExtra(com.limelight.Game.EXTRA_NETWORK_PRESET);
         if (presetId != null) {
             try {
-                com.limelight.profiles.SettingsProfile preset = com.limelight.profiles.ProfilesManager.getInstance()
-                        .getProfile(java.util.UUID.fromString(presetId));
-                if (preset != null) {
-                    return PreferenceConfiguration.readPreferences(this,
-                            com.limelight.profiles.ProfilesManager.getInstance().getOverlayingSharedPreferences(this, preset));
-                }
+                preset = profiles.getProfile(java.util.UUID.fromString(presetId));
             } catch (IllegalArgumentException ignored) {
             }
         }
-        return PreferenceConfiguration.readPreferences(this);
+        return PreferenceConfiguration.readPreferences(this,
+                preset != null ? profiles.overlay(this, preset, target) : profiles.overlayFor(this, target));
     }
 
     @Override

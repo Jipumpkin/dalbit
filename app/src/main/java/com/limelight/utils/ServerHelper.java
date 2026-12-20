@@ -99,21 +99,19 @@ public class ServerHelper {
         }
     }
 
-    /**
-     * The settings preset an app of a PC starts with (linked to it, else the default one).
-     */
-    public static com.limelight.profiles.SettingsProfile presetFor(ComputerDetails computer, NvApp app) {
-        return com.limelight.profiles.ProfilesManager.getInstance().presetForApp(
-                computer.uuid, app.getAppUUID(), app.getAppId(), app.getAppName());
+    /** The settings layers of an app of a PC. */
+    public static com.limelight.profiles.StreamTarget targetFor(ComputerDetails computer, NvApp app) {
+        return com.limelight.profiles.StreamTarget.app(computer.uuid, app.getAppUUID(), app.getAppId());
     }
 
     /**
-     * Whether an app starts on a virtual display unless asked otherwise: its settings preset
-     * and the network profile in use decide. Pass this as withVDisplay for a plain start.
+     * Whether an app starts on a virtual display unless asked otherwise: its settings (with its
+     * PC's and its own layers) and the network profile in use decide. Pass this as withVDisplay
+     * for a plain start.
      */
     public static boolean usesVirtualDisplay(Context context, ComputerDetails computer, NvApp app) {
         return PreferenceConfiguration.readPreferences(context,
-                com.limelight.profiles.ProfilesManager.getInstance().overlayForPreset(context, presetFor(computer, app)))
+                com.limelight.profiles.ProfilesManager.getInstance().overlayFor(context, targetFor(computer, app)))
                 .useVirtualDisplay;
     }
 
@@ -128,17 +126,10 @@ public class ServerHelper {
                                            boolean withVDisplay, android.os.Bundle extraGameExtras) {
         Intent gameIntent = null;
         com.limelight.profiles.ProfilesManager profiles = com.limelight.profiles.ProfilesManager.getInstance();
-        // The settings preset of this stream: chosen when connecting, else the app's own
-        com.limelight.profiles.SettingsProfile settingsPreset;
-        String settingsPresetId = extraGameExtras != null ? extraGameExtras.getString(Game.EXTRA_SETTINGS_PRESET) : null;
-        if (settingsPresetId != null) {
-            settingsPreset = parseProfile(settingsPresetId);
-        }
-        else {
-            settingsPreset = presetFor(computer, app);
-        }
+        // The settings of this stream: the main ones with its PC's and app's layers
+        com.limelight.profiles.StreamTarget target = targetFor(computer, app);
         PreferenceConfiguration prefConfig = PreferenceConfiguration.readPreferences(parent,
-                profiles.overlayForPreset(parent, settingsPreset));
+                profiles.overlayFor(parent, target));
         // The caller decided withVDisplay from these settings (see usesVirtualDisplay), before
         // a network preset was chosen. A choice that differs from them was made explicitly
         // (e.g. "start on the primary display"); otherwise the chosen presets decide.
@@ -147,7 +138,7 @@ public class ServerHelper {
         com.limelight.profiles.SettingsProfile networkPreset = parseProfile(presetId);
         if (networkPreset != null) {
             prefConfig = PreferenceConfiguration.readPreferences(parent,
-                    profiles.overlay(parent, networkPreset, settingsPreset));
+                    profiles.overlay(parent, networkPreset, target));
         }
         if (!explicitVDisplay) {
             withVDisplay = prefConfig.useVirtualDisplay;
@@ -175,7 +166,6 @@ public class ServerHelper {
         if (extraGameExtras != null) {
             gameIntent.putExtras(extraGameExtras);
         }
-        gameIntent.putExtra(Game.EXTRA_SETTINGS_PRESET, settingsPreset != null ? settingsPreset.getUuid().toString() : "");
 
         try {
             if (computer.serverCert != null) {
