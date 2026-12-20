@@ -128,6 +128,11 @@ public class ProfilesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     count++;
                 }
             }
+            if (count == 0 && section == UNASSIGNED) {
+                // Left over from the removed fixed profile: shown only while it holds profiles
+                items.remove(items.size() - 1);
+                continue;
+            }
             if (count == 0) {
                 items.add(new Item(TYPE_EMPTY, section, null));
             }

@@ -226,7 +226,7 @@ public class EditProfileActivity extends AppCompatActivity {
 
     private void saveProfile() {
         // Every profile belongs to one category
-        if (!isPreset() && pendingNetworkMask < 0) {
+        if (!isPreset() && pendingNetworkMask <= 0) {
             Toast.makeText(this, R.string.network_tags_required, Toast.LENGTH_SHORT).show();
             showNetworkTagsDialog();
             return;
@@ -474,24 +474,22 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     static final String PROFILE_NETWORK_PREF = "pref_profile_network";
-    private static final int OVERRIDE_CHOICE = 3;
-
     /**
-     * Index in network_tags_items: LAN / WAN / mobile data / override, or -1 if not chosen.
+     * Index in network_tags_items: LAN / WAN / mobile data, or -1 if not chosen (or none, for
+     * a profile left without a network when the fixed profile was removed).
      */
     private int networkChoice() {
-        if (pendingNetworkMask < 0) return -1;
-        if (pendingNetworkMask == 0) return OVERRIDE_CHOICE;
+        if (pendingNetworkMask <= 0) return -1;
         return Integer.numberOfTrailingZeros(pendingNetworkMask);
     }
 
     void showNetworkTagsDialog() {
-        // LAN / WAN / mobile data / override, picked like the other list settings. The first
+        // LAN / WAN / mobile data, picked like the other list settings. The first
         // profile of a network becomes its default; the default can be changed in the profile list.
         new AlertDialog.Builder(this)
                 .setTitle(R.string.network_tags_title)
                 .setSingleChoiceItems(R.array.network_tags_items, networkChoice(), (dialog, which) -> {
-                    pendingNetworkMask = which == OVERRIDE_CHOICE ? 0 : 1 << which;
+                    pendingNetworkMask = 1 << which;
                     pendingDefaultNetworkMask &= pendingNetworkMask;
                     dialog.dismiss();
                     bindNetworkPreference(prefsFragment.findPreference(PROFILE_NETWORK_PREF));

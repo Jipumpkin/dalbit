@@ -759,7 +759,7 @@
     <string name="profile_manager_edit_profile_with">Edit Profile: %s</string>
     <string name="profile_manager_new_profile_with">New Profile: %s</string>
     <string name="profile_manager_no_profiles_yet">No profiles yet</string>
-    <string name="profile_manager_profiles_description">Each network profile stores its own streaming settings.\n• LAN, WAN, mobile data: profiles used when connecting over that network.\nThe starred one is the default; with several, you can choose when connecting.\nWithout a profile, the resolution, FPS and bitrate of the settings (the default profile) are used.\n• Override: the profile chosen here is always used, whatever the network.\nDrag the handle, or long press, to reorder within a group.</string>
+    <string name="profile_manager_profiles_description">Each network profile stores its own streaming settings.\n• LAN, WAN, mobile data: profiles used when connecting over that network.\nThe starred one is the default; with several, you can choose when connecting.\nWithout a profile, the resolution, FPS and bitrate of the settings (the default profile) are used.\n• No network: profiles no network uses. Pick a network in the editor to use one again.\nDrag the handle, or long press, to reorder within a group.</string>
     <string name="profile_manager_tap_create_profile">Tap + to create your first profile</string>s
     <string name="profile_manager_choose_profile">Choose Profile</string>
     <string name="profile_manager_deactivated_profile">Deactivated profile</string>
@@ -930,7 +930,7 @@
     <string name="metered_bitrate_quarter">¼ of the bitrate above (%1$s)</string>
     <string name="network_preset_assign_forced">Not used: %1$s is used as the override</string>
     <string name="preference_value_metered_forced">The override profile %1$s is used · without it: %2$s</string>
-    <string name="profiles_section_unassigned">Override</string>
+    <string name="profiles_section_unassigned">No network</string>
     <string name="profiles_section_network_hint">Used when connecting over this network.\nThe selected profile is the default; with several, you can choose when connecting.</string>
     <string name="profiles_section_presets_off">Used once network profiles are turned on in the settings.</string>
     <string name="profiles_section_forced">Not used while a forced profile is selected.</string>
