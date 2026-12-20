@@ -1155,4 +1155,13 @@
     <string name="addpc_hint">my-pc.example.com</string>
     <string name="addpc_port_hint">If you changed the port, add :port after the address (default 47989)</string>
     <string name="addpc_adding">Adding…</string>
+    <string name="pcs_pair_title">Pair with %1$s</string>
+    <string name="pcs_pair_body">On the PC, open the Vibepollo web page → PIN menu and enter these numbers.</string>
+    <string name="pcs_pair_body_otp">Pairing, please wait…</string>
+    <string name="pcs_pair_waiting">Waiting for the PC</string>
+    <string name="pcs_pair_copy_pin">Copy PIN</string>
+    <string name="pcs_pair_pin_copied">PIN copied</string>
+    <string name="pcs_pair_notif_title">Pairing</string>
+    <string name="pcs_pair_notif_channel">Pairing</string>
+    <string name="pcs_pair_open_web">Open the PC web page</string>
 </resources>

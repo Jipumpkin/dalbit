@@ -1100,4 +1100,13 @@
     <string name="addpc_hint">my-pc.example.com</string>
     <string name="addpc_port_hint">포트를 바꿨다면 주소 뒤에 :포트를 붙이세요 (기본 47989)</string>
     <string name="addpc_adding">추가하는 중…</string>
+    <string name="pcs_pair_title">%1$s와 페어링</string>
+    <string name="pcs_pair_body">PC의 Vibepollo 웹 화면 → PIN 메뉴에서 아래 숫자를 입력하세요.</string>
+    <string name="pcs_pair_body_otp">페어링 중입니다. 잠시 기다려 주세요…</string>
+    <string name="pcs_pair_waiting">PC에서 입력하기를 기다리는 중</string>
+    <string name="pcs_pair_copy_pin">PIN 복사</string>
+    <string name="pcs_pair_pin_copied">PIN을 복사했습니다</string>
+    <string name="pcs_pair_notif_title">페어링 진행 중</string>
+    <string name="pcs_pair_notif_channel">페어링</string>
+    <string name="pcs_pair_open_web">PC 웹 화면 열기</string>
 </resources>
