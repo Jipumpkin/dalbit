@@ -1150,4 +1150,9 @@
     <string name="pcs_menu_session_end">End session</string>
     <string name="pcs_tile_pcs">PCs</string>
     <string name="pcs_tile_pcs_value">%1$d of %2$d online</string>
+    <string name="addpc_body">A PC that is not on the same network is added by its address. Enter an IP address or a domain name.</string>
+    <string name="addpc_label">PC address</string>
+    <string name="addpc_hint">my-pc.example.com</string>
+    <string name="addpc_port_hint">If you changed the port, add :port after the address (default 47989)</string>
+    <string name="addpc_adding">Adding…</string>
 </resources>

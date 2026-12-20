@@ -19,7 +19,9 @@ import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
-import com.limelight.utils.SpinnerDialog;
+import com.limelight.ui.pcs.AddPcActions;
+import com.limelight.ui.pcs.AddPcModel;
+import com.limelight.ui.pcs.AddPcScreenKt;
 import com.limelight.utils.UiHelper;
 
 import android.app.AlertDialog;
@@ -40,14 +42,14 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-public class AddComputerManually extends AppCompatActivity {
+public class AddComputerManually extends AppCompatActivity implements AddPcActions {
 
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
         // Smaller on phones, at the Control Deck scale
         super.attachBaseContext(com.limelight.ui.DeckScale.activityBase(newBase));
     }
-    private TextView hostText;
+    private final AddPcModel model = new AddPcModel("");
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private final LinkedBlockingQueue<String> computersToAdd = new LinkedBlockingQueue<>();
     private Thread addThread;
@@ -130,8 +132,7 @@ public class AddComputerManually extends AppCompatActivity {
         boolean success;
         int portTestResult;
 
-        SpinnerDialog dialog = SpinnerDialog.displayDialog(this, getResources().getString(R.string.title_add_pc),
-            getResources().getString(R.string.msg_add_pc), false);
+        model.setBusy(true);
 
         Uri uri = parseRawUserInputToUri(rawUserInput);
         try {
@@ -165,7 +166,7 @@ public class AddComputerManually extends AppCompatActivity {
             }
         } catch (InterruptedException e) {
             // Propagate the InterruptedException to the caller for proper handling
-            dialog.dismiss();
+            model.setBusy(false);
             throw e;
         } catch (IllegalArgumentException e) {
             // This can be thrown from OkHttp if the host fails to canonicalize to a valid name.
@@ -185,7 +186,7 @@ public class AddComputerManually extends AppCompatActivity {
             portTestResult = MoonBridge.ML_TEST_RESULT_INCONCLUSIVE;
         }
 
-        dialog.dismiss();
+        model.setBusy(false);
 
         if (invalidInput) {
             Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title), getResources().getString(R.string.addpc_unknown_host), false);
@@ -275,7 +276,6 @@ public class AddComputerManually extends AppCompatActivity {
         super.onStop();
 
         Dialog.closeDialogs();
-        SpinnerDialog.closeDialogs(this);
     }
 
     @Override
@@ -334,40 +334,13 @@ public class AddComputerManually extends AppCompatActivity {
 
         UiHelper.setLocale(this);
 
-        setContentView(R.layout.activity_add_computer_manually);
+        // A deep link brings the address along
+        if (server != null) {
+            model.setHost(server);
+        }
 
-        UiHelper.notifyNewRootView(this);
-        setUpPopup();
-
-        this.hostText = findViewById(R.id.hostTextView);
-        // No full-screen extract editor in landscape: type in the field itself, like the other pop-ups
-        hostText.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        hostText.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-            @Override
-            public boolean onEditorAction(TextView textView, int actionId, KeyEvent keyEvent) {
-                if (actionId == EditorInfo.IME_ACTION_DONE ||
-                        (keyEvent != null &&
-                                keyEvent.getAction() == KeyEvent.ACTION_DOWN &&
-                                keyEvent.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
-                    return handleDoneEvent();
-                }
-                else if (actionId == EditorInfo.IME_ACTION_PREVIOUS) {
-                    // This is how the Fire TV dismisses the keyboard
-                    InputMethodManager imm = (InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE);
-                    imm.hideSoftInputFromWindow(hostText.getWindowToken(), 0);
-                    return false;
-                }
-
-                return false;
-            }
-        });
-
-        findViewById(R.id.addPcButton).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                handleDoneEvent();
-            }
-        });
+        AddPcScreenKt.showAddPcScreen(this, model, this);
+        UiHelper.notifyNewComposeRoot(this);
 
         // Bind to the ComputerManager service
         bindService(new Intent(AddComputerManually.this,
@@ -378,8 +351,6 @@ public class AddComputerManually extends AppCompatActivity {
         if (data == null || server == null || query == null) {
             return;
         }
-
-        hostText.setText(server);
 
         if (!query.isEmpty()) {
             String hostName = data.getQueryParameter("name");
@@ -406,68 +377,23 @@ public class AddComputerManually extends AppCompatActivity {
         }
     }
 
-    private boolean closing;
-
-    /** Header, buttons, width and the opening animation of the pop-up. */
-    private void setUpPopup() {
-        View header = findViewById(R.id.addPcHeader);
-        ((TextView) header.findViewById(R.id.crown_page_title_text)).setText(R.string.title_add_pc);
-        android.view.ViewGroup mark = (android.view.ViewGroup) ((android.view.ViewGroup) header).getChildAt(0);
-        ((android.widget.ImageView) mark.getChildAt(0)).setImageResource(R.drawable.ic_computer);
-
-        com.limelight.utils.DialogButtonStyle.secondary(findViewById(R.id.addPcCancelButton));
-        com.limelight.utils.DialogButtonStyle.primary(findViewById(R.id.addPcButton));
-        findViewById(R.id.addPcCancelButton).setOnClickListener(v -> finish());
-
-        View scrim = findViewById(R.id.addPcScrim);
-        View panel = findViewById(R.id.addPcPanel);
-        // A tap outside the panel closes it
-        scrim.setOnClickListener(v -> finish());
-
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int width = Math.min(Math.round(380 * dm.density), Math.round(dm.widthPixels * 0.92f));
-        panel.getLayoutParams().width = width;
-
-        scrim.setAlpha(0f);
-        scrim.animate().alpha(1f).setDuration(200).start();
-        panel.setAlpha(0f);
-        panel.setScaleX(0.92f);
-        panel.setScaleY(0.92f);
-        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    @Override
+    public void cancel() {
+        finish();
+        overridePendingTransition(0, 0);
     }
 
     @Override
-    public void finish() {
-        View panel = findViewById(R.id.addPcPanel);
-        View scrim = findViewById(R.id.addPcScrim);
-        if (panel == null || scrim == null) {
-            super.finish();
-            overridePendingTransition(0, 0);
-            return;
-        }
-        if (closing) {
-            return;
-        }
-        closing = true;
-        if (hostText != null) {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            imm.hideSoftInputFromWindow(hostText.getWindowToken(), 0);
-        }
-        // Fade out where it is, then leave without a window animation
-        scrim.animate().alpha(0f).setDuration(170).start();
-        panel.animate().cancel();
-        panel.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f).setDuration(170)
-                .setInterpolator(new android.view.animation.AccelerateInterpolator())
-                .withEndAction(() -> {
-                    AddComputerManually.super.finish();
-                    overridePendingTransition(0, 0);
-                }).start();
+    public void submit() {
+        handleDoneEvent();
     }
 
     // Returns true if the event should be eaten
     private boolean handleDoneEvent() {
-        String hostAddress = hostText.getText().toString().trim();
+        if (model.getBusy()) {
+            return true;
+        }
+        String hostAddress = model.getHost().trim();
 
         if (hostAddress.length() == 0) {
             Toast.makeText(AddComputerManually.this, getResources().getString(R.string.addpc_enter_ip), Toast.LENGTH_LONG).show();
