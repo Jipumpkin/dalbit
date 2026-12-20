@@ -2,22 +2,32 @@ package com.limelight;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
-import com.limelight.grid.AppGridAdapter;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.http.PairingManager;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
-import com.limelight.ui.AdapterFragment;
-import com.limelight.ui.AdapterFragmentCallbacks;
+import com.limelight.profiles.SettingsLayers;
+import com.limelight.profiles.SettingsProfile;
+import com.limelight.profiles.StreamTarget;
+import com.limelight.ui.apps.AppAction;
+import com.limelight.ui.apps.AppCard;
+import com.limelight.ui.apps.AppListModel;
+import com.limelight.ui.apps.AppScreenActions;
+import com.limelight.ui.apps.AppScreenKt;
+import com.limelight.ui.apps.ChipPreset;
+import com.limelight.ui.apps.NetworkChip;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
+import com.limelight.utils.NetworkPresetPicker;
+import com.limelight.utils.NetworkProfileDetector;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
@@ -30,32 +40,24 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
-import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.view.ContextMenu;
-import android.view.Menu;
-import android.view.MenuItem;
-import android.view.View;
-import android.view.ContextMenu.ContextMenuInfo;
-import android.widget.AbsListView;
-import android.widget.AdapterView;
-import android.widget.AdapterView.OnItemClickListener;
-import android.widget.ImageView;
-import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.AdapterView.AdapterContextMenuInfo;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import org.xmlpull.v1.XmlPullParserException;
 
-public class AppView extends AppCompatActivity implements AdapterFragmentCallbacks {
-    private AppGridAdapter appGridAdapter;
+/**
+ * The apps of one PC. The screen is Compose ({@link com.limelight.ui.apps.AppScreenKt}); this
+ * activity keeps the data: polling the PC, starting and quitting apps, hiding, shortcuts.
+ */
+public class AppView extends AppCompatActivity {
     private String uuidString;
     private ShortcutHelper shortcutHelper;
 
@@ -66,21 +68,12 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     private int lastRunningAppId;
     private boolean suspendGridUpdates;
     private boolean inForeground;
-    private boolean showHiddenApps;
-    private HashSet<Integer> hiddenAppIds = new HashSet<>();
+    private final HashSet<Integer> hiddenAppIds = new HashSet<>();
 
     private PreferenceConfiguration prefConfig;
-
-    private final static int START_OR_RESUME_ID = 1;
-    private final static int QUIT_ID = 2;
-    private final static int START_WITH_QUIT = 4;
-    private final static int VIEW_DETAILS_ID = 5;
-    private final static int CREATE_SHORTCUT_ID = 6;
-    private final static int EXPORT_LAUNCHER_FILE_ID = 7;
-    private final static int HIDE_APP_ID = 8;
-    private final static int START_WITH_VDISPLAY = 20;
-    private final static int START_WITH_QUIT_VDISPLAY = 21;
-    private final static int SETTINGS_PRESET_ID = 22;
+    private AppListModel model;
+    /** The network of the header chip (NetworkProfileDetector), or -1 before it is known. */
+    private int chipNetwork = -1;
 
     public final static String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
 
@@ -115,8 +108,8 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                         finish();
                         return;
                     }
-                    // Now the PC's address is known: tell the network type for the pill's dot
-                    runOnUiThread(AppView.this::refreshProfilePill);
+                    // Now the PC's address is known: the network chip can tell the network
+                    runOnUiThread(AppView.this::refreshChip);
 
                     // Add a launcher shortcut for this PC (forced, since this is user interaction)
                     if (!debugPc) {
@@ -124,53 +117,18 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                         shortcutHelper.reportComputerShortcutUsed(computer);
                     }
 
-                    try {
-                        appGridAdapter = new AppGridAdapter(AppView.this,
-                                PreferenceConfiguration.readPreferences(AppView.this),
-                                computer, localBinder.getUniqueId(),
-                                showHiddenApps);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        finish();
-                        return;
-                    }
+                    model.attach(computer, localBinder.getUniqueId());
 
-                    appGridAdapter.updateHiddenApps(hiddenAppIds, true);
-                    runOnUiThread(AppView.this::updateHiddenAppsButton);
-
-                    // Now make the binder visible. We must do this after appGridAdapter
-                    // is set to prevent us from reaching updateUiWithServerinfo() and
-                    // touching the appGridAdapter prior to initialization.
+                    // Now make the binder visible
                     managerBinder = localBinder;
 
-                    // Load the app grid with cached data (if possible).
+                    // Load the app list with cached data (if possible).
                     // This must be done _before_ startComputerUpdates()
-                    // so the initial serverinfo response can update the running
-                    // icon.
+                    // so the initial serverinfo response can update the running app.
                     populateAppGridWithCache();
 
                     // Start updates
                     startComputerUpdates();
-
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (isFinishing() || isChangingConfigurations()) {
-                                return;
-                            }
-
-                            // Despite my best efforts to catch all conditions that could
-                            // cause the activity to be destroyed when we try to commit
-                            // I haven't been able to, so we have this try-catch block.
-                            try {
-                                getFragmentManager().beginTransaction()
-                                        .replace(R.id.appFragmentContainer, new AdapterFragment())
-                                        .commitAllowingStateLoss();
-                            } catch (IllegalStateException e) {
-                                e.printStackTrace();
-                            }
-                        }
-                    });
                 }
             }.start();
         }
@@ -181,26 +139,9 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     };
 
     @Override
-    public void onConfigurationChanged(Configuration newConfig) {
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-
         this.prefConfig = PreferenceConfiguration.readPreferences(this);
-
-        // If appGridAdapter is initialized, let it know about the configuration change.
-        // If not, it will pick it up when it initializes.
-        if (appGridAdapter != null) {
-            // Update the app grid adapter to create grid items with the correct layout
-            appGridAdapter.updateLayoutWithPreferences(this, this.prefConfig);
-
-            try {
-                // Reinflate the app grid itself to pick up the layout change
-                getFragmentManager().beginTransaction()
-                        .replace(R.id.appFragmentContainer, new AdapterFragment())
-                        .commitAllowingStateLoss();
-            } catch (IllegalStateException e) {
-                e.printStackTrace();
-            }
-        }
     }
 
     private void startComputerUpdates() {
@@ -224,46 +165,32 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
 
                 if (details.state == ComputerDetails.State.OFFLINE) {
                     // The PC is unreachable now
-                    AppView.this.runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            // Display a toast to the user and quit the activity
-                            Toast.makeText(AppView.this, R.string.lost_connection, Toast.LENGTH_SHORT).show();
-                            finish();
-                        }
+                    AppView.this.runOnUiThread(() -> {
+                        Toast.makeText(AppView.this, R.string.lost_connection, Toast.LENGTH_SHORT).show();
+                        finish();
                     });
-
                     return;
                 }
 
                 // Close immediately if the PC is no longer paired
                 if (details.state == ComputerDetails.State.ONLINE && details.pairState != PairingManager.PairState.PAIRED) {
-                    AppView.this.runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            // Disable shortcuts referencing this PC for now
-                            shortcutHelper.disableComputerShortcut(details,
-                                    getResources().getString(R.string.scut_not_paired));
-
-                            // Display a toast to the user and quit the activity
-                            Toast.makeText(AppView.this, R.string.scut_not_paired, Toast.LENGTH_SHORT).show();
-                            finish();
-                        }
+                    AppView.this.runOnUiThread(() -> {
+                        // Disable shortcuts referencing this PC for now
+                        shortcutHelper.disableComputerShortcut(details,
+                                getResources().getString(R.string.scut_not_paired));
+                        Toast.makeText(AppView.this, R.string.scut_not_paired, Toast.LENGTH_SHORT).show();
+                        finish();
                     });
-
                     return;
                 }
 
                 // App list is the same or empty
                 if (details.rawAppList == null || details.rawAppList.equals(lastRawApplist)) {
-
                     // Let's check if the running app ID changed
                     if (details.runningGameId != lastRunningAppId) {
-                        // Update the currently running game using the app ID
                         lastRunningAppId = details.runningGameId;
                         updateUiWithServerinfo(details);
                     }
-
                     return;
                 }
 
@@ -298,10 +225,6 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         if (managerBinder != null) {
             managerBinder.stopPolling();
         }
-
-        if (appGridAdapter != null) {
-            appGridAdapter.cancelQueuedOperations();
-        }
     }
 
     @Override
@@ -316,68 +239,28 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
 
         UiHelper.setLocale(this);
 
-        setContentView(R.layout.activity_app_view);
-
-        // Allow floating expanded PiP overlays while browsing apps
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setShouldDockBigOverlays(false);
-        }
-
-        UiHelper.notifyNewRootView(this);
-
-        // Setup the profiles button
-        findViewById(R.id.profilesButton)
-            .setOnClickListener(v -> startActivity(new Intent(this, ProfilesActivity.class)));
-        // Settings and ⋮ as on the PC list
-        findViewById(R.id.settingsButton).setOnClickListener(v ->
-                startActivity(new Intent(this, com.limelight.preferences.StreamSettings.class)));
-        findViewById(R.id.homeMoreButton).setOnClickListener(v -> PcView.showHomeMoreMenu(this));
-        findViewById(R.id.appBackButton).setOnClickListener(v -> getOnBackPressedDispatcherCompat());
-
-        showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false);
         uuidString = getIntent().getStringExtra(UUID_EXTRA);
+        String computerName = getIntent().getStringExtra(NAME_EXTRA);
+        setTitle(computerName);
+
+        model = new AppListModel(this);
+        model.setPcName(computerName != null ? computerName : "");
+        model.setShowHidden(getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false));
 
         SharedPreferences hiddenAppsPrefs = getSharedPreferences(HIDDEN_APPS_PREF_FILENAME, MODE_PRIVATE);
         for (String hiddenAppIdStr : hiddenAppsPrefs.getStringSet(uuidString, new HashSet<String>())) {
             hiddenAppIds.add(Integer.parseInt(hiddenAppIdStr));
         }
 
-        String computerName = getIntent().getStringExtra(NAME_EXTRA);
+        AppScreenKt.showAppScreen(this, model, actions);
 
-        TextView label = findViewById(R.id.appListText);
-        setTitle(computerName);
-        label.setText(computerName);
+        // Allow floating expanded PiP overlays while browsing apps
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setShouldDockBigOverlays(false);
+        }
 
-        // Show / hide the apps hidden on this device, to unhide them from their menu
-        findViewById(R.id.hiddenAppsButton).setOnClickListener(v -> {
-            showHiddenApps = !showHiddenApps;
-            // The eye flips over while the cards fade out, then the new list rises in
-            v.animate().cancel();
-            v.animate().rotationY(90f).setDuration(110).withEndAction(() -> {
-                updateHiddenAppsButton();
-                v.setRotationY(-90f);
-                v.animate().rotationY(0f).setDuration(130).start();
-            }).start();
-            final AbsListView grid = appListView;
-            if (grid != null && appGridAdapter != null) {
-                grid.animate().cancel();
-                grid.animate().alpha(0f).setDuration(120).withEndAction(() -> {
-                    appGridAdapter.setShowHiddenApps(showHiddenApps);
-                    grid.setAlpha(1f);
-                    grid.scheduleLayoutAnimation();
-                }).start();
-            } else if (appGridAdapter != null) {
-                appGridAdapter.setShowHiddenApps(showHiddenApps);
-            }
-            // Replace the previous message instead of queueing one per tap
-            if (hiddenAppsToast != null) {
-                hiddenAppsToast.cancel();
-            }
-            hiddenAppsToast = Toast.makeText(this, showHiddenApps ? R.string.applist_hidden_shown : R.string.applist_hidden_hidden,
-                    Toast.LENGTH_SHORT);
-            hiddenAppsToast.show();
-        });
-        updateHiddenAppsButton();
+        // The Compose screen places itself by the insets (and draws its own status line)
+        UiHelper.notifyNewComposeRoot(this);
 
         this.prefConfig = PreferenceConfiguration.readPreferences(this);
 
@@ -386,54 +269,254 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
                 Service.BIND_AUTO_CREATE);
     }
 
-    /**
-     * The eye button: shown while some apps are hidden (or the hidden ones are on screen).
-     */
-    private Toast hiddenAppsToast;
-    /** The app grid, to replay the cards' rise when hidden apps are shown or hidden. */
-    private AbsListView appListView;
+    // ---- what the screen asks for ---------------------------------------------------------------
 
-    /** Header pill icon: 18dp, tinted like the label (same as the PC list header). */
-    private void setHeaderIcon(TextView view, int drawableRes) {
-        android.graphics.drawable.Drawable icon = androidx.core.content.ContextCompat.getDrawable(this, drawableRes);
-        if (icon == null) return;
-        icon = icon.mutate();
-        int size = getResources().getDimensionPixelSize(R.dimen.home_chip_icon);
-        icon.setBounds(0, 0, size, size);
-        icon.setTint(view.getCurrentTextColor());
-        view.setCompoundDrawablesRelative(icon, null, null, null);
-    }
+    private final AppScreenActions actions = new AppScreenActions() {
+        @Override
+        public void back() {
+            getOnBackPressedDispatcher().onBackPressed();
+        }
 
-    private void getOnBackPressedDispatcherCompat() {
-        onBackPressed();
-    }
+        @Override
+        public void openSettings() {
+            startActivity(new Intent(AppView.this, com.limelight.preferences.StreamSettings.class));
+        }
 
-    private void updateHiddenAppsButton() {
-        android.widget.ImageButton button = findViewById(R.id.hiddenAppsButton);
-        if (button == null) return;
-        button.setVisibility(!hiddenAppIds.isEmpty() || showHiddenApps ? View.VISIBLE : View.GONE);
-        button.setImageResource(showHiddenApps ? R.drawable.ic_visibility : R.drawable.ic_visibility_off);
-        button.setContentDescription(getString(showHiddenApps ? R.string.applist_hide_hidden : R.string.applist_show_hidden));
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            button.setTooltipText(button.getContentDescription());
+        @Override
+        public void editPresets() {
+            startActivity(new Intent(AppView.this, ProfilesActivity.class));
+        }
+
+        @Override
+        public void refresh() {
+            if (poller != null) {
+                poller.pollNow();
+            }
+        }
+
+        @Override
+        public void pcDetails() {
+            if (computer != null) {
+                com.limelight.utils.PcDetailsDialog.show(AppView.this, managerBinder, uuidString, computer);
+            }
+        }
+
+        @Override
+        public void chooseNextPreset(@NonNull String uuid) {
+            if (computer == null || chipNetwork < 0) return;
+            NetworkPresetPicker.setNextPreset(AppView.this, computer.uuid, chipNetwork, uuid);
+            refreshChip();
+        }
+
+        @Override
+        public void launch(@NonNull AppCard card) {
+            if (computer == null) return;
+            NvApp app = card.getApp();
+            if (com.limelight.utils.DebugStream.isDebugPc(uuidString)) {
+                startActivity(com.limelight.utils.DebugStream.startIntent(
+                        AppView.this, app.getAppName(), app.getAppId()));
+                return;
+            }
+            // Its settings decide whether it starts on a virtual display
+            boolean virtual = ServerHelper.usesVirtualDisplay(AppView.this, computer, app);
+            if (lastRunningAppId == app.getAppId()) {
+                // Resume is the same as start for us
+                ServerHelper.doStart(AppView.this, app, computer, managerBinder, virtual);
+            } else {
+                startApp(app, virtual, lastRunningAppId != 0);
+            }
+        }
+
+        @Override
+        public void action(@NonNull AppCard card, @NonNull AppAction action) {
+            onAppAction(card, action);
+        }
+
+        @Override
+        public boolean usesVirtualDisplay(@NonNull AppCard card) {
+            return computer != null && ServerHelper.usesVirtualDisplay(AppView.this, computer, card.getApp());
+        }
+
+        @Override
+        public kotlin.Pair<String, Integer> pcTarget() {
+            String host = chipAddress();
+            if (host == null) return null;
+            int port = computer != null && computer.activeAddress != null && computer.activeAddress.port > 0
+                    ? computer.activeAddress.port : com.limelight.nvstream.http.NvHTTP.DEFAULT_HTTP_PORT;
+            return new kotlin.Pair<>(host, port);
+        }
+
+        @Override
+        public void networkTest() {
+            com.limelight.utils.ServerHelper.doNetworkTest(AppView.this);
+        }
+
+        @Override
+        public boolean virtualDisplayReady() {
+            return computer != null && computer.vDisplaySupported && computer.vDisplayDriverReady;
+        }
+    };
+
+    /** Starts an app, asking first if a running app must quit or the virtual display isn't ready. */
+    private void startApp(NvApp app, boolean virtualDisplay, boolean quitFirst) {
+        Runnable go = () -> ServerHelper.doStart(this, app, computer, managerBinder, virtualDisplay);
+        Runnable confirmed = quitFirst ? () -> UiHelper.displayQuitConfirmationDialog(this, go, null) : go;
+        if (virtualDisplay && !(computer.vDisplaySupported && computer.vDisplayDriverReady)) {
+            UiHelper.displayVdisplayConfirmationDialog(this, computer, confirmed, null);
+        } else {
+            confirmed.run();
         }
     }
 
-    private void updateHiddenApps(boolean hideImmediately) {
-        HashSet<String> hiddenAppIdStringSet = new HashSet<>();
+    private void onAppAction(AppCard card, AppAction action) {
+        if (computer == null) return;
+        final NvApp app = card.getApp();
+        boolean virtual = ServerHelper.usesVirtualDisplay(this, computer, app);
+        switch (action) {
+            case START:
+                actions.launch(card);
+                break;
+            case START_OTHER_DISPLAY:
+                startApp(app, !virtual, false);
+                break;
+            case RESUME:
+                ServerHelper.doStart(this, app, computer, managerBinder, virtual);
+                break;
+            case QUIT_AND_START:
+                startApp(app, virtual, true);
+                break;
+            case QUIT_AND_START_OTHER_DISPLAY:
+                startApp(app, !virtual, true);
+                break;
+            case QUIT:
+                UiHelper.displayQuitConfirmationDialog(this, () -> {
+                    suspendGridUpdates = true;
+                    ServerHelper.doQuit(AppView.this, computer, app, managerBinder, () -> {
+                        // Trigger a poll immediately
+                        suspendGridUpdates = false;
+                        if (poller != null) {
+                            poller.pollNow();
+                        }
+                    });
+                }, null);
+                break;
+            case APP_SETTINGS:
+                com.limelight.utils.AppPresetDialog.show(this, computer, app);
+                break;
+            case DETAILS:
+                Dialog.displayDialog(this, getResources().getString(R.string.title_details), app.toString(), false);
+                break;
+            case SHORTCUT:
+                if (card.getArtBitmap() == null
+                        || !shortcutHelper.createPinnedGameShortcut(computer, app, card.getArtBitmap())) {
+                    Toast.makeText(this, getResources().getString(R.string.unable_to_pin_shortcut), Toast.LENGTH_LONG).show();
+                }
+                break;
+            case EXPORT_LAUNCHER:
+                if (app.getAppUUID() == null || app.getAppUUID().isEmpty()) {
+                    UiHelper.displayConfirmationDialog(
+                            this,
+                            getResources().getString(R.string.title_export_sunshine_launcher_file),
+                            getResources().getString(R.string.message_export_sunshine_launcher_file),
+                            getResources().getString(R.string.proceed),
+                            getResources().getString(R.string.cancel),
+                            () -> shortcutHelper.exportLauncherFile(computer, app),
+                            null
+                    );
+                } else {
+                    shortcutHelper.exportLauncherFile(computer, app);
+                }
+                break;
+            case TOGGLE_HIDDEN:
+                if (card.getHidden()) {
+                    hiddenAppIds.remove(app.getAppId());
+                } else {
+                    hiddenAppIds.add(app.getAppId());
+                }
+                updateHiddenApps();
+                break;
+        }
+    }
 
+    // ---- header chip --------------------------------------------------------------------------
+
+    /** Finds the network towards the PC (off the main thread), then fills the chip. */
+    private void refreshChip() {
+        if (computer == null) return;
+        final String host = chipAddress();
+        new Thread(() -> {
+            final int network = NetworkProfileDetector.detect(this, host);
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    chipNetwork = network;
+                    model.setChip(buildChip(network));
+                }
+            });
+        }).start();
+    }
+
+    private NetworkChip buildChip(int network) {
+        int colorRes = network == NetworkProfileDetector.PROFILE_LOCAL ? R.color.profileGroupLocal
+                : network == NetworkProfileDetector.PROFILE_METERED ? R.color.profileGroupMetered
+                : R.color.profileGroupRemote;
+        long color = ContextCompat.getColor(this, colorRes) & 0xFFFFFFFFL;
+        boolean off = !NetworkPresetPicker.isEnabled(this) || !SettingsLayers.of(this).presetsEnabled(computer.uuid);
+        ProfilesManager mgr = ProfilesManager.getInstance();
+        List<ChipPreset> presets = new ArrayList<>();
+        String selected = null;
+        if (!off) {
+            SettingsProfile def = mgr.getDefaultPresetForNetwork(computer.uuid, network);
+            for (SettingsProfile p : mgr.getPresetsForNetwork(computer.uuid, network)) {
+                boolean isDefault = def != null && def.getUuid().equals(p.getUuid());
+                presets.add(new ChipPreset(p.getUuid().toString(), p.getName(),
+                        NetworkPresetPicker.describe(this, p), isDefault));
+            }
+            String next = NetworkPresetPicker.getNextPreset(this, computer.uuid, network);
+            for (ChipPreset p : presets) {
+                if (p.getUuid().equals(next)) selected = next;
+            }
+            if (selected == null && def != null) selected = def.getUuid().toString();
+            if (selected == null && !presets.isEmpty()) selected = presets.get(0).getUuid();
+        }
+        return new NetworkChip(NetworkPresetPicker.getNetworkName(this, network), color, presets, selected, off);
+    }
+
+    /** The PC's address for the network. The Debug PC has none: it acts as a PC on the home network. */
+    private String chipAddress() {
+        if (computer == null) return null;
+        if (com.limelight.utils.DebugStream.isDebugPc(computer.uuid)) return com.limelight.utils.DebugStream.LAN_ADDRESS;
+        return computer.activeAddress != null ? computer.activeAddress.address : null;
+    }
+
+    // ---- hidden apps ----------------------------------------------------------------------------
+
+    private void updateHiddenApps() {
+        HashSet<String> hiddenAppIdStringSet = new HashSet<>();
         for (Integer hiddenAppId : hiddenAppIds) {
             hiddenAppIdStringSet.add(hiddenAppId.toString());
         }
-
         getSharedPreferences(HIDDEN_APPS_PREF_FILENAME, MODE_PRIVATE)
                 .edit()
                 .putStringSet(uuidString, hiddenAppIdStringSet)
                 .apply();
 
-        appGridAdapter.updateHiddenApps(hiddenAppIds, hideImmediately);
-        updateHiddenAppsButton();
+        for (AppCard card : model.getApps()) {
+            card.setHidden(hiddenAppIds.contains(card.getApp().getAppId()));
+        }
+        // Nothing hidden left: back to the normal list
+        if (hiddenAppIds.isEmpty()) {
+            model.setShowHidden(false);
+        }
     }
+
+    /** How many settings this app changes in its own settings layer. */
+    private void updateCustomCount(AppCard card) {
+        StreamTarget target = StreamTarget.app(uuidString, card.getApp().getAppUUID(), card.getApp().getAppId());
+        SettingsLayers.Layer layer = target != null ? target.getAppLayer() : null;
+        card.setCustom(layer != null ? SettingsLayers.of(this).count(layer) : 0);
+    }
+
+    // ---- loading --------------------------------------------------------------------------------
 
     private void populateAppGridWithCache() {
         try {
@@ -449,7 +532,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
             }
             LimeLog.info("Loading applist from the network");
             // We'll need to load from the network
-            loadAppsBlocking();
+            runOnUiThread(this::loadAppsBlocking);
         }
     }
 
@@ -464,6 +547,7 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
 
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
+        model.dispose();
 
         if (managerBinder != null) {
             unbindService(serviceConnection);
@@ -474,33 +558,19 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
     protected void onResume() {
         super.onResume();
 
-        // Back from a stream: the list draws itself in on the grey that swept the stream away
-        com.limelight.ui.ListIntro.playIfPending(findViewById(R.id.appHeader),
-                findViewById(R.id.appHeaderDivider), findViewById(R.id.appFragmentContainer));
-
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
 
         inForeground = true;
         startComputerUpdates();
 
-        refreshProfilePill();
-    }
-
-    /** The header's Profile pill, with the dot for the network type towards this PC. */
-    private void refreshProfilePill() {
-        TextView profilesButton = findViewById(R.id.profilesButton);
-        if (profilesButton == null) {
-            return;
+        // Back from a stream or the settings: no start in progress, settings may have changed
+        model.setLaunchingId(-1);
+        model.setEpoch(model.getEpoch() + 1);
+        for (AppCard card : model.getApps()) {
+            updateCustomCount(card);
         }
-        com.limelight.utils.ProfilePill.refresh(this, profilesButton, getString(R.string.home_network), pillAddress());
-    }
-
-    /** The PC's address for the network dot. The Debug PC has none: it acts as a PC on the home network. */
-    private String pillAddress() {
-        if (computer == null) return null;
-        if (com.limelight.utils.DebugStream.isDebugPc(computer.uuid)) return com.limelight.utils.DebugStream.LAN_ADDRESS;
-        return computer.activeAddress != null ? computer.activeAddress.address : null;
+        refreshChip();
     }
 
     @Override
@@ -530,376 +600,62 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         }
     }
 
-    @Override
-    public void onCreateContextMenu(ContextMenu menu, View v, ContextMenuInfo menuInfo) {
-        super.onCreateContextMenu(menu, v, menuInfo);
-
-        AdapterContextMenuInfo info = (AdapterContextMenuInfo) menuInfo;
-        AppObject selectedApp = (AppObject) appGridAdapter.getItem(info.position);
-
-        menu.setHeaderTitle(selectedApp.app.getAppName());
-        // Its settings preset decides whether it starts on a virtual display
-        boolean appVirtualDisplay = ServerHelper.usesVirtualDisplay(this, computer, selectedApp.app);
-
-        if (lastRunningAppId == 0) {
-            if (appVirtualDisplay) {
-                menu.add(Menu.NONE, START_OR_RESUME_ID, 1, getResources().getString(R.string.applist_menu_start_primarydisplay));
-            } else {
-                menu.add(Menu.NONE, START_WITH_VDISPLAY, 1, getResources().getString(R.string.applist_menu_start_vdisplay));
-            }
-        } else {
-            if (lastRunningAppId == selectedApp.app.getAppId()) {
-                menu.add(Menu.NONE, START_OR_RESUME_ID, 1, getResources().getString(R.string.applist_menu_resume));
-                menu.add(Menu.NONE, QUIT_ID, 2, getResources().getString(R.string.applist_menu_quit));
-            }
-            else {
-                if (appVirtualDisplay) {
-                    menu.add(Menu.NONE, START_WITH_QUIT_VDISPLAY, 1, getResources().getString(R.string.applist_menu_quit_and_start));
-                    menu.add(Menu.NONE, START_WITH_QUIT, 2, getResources().getString(R.string.applist_menu_quit_and_start_primarydisplay));
-                } else{
-                    menu.add(Menu.NONE, START_WITH_QUIT, 1, getResources().getString(R.string.applist_menu_quit_and_start));
-                    menu.add(Menu.NONE, START_WITH_QUIT_VDISPLAY, 2, getResources().getString(R.string.applist_menu_quit_and_start_vdisplay));
-                }
-            }
-        }
-
-        // Only show the hide checkbox if this is not the currently running app or it's already hidden
-        if (lastRunningAppId != selectedApp.app.getAppId() || selectedApp.isHidden) {
-            MenuItem hideAppItem = menu.add(Menu.NONE, HIDE_APP_ID, 3, getResources().getString(R.string.applist_menu_hide_app));
-            hideAppItem.setCheckable(true);
-            hideAppItem.setChecked(selectedApp.isHidden);
-        }
-
-        MenuItem presetItem = menu.add(Menu.NONE, SETTINGS_PRESET_ID, 4, getString(R.string.applist_menu_settings_preset_title));
-        com.limelight.utils.CardMenu.setValue(presetItem, com.limelight.utils.AppPresetDialog.menuValue(this, computer, selectedApp.app));
-        menu.add(Menu.NONE, VIEW_DETAILS_ID, 4, getResources().getString(R.string.applist_menu_details));
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Only add an option to create shortcut if box art is loaded
-            // and when we're in grid-mode (not list-mode).
-            ImageView appImageView = info.targetView.findViewById(R.id.grid_image);
-            if (appImageView != null) {
-                // We have a grid ImageView, so we must be in grid-mode
-                BitmapDrawable drawable = (BitmapDrawable)appImageView.getDrawable();
-                if (drawable != null && drawable.getBitmap() != null) {
-                    // We have a bitmap loaded too
-                    menu.add(Menu.NONE, CREATE_SHORTCUT_ID, 5, getResources().getString(R.string.applist_menu_scut));
-                }
-            }
-        }
-
-        menu.add(Menu.NONE, EXPORT_LAUNCHER_FILE_ID, 6, getResources().getString(R.string.applist_menu_export_launcher));
-    }
-
-    @Override
-    public void onContextMenuClosed(Menu menu) {
-    }
-
-    @Override
-    public boolean onContextItemSelected(MenuItem item) {
-        AdapterContextMenuInfo info = (AdapterContextMenuInfo) item.getMenuInfo();
-        final AppObject app = (AppObject) appGridAdapter.getItem(info.position);
-        int itemId = item.getItemId();
-        switch (itemId) {
-            case START_WITH_QUIT:
-            case START_WITH_QUIT_VDISPLAY: {
-                boolean withVDiaplay = itemId == START_WITH_QUIT_VDISPLAY;
-                if (withVDiaplay && !(computer.vDisplaySupported && computer.vDisplayDriverReady)) {
-                    UiHelper.displayVdisplayConfirmationDialog(
-                        AppView.this,
-                        computer,
-                        () -> UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
-                            @Override
-                            public void run() {
-                                ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, true);
-                            }
-                        }, null),
-                        null
-                    );
-                } else {
-                    // Display a confirmation dialog first
-                    UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
-                        @Override
-                        public void run() {
-                            ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, withVDiaplay);
-                        }
-                    }, null);
-                }
-                return true;
-            }
-
-            case START_OR_RESUME_ID:
-            case START_WITH_VDISPLAY: {
-                boolean withVDiaplay = itemId == START_WITH_VDISPLAY;
-                if (withVDiaplay && !(computer.vDisplaySupported && computer.vDisplayDriverReady)) {
-                    UiHelper.displayVdisplayConfirmationDialog(
-                            AppView.this,
-                            computer,
-                            () -> ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, true),
-                            null
-                    );
-                } else {
-                    // Resume is the same as start for us
-                    ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, withVDiaplay);
-                }
-                return true;
-            }
-
-            case QUIT_ID: {
-                // Display a confirmation dialog first
-                UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
-                    @Override
-                    public void run() {
-                        suspendGridUpdates = true;
-                        ServerHelper.doQuit(AppView.this, computer,
-                                app.app, managerBinder, new Runnable() {
-                                    @Override
-                                    public void run() {
-                                        // Trigger a poll immediately
-                                        suspendGridUpdates = false;
-                                        if (poller != null) {
-                                            poller.pollNow();
-                                        }
-                                    }
-                                });
-                    }
-                }, null);
-                return true;
-            }
-
-            case SETTINGS_PRESET_ID: {
-                com.limelight.utils.AppPresetDialog.show(this, computer, app.app);
-                return true;
-            }
-
-            case VIEW_DETAILS_ID: {
-                Dialog.displayDialog(AppView.this, getResources().getString(R.string.title_details), app.app.toString(), false);
-                return true;
-            }
-
-            case HIDE_APP_ID: {
-                if (item.isChecked()) {
-                    // Transitioning hidden to shown
-                    hiddenAppIds.remove(app.app.getAppId());
-                } else {
-                    // Transitioning shown to hidden
-                    hiddenAppIds.add(app.app.getAppId());
-                }
-                updateHiddenApps(false);
-                return true;
-            }
-
-            case CREATE_SHORTCUT_ID: {
-                ImageView appImageView = info.targetView.findViewById(R.id.grid_image);
-                Bitmap appBits = ((BitmapDrawable) appImageView.getDrawable()).getBitmap();
-                if (!shortcutHelper.createPinnedGameShortcut(computer, app.app, appBits)) {
-                    Toast.makeText(AppView.this, getResources().getString(R.string.unable_to_pin_shortcut), Toast.LENGTH_LONG).show();
-                }
-                return true;
-            }
-
-            case EXPORT_LAUNCHER_FILE_ID: {
-                if (app.app.getAppUUID() == null || (app.app.getAppUUID() != null && app.app.getAppUUID().isEmpty())) {
-                    UiHelper.displayConfirmationDialog(
-                            AppView.this,
-                            getResources().getString(R.string.title_export_sunshine_launcher_file),
-                            getResources().getString(R.string.message_export_sunshine_launcher_file),
-                            getResources().getString(R.string.proceed),
-                            getResources().getString(R.string.cancel),
-                            () -> shortcutHelper.exportLauncherFile(computer, app.app),
-                            null
-                    );
-                } else {
-                    shortcutHelper.exportLauncherFile(computer, app.app);
-                }
-                return true;
-            }
-
-            default: {
-                return super.onContextItemSelected(item);
-            }
-        }
-    }
-
     private void updateUiWithServerinfo(final ComputerDetails details) {
-        AppView.this.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                boolean updated = false;
-
-                    // Look through our current app list to tag the running app
-                for (int i = 0; i < appGridAdapter.getCount(); i++) {
-                    AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-
-                    // There can only be one or zero apps running.
-                    if (existingApp.isRunning &&
-                            existingApp.app.getAppId() == details.runningGameId) {
-                        // This app was running and still is, so we're done now
-                        return;
-                    }
-                    else if (existingApp.app.getAppId() == details.runningGameId) {
-                        // This app wasn't running but now is
-                        existingApp.isRunning = true;
-                        updated = true;
-                    }
-                    else if (existingApp.isRunning) {
-                        // This app was running but now isn't
-                        existingApp.isRunning = false;
-                        updated = true;
-                    }
-                    else {
-                        // This app wasn't running and still isn't
-                    }
-                }
-
-                if (updated) {
-                    appGridAdapter.notifyDataSetChanged();
-                }
+        runOnUiThread(() -> {
+            model.setRunningId(details.runningGameId);
+            for (AppCard card : model.getApps()) {
+                card.setRunning(card.getApp().getAppId() == details.runningGameId);
+            }
+            // Open on the running app the first time
+            if (model.getSelectedId() == -1 && details.runningGameId != 0) {
+                model.setSelectedId(details.runningGameId);
             }
         });
     }
 
     private void updateUiWithAppList(final List<NvApp> appList) {
-        AppView.this.runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                boolean updated = false;
+        runOnUiThread(() -> {
+            // First handle app updates and additions
+            for (NvApp app : appList) {
+                AppCard existing = model.find(app.getAppId());
+                if (existing != null) {
+                    if (!existing.getName().equals(app.getAppName())) {
+                        existing.getApp().setAppName(app.getAppName());
+                        existing.setName(app.getAppName());
+                    }
+                    continue;
+                }
+                // This app must be new
+                AppCard card = new AppCard(app);
+                card.setHidden(hiddenAppIds.contains(app.getAppId()));
+                card.setRunning(app.getAppId() == lastRunningAppId);
+                updateCustomCount(card);
+                model.add(card);
 
-                // First handle app updates and additions
+                // We could have a leftover shortcut from last time this PC was paired
+                // or if this app was removed then added again. Enable those shortcuts
+                // again if present.
+                shortcutHelper.enableAppShortcut(computer, app);
+            }
+
+            // Next handle app removals
+            for (AppCard card : new ArrayList<>(model.getApps())) {
+                boolean found = false;
                 for (NvApp app : appList) {
-                    boolean foundExistingApp = false;
-
-                    // Try to update an existing app in the list first
-                    for (int i = 0; i < appGridAdapter.getCount(); i++) {
-                        AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-                        if (existingApp.app.getAppId() == app.getAppId()) {
-                            // Found the app; update its properties
-                            if (!existingApp.app.getAppName().equals(app.getAppName())) {
-                                existingApp.app.setAppName(app.getAppName());
-                                updated = true;
-                            }
-
-                            foundExistingApp = true;
-                            break;
-                        }
-                    }
-
-                    if (!foundExistingApp) {
-                        // This app must be new
-                        appGridAdapter.addApp(new AppObject(app));
-
-                        // We could have a leftover shortcut from last time this PC was paired
-                        // or if this app was removed then added again. Enable those shortcuts
-                        // again if present.
-                        shortcutHelper.enableAppShortcut(computer, app);
-
-                        updated = true;
+                    if (card.getApp().getAppId() == app.getAppId()) {
+                        found = true;
+                        break;
                     }
                 }
-
-                // Next handle app removals
-                int i = 0;
-                while (i < appGridAdapter.getCount()) {
-                    boolean foundExistingApp = false;
-                    AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-
-                    // Check if this app is in the latest list
-                    for (NvApp app : appList) {
-                        if (existingApp.app.getAppId() == app.getAppId()) {
-                            foundExistingApp = true;
-                            break;
-                        }
-                    }
-
-                    // This app was removed in the latest app list
-                    if (!foundExistingApp) {
-                        shortcutHelper.disableAppShortcut(computer, existingApp.app, getString(R.string.app_removed_from_pc));
-                        appGridAdapter.removeApp(existingApp);
-                        updated = true;
-
-                        // Check this same index again because the item at i+1 is now at i after
-                        // the removal
-                        continue;
-                    }
-
-                    // Move on to the next item
-                    i++;
-                }
-
-                if (updated) {
-                    appGridAdapter.notifyDataSetChanged();
+                if (!found) {
+                    shortcutHelper.disableAppShortcut(computer, card.getApp(), getString(R.string.app_removed_from_pc));
+                    model.remove(card);
                 }
             }
         });
     }
 
-    @Override
-    public int getAdapterFragmentLayoutId() {
-        return PreferenceConfiguration.readPreferences(AppView.this).smallIconMode ?
-                    R.layout.app_grid_view_small : R.layout.app_grid_view;
-    }
-
-    @Override
-    public void receiveAbsListView(AbsListView listView) {
-        listView.setAdapter(appGridAdapter);
-        // Artemis KR: the app cards rise in one after another
-        android.view.animation.AnimationSet rise = new android.view.animation.AnimationSet(true);
-        rise.addAnimation(new android.view.animation.AlphaAnimation(0f, 1f));
-        rise.addAnimation(new android.view.animation.TranslateAnimation(
-                android.view.animation.Animation.ABSOLUTE, 0, android.view.animation.Animation.ABSOLUTE, 0,
-                android.view.animation.Animation.ABSOLUTE, 14 * getResources().getDisplayMetrics().density,
-                android.view.animation.Animation.ABSOLUTE, 0));
-        rise.setDuration(240);
-        rise.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
-        android.view.animation.LayoutAnimationController cards = new android.view.animation.LayoutAnimationController(rise, 0.12f);
-        listView.setLayoutAnimation(cards);
-        appListView = listView;
-        listView.setOnItemClickListener(new OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
-                                    long id) {
-                AppObject app = (AppObject) appGridAdapter.getItem(pos);
-
-                if (com.limelight.utils.DebugStream.isDebugPc(uuidString)) {
-                    startActivity(com.limelight.utils.DebugStream.startIntent(
-                            AppView.this, app.app.getAppName(), app.app.getAppId()));
-                    return;
-                }
-
-                // Only open the context menu if something is running, otherwise start it
-                // Its settings preset decides whether it starts on a virtual display
-                boolean appVirtualDisplay = ServerHelper.usesVirtualDisplay(AppView.this, computer, app.app);
-                if (lastRunningAppId != 0) {
-                    if (prefConfig.resumeWithoutConfirm && lastRunningAppId == app.app.getAppId()) {
-                        ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, appVirtualDisplay);
-                    } else {
-                        com.limelight.utils.CardMenu.open(AppView.this, arg1, pos, id);
-                    }
-                } else {
-                    if (appVirtualDisplay && !(computer.vDisplaySupported && computer.vDisplayDriverReady)) {
-                        UiHelper.displayVdisplayConfirmationDialog(
-                                AppView.this,
-                                computer,
-                                () -> ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, true),
-                                null
-                        );
-                    } else {
-                        ServerHelper.doStart(AppView.this, app.app, computer, managerBinder, appVirtualDisplay);
-                    }
-                }
-            }
-        });
-        UiHelper.applyStatusBarPadding(listView);
-        com.limelight.utils.CardMenu.attach(this, listView);
-        // A fragment restored by the system can arrive before the service binds and
-        // creates the adapter; a fresh fragment replaces it once the adapter exists.
-        if (appGridAdapter != null) {
-            appGridAdapter.setOnMoreClickListener((view, position) ->
-                    com.limelight.utils.CardMenu.open(this, view, position, position));
-        }
-        listView.requestFocus();
-    }
-
+    /** One app of the old grid (still used by AppGridAdapter until the old screen is removed). */
     public static class AppObject {
         public final NvApp app;
         public boolean isRunning;

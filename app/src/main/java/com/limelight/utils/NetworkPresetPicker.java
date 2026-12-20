@@ -46,6 +46,8 @@ import java.util.UUID;
  */
 public class NetworkPresetPicker {
     private static final String LAST_PRESET_PREFS = "NetworkPresetLast";
+    // The preset chosen on the app list for the next connection: "presetUuid|network" per PC
+    private static final String NEXT_PRESET_PREFS = "NetworkPresetNext";
     private static final int AUTO_SELECT_SECONDS = 5;
     // Above this round-trip time the lowest-bitrate preset is recommended on WAN / mobile data
     private static final int POOR_RTT_MS = 80;
@@ -66,6 +68,26 @@ public class NetworkPresetPicker {
     private static boolean isPickerEnabled(Context context) {
         return PreferenceManager.getDefaultSharedPreferences(context)
                 .getBoolean(PreferenceConfiguration.NETWORK_PRESET_PICKER_PREF_STRING, true);
+    }
+
+    /** Uses this preset for the next connection to the PC on this network, without asking. */
+    public static void setNextPreset(Context context, String pcUuid, int network, String presetUuid) {
+        if (pcUuid == null) return;
+        context.getSharedPreferences(NEXT_PRESET_PREFS, 0).edit()
+                .putString(pcUuid, presetUuid + "|" + network).apply();
+    }
+
+    /** The preset chosen for the next connection on this network, or null. */
+    public static String getNextPreset(Context context, String pcUuid, int network) {
+        if (pcUuid == null) return null;
+        String next = context.getSharedPreferences(NEXT_PRESET_PREFS, 0).getString(pcUuid, null);
+        if (next == null) return null;
+        String[] parts = next.split("\\|", -1);
+        return parts.length == 2 && String.valueOf(network).equals(parts[1]) ? parts[0] : null;
+    }
+
+    private static void clearNextPreset(Context context, String pcUuid) {
+        context.getSharedPreferences(NEXT_PRESET_PREFS, 0).edit().remove(pcUuid).apply();
     }
 
     public static String getNetworkName(Context context, int networkProfile) {
@@ -146,6 +168,18 @@ public class NetworkPresetPicker {
         // The PC's own preset list, or the shared one
         final List<SettingsProfile> presets = mgr.getPresetsForNetwork(computer.uuid, network);
         final SettingsProfile def = mgr.getDefaultPresetForNetwork(computer.uuid, network);
+
+        // Chosen on the app list for this connection: used once, without asking
+        String next = getNextPreset(parent, computer.uuid, network);
+        if (next != null) {
+            clearNextPreset(parent, computer.uuid);
+            for (SettingsProfile p : presets) {
+                if (p.getUuid().toString().equals(next)) {
+                    start(parent, computer, network, p, callback);
+                    return;
+                }
+            }
+        }
 
         // Resuming a running app on the same network: keep the previous preset so the
         // host's (virtual) display mode doesn't change underneath the running app.

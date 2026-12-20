@@ -69,13 +69,24 @@ object DebugStream {
             putExtra(Game.EXTRA_APP_ID, appId)
         }
 
-    /** The pretend apps: two with cover art (one portrait game, one desktop), one without. */
+    /** The pretend apps: enough to scroll the row, in varied colours (one bright), one without art. */
     private class App(val id: Int, val title: String, val colors: IntArray?)
 
+    private fun rgb3(a: Int, b: Int, c: Int) = intArrayOf(a, b, c)
+
     private val APPS = listOf(
-        App(1, "Debug Game", intArrayOf(Color.rgb(255, 122, 69), Color.rgb(156, 39, 92), Color.rgb(32, 18, 58))),
-        App(2, "Debug Desktop", intArrayOf(Color.rgb(64, 160, 255), Color.rgb(28, 70, 140), Color.rgb(12, 22, 40))),
+        App(1, "Debug Game", rgb3(Color.rgb(255, 122, 69), Color.rgb(156, 39, 92), Color.rgb(32, 18, 58))),
+        App(2, "Debug Desktop", rgb3(Color.rgb(64, 160, 255), Color.rgb(28, 70, 140), Color.rgb(12, 22, 40))),
         App(3, "No Art App", null),
+        App(4, "Teal Monitor", rgb3(Color.rgb(70, 220, 200), Color.rgb(20, 130, 130), Color.rgb(8, 48, 56))),
+        App(5, "Bright Puzzle", rgb3(Color.rgb(255, 246, 200), Color.rgb(255, 214, 120), Color.rgb(240, 170, 90))),
+        App(6, "Forest Run", rgb3(Color.rgb(140, 220, 90), Color.rgb(40, 120, 60), Color.rgb(12, 40, 20))),
+        App(7, "Night Racer", rgb3(Color.rgb(160, 120, 255), Color.rgb(70, 40, 160), Color.rgb(16, 10, 50))),
+        App(8, "Red Arena", rgb3(Color.rgb(255, 90, 90), Color.rgb(150, 20, 30), Color.rgb(40, 6, 10))),
+        App(9, "Snow Field", rgb3(Color.rgb(250, 252, 255), Color.rgb(200, 220, 240), Color.rgb(140, 170, 200))),
+        App(10, "Long Title Strategy Game Of The Year", rgb3(Color.rgb(230, 190, 90), Color.rgb(130, 90, 30), Color.rgb(40, 26, 8))),
+        App(11, "Steam Big Picture", rgb3(Color.rgb(90, 140, 200), Color.rgb(30, 50, 90), Color.rgb(10, 16, 30))),
+        App(12, "Media Player", rgb3(Color.rgb(255, 150, 200), Color.rgb(160, 50, 120), Color.rgb(40, 10, 36))),
     )
 
     /** Writes the app list and cover art where AppView and the loading screen look for them. */
@@ -123,7 +134,7 @@ object DebugStream {
         p.typeface = android.graphics.Typeface.DEFAULT_BOLD
         p.textSize = 68f
         val words = title.uppercase().split(" ")
-        var y = h * 0.78f
+        var y = minOf(h * 0.78f, h - 48f - (words.size - 1) * 74f)
         for (word in words) { c.drawText(word, 40f, y, p); y += 74f }
         return bmp
     }

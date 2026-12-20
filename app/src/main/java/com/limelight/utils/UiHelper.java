@@ -148,6 +148,27 @@ public class UiHelper {
         }
     }
 
+    /**
+     * notifyNewRootView for a Compose screen that draws edge to edge and places itself by the
+     * window insets: no root padding and no stable-layout flags, which would keep the hidden
+     * status bar's height as an empty band at the top.
+     */
+    public static void notifyNewComposeRoot(final Activity activity)
+    {
+        setGameModeStatus(activity, false, false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            activity.getWindow().getAttributes().layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        UiModeManager modeMgr = (UiModeManager) activity.getSystemService(Context.UI_MODE_SERVICE);
+        if (modeMgr.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) {
+            float scale = activity.getResources().getDisplayMetrics().density;
+            int v = (int) (TV_VERTICAL_PADDING_DP*scale + 0.5f);
+            int h = (int) (TV_HORIZONTAL_PADDING_DP*scale + 0.5f);
+            activity.findViewById(android.R.id.content).setPadding(h, v, h, v);
+        }
+    }
+
     public static void notifyNewRootView(final Activity activity)
     {
         View rootView = activity.findViewById(android.R.id.content);
