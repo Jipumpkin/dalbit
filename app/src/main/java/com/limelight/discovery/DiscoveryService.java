@@ -28,6 +28,13 @@ public class DiscoveryService extends Service {
             discoveryAgent.startDiscovery(queryIntervalMs);
         }
 
+        /** Forgets a removed PC and searches again so it shows up in the list again. */
+        public void forgetAndRestart(String name, String localAddress, int queryIntervalMs) {
+            discoveryAgent.forgetComputer(name, localAddress);
+            discoveryAgent.stopDiscovery();
+            discoveryAgent.startDiscovery(queryIntervalMs);
+        }
+
         public void stopDiscovery() {
             discoveryAgent.stopDiscovery();
         }

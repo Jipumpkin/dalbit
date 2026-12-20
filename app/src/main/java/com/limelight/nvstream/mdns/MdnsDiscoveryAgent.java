@@ -52,6 +52,19 @@ public abstract class MdnsDiscoveryAgent {
         }
     }
 
+    /**
+     * Forgets a PC that was removed from the list, so it is announced again when it is found
+     * again (otherwise it would only come back after the app restarts).
+     */
+    public void forgetComputer(String name, String localAddress) {
+        synchronized (computers) {
+            computers.removeIf(c ->
+                    (name != null && name.equalsIgnoreCase(c.getName()))
+                    || (localAddress != null && c.getLocalAddress() != null
+                        && localAddress.equals(c.getLocalAddress().getHostAddress())));
+        }
+    }
+
     public List<MdnsComputer> getComputerSet() {
         synchronized (computers) {
             return new ArrayList<>(computers);

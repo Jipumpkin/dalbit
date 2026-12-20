@@ -536,6 +536,13 @@ public class ComputerManagerService extends Service {
             return;
         }
 
+        // Let the mDNS search announce this PC again when it is found again
+        if (discoveryBinder != null && pollingActive) {
+            discoveryBinder.forgetAndRestart(computer.name,
+                    computer.localAddress != null ? computer.localAddress.address : null,
+                    MDNS_QUERY_PERIOD_MS);
+        }
+
         // Remove it from the database
         dbManager.deleteComputer(computer);
         // and forget the settings of the PC and its apps
