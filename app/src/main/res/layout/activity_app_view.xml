@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- App list. Same header bar as the PC list (activity_pc_view): back and the PC name on the
+<!-- App list. Same header bar as the PC list (the old PC list layout): back and the PC name on the
      left, the actions on the right, a divider, then the grid. -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"

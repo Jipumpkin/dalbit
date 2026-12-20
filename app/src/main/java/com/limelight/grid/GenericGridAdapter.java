@@ -148,7 +148,7 @@ public abstract class GenericGridAdapter<T> extends BaseAdapter {
         RelativeLayout gridMask = convertView.findViewById(R.id.grid_mask);
         ImageView overlayView = convertView.findViewById(R.id.grid_overlay);
         TextView txtView = convertView.findViewById(R.id.grid_text);
-        ProgressBar prgView = convertView.findViewById(R.id.grid_spinner);
+        ProgressBar prgView = null; // the PC list (the only user of the spinner) is Compose now
 
         populateView(convertView, imgView, gridMask, prgView, txtView, overlayView, itemList.get(i));
 
