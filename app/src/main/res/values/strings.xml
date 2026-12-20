@@ -1164,4 +1164,6 @@
     <string name="pcs_pair_notif_title">Pairing</string>
     <string name="pcs_pair_notif_channel">Pairing</string>
     <string name="pcs_pair_open_web">Open the PC web page</string>
+    <string name="pcs_details_copy">Copy info</string>
+    <string name="pcs_details_copied">PC info copied</string>
 </resources>
