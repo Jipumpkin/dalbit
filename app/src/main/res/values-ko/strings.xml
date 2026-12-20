@@ -1069,4 +1069,30 @@
     <string name="topbar_session_none">실행 중인 앱 없음</string>
     <string name="topbar_session_running">%1$s 실행 중</string>
     <string name="topbar_network_test">네트워크 연결 테스트</string>
+    <!-- PC list (Compose) -->
+    <string name="pcs_title">Dalbit</string>
+    <string name="pcs_status_unpaired">페어링 안 됨</string>
+    <string name="pcs_status_running">세션 실행 중</string>
+    <string name="pcs_settings_caption">이 PC의 스트리밍 설정</string>
+    <string name="pcs_settings_custom">사용자 설정 %1$d개</string>
+    <string name="pcs_settings_default">기본 설정 따름</string>
+    <string name="pcs_presets_on">디스플레이 프리셋 켜짐</string>
+    <string name="pcs_presets_off">디스플레이 프리셋 꺼짐</string>
+    <string name="pcs_last_caption">마지막 연결</string>
+    <string name="pcs_last_never">없음</string>
+    <string name="pcs_last_now">방금</string>
+    <string name="pcs_btn_resume">세션 계속</string>
+    <string name="pcs_btn_open">앱 열기</string>
+    <string name="pcs_btn_pair">페어링</string>
+    <string name="pcs_btn_wake">깨우기</string>
+    <string name="pcs_add">PC 추가</string>
+    <string name="pcs_menu_more">%1$s 메뉴</string>
+    <string name="pcs_searching">로컬 네트워크의 호스트 PC를 검색 중…</string>
+    <string name="pcs_empty_title">아직 연결할 PC가 없어요</string>
+    <string name="pcs_empty_body">같은 네트워크에 Vibepollo가 켜진 PC가 있으면 자동으로 나타납니다. 다른 네트워크의 PC는 주소로 직접 추가하세요.</string>
+    <string name="pcs_empty_add">주소로 PC 추가</string>
+    <string name="pcs_empty_help">호스트 준비 방법</string>
+    <string name="pcs_menu_session_end">세션 종료</string>
+    <string name="pcs_tile_pcs">PC</string>
+    <string name="pcs_tile_pcs_value">%2$d대 중 %1$d대 온라인</string>
 </resources>

@@ -3877,6 +3877,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 getIntent().getStringExtra(EXTRA_APP_UUID),
                 getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID));
         ProfilesManager.getInstance().setSessionTarget(target);
+        if (target != null) {
+            com.limelight.ui.pcs.LastConnect.record(this, target.getPcUuid());
+        }
         LimeLog.info("Settings layers: " + (target != null ? target : "(main settings only)"));
     }
 

@@ -1124,4 +1124,30 @@
     <string name="topbar_session_none">No app running</string>
     <string name="topbar_session_running">%1$s running</string>
     <string name="topbar_network_test">Network connection test</string>
+    <!-- PC list (Compose) -->
+    <string name="pcs_title">Dalbit</string>
+    <string name="pcs_status_unpaired">Not paired</string>
+    <string name="pcs_status_running">Session running</string>
+    <string name="pcs_settings_caption">Streaming settings for this PC</string>
+    <string name="pcs_settings_custom">%1$d custom</string>
+    <string name="pcs_settings_default">Follows main settings</string>
+    <string name="pcs_presets_on">Display presets on</string>
+    <string name="pcs_presets_off">Display presets off</string>
+    <string name="pcs_last_caption">Last connection</string>
+    <string name="pcs_last_never">Never</string>
+    <string name="pcs_last_now">Just now</string>
+    <string name="pcs_btn_resume">Continue session</string>
+    <string name="pcs_btn_open">Open apps</string>
+    <string name="pcs_btn_pair">Pair</string>
+    <string name="pcs_btn_wake">Wake</string>
+    <string name="pcs_add">Add PC</string>
+    <string name="pcs_menu_more">Menu of %1$s</string>
+    <string name="pcs_searching">Searching for host PCs on the local network…</string>
+    <string name="pcs_empty_title">No PC to connect to yet</string>
+    <string name="pcs_empty_body">A PC running Vibepollo on the same network shows up here by itself. For a PC on another network, add it by address.</string>
+    <string name="pcs_empty_add">Add PC by address</string>
+    <string name="pcs_empty_help">How to set up the host</string>
+    <string name="pcs_menu_session_end">End session</string>
+    <string name="pcs_tile_pcs">PCs</string>
+    <string name="pcs_tile_pcs_value">%1$d of %2$d online</string>
 </resources>
