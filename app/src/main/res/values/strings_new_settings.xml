@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The new settings screen (liquid-glass-plan.md, step 4-2). -->
+<resources>
+    <string name="settings_title">Streaming settings</string>
+    <string name="settings_scope">Settings scope</string>
+    <string name="settings_scope_global">Global</string>
+    <string name="settings_scope_global_name">All PCs</string>
+    <string name="settings_scope_pc">PC</string>
+    <string name="settings_scope_app">App</string>
+    <string name="settings_scope_choose">Choose</string>
+    <string name="settings_choose_pc">Choose a PC</string>
+    <string name="settings_choose_app">Choose an app of %1$s</string>
+    <string name="settings_no_pcs">No saved PCs. Add one in the PC list first.</string>
+    <string name="settings_no_apps">No app list yet. Open this PC\'s app list once first.</string>
+    <string name="settings_sum_global">Defaults for every PC</string>
+    <string name="settings_sum_global_sub">What you change here applies to every PC and app without a setting of its own</string>
+    <string name="settings_sum_none">%1$s · no custom settings</string>
+    <plurals name="settings_sum_count">
+        <item quantity="one">%1$s · %2$d custom setting</item>
+        <item quantity="other">%1$s · %2$d custom settings</item>
+    </plurals>
+    <string name="settings_sum_pc_sub">Settings you have not changed follow the global settings.</string>
+    <string name="settings_sum_app_sub">Settings you have not changed follow %1$s.</string>
+    <string name="settings_sum_preset_sub">The display preset decides the settings marked with its badge.</string>
+    <string name="settings_reset_all">Reset all</string>
+    <string name="settings_reset_all_title">Reset the settings of %1$s?</string>
+    <string name="settings_reset_all_pc_message">Removes the settings changed for this PC. Its apps keep theirs.</string>
+    <string name="settings_reset_all_app_message">Removes the settings changed for this app. The PC keeps its own.</string>
+    <string name="settings_reset_one">Reset %1$s</string>
+    <string name="settings_presets">Display presets</string>
+    <string name="settings_presets_sub">The preset of each network decides resolution, frame rate and bitrate</string>
+    <string name="settings_presets_off_pc">Off for this PC. The settings below are used as they are.</string>
+    <string name="settings_presets_off_all">Presets per network are off in the global settings. The settings below are used as they are.</string>
+    <string name="settings_presets_global">Display presets are chosen per PC. Choose a PC to see its presets.</string>
+    <string name="settings_presets_now">● %1$s · connected now</string>
+    <string name="settings_presets_none">No preset</string>
+    <plurals name="settings_presets_detail">
+        <item quantity="one">%1$s · %2$d preset</item>
+        <item quantity="other">%1$s · %2$d presets</item>
+    </plurals>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_badge_default">Default</string>
+    <string name="settings_badge_changed">Changed</string>
+    <string name="settings_badge_follows_global">Follows global</string>
+    <string name="settings_badge_follows_pc">Follows PC</string>
+    <string name="settings_badge_pc">Changed for this PC</string>
+    <string name="settings_badge_app">Changed for this app</string>
+    <string name="settings_badge_preset">Display preset</string>
+    <string name="settings_preset_row">Now %1$s · %2$s</string>
+    <string name="settings_preset_checking">Checking the network…</string>
+    <string name="settings_preset_global_row">Used by PCs with display presets turned off</string>
+</resources>

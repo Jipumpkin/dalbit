@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">스트리밍 설정</string>
+    <string name="settings_scope">설정 범위</string>
+    <string name="settings_scope_global">전역</string>
+    <string name="settings_scope_global_name">모든 PC</string>
+    <string name="settings_scope_pc">PC</string>
+    <string name="settings_scope_app">앱</string>
+    <string name="settings_scope_choose">고르기</string>
+    <string name="settings_choose_pc">PC 고르기</string>
+    <string name="settings_choose_app">%1$s의 앱 고르기</string>
+    <string name="settings_no_pcs">저장된 PC가 없습니다. PC 목록에서 먼저 추가하세요.</string>
+    <string name="settings_no_apps">아직 앱 목록이 없습니다. 이 PC의 앱 목록을 한 번 열어 주세요.</string>
+    <string name="settings_sum_global">모든 PC의 기본 설정</string>
+    <string name="settings_sum_global_sub">여기서 바꾼 값은 따로 설정하지 않은 모든 PC와 앱에 적용됩니다</string>
+    <string name="settings_sum_none">%1$s · 사용자 설정 없음</string>
+    <plurals name="settings_sum_count">
+        <item quantity="other">%1$s · 사용자 설정 %2$d개</item>
+    </plurals>
+    <string name="settings_sum_pc_sub">바꾸지 않은 항목은 전역 설정을 따릅니다.</string>
+    <string name="settings_sum_app_sub">바꾸지 않은 항목은 %1$s 설정을 따릅니다.</string>
+    <string name="settings_sum_preset_sub">\'디스플레이 프리셋\' 배지가 붙은 항목은 프리셋이 정합니다.</string>
+    <string name="settings_reset_all">모두 초기화</string>
+    <string name="settings_reset_all_title">%1$s 설정을 초기화할까요?</string>
+    <string name="settings_reset_all_pc_message">이 PC에서 바꾼 설정을 지웁니다. 앱마다 바꾼 설정은 그대로 둡니다.</string>
+    <string name="settings_reset_all_app_message">이 앱에서 바꾼 설정을 지웁니다. PC 설정은 그대로 둡니다.</string>
+    <string name="settings_reset_one">%1$s 되돌리기</string>
+    <string name="settings_presets">디스플레이 프리셋</string>
+    <string name="settings_presets_sub">네트워크마다 고른 프리셋으로 해상도·FPS·비트레이트를 정합니다</string>
+    <string name="settings_presets_off_pc">이 PC에서는 껐습니다. 아래 설정값을 그대로 씁니다.</string>
+    <string name="settings_presets_off_all">전역 설정에서 네트워크별 프리셋이 꺼져 있습니다. 아래 설정값을 그대로 씁니다.</string>
+    <string name="settings_presets_global">디스플레이 프리셋은 PC마다 따로 정합니다. PC를 고르면 그 PC의 프리셋을 볼 수 있어요.</string>
+    <string name="settings_presets_now">● %1$s · 지금 연결됨</string>
+    <string name="settings_presets_none">프리셋 없음</string>
+    <plurals name="settings_presets_detail">
+        <item quantity="other">%1$s · 프리셋 %2$d개</item>
+    </plurals>
+    <string name="settings_on">켜짐</string>
+    <string name="settings_off">꺼짐</string>
+    <string name="settings_badge_default">기본값</string>
+    <string name="settings_badge_changed">변경함</string>
+    <string name="settings_badge_follows_global">전역 따름</string>
+    <string name="settings_badge_follows_pc">PC 따름</string>
+    <string name="settings_badge_pc">이 PC에서 변경</string>
+    <string name="settings_badge_app">이 앱에서 변경</string>
+    <string name="settings_badge_preset">디스플레이 프리셋</string>
+    <string name="settings_preset_row">지금 %1$s · %2$s</string>
+    <string name="settings_preset_checking">네트워크 확인 중…</string>
+    <string name="settings_preset_global_row">디스플레이 프리셋을 끈 PC에서 쓰는 값</string>
+</resources>
