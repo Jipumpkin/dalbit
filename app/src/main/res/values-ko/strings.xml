@@ -1111,4 +1111,12 @@
     <string name="pcs_pair_open_web">PC 웹 화면 열기</string>
     <string name="pcs_details_copy">정보 복사</string>
     <string name="pcs_details_copied">PC 정보를 복사했습니다</string>
+    <!-- Categories of the new settings screen -->
+    <string name="settings_group_video">비디오</string>
+    <string name="settings_group_audio">오디오</string>
+    <string name="settings_group_network">네트워크 및 데이터</string>
+    <string name="settings_group_input">입력</string>
+    <string name="settings_group_controller">컨트롤러</string>
+    <string name="settings_group_display">화면 표시</string>
+    <string name="settings_group_advanced">고급</string>
 </resources>

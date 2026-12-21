@@ -1166,4 +1166,12 @@
     <string name="pcs_pair_open_web">Open the PC web page</string>
     <string name="pcs_details_copy">Copy info</string>
     <string name="pcs_details_copied">PC info copied</string>
+    <!-- Categories of the new settings screen -->
+    <string name="settings_group_video">Video</string>
+    <string name="settings_group_audio">Audio</string>
+    <string name="settings_group_network">Network &amp; data</string>
+    <string name="settings_group_input">Input</string>
+    <string name="settings_group_controller">Controller</string>
+    <string name="settings_group_display">Screen</string>
+    <string name="settings_group_advanced">Advanced</string>
 </resources>
