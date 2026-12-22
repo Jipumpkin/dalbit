@@ -107,6 +107,7 @@ import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.ProvideGlassBackdrop
 import com.limelight.ui.glass.glass
+import com.limelight.ui.glass.inner
 
 /*
  * The app list (prototype "앱 목록", "숨긴 앱 보기", "앱 세부정보"): the selected app's cover art as
@@ -641,7 +642,7 @@ private fun DetailsDialog(card: AppCard, model: AppListModel, actions: AppScreen
             .clickable(interactionSource = null, indication = null) {},
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            Box(Modifier.width(168.dp).height(240.dp).clip(RoundedRectangle(30.dp))) {
+            Box(Modifier.width(168.dp).height(240.dp).clip(GlassShapes.Dialog.inner(GlassShapes.DialogInset))) {
                 val art = card.art
                 if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Placeholder(card.name)
             }

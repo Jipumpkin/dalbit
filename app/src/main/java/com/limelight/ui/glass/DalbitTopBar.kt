@@ -256,6 +256,8 @@ private val Danger = Color(0xFFFF453A)
 private val LineShadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1f), 6f)
 private val LineStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, shadow = LineShadow, fontFeatureSettings = "tnum")
 private val PanelShape = RoundedRectangle(34.dp)
+private val PanelInset = 14.dp
+private val TileShape = PanelShape.inner(PanelInset)
 
 private fun DalbitStatus.netColor(): Color = when {
     transport == Transport.None -> GlassColors.T3
@@ -422,7 +424,7 @@ private fun StatusPanel(status: DalbitStatus, tiles: List<StatusTile>, onNetwork
         Modifier.width(380.dp),
         shape = PanelShape,
         kind = GlassKind.Strong,
-        surfaceModifier = Modifier.padding(14.dp),
+        surfaceModifier = Modifier.padding(PanelInset),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -507,7 +509,7 @@ private fun RowScope.Tile(content: @Composable ColumnScope.() -> Unit) {
         Modifier
             .weight(1f)
             .heightIn(min = 92.dp)
-            .clip(GlassShapes.Tile)
+            .clip(TileShape)
             .background(Color.White.copy(alpha = 0.10f))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -352,8 +352,13 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun GlassCard(modifier: Modifier = Modifier, fill: Color = GlassColors.Fill, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.clip(GlassShapes.Card).background(fill), content = content)
+fun GlassCard(
+    modifier: Modifier = Modifier,
+    fill: Color = GlassColors.Fill,
+    shape: Shape = GlassShapes.Card,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.clip(shape).background(fill), content = content)
 }
 
 /**
@@ -369,6 +374,7 @@ fun SettingRow(
     sub: String? = null,
     value: String? = null,
     onClick: (() -> Unit)? = null,
+    shape: Shape = GlassShapes.Row,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -376,7 +382,7 @@ fun SettingRow(
             .fillMaxWidth()
             .heightIn(min = 74.dp)
             .then(if (onClick != null) Modifier.pressable(onClick) else Modifier)
-            .clip(GlassShapes.Row)
+            .clip(shape)
             .background(Color.White.copy(alpha = 0.06f))
             .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -424,13 +430,13 @@ fun GlassFieldBox(
 @Composable
 fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     if (tinted) {
-        Column(modifier.widthIn(min = 260.dp).tint(GlassShapes.Menu).padding(8.dp), content = content)
+        Column(modifier.widthIn(min = 260.dp).tint(GlassShapes.Menu).padding(GlassShapes.MenuInset), content = content)
     } else {
         GlassPanel(
             modifier.widthIn(min = 260.dp),
             shape = GlassShapes.Menu,
             kind = GlassKind.Strong,
-            surfaceModifier = Modifier.padding(8.dp),
+            surfaceModifier = Modifier.padding(GlassShapes.MenuInset),
             content = content,
         )
     }
@@ -488,7 +494,7 @@ fun GlassMenuSeparator() {
 fun GlassDialogCard(
     modifier: Modifier = Modifier,
     tinted: Boolean = false,
-    padding: PaddingValues = PaddingValues(26.dp),
+    padding: PaddingValues = PaddingValues(GlassShapes.DialogInset),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (tinted) {

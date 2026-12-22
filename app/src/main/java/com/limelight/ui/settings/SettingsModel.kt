@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.limelight.LimeLog
 import com.limelight.computers.ComputerDatabaseManager
+import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingRequirements
 import com.limelight.preferences.SettingSpec
@@ -16,11 +17,38 @@ import com.limelight.profiles.LayerMigration
 import com.limelight.profiles.ProfilesManager
 import com.limelight.profiles.SettingsLayers
 import com.limelight.profiles.StreamTarget
+import com.limelight.utils.DebugStream
 import com.limelight.utils.NetworkProfileDetector
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 enum class Scope { GLOBAL, PC, APP }
 
-class PcChoice(val uuid: String, val name: String, val address: String?, val port: Int)
+/** [address] is the best guess until [SettingsModel.locate] has asked; [addresses] are all it can ask, best first. */
+class PcChoice(
+    val uuid: String, val name: String, val address: String?, val port: Int,
+    val addresses: List<ComputerDetails.AddressTuple> = emptyList(),
+) {
+    fun at(found: ComputerDetails.AddressTuple) = PcChoice(uuid, name, found.address, found.port, addresses)
+
+    companion object {
+        @JvmStatic
+        fun of(d: ComputerDetails): PcChoice {
+            // The pretend PC has no address to try; the app list shows this one too
+            if (DebugStream.isDebugPc(d.uuid)) return PcChoice(d.uuid, d.name ?: d.uuid, DebugStream.LAN_ADDRESS, 0)
+            // The order ComputerManagerService polls in
+            val all = listOfNotNull(
+                d.activeAddress, d.localAddress, d.manualAddress, d.remoteAddress, d.ipv6Address, d.vpnAddress,
+            ).distinct()
+            val first = all.firstOrNull()
+            return PcChoice(d.uuid, d.name ?: d.uuid, first?.address, first?.port ?: 0, all)
+        }
+    }
+}
 class AppChoice(val key: String, val name: String)
 
 /** What the settings screen shows: the scope, the category and the settings as that scope has them. */
@@ -69,10 +97,7 @@ class SettingsModel(private val context: Context) {
     fun readPcs(): List<PcChoice> = try {
         val db = ComputerDatabaseManager(context)
         try {
-            db.allComputers.filter { it.uuid != null }.map {
-                val address = it.activeAddress ?: it.localAddress ?: it.manualAddress ?: it.remoteAddress
-                PcChoice(it.uuid, it.name ?: it.uuid, address?.address, address?.port ?: 0)
-            }
+            db.allComputers.filter { it.uuid != null }.map(PcChoice::of)
         } finally {
             db.close()
         }
@@ -89,11 +114,41 @@ class SettingsModel(private val context: Context) {
     /** Works out the connection to a PC (a name look-up may take two seconds). Off the main thread. */
     fun detectNetwork(pc: PcChoice): Int = NetworkProfileDetector.detect(context, pc.address)
 
+    /**
+     * The PC at the address that answers now. A saved PC does not say which one that is, and away
+     * from home its LAN address would pass for a local connection. Unchanged when none answers.
+     * Off the main thread, about a second at most for plain addresses.
+     */
+    fun locate(pc: PcChoice): PcChoice {
+        if (pc.addresses.size < 2) return pc
+        val pool = Executors.newFixedThreadPool(pc.addresses.size)
+        try {
+            val answers = pc.addresses.map { a -> a to pool.submit(Callable { reachable(a) }) }
+            val found = answers.firstOrNull { (_, answer) ->
+                try { answer.get(2, TimeUnit.SECONDS) } catch (e: TimeoutException) { false }
+            }
+            return if (found != null) pc.at(found.first) else pc
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    private fun reachable(a: ComputerDetails.AddressTuple): Boolean = try {
+        Socket().use { it.connect(InetSocketAddress(a.address.removeSurrounding("[", "]"), a.port), 1000) }
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     fun showPcs(list: List<PcChoice>) { pcs = list }
 
     /** Ignored when the screen has moved to another PC since the read began; so is [showNetwork]. */
     fun showApps(of: PcChoice, list: List<AppChoice>) {
         if (pc?.uuid == of.uuid) apps = list
+    }
+
+    fun showLocated(found: PcChoice) {
+        if (pc?.uuid == found.uuid) pc = found
     }
 
     fun showNetwork(of: PcChoice, value: Int) {

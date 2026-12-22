@@ -91,6 +91,7 @@ import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.StatusDot
 import com.limelight.ui.glass.StatusTile
 import com.limelight.ui.glass.glass
+import com.limelight.ui.glass.inner
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.rememberDalbitStatus
 
@@ -108,6 +109,9 @@ fun showPcScreen(activity: ComponentActivity, model: PcListModel, actions: PcScr
 }
 
 private val RowShape = GlassShapes.Menu
+private val RowInsetCompact = 16.dp
+/** Wide rows: the icon is 18dp from the start but 24dp from top and bottom; its corner follows the nearer edge. */
+private val RowInsetWide = 18.dp
 private val MenuWidth = 320.dp
 
 @Composable
@@ -241,31 +245,33 @@ private fun PcRow(
         .glass(RowShape, GlassKind.Panel)
         .clickable(onClick = onTap)
     if (compact) {
-        Column(shell.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(shell.padding(RowInsetCompact), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                PcIcon(64.dp, dim)
+                PcIcon(64.dp, RowInsetCompact, dim)
                 NameAndStatus(card, Modifier.weight(1f), dim)
             }
             SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(card, actions)
                 SleepButton(card, actions)
+                PcSettingsButton(card, actions)
                 Box(Modifier.weight(1f))
                 MenuButton(card, onMenu)
             }
         }
     } else {
         Row(
-            shell.height(132.dp).padding(start = 18.dp, end = 16.dp),
+            shell.height(132.dp).padding(start = RowInsetWide, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            PcIcon(84.dp, dim)
+            PcIcon(84.dp, RowInsetWide, dim)
             NameAndStatus(card, Modifier.width(300.dp), dim)
             SettingsAndLast(card, Modifier.weight(1f), dim)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(card, actions)
                 SleepButton(card, actions)
+                PcSettingsButton(card, actions)
                 MenuButton(card, onMenu)
             }
         }
@@ -273,9 +279,9 @@ private fun PcRow(
 }
 
 @Composable
-private fun PcIcon(size: androidx.compose.ui.unit.Dp, dim: Float) {
+private fun PcIcon(size: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp, dim: Float) {
     Box(
-        Modifier.size(size).alpha(dim).clip(GlassShapes.Tile).background(GlassColors.Fill2),
+        Modifier.size(size).alpha(dim).clip(RowShape.inner(inset)).background(GlassColors.Fill2),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(R.drawable.gl_ic_monitor, if (size > 70.dp) 46.dp else 34.dp) }
 }
@@ -371,6 +377,15 @@ private fun SleepButton(card: PcCard, actions: PcScreenActions) {
     )
 }
 
+/** The settings of this PC only. */
+@Composable
+private fun PcSettingsButton(card: PcCard, actions: PcScreenActions) {
+    if (actions.isDebug(card) || !actions.hasPcSettings()) return
+    GlassIconButton(
+        R.drawable.gl_ic_sliders, stringResource(R.string.pcs_settings_caption), { actions.openPcSettings(card) }, size = 52.dp,
+    )
+}
+
 @Composable
 private fun MenuButton(card: PcCard, onMenu: () -> Unit) {
     GlassIconButton(
@@ -409,6 +424,9 @@ private fun CardMenu(card: PcCard, actions: PcScreenActions, close: () -> Unit) 
         // Wake-on-LAN is always offered: a sleeping PC can still look online or be under check
         if (d.macAddress != null) {
             GlassMenuItem(stringResource(R.string.pcview_menu_send_wol), { act(PcAction.WOL) }, R.drawable.gl_ic_power)
+        }
+        if (!actions.isDebug(card) && actions.hasPcSettings()) {
+            GlassMenuItem(stringResource(R.string.pcs_settings_caption), { close(); actions.openPcSettings(card) }, R.drawable.gl_ic_sliders)
         }
         GlassMenuItem(stringResource(R.string.pcview_menu_test_network), { act(PcAction.TEST_NETWORK) }, R.drawable.gl_ic_wifi)
         GlassMenuItem(stringResource(R.string.pcview_menu_details), { act(PcAction.DETAILS) }, R.drawable.gl_ic_info)

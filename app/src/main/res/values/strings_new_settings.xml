@@ -48,6 +48,7 @@
     <string name="settings_badge_app">Changed for this app</string>
     <string name="settings_badge_preset">Display preset</string>
     <string name="settings_preset_row">Now %1$s · %2$s</string>
+    <string name="settings_preset_locked">The display preset “%1$s” decides this. It can’t be changed here.</string>
     <string name="settings_preset_checking">Checking the network…</string>
     <string name="settings_preset_global_row">Used by PCs with display presets turned off</string>
 </resources>

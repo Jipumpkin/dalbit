@@ -6,5 +6,17 @@
     <dimen name="corner_radius_small">8dp</dimen>
     <dimen name="corner_radius_large">16dp</dimen>
     <dimen name="corner_radius_extra_small">4dp</dimen>
+    <!-- Concentric inner corners: outer radius - gap, not below 0. XML cannot calculate, so
+         change these together with the outer radius or the padding they are named after. -->
+    <!-- corner_radius_overlay 20 - 1 outline -->
+    <dimen name="corner_radius_overlay_inside_outline">19dp</dimen>
+    <!-- Segmented control: track (crown_chip_bg) 10 - 3 padding -->
+    <dimen name="crown_chip_radius">10dp</dimen>
+    <dimen name="crown_segment_track_padding">3dp</dimen>
+    <dimen name="crown_segment_item_radius">7dp</dimen>
+    <!-- Keyboard slider popover: 13 - 12 padding -->
+    <dimen name="keyboard_popover_radius">13dp</dimen>
+    <dimen name="keyboard_popover_padding">12dp</dimen>
+    <dimen name="keyboard_popover_item_radius">1dp</dimen>
     <dimen name="crown_inspector_preview_height">84dp</dimen>
 </resources>

@@ -30,7 +30,7 @@
             android:layout_height="38dp"
             android:layout_weight="1"
             android:orientation="horizontal"
-            android:padding="3dp"
+            android:padding="@dimen/crown_segment_track_padding"
             android:background="@drawable/crown_chip_bg">
             <TextView
                 android:id="@+id/device_nav_actions"

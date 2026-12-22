@@ -23,6 +23,8 @@ class NewSettingsActivity : ComponentActivity() {
         UiHelper.setLocale(this)
         ProfilesManager.getInstance().load(this)
         model = ViewModelProvider(this)[Holder::class.java].model
+        // Only the first time: a recreated window keeps the scope the user moved to
+        if (savedInstanceState == null) SettingsEntry.apply(intent, model)
         showSettingsScreen(this, model)
         UiHelper.notifyNewComposeRoot(this)
     }

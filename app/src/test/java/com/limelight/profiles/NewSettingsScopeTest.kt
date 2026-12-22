@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.TestLogSuppressor
+import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingKind
@@ -19,6 +20,8 @@ import com.limelight.ui.settings.SettingsModel
 import com.limelight.ui.settings.ValueSource
 import com.limelight.utils.NetworkProfileDetector
 import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -216,6 +219,25 @@ class NewSettingsScopeTest {
         model.refresh()
         assertEquals("90", model.settings.value(fps))
         assertEquals("90", stream("pc-a", "app-1", 1, remote).getString("list_fps", null))
+    }
+
+    @Test
+    fun aSavedPcIsLocatedAtTheAddressThatAnswers() {
+        ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { server ->
+            val closed = ServerSocket(0).use { it.localPort }
+            val saved = ComputerDetails().apply {
+                uuid = "pc-a"
+                name = "PC A"
+                localAddress = ComputerDetails.AddressTuple("127.0.0.1", closed)
+                remoteAddress = ComputerDetails.AddressTuple("127.0.0.1", server.localPort)
+            }
+            val pc = PcChoice.of(saved)
+            assertEquals("the first guess", closed, pc.port)
+            assertEquals(server.localPort, model.locate(pc).port)
+
+            saved.remoteAddress = ComputerDetails.AddressTuple("127.0.0.2", closed)
+            assertEquals("none answers", closed, model.locate(PcChoice.of(saved)).port)
+        }
     }
 
     @Test

@@ -1,6 +1,7 @@
 // 참고: 시안 ui-prototype/build/src/Settings.html, 화면 틀은 ui/pcs/PcScreen.kt.
 package com.limelight.ui.settings
 
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -64,6 +65,7 @@ import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingKind
 import com.limelight.preferences.SettingSpec
 import com.limelight.profiles.ProfilesManager
+import com.kyant.shapes.RoundedRectangle
 import com.limelight.ui.glass.*
 import com.limelight.utils.NetworkPresetPicker
 import com.limelight.utils.NetworkProfileDetector
@@ -121,7 +123,13 @@ fun SettingsScreen(model: SettingsModel, onClose: () -> Unit) {
     }
     // Again when the device moves between Wi-Fi and mobile data: another preset applies then
     LaunchedEffect(pc?.uuid, status.transport) {
-        if (pc != null) model.showNetwork(pc, withContext(Dispatchers.IO) { model.detectNetwork(pc) })
+        if (pc != null) {
+            val (found, network) = withContext(Dispatchers.IO) { model.locate(pc).let { it to model.detectNetwork(it) } }
+            model.showLocated(found)
+            model.showNetwork(found, network)
+            // The status line asked with the first guess of the address
+            status.refreshNetwork()
+        }
     }
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
@@ -205,6 +213,16 @@ private fun ScopeBar(model: SettingsModel, onPickPc: (thenApp: Boolean) -> Unit,
 /** The bar gives its items the width they ask for, so a long name would push the title away. */
 private fun String.short(max: Int = 14) = if (length <= max) this else take(max - 1).trimEnd() + "…"
 
+// ---- corners inside the two panels ----
+
+private val CategoryInset = 12.dp
+private val CategoryShape = GlassShapes.Panel.inner(CategoryInset)
+private val ListInset = 20.dp
+/** Cards and rows of the settings panel. */
+private val ListItemShape = GlassShapes.Panel.inner(ListInset)
+/** Not concentric on purpose: the card's padding is wider than its corner, which would make these square. */
+private val PresetTileShape = RoundedRectangle(8.dp)
+
 // ---- categories ------------------------------------------------------------------------------
 
 @Composable
@@ -212,7 +230,7 @@ private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean
     GlassPanel(modifier) {
         val scroll = rememberScrollState()
         Column(
-            Modifier.fillMaxWidth().scrollEdgeFade(scroll).verticalScroll(scroll).padding(12.dp),
+            Modifier.fillMaxWidth().scrollEdgeFade(scroll).verticalScroll(scroll).padding(CategoryInset),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val shown = model.shownGroup
@@ -222,7 +240,7 @@ private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean
                     Modifier
                         .fillMaxWidth()
                         .pressable({ model.group = group; onOpen() }, role = Role.Tab)
-                        .clip(GlassShapes.Row)
+                        .clip(CategoryShape)
                         .background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent)
                         .height(46.dp)
                         .padding(horizontal = 16.dp),
@@ -268,7 +286,7 @@ private fun SettingList(model: SettingsModel, modifier: Modifier, openDialog: (S
         LazyColumn(
             Modifier.fillMaxSize().clip(GlassShapes.Panel),
             state = list,
-            contentPadding = PaddingValues(20.dp),
+            contentPadding = PaddingValues(ListInset),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item("summary") { Summary(model) { openDialog(SettingsDialog.ResetAll) } }
@@ -311,7 +329,7 @@ private fun Summary(model: SettingsModel, onResetAll: () -> Unit) {
         Scope.APP -> stringResource(R.string.settings_sum_app_sub, model.pc?.name.orEmpty())
     }
     val sub = if (model.settings.presetsOn) follows + " " + stringResource(R.string.settings_sum_preset_sub) else follows
-    GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.08f)) {
+    GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.08f), shape = ListItemShape) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -334,7 +352,7 @@ private fun Summary(model: SettingsModel, onResetAll: () -> Unit) {
 private fun Presets(model: SettingsModel) {
     val settings = model.settings
     val pc = model.pc
-    GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.06f)) {
+    GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.06f), shape = ListItemShape) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (model.scope == Scope.GLOBAL || pc == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -385,9 +403,9 @@ private fun RowScope.PresetTile(pcUuid: String, network: Int, now: Boolean) {
     Column(
         Modifier
             .weight(1f)
-            .clip(GlassShapes.Row)
+            .clip(PresetTileShape)
             .background(if (now) GlassColors.Ok.copy(alpha = 0.16f) else GlassColors.Fill)
-            .then(if (now) Modifier.border(1.5.dp, GlassColors.Ok.copy(alpha = 0.6f), GlassShapes.Row) else Modifier)
+            .then(if (now) Modifier.border(1.5.dp, GlassColors.Ok.copy(alpha = 0.6f), PresetTileShape) else Modifier)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -421,6 +439,9 @@ private fun SettingItem(model: SettingsModel, spec: SettingSpec, onPick: () -> U
     val toggles = spec.kind == SettingKind.TOGGLE && enabled && !locked
     val picks = spec.kind == SettingKind.CHOICE && enabled && !locked
     val (badge, tone) = badge(settings.source(spec), model.scope)
+    val context = LocalContext.current
+    val lockedText = settings.preset?.let { stringResource(R.string.settings_preset_locked, it.name.orEmpty()) }
+        ?: stringResource(R.string.settings_preset_checking)
 
     SettingRow(
         title,
@@ -432,8 +453,11 @@ private fun SettingItem(model: SettingsModel, spec: SettingSpec, onPick: () -> U
         onClick = when {
             toggles -> ({ model.set(spec, value != true) })
             picks -> onPick
+            // Until 4-3 adds "change in the preset", say why nothing happens
+            locked -> ({ Toast.makeText(context, lockedText, Toast.LENGTH_SHORT).show() })
             else -> null
         },
+        shape = ListItemShape,
     ) {
         if (toggles) GlassToggle(value == true, { model.set(spec, it) }, label = title)
         if (stores && settings.canReset(spec)) {

@@ -5,7 +5,7 @@
     android:background="@drawable/keyboard_opacity_popover_bg"
     android:elevation="18dp"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="@dimen/keyboard_popover_padding">
 
     <TextView
         android:id="@+id/keyboard_slider_title"

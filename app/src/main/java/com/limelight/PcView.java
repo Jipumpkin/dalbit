@@ -784,6 +784,17 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
     }
 
     @Override
+    public boolean hasPcSettings() {
+        return com.limelight.ui.settings.SettingsEntry.available(this);
+    }
+
+    @Override
+    public void openPcSettings(PcCard card) {
+        ComputerDetails d = card.getDetails();
+        com.limelight.ui.settings.SettingsEntry.open(this, com.limelight.ui.settings.PcChoice.of(d), null);
+    }
+
+    @Override
     public void addPc() {
         startActivity(new Intent(this, AddComputerManually.class));
         // The pop-up animates itself

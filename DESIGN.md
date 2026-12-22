@@ -84,6 +84,8 @@ components:
     padding: "40dp 32dp 28dp"
 ---
 
+> 이 문서는 아직 개편하지 않은 옛 화면 전용이다. 새 글래스 화면은 저장소 상위 폴더의 `liquid-glass-plan.md`를 따른다.
+
 # Design System: Dalbit
 
 ## Overview

@@ -401,7 +401,14 @@ public class AppView extends AppCompatActivity {
                 }, null);
                 break;
             case APP_SETTINGS:
-                com.limelight.utils.AppPresetDialog.show(this, computer, app);
+                if (computer != null && com.limelight.ui.settings.SettingsEntry.available(this)) {
+                    com.limelight.ui.settings.SettingsEntry.open(this, com.limelight.ui.settings.PcChoice.of(computer),
+                            new com.limelight.ui.settings.AppChoice(
+                                    com.limelight.profiles.ProfilesManager.appKey(computer.uuid, app.getAppUUID(), app.getAppId()),
+                                    app.getAppName()));
+                } else {
+                    com.limelight.utils.AppPresetDialog.show(this, computer, app);
+                }
                 break;
             case DETAILS:
                 Dialog.displayDialog(this, getResources().getString(R.string.title_details), app.toString(), false);

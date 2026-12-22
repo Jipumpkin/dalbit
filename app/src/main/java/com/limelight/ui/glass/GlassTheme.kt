@@ -6,6 +6,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
@@ -62,6 +64,13 @@ object GlassType {
     val Sect = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.66f))
 }
 
+/**
+ * The concentric corner of something [gap] inside this one: outer radius - gap, never below 0.
+ * The shape itself stops at half the shorter side, so a low row ends up fully round.
+ */
+fun RoundedRectangle.inner(gap: Dp): RoundedRectangle =
+    RoundedRectangle((cornerRadius - gap).coerceAtLeast(0.dp), style)
+
 /** Squircle (continuous) corners for cards, menus, sheets and tiles; capsules stay fully round. */
 object GlassShapes {
     val Pill = Capsule(RoundedCornerStyle.Circular)
@@ -72,7 +81,13 @@ object GlassShapes {
     val Panel = RoundedRectangle(36.dp)
     val Menu = RoundedRectangle(38.dp)
     val Dialog = RoundedRectangle(44.dp)
-    val MenuItem = RoundedRectangle(18.dp)
+
+    /** Padding of a menu; its rows are concentric with it. */
+    val MenuInset = 8.dp
+    val MenuItem = Menu.inner(MenuInset)
+
+    /** Default padding of a dialog card. */
+    val DialogInset = 26.dp
 
     /** A highlight capsule sits this far inside its outer capsule (checked against iOS). */
     val CapsuleInset = 4.dp

@@ -9,8 +9,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.preference.PreferenceManager
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.profiles.SettingsLayers
 
 /** When each PC was last streamed from (written when a stream starts). */
@@ -85,6 +87,9 @@ interface PcScreenActions {
 
     fun openSettings()
     fun openPresets()
+    /** Whether the settings of one PC have a screen (test builds only until step 4-7). */
+    fun hasPcSettings(): Boolean
+    fun openPcSettings(card: PcCard)
     fun addPc()
     fun updateCheck()
     fun help()
@@ -141,7 +146,10 @@ class PcListModel(private val context: Context) {
     private fun refreshMeta(card: PcCard) {
         val layers = SettingsLayers.of(context)
         card.custom = layers.count(SettingsLayers.Layer.pc(card.uuid))
-        card.presetsOn = layers.presetsEnabled(card.uuid)
+        // The switch for every PC comes first; a PC can only turn presets off for itself
+        card.presetsOn = layers.presetsEnabled(card.uuid) &&
+            PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(PreferenceConfiguration.NETWORK_PRESETS_PREF_STRING, false)
         card.lastConnect = LastConnect.get(context, card.uuid)
     }
 

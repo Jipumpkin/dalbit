@@ -212,6 +212,8 @@ private fun Preview(edgeStart: Int, bgStart: Int) {
 
             // Right column: settings rows, controls, field, View tint pieces, icons.
             val rightScroll = rememberScrollState()
+            val inset = 20.dp
+            val rowShape = GlassShapes.Panel.inner(inset)
             // GlassPanel: the toggles, slider and capsule in here refract the panel, not the wallpaper.
             GlassPanel(
                 Modifier.weight(1.2f).fillMaxHeight(),
@@ -219,18 +221,18 @@ private fun Preview(edgeStart: Int, bgStart: Int) {
                     .clip(GlassShapes.Panel)
                     .then(when (if (side == 1) 0 else edgeFx) { 1 -> Modifier.scrollEdgeFade(rightScroll); else -> Modifier })
                     .verticalScroll(rightScroll)
-                    .padding(20.dp),
+                    .padding(inset),
             ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader("설정 줄")
-                SettingRow("해상도", badge = "디스플레이 프리셋", badgeTone = BadgeTone.Ok, sub = "지금 내부망 · 내부망 균형 프리셋", value = "3840×2160", onClick = {}) {
+                SettingRow("해상도", badge = "디스플레이 프리셋", badgeTone = BadgeTone.Ok, sub = "지금 내부망 · 내부망 균형 프리셋", value = "3840×2160", onClick = {}, shape = rowShape) {
                     GlassText("프리셋에서 바꾸기", GlassType.Small, color = GlassColors.Accent2)
                 }
-                SettingRow("HDR", badge = "이 앱에서 변경", badgeTone = BadgeTone.Accent, value = "켜짐", onClick = {}) {
+                SettingRow("HDR", badge = "이 앱에서 변경", badgeTone = BadgeTone.Accent, value = "켜짐", onClick = {}, shape = rowShape) {
                     GlassIconButton(R.drawable.gl_ic_reset, "되돌리기", {}, size = 44.dp, tone = ButtonTone.Fill2, iconSize = 18.dp)
                 }
-                SettingRow("PC에서 소리 재생", sub = "전역 따름") { GlassToggle(toggle, { toggle = it }) }
-                GlassCard(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                SettingRow("PC에서 소리 재생", sub = "전역 따름", shape = rowShape) { GlassToggle(toggle, { toggle = it }) }
+                GlassCard(Modifier.fillMaxWidth().padding(top = 4.dp), shape = rowShape) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GlassText("비트레이트 · ${(slider * 150).toInt()} Mbps", GlassType.H3)
                         GlassSlider(slider, { slider = it })

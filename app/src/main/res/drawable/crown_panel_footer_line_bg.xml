@@ -19,8 +19,8 @@
         <shape android:shape="rectangle">
             <solid android:color="@color/crown_panel_footer_solid" />
             <corners
-                android:bottomLeftRadius="@dimen/corner_radius_overlay"
-                android:bottomRightRadius="@dimen/corner_radius_overlay" />
+                android:bottomLeftRadius="@dimen/corner_radius_overlay_inside_outline"
+                android:bottomRightRadius="@dimen/corner_radius_overlay_inside_outline" />
         </shape>
     </item>
 </layer-list>

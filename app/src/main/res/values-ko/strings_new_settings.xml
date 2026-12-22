@@ -45,6 +45,7 @@
     <string name="settings_badge_app">이 앱에서 변경</string>
     <string name="settings_badge_preset">디스플레이 프리셋</string>
     <string name="settings_preset_row">지금 %1$s · %2$s</string>
+    <string name="settings_preset_locked">\'%1$s\' 프리셋이 정하는 값이라 여기서는 바꿀 수 없어요</string>
     <string name="settings_preset_checking">네트워크 확인 중…</string>
     <string name="settings_preset_global_row">디스플레이 프리셋을 끈 PC에서 쓰는 값</string>
 </resources>
