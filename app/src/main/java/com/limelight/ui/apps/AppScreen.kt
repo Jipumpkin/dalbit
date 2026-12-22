@@ -70,12 +70,14 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -104,12 +106,15 @@ import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
 import com.limelight.ui.glass.StatusTile
 import com.limelight.ui.glass.hideSystemStatusBar
+import com.limelight.ui.glass.pressable
 import com.limelight.ui.glass.rememberDalbitStatus
 import com.limelight.ui.glass.GlassScrim
 import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.ProvideGlassBackdrop
+import com.limelight.ui.glass.focusRing
+import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
 
@@ -131,6 +136,11 @@ private val CardWidth = 208.dp
 private val CardHeight = 296.dp
 private val RowHeight = 340.dp
 private val MenuWidth = 350.dp
+private val FadeStart = 32.dp
+private val FadeEnd = 64.dp
+/** Past the fade, with room for the selected card, which is drawn 4% larger. */
+private val RowStart = FadeStart + 8.dp
+private val RowEnd = FadeEnd + 8.dp
 
 @Composable
 fun AppScreen(model: AppListModel, actions: AppScreenActions) {
@@ -184,38 +194,40 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
             // Landscape: under the header. Portrait: a little above the middle (prototype 360 of 1280).
             val rowTop = if (portrait) maxHeight * 0.28f else 116.dp
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                LazyRow(
-                    state = listState,
-                    modifier = Modifier
-                        .offset(y = rowTop)
-                        .fillMaxWidth()
-                        .height(RowHeight)
-                        .edgeFade(32.dp, 64.dp),
-                    contentPadding = PaddingValues(horizontal = 40.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    items(visible, key = { it.app.appId }) { card ->
-                        val isSel = card === selected
-                        AppCardView(
-                            card = card,
-                            selected = isSel,
-                            showVerb = isSel && menuFor == null,
-                            running = model.runningId,
-                            onTap = {
-                                if (!isSel) model.selectedId = card.app.appId
-                                else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
-                                else {
-                                    model.launchingId = card.app.appId
-                                    launchedId = card.app.appId
-                                    actions.launch(card)
-                                }
-                            },
-                            onMenu = { openMenu(card) },
-                            modifier = Modifier
-                                .animateItem()
-                                .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() }
-                                .then(if (card.app.appId == launchedId) Modifier.focusRequester(launchedCard) else Modifier),
-                        )
+                FocusScrollInsets(RowStart, RowEnd) {
+                    LazyRow(
+                        state = listState,
+                        modifier = Modifier
+                            .offset(y = rowTop)
+                            .fillMaxWidth()
+                            .height(RowHeight)
+                            .edgeFade(FadeStart, FadeEnd),
+                        contentPadding = PaddingValues(start = RowStart, end = RowEnd, top = 16.dp, bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        items(visible, key = { it.app.appId }) { card ->
+                            val isSel = card === selected
+                            AppCardView(
+                                card = card,
+                                selected = isSel,
+                                showVerb = isSel && menuFor == null,
+                                running = model.runningId,
+                                onTap = {
+                                    if (!isSel) model.selectedId = card.app.appId
+                                    else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
+                                    else {
+                                        model.launchingId = card.app.appId
+                                        launchedId = card.app.appId
+                                        actions.launch(card)
+                                    }
+                                },
+                                onMenu = { openMenu(card) },
+                                modifier = Modifier
+                                    .animateItem()
+                                    .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() }
+                                    .then(if (card.app.appId == launchedId) Modifier.focusRequester(launchedCard) else Modifier),
+                            )
+                        }
                     }
                 }
 
@@ -307,6 +319,8 @@ private fun AppCardView(
         label = "card",
     )
     val isRunning = running == card.app.appId
+    // With keys the white outline means focus only. The selected card still has its size, shadow and start button.
+    val byKeys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val backdrop = rememberLayerBackdrop()
     val label = if (selected) stringResource(if (isRunning) R.string.applist_card_resume else R.string.applist_card_start, card.name)
     else stringResource(R.string.applist_card_select, card.name)
@@ -320,8 +334,9 @@ private fun AppCardView(
             }
             .shadow(if (selected) 24.dp else 10.dp, CardShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.55f))
             .clip(CardShape)
-            .then(if (selected) Modifier.border(2.dp, Color.White.copy(alpha = 0.85f), CardShape) else Modifier)
+            .then(if (selected && !byKeys) Modifier.border(2.dp, Color.White.copy(alpha = 0.85f), CardShape) else Modifier)
             .semantics { contentDescription = label }
+            .focusRing(CardShape)
             .combinedClickable(source, indication = null, onLongClick = onMenu, onClick = onTap),
     ) {
         // The cover art is recorded once, so the glass on the card samples it.
@@ -408,7 +423,7 @@ private fun HeaderActions(model: AppListModel, actions: AppScreenActions, onChip
     run {
         // The kit's cap-bar: the chip as the lighter capsule, then plain icon buttons
         Row(
-            Modifier.height(52.dp).glass(GlassShapes.Pill).padding(4.dp),
+            Modifier.height(52.dp).glass(GlassShapes.Pill).padding(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val chip = model.chip
@@ -416,11 +431,11 @@ private fun HeaderActions(model: AppListModel, actions: AppScreenActions, onChip
                 val desc = stringResource(R.string.applist_chip_desc)
                 Row(
                     Modifier
+                        .padding(start = 2.dp)
                         .height(44.dp)
+                        .pressable(onChip, label = desc)
                         .clip(GlassShapes.Pill)
                         .background(Color.White.copy(alpha = 0.14f))
-                        .semantics { contentDescription = desc }
-                        .clickable(onClick = onChip)
                         .padding(start = 13.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -444,7 +459,7 @@ private fun chipLabel(chip: NetworkChip): String {
 @Composable
 private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).semantics { contentDescription = label }.clickable(onClick = onClick),
+        Modifier.size(48.dp).pressable(onClick, label = label, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(icon, 20.dp) }
 }

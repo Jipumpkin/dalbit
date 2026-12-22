@@ -82,11 +82,13 @@ fun Modifier.pressable(
     label: String? = null,
     /** Outline of the focus ring. */
     shape: Shape = GlassShapes.Pill,
+    /** Closer to 1 for something as large as a list row. */
+    pressedScale: Float = 0.94f,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        if (pressed) 0.94f else 1f,
+        if (pressed) pressedScale else 1f,
         spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
         label = "press",
     )

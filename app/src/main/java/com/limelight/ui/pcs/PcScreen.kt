@@ -49,9 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -93,6 +93,8 @@ import com.limelight.ui.glass.StatusTile
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
 import com.limelight.ui.glass.hideSystemStatusBar
+import com.limelight.ui.glass.pressable
+import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.rememberDalbitStatus
 
 /*
@@ -113,6 +115,9 @@ private val RowInsetCompact = 16.dp
 /** Wide rows: the icon is 18dp from the start but 24dp from top and bottom; its corner follows the nearer edge. */
 private val RowInsetWide = 18.dp
 private val MenuWidth = 320.dp
+/** What the top bar and the add button cover of the list. */
+private val ListTop = 124.dp
+private val ListBottom = 120.dp
 
 @Composable
 fun PcScreen(model: PcListModel, actions: PcScreenActions) {
@@ -122,6 +127,13 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
     val rowBounds = remember { HashMap<String, Rect>() }
     BackHandler(enabled = menuFor != null || moreOpen) { menuFor = null; moreOpen = false }
     val density = LocalDensity.current
+    // The list fills the screen behind the top bar and the add button, so the arrow keys do not see it as above or
+    // below them and skip it. Those buttons name it instead; it hands the focus to its nearest row. The first and
+    // last rows name the buttons, which a short window puts over the rows.
+    val list = remember { FocusRequester() }
+    val header = remember { FocusRequester() }
+    val add = remember { FocusRequester() }
+    val toList = if (model.pcs.isNotEmpty()) list else FocusRequester.Default
 
     fun openMenu(card: PcCard) {
         val b = rowBounds[card.uuid]
@@ -137,18 +149,25 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val pcs = model.pcs
                 if (pcs.isNotEmpty()) {
-                    LazyColumn(
-                        Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 124.dp, bottom = 120.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(pcs, key = { it.uuid }) { card ->
-                            PcRow(
-                                card, compact, actions,
-                                onTap = { if (actions.tapCard(card)) openMenu(card) },
-                                onMenu = { openMenu(card) },
-                                modifier = Modifier.onGloballyPositioned { rowBounds[card.uuid] = it.boundsInRoot() },
-                            )
+                    FocusScrollInsets(ListTop, ListBottom) {
+                        LazyColumn(
+                            Modifier.fillMaxSize().focusRequester(list),
+                            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = ListTop, bottom = ListBottom),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            items(pcs, key = { it.uuid }) { card ->
+                                PcRow(
+                                    card, compact, actions,
+                                    onTap = { if (actions.tapCard(card)) openMenu(card) },
+                                    onMenu = { openMenu(card) },
+                                    modifier = Modifier
+                                        .onGloballyPositioned { rowBounds[card.uuid] = it.boundsInRoot() }
+                                        .focusProperties {
+                                            if (card === pcs.first()) up = header
+                                            if (card === pcs.last()) down = add
+                                        },
+                                )
+                            }
                         }
                     }
                 } else {
@@ -163,7 +182,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                     tiles = statusTiles(model),
                     onNetworkTest = actions::networkTest,
                 ) {
-                    HeaderActions(actions, onMore = { moreOpen = true })
+                    HeaderActions(actions, onMore = { moreOpen = true }, Modifier.focusRequester(header).focusProperties { down = toList })
                 }
 
                 AnimatedVisibility(
@@ -174,7 +193,8 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
 
                 GlassIconButton(
                     R.drawable.gl_ic_plus, stringResource(R.string.pcs_add), actions::addPc,
-                    Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 28.dp),
+                    Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 28.dp)
+                        .focusRequester(add).focusProperties { up = toList },
                     size = 60.dp, iconSize = 28.dp,
                 )
             }
@@ -208,9 +228,9 @@ private fun statusTiles(model: PcListModel): List<StatusTile> {
 }
 
 @Composable
-private fun HeaderActions(actions: PcScreenActions, onMore: () -> Unit) {
+private fun HeaderActions(actions: PcScreenActions, onMore: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier.height(52.dp).glass(GlassShapes.Pill).padding(4.dp),
+        modifier.height(52.dp).glass(GlassShapes.Pill).padding(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HeaderButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
@@ -221,9 +241,7 @@ private fun HeaderActions(actions: PcScreenActions, onMore: () -> Unit) {
 @Composable
 private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape)
-            .semantics { contentDescription = label }
-            .clickable(onClick = onClick),
+        Modifier.size(48.dp).pressable(onClick, label = label, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(icon, 20.dp) }
 }
@@ -242,8 +260,8 @@ private fun PcRow(
     val dim = if (online) 1f else 0.6f
     val shell = modifier
         .fillMaxWidth()
+        .pressable(onTap, shape = RowShape, pressedScale = 0.97f)
         .glass(RowShape, GlassKind.Panel)
-        .clickable(onClick = onTap)
     if (compact) {
         Column(shell.padding(RowInsetCompact), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
