@@ -107,6 +107,12 @@ class PresetBook(private val context: Context, val pc: String?) {
         manager.save(context)
     }
 
+    /** To place [to] among the presets of [network]. */
+    fun move(preset: SettingsProfile, network: Int, to: Int) {
+        manager.movePreset((own(preset.uuid) ?: return).uuid, network, to)
+        manager.save(context)
+    }
+
     /** The preset to change: a shared one becomes the PC's copy of it. Null when it is gone. */
     private fun own(uuid: UUID): SettingsProfile? {
         val i = presets.indexOfFirst { it.uuid == uuid }

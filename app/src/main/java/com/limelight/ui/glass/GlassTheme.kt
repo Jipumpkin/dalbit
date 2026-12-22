@@ -42,6 +42,8 @@ object GlassColors {
     val Fill = Color.White.copy(alpha = 0.07f)
     val Fill2 = Color.White.copy(alpha = 0.12f)
     val Scrim = Color.Black.copy(alpha = 0.28f)
+    /** Under an item dragged over others, which must not show through. */
+    val Lifted = Color(0xFF343438)
 
     /** Glass surface fills (over the blurred backdrop). */
     val GlassPlain = Color.White.copy(alpha = 0.10f)

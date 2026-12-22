@@ -86,6 +86,8 @@
     <string name="presets_default">기본값</string>
     <string name="presets_more">%1$s 더보기</string>
     <string name="presets_make_default">%1$s 기본값으로 정하기</string>
+    <string name="presets_move_up">위로 옮기기</string>
+    <string name="presets_move_down">아래로 옮기기</string>
     <string name="presets_edit">편집</string>
     <string name="presets_copy">복제</string>
     <string name="presets_delete">삭제</string>

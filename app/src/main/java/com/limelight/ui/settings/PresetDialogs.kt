@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,6 +78,8 @@ internal fun PresetsDialog(
     var changes by remember { mutableIntStateOf(0) }
     val shown = remember(changes) { Triple(book.onEverywhere, book.on, book.asks) }
     val (onEverywhere, on, asks) = shown
+    val presets = remember(changes) { Networks.associateWith { book.of(it) } }
+    val viewport = remember { arrayOfNulls<LayoutCoordinates>(1) }
     fun change(what: () -> Unit) {
         what()
         changes++
@@ -93,7 +98,8 @@ internal fun PresetsDialog(
         actions = { if (onEverywhere || book.pc == null) GlassToggle(on, { change { book.on = it } }, label = title) },
     ) {
         Column(
-            Modifier.weight(1f, fill = false).scrollEdgeFade(dialog.scroll, 36.dp).verticalScroll(dialog.scroll),
+            Modifier.weight(1f, fill = false).onPlaced { viewport[0] = it }
+                .scrollEdgeFade(dialog.scroll, 36.dp).verticalScroll(dialog.scroll),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (compact) PresetOwner(model, book)
@@ -109,7 +115,13 @@ internal fun PresetsDialog(
             }
             if (book.shared) GlassText(stringResource(R.string.presets_uses_shared), GlassType.Small, color = GlassColors.T2)
             val column: @Composable (Int, Modifier) -> Unit = { network, modifier ->
-                NetworkPresets(dialog, network, now = book.pc != null && model.settings.network == network, modifier, open)
+                val list = presets.getValue(network)
+                val reorder = rememberReorder(list.size, dialog.scroll, { viewport[0] }) { from, to ->
+                    change { book.move(list[from], network, to) }
+                }
+                NetworkPresets(
+                    dialog, network, list, reorder, now = book.pc != null && model.settings.network == network, modifier, open,
+                )
             }
             if (compact) Networks.forEach { column(it, Modifier.fillMaxWidth()) }
             else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Networks.forEach { column(it, Modifier.weight(1f)) } }
@@ -136,7 +148,8 @@ private fun PresetOwner(model: SettingsModel, book: PresetBook) {
 
 @Composable
 private fun NetworkPresets(
-    dialog: SettingsDialog.Presets, network: Int, now: Boolean, modifier: Modifier, open: (Any, SettingsDialog) -> Unit,
+    dialog: SettingsDialog.Presets, network: Int, presets: List<SettingsProfile>, reorder: Reorder, now: Boolean, modifier: Modifier,
+    open: (Any, SettingsDialog) -> Unit,
 ) {
     val context = LocalContext.current
     val book = dialog.book
@@ -159,10 +172,10 @@ private fun NetworkPresets(
         }
         GlassText(stringResource(look.about), GlassType.Small, Modifier.padding(horizontal = 6.dp), color = GlassColors.T2)
         val default = book.default(network)
-        book.of(network).forEachIndexed { i, preset ->
+        presets.forEachIndexed { i, preset ->
             // By place: the first change to a shared list gives the presets new ids
             PresetTile(
-                preset, isDefault = preset.uuid == default?.uuid,
+                preset, isDefault = preset.uuid == default?.uuid, reorder, place = i, movable = presets.size > 1,
                 Modifier.returnsTo(dialog, "$network/$i"), Modifier.returnsTo(dialog, "$network/$i/menu"),
                 onOpen = { open("$network/$i", SettingsDialog.PresetEdit(book, book.edit(preset), dialog)) },
                 onMenu = { open("$network/$i/menu", SettingsDialog.PresetMenu(preset, network, dialog)) },
@@ -189,17 +202,29 @@ internal val NetworkLooks = mapOf(
 
 @Composable
 private fun PresetTile(
-    preset: SettingsProfile, isDefault: Boolean, modifier: Modifier, menuModifier: Modifier, onOpen: () -> Unit, onMenu: () -> Unit,
+    preset: SettingsProfile, isDefault: Boolean, reorder: Reorder, place: Int, movable: Boolean,
+    modifier: Modifier, menuModifier: Modifier, onOpen: () -> Unit, onMenu: () -> Unit,
 ) {
     val defaultLabel = stringResource(R.string.presets_default)
     Row(
         modifier.fillMaxWidth().heightIn(min = 62.dp)
+            .then(reorder.item(place))
             .pressable(onOpen, shape = TileShape)
-            .clip(TileShape).background(GlassColors.Fill2)
-            .padding(start = 14.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
+            .clip(TileShape).then(reorder.cover(place)).background(GlassColors.Fill2)
+            .padding(start = if (movable) 0.dp else 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // The ⋮ menu does the same for the keyboard, gamepad and TalkBack
+        if (movable) Box(Modifier.size(48.dp).dragsItem(reorder, place), contentAlignment = Alignment.Center) {
+            GlassIcon(R.drawable.gl_ic_grip, 18.dp, tint = GlassColors.T3)
+        }
+        // Not the whole tile: a second drag on the handle or the button would end the first
+        Column(
+            Modifier.weight(1f).heightIn(min = 62.dp)
+                .then(if (movable) Modifier.dragsItem(reorder, place, afterLongPress = true) else Modifier)
+                .padding(vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 GlassText(preset.name.orEmpty(), GlassType.Label, Modifier.weight(1f, fill = false), maxLines = 1)
                 if (isDefault) GlassText("★", GlassType.Label, Modifier.semantics { contentDescription = defaultLabel }, color = DefaultStar)
@@ -228,6 +253,16 @@ internal fun PresetMenuDialog(model: SettingsModel, dialog: SettingsDialog.Prese
         if (book.default(dialog.network)?.uuid != preset.uuid) GlassMenuItem(
             stringResource(R.string.presets_make_default, NetworkPresetPicker.getNetworkName(LocalContext.current, dialog.network)),
             { change { book.makeDefault(preset, dialog.network) } }, R.drawable.gl_ic_check,
+        )
+        val place = book.of(dialog.network).indexOfFirst { it.uuid == preset.uuid }
+        val move = { to: Int ->
+            // The focus goes back to the preset at its new place, to move it on
+            dialog.parent.opened = "${dialog.network}/$to/menu"
+            change { book.move(preset, dialog.network, to) }
+        }
+        if (place > 0) GlassMenuItem(stringResource(R.string.presets_move_up), { move(place - 1) }, R.drawable.gl_ic_chev_up)
+        if (place in 0 until book.of(dialog.network).lastIndex) GlassMenuItem(
+            stringResource(R.string.presets_move_down), { move(place + 1) }, R.drawable.gl_ic_chev_down,
         )
         GlassMenuItem(
             stringResource(R.string.presets_edit),

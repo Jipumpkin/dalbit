@@ -297,6 +297,26 @@ public class ProfilesManager {
     }
 
     /**
+     * Moves a display preset to a place among those of a network in its owner's list. The others
+     * keep their order: a list has one order for all its networks.
+     */
+    public void movePreset(UUID uuid, int networkProfile, int to) {
+        SettingsProfile preset = profiles.get(uuid);
+        if (preset == null) return;
+        List<SettingsProfile> shown = presetsOf(preset.getPcUuid(), networkProfile);
+        int from = shown.indexOf(preset);
+        if (from < 0 || to < 0 || to >= shown.size() || from == to) return;
+        List<SettingsProfile> all = new ArrayList<>(profiles.values());
+        all.remove(preset);
+        all.add(all.indexOf(shown.get(to)) + (to > from ? 1 : 0), preset);
+        profiles.clear();
+        for (SettingsProfile p : all) {
+            profiles.put(p.getUuid(), p);
+        }
+        saveIfPossible();
+    }
+
+    /**
      * Sets which profiles of the shared list are the presets of a network, and its default
      * preset (or null).
      */

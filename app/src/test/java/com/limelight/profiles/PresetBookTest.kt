@@ -167,6 +167,43 @@ class PresetBookTest {
     }
 
     @Test
+    fun movingAPresetKeepsItsOrderForThatPcOnly() {
+        shared.add("One", local)
+        shared.add("Away", remote)
+        shared.add("Two", local)
+        shared.add("Three", local)
+        pcB.add("Other", local)
+        val others = pcB.names()
+
+        // To the end, which also gives the PC its own presets
+        pcA.move(pcA.of(local)[0], local, 2)
+        assertEquals(listOf("Two", "Three", "One"), pcA.of(local).map { it.name })
+        assertEquals("One", pcA.default(local)!!.name)
+        pcA.move(pcA.of(local)[2], local, 1)
+        pcA.move(pcA.of(local)[1], local, 5)
+
+        reload()
+        assertEquals(listOf("Two", "One", "Three"), pcA.of(local).map { it.name })
+        assertEquals(listOf("Away"), pcA.of(remote).map { it.name })
+        assertEquals("One", pcA.default(local)!!.name)
+        assertEquals(listOf("One", "Away", "Two", "Three"), shared.names())
+        assertEquals(others, pcB.names())
+    }
+
+    @Test
+    fun movingAPresetLeavesTheOrderOfTheOthers() {
+        shared.add("One", local) { toggle(remote) }
+        shared.add("Two", remote)
+        shared.add("Three", local) { toggle(remote) }
+
+        shared.move(shared.of(local)[1], local, 0)
+
+        assertEquals(listOf("Three", "One"), shared.of(local).map { it.name })
+        // The list has one order for all networks
+        assertEquals(listOf("Three", "One", "Two"), shared.of(remote).map { it.name })
+    }
+
+    @Test
     fun theFirstNewPresetOfAPcKeepsTheSharedOnes() {
         shared.add("One", local)
         pcA.add("Mine", local)
