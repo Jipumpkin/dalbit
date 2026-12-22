@@ -125,6 +125,30 @@ class SettingsRegistryTest {
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
+    /** For step 4-7: the table can store the defaults once the XML is gone. */
+    @Test
+    fun storesTheDefaultsTheXmlStores() {
+        val done = PreferenceManager.KEY_HAS_SET_DEFAULT_VALUES
+        val mark = context.getSharedPreferences(done, Context.MODE_PRIVATE)
+        fun stored(store: () -> Unit): Map<String, Any?> {
+            mark.edit().clear().commit()
+            emptyPrefs().edit().putString("list_fps", "90").commit()
+            store()
+            assertTrue(mark.getBoolean(done, false))
+            return PreferenceManager.getDefaultSharedPreferences(context).all.toSortedMap()
+        }
+        val xml = stored { PreferenceManager.setDefaultValues(context, R.xml.preferences, false) }
+        val table = stored { SettingsRegistry.storeDefaults(context) }
+        assertEquals("90", table["list_fps"])
+        // Computed in the table; readPreferences works it out when nothing is stored
+        assertEquals(xml - "checkbox_gamepad_motion_sensors", table)
+
+        // Only once: a value removed later stays away, as with the XML
+        emptyPrefs()
+        SettingsRegistry.storeDefaults(context)
+        assertTrue(PreferenceManager.getDefaultSharedPreferences(context).all.isEmpty())
+    }
+
     @Test
     fun joyConSwitchReachesTheStreamSettings() {
         val prefs = emptyPrefs()

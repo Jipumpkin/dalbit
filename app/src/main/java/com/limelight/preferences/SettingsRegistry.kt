@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
+import androidx.preference.PreferenceManager
 import com.limelight.R
 import com.limelight.profiles.ProfileKeys
 import com.limelight.profiles.SettingsLayers
@@ -138,6 +139,30 @@ object SettingsRegistry {
 
     @JvmStatic
     fun find(key: String): SettingSpec? = byKey[key]
+
+    /**
+     * PreferenceManager.setDefaultValues(context, R.xml.preferences, false) from this table, for
+     * PcView once step 4-7 removes that file: some readers have no fallback of their own. Once per
+     * install, with the mark the file's version leaves, and never over a stored value. Sliders and
+     * computed defaults are left to the readers, which have a fallback for those.
+     */
+    @JvmStatic
+    fun storeDefaults(context: Context) {
+        val done = PreferenceManager.KEY_HAS_SET_DEFAULT_VALUES
+        val mark = context.getSharedPreferences(done, Context.MODE_PRIVATE)
+        if (mark.getBoolean(done, false)) return
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val edit = prefs.edit()
+        for (spec in all) {
+            if (prefs.contains(spec.key) || spec.kind == SettingKind.TRACKPAD_STEPS) continue
+            when (val value = spec.default) {
+                is Boolean -> edit.putBoolean(spec.key, value)
+                is String -> edit.putString(spec.key, value)
+            }
+        }
+        edit.apply()
+        mark.edit().putBoolean(done, true).apply()
+    }
 
     fun inGroup(group: SettingGroup): List<SettingSpec> = all.filter { it.group == group }
 

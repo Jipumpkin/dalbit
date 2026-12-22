@@ -59,6 +59,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
@@ -138,7 +139,11 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
 
     val pc = model.pc
     LaunchedEffect(Unit) { model.showPcs(withContext(Dispatchers.IO) { model.readPcs() }) }
-    LaunchedEffect(Unit) { if (model.modes == null) model.modes = withContext(Dispatchers.IO) { readDeviceModes(activity) } }
+    // Again on another screen, such as the inner one of a foldable
+    val pixels = remember(LocalConfiguration.current) { displayPixels(activity) }
+    LaunchedEffect(pixels) {
+        if (model.modes?.pixels != pixels) model.modes = withContext(Dispatchers.IO) { readDeviceModes(activity) }
+    }
     // Again when the device moves between Wi-fi and mobile data, or the home Wi-Fi changes: another preset applies then
     LaunchedEffect(pc?.uuid, status.transport, model.homeWifi) {
         if (pc != null) {

@@ -2,6 +2,8 @@ package com.limelight.profiles
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.view.Display
+import androidx.activity.ComponentActivity
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.TestLogSuppressor
@@ -11,6 +13,8 @@ import com.limelight.shadows.ShadowMoonBridge
 import com.limelight.ui.settings.DeviceModes
 import com.limelight.ui.settings.ScopedSettings
 import com.limelight.ui.settings.choices
+import com.limelight.ui.settings.displayPixels
+import com.limelight.ui.settings.readDeviceModes
 import com.limelight.ui.settings.refreshRate
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -21,8 +25,10 @@ import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDisplayManager
 
 /** The resolutions and frame rates the new settings offer on a device, as the old settings did. */
 @Config(sdk = [33], shadows = [ShadowMoonBridge::class, ShadowGameManager::class])
@@ -100,5 +106,18 @@ class SettingOptionsTest {
         assertEquals("120", refreshRate(" 120 "))
         assertEquals("100", refreshRate("100.0"))
         for (bad in listOf("", "0", "-60", ".", "10000", "0.0001")) assertNull(bad, refreshRate(bad))
+    }
+
+    @Test
+    fun `another screen of the device is told apart by its size, turning it is not`() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        ShadowDisplayManager.changeDisplay(Display.DEFAULT_DISPLAY, "w400dp-h800dp-port-mdpi")
+        val outer = displayPixels(activity)
+        assertEquals(outer, readDeviceModes(activity).pixels)
+        ShadowDisplayManager.changeDisplay(Display.DEFAULT_DISPLAY, "w800dp-h400dp-land-mdpi")
+        assertEquals(outer, displayPixels(activity))
+        ShadowDisplayManager.changeDisplay(Display.DEFAULT_DISPLAY, "w900dp-h800dp-land-mdpi")
+        assertEquals(900 * 800, displayPixels(activity))
+        assertTrue(900 to 800 in readDeviceModes(activity).sizes)
     }
 }

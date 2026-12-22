@@ -49,7 +49,9 @@
     <string name="settings_preset_row">Now %1$s · %2$s</string>
     <string name="settings_preset_change">Change in the preset</string>
     <string name="settings_preset_checking">Checking the network…</string>
-    <string name="settings_preset_global_row">Used by PCs with display presets turned off</string>
+    <string name="settings_preset_global_row">Used when display presets are off or the network has none</string>
+    <string name="settings_preset_metered_row">Used when there is no display preset for mobile data</string>
+    <string name="settings_hdr_broken">This SHIELD firmware cannot use HDR. Update the device to turn it on.</string>
     <string name="settings_info">About %1$s</string>
     <string name="settings_none">None</string>
     <string name="settings_bitrate_too">The bitrate is now %1$s Mbps too</string>

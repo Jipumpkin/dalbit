@@ -31,12 +31,23 @@ class DeviceModes(
     /** 0 when nothing could be found out: then nothing is hidden. */
     val maxWidth: Int,
     val maxRate: Float,
+    /** The [displayPixels] these were read with. */
+    val pixels: Int = 0,
 )
+
+/**
+ * Tells one screen from another: a foldable's two screens share the display id. The size is the
+ * panel's own, so turning the device or resizing the window does not change it.
+ */
+@Suppress("DEPRECATION")
+internal fun displayPixels(activity: Activity): Int =
+    activity.windowManager.defaultDisplay.mode.let { it.physicalWidth * it.physicalHeight }
 
 /** Loading the codec list takes a while: off the main thread. */
 @WorkerThread
 @Suppress("DEPRECATION")
 internal fun readDeviceModes(activity: Activity): DeviceModes {
+    val pixels = displayPixels(activity)
     val display = activity.windowManager.defaultDisplay
     val cutout = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> display.cutout
@@ -71,6 +82,7 @@ internal fun readDeviceModes(activity: Activity): DeviceModes {
         all.filter { (w, h) -> !tv || w > 3840 || h > 2160 }.distinct(),
         decoderWidth(activity, screenWidth),
         max(display.refreshRate, modes.maxOfOrNull { it.refreshRate } ?: 0f),
+        pixels,
     )
 }
 

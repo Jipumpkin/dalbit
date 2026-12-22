@@ -46,7 +46,9 @@
     <string name="settings_preset_row">지금 %1$s · %2$s</string>
     <string name="settings_preset_change">프리셋에서 바꾸기</string>
     <string name="settings_preset_checking">네트워크 확인 중…</string>
-    <string name="settings_preset_global_row">디스플레이 프리셋을 끈 PC에서 쓰는 값</string>
+    <string name="settings_preset_global_row">디스플레이 프리셋이 없거나 꺼져 있을 때 쓰는 값</string>
+    <string name="settings_preset_metered_row">모바일 데이터용 디스플레이 프리셋이 없을 때 쓰는 값</string>
+    <string name="settings_hdr_broken">이 SHIELD 펌웨어에서는 HDR을 쓸 수 없습니다. 기기를 업데이트하면 켤 수 있습니다.</string>
     <string name="settings_info">%1$s 설명</string>
     <string name="settings_none">없음</string>
     <string name="settings_bitrate_too">비트레이트도 %1$s Mbps로 바꿨어요</string>

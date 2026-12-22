@@ -46,10 +46,12 @@ internal fun SettingItem(
 ) {
     val settings = model.settings
     val title = stringResource(spec.titleRes)
-    val value = settings.value(spec)
+    val broken = model.broken(spec)
+    // A stream never uses it there, whatever is stored
+    val value = if (broken) false else settings.value(spec)
     val locked = settings.locked(spec)
     val preset = settings.preset
-    val enabled = settings.enabled(spec) && !model.broken(spec)
+    val enabled = settings.enabled(spec) && !broken
     val toggle = spec.kind == SettingKind.TOGGLE
     val usable = enabled && !locked
     val (badge, tone) = badge(settings.source(spec), model.scope)
@@ -59,7 +61,11 @@ internal fun SettingItem(
         if (enabled) Modifier else Modifier.alpha(0.45f),
         badge = if (spec.stores) stringResource(badge) else null,
         badgeTone = tone,
-        sub = note?.takeUnless { locked } ?: subLine(settings, spec, locked),
+        sub = when {
+            broken -> stringResource(R.string.settings_hdr_broken)
+            note != null && !locked -> note
+            else -> subLine(settings, spec, locked)
+        },
         value = when {
             !spec.stores -> actionValue(spec)
             toggle && !locked -> null
@@ -133,6 +139,9 @@ private fun subLine(settings: ScopedSettings, spec: SettingSpec, locked: Boolean
             NetworkPresetPicker.getNetworkName(LocalContext.current, network), settings.preset?.name.orEmpty(),
         )
         settings.target == null && spec.presetControlled -> stringResource(R.string.settings_preset_global_row)
+        // Only the presets themselves say which one: a PC can have its own
+        spec.key == PreferenceConfiguration.METERED_BITRATE_PREF_STRING && NetworkPresetPicker.isEnabled(LocalContext.current) ->
+            stringResource(R.string.settings_preset_metered_row)
         // Without a value, the title alone does not say what opens
         !spec.stores && spec.summaryRes != 0 -> stringResource(spec.summaryRes)
         else -> null
@@ -169,7 +178,7 @@ internal fun valueText(settings: ScopedSettings, spec: SettingSpec, value: Any?,
     return when {
         value is Boolean -> stringResource(if (value) R.string.settings_on else R.string.settings_off)
         value is Int && range != null ->
-            if (value == 0 && spec.key == "seekbar_metered_bitrate_kbps") {
+            if (value == 0 && spec.key == PreferenceConfiguration.METERED_BITRATE_PREF_STRING) {
                 val bitrate = settings.value(SettingsRegistry.find("seekbar_bitrate_kbps")!!) as Int
                 stringResource(R.string.metered_bitrate_quarter, numberText(range, bitrate / 4))
             } else numberText(range, value)
