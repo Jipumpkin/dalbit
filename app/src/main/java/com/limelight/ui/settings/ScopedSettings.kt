@@ -184,6 +184,26 @@ class ScopedSettings(
         ProfilesManager.PINNED_KEYS.mapNotNull { key -> value(SettingsRegistry.find(key)!!)?.let { key to it } }.toMap() +
             editedValues
 
+    /** A setting another app has and this one would take over. [replaces]: one this app has its own value for. */
+    class Importable(val spec: SettingSpec, val value: Any, val replaces: Boolean)
+
+    /**
+     * What the app [source] changes and this one can take over: not what a display preset decides
+     * here, nor what is the same already. In the order of the screen.
+     */
+    fun importable(source: StreamTarget): List<Importable> {
+        val theirs = source.appLayer?.let { layers.values(it) }.orEmpty()
+        return SettingsRegistry.all.filter { it.group != null && it.overridable && !locked(it) }.mapNotNull { spec ->
+            theirs[spec.key]?.takeIf { it != own[spec.key] }?.let { Importable(spec, it, spec.key in own) }
+        }
+    }
+
+    /** Takes over all of [importable]. */
+    fun importFrom(source: StreamTarget) {
+        check(edited == null && target?.appKey != null) { "Only an app takes over another's settings" }
+        write(importable(source).associate { it.spec.key to it.value })
+    }
+
     private fun write(changes: Map<String, Any?>) {
         if (edited != null) {
             val options = LinkedHashMap(edited.options.orEmpty())

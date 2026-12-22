@@ -344,4 +344,47 @@ class NewSettingsScopeTest {
         main.edit().putBoolean(row.dependency!!, true).commit()
         assertTrue(ScopedSettings(context, null, null).enabled(row))
     }
+
+    @Test
+    fun importTakesOverWhatAnotherAppChanged() {
+        val audio = spec("checkbox_host_audio")
+        val clipboard = spec("checkbox_smart_clipboard_sync")
+        val sops = spec("checkbox_enable_sops")
+        val app3 = StreamTarget("pc-b", ProfilesManager.appKey("pc-b", "app-3", 3))
+        layers.putAll(app3.appLayer!!, mapOf(audio.key to true, clipboard.key to true, sops.key to false, "current_config_id" to "deck"))
+        model.openPc(pcA)
+        model.set(sops, false)
+        model.openApp(app1)
+        model.set(clipboard, false)
+        model.set(audio, true)
+
+        // The same already: audio. The PC's own sops is not the app's.
+        val items = model.settings.importable(app3).associateBy { it.spec }
+        assertEquals(setOf(clipboard, sops), items.keys)
+        assertTrue(items[clipboard]!!.replaces)
+        assertFalse(items[sops]!!.replaces)
+
+        model.importFrom(app3)
+        assertEquals(mapOf(audio.key to true, clipboard.key to true, sops.key to false), layers.values(StreamTarget("pc-a", app1.key).appLayer!!))
+        assertTrue(model.settings.importable(app3).isEmpty())
+        assertEquals("deck", layers.values(app3.appLayer!!)["current_config_id"])
+        assertEquals(true, stream("pc-a", "app-1", 1).getBoolean(clipboard.key, false))
+    }
+
+    @Test
+    fun importLeavesOutWhatAPresetDecides() {
+        preset(local, mapOf("video_format" to "forceh265"))
+        val source = StreamTarget("pc-a", app2.key)
+        layers.putAll(source.appLayer!!, mapOf("video_format" to "neverh265", "checkbox_smart_clipboard_sync" to true))
+        model.openPc(pcA)
+        model.openApp(app1)
+        assertEquals(setOf("video_format", "checkbox_smart_clipboard_sync"), model.settings.importable(source).map { it.spec.key }.toSet())
+
+        presetsOn()
+        model.refresh()
+        assertEquals("network unknown", listOf("checkbox_smart_clipboard_sync"), model.settings.importable(source).map { it.spec.key })
+        model.showNetwork(pcA, local)
+        model.importFrom(source)
+        assertEquals(mapOf<String, Any>("checkbox_smart_clipboard_sync" to true), layers.values(StreamTarget("pc-a", app1.key).appLayer!!))
+    }
 }

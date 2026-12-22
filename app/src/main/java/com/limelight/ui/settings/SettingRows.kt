@@ -35,12 +35,14 @@ internal val SettingSpec.stores: Boolean
 /**
  * One setting: title, badge and info button, the value, "back to what it follows", and what the
  * row does on a tap. [onOpen] opens the row's editor or action. A row a display preset decides
- * opens that preset instead ([onPreset]).
+ * opens that preset instead ([onPreset]). In search results [mark] highlights part of the title and
+ * [note] is the line under it, unless a preset decides the row.
  */
 @Composable
 internal fun SettingItem(
     model: SettingsModel, actions: SettingActions, spec: SettingSpec, compact: Boolean,
     onOpen: () -> Unit, onInfo: () -> Unit, onPreset: (SettingsProfile) -> Unit,
+    mark: IntRange? = null, note: String? = null,
 ) {
     val settings = model.settings
     val title = stringResource(spec.titleRes)
@@ -57,7 +59,7 @@ internal fun SettingItem(
         if (enabled) Modifier else Modifier.alpha(0.45f),
         badge = if (spec.stores) stringResource(badge) else null,
         badgeTone = tone,
-        sub = subLine(settings, spec, locked),
+        sub = note?.takeUnless { locked } ?: subLine(settings, spec, locked),
         value = when {
             !spec.stores -> actionValue(spec)
             toggle && !locked -> null
@@ -71,6 +73,7 @@ internal fun SettingItem(
         },
         shape = ListItemShape,
         valueBelow = compact,
+        mark = mark,
         afterBadge = { if (spec.hasInfo) InfoButton(title, onInfo) },
     ) {
         if (toggle && !locked) {

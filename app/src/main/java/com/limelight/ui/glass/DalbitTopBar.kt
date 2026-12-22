@@ -280,6 +280,7 @@ private fun Transport.icon(): Int = when (this) {
  * status panel drops from the top right over a scrim.
  *
  * @param tiles the screen's own tiles for the panel, after network and battery
+ * @param row takes the place of the title row: back button, title and actions
  * @param onNetworkTest shows the panel's "network connection test" button
  */
 @Composable
@@ -292,6 +293,7 @@ fun BoxScope.DalbitTopBar(
     home: Boolean = false,
     tiles: List<StatusTile> = emptyList(),
     onNetworkTest: (() -> Unit)? = null,
+    row: (@Composable RowScope.() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
@@ -306,6 +308,7 @@ fun BoxScope.DalbitTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (row != null) return@Row row()
             if (onBack != null) {
                 GlassIconButton(R.drawable.gl_ic_back, backLabel, onBack, size = 52.dp, iconSize = 24.dp)
             }

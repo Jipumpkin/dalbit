@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.limelight.AppView
 import com.limelight.LimeLog
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.nvstream.http.ComputerDetails
@@ -14,6 +15,7 @@ import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingRequirements
 import com.limelight.preferences.SettingSpec
 import com.limelight.preferences.SettingsRegistry
+import com.limelight.profiles.LayerMigration
 import com.limelight.profiles.SettingsLayers
 import com.limelight.profiles.StreamTarget
 import com.limelight.utils.DebugStream
@@ -49,6 +51,8 @@ class PcChoice(
     }
 }
 class AppChoice(val key: String, val name: String)
+/** An app whose settings another can take over. [pc]: the name of its PC. */
+class ImportSource(val target: StreamTarget, val name: String, val pc: String)
 
 /** What the settings screen shows: the scope, the category and the settings as that scope has them. */
 @Stable
@@ -66,6 +70,8 @@ class SettingsModel(private val context: Context) {
     var app by mutableStateOf<AppChoice?>(null)
         private set
     var group by mutableStateOf(SettingGroup.VIDEO)
+    /** What is searched for; null while the search is closed. Not kept after that. */
+    var query: String? by mutableStateOf(null)
 
     /** The settings of the scope. A new object after every change, so the rows read again. */
     var settings by mutableStateOf(ScopedSettings(context, null, null))
@@ -206,6 +212,28 @@ class SettingsModel(private val context: Context) {
 
     fun resetAll() {
         settings.resetAll()
+        refresh()
+    }
+
+    /**
+     * The apps with settings the shown app can take over, those of its PC first. Without the hidden
+     * ones, as in the app list. Off the main thread.
+     */
+    fun readImportSources(): List<ImportSource> {
+        val here = target()
+        val settings = settings
+        val directory = LayerMigration.CachedAppDirectory(context)
+        val hidden = context.getSharedPreferences(AppView.HIDDEN_APPS_PREF_FILENAME, Context.MODE_PRIVATE)
+        return (listOfNotNull(pc) + readPcs()).distinctBy { it.uuid }.flatMap { pc ->
+            val hiddenIds = hidden.getStringSet(pc.uuid, null).orEmpty()
+            directory.apps(pc.uuid).filter { it.id.toString() !in hiddenIds }.mapNotNull { app ->
+                StreamTarget.app(pc.uuid, app.uuid, app.id)?.let { ImportSource(it, app.name, pc.name) }
+            }
+        }.distinctBy { it.target }.filter { it.target != here && settings.importable(it.target).isNotEmpty() }
+    }
+
+    fun importFrom(source: StreamTarget) {
+        settings.importFrom(source)
         refresh()
     }
 

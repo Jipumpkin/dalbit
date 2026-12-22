@@ -35,13 +35,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.runtime.CompositionLocalProvider
 import com.kyant.backdrop.isRenderEffectSupported
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,6 +125,8 @@ fun GlassText(
     modifier: Modifier = Modifier,
     color: Color = Color.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
+    /** Characters to highlight: what a search found. */
+    mark: IntRange? = null,
 ) {
     // Inside an adaptive surface the kit's white turns black over light pictures, keeping each
     // style's own transparency.
@@ -128,13 +138,32 @@ fun GlassText(
     }
     // Secondary text in dialogs is added onto the glass ("plus lighter"), as catalog DialogContent.
     val plus = LocalGlassPlusText.current && resolved.color.alpha < 1f
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     BasicText(
         text,
-        if (plus) modifier.graphicsLayer(blendMode = androidx.compose.ui.graphics.BlendMode.Plus) else modifier,
+        (if (plus) modifier.graphicsLayer(blendMode = androidx.compose.ui.graphics.BlendMode.Plus) else modifier)
+            .then(if (mark != null) Modifier.drawBehind { layout?.let { drawMark(it, mark) } } else Modifier),
         style = resolved,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
+        onTextLayout = if (mark != null) ({ layout = it }) else null,
     )
+}
+
+/** A rounded box behind [mark], one on each line it is on. */
+private fun DrawScope.drawMark(layout: TextLayoutResult, mark: IntRange) {
+    val radius = CornerRadius(4.dp.toPx())
+    for (line in 0 until layout.lineCount) {
+        val start = maxOf(mark.first, layout.getLineStart(line))
+        val end = minOf(mark.last + 1, layout.getLineEnd(line, visibleEnd = true))
+        if (start >= end) continue
+        val left = layout.getBoundingBox(start).left - 2.dp.toPx()
+        val right = layout.getBoundingBox(end - 1).right + 2.dp.toPx()
+        val top = layout.getLineTop(line)
+        drawRoundRect(
+            GlassColors.Accent.copy(alpha = 0.35f), Offset(left, top), Size(right - left, layout.getLineBottom(line) - top), radius,
+        )
+    }
 }
 
 // ---- buttons --------------------------------------------------------------------------------
@@ -380,6 +409,8 @@ fun SettingRow(
     shape: Shape = GlassShapes.Row,
     /** Narrow windows: the value goes under the title, so both keep their room. */
     valueBelow: Boolean = false,
+    /** Characters of the title to highlight. */
+    mark: IntRange? = null,
     /** After the badge (info button). */
     afterBadge: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
@@ -398,7 +429,7 @@ fun SettingRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The title gives way, not the badge
-                GlassText(title, GlassType.Row, Modifier.weight(1f, fill = false), maxLines = if (valueBelow) 2 else 1)
+                GlassText(title, GlassType.Row, Modifier.weight(1f, fill = false), maxLines = if (valueBelow) 2 else 1, mark = mark)
                 if (badge != null) GlassBadge(badge, badgeTone)
                 afterBadge()
             }

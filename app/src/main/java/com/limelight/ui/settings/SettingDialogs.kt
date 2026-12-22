@@ -90,6 +90,11 @@ internal sealed interface SettingsDialog {
 
     data object PickPc : SettingsDialog
     data object ResetAll : SettingsDialog
+    /** Takes over the settings of another app. */
+    class ImportApp(val sources: List<ImportSource>) : SettingsDialog {
+        val scroll = ScrollState(0)
+        var chosen: ImportSource? by mutableStateOf(null)
+    }
     /** The editor of a setting. */
     class Edit(val spec: SettingSpec) : SettingsDialog
     class Info(val spec: SettingSpec, override val parent: SettingsDialog? = null) : SettingsDialog
@@ -183,6 +188,7 @@ internal fun SettingsDialogs(
                     )
                 }
             }
+            is SettingsDialog.ImportApp -> ImportAppDialog(model, dialog, close)
             is SettingsDialog.Edit -> EditDialog(scopeEditor(model, actions, dialog.spec, compact, close)) {
                 show(SettingsDialog.NativeWarning(it))
             }
@@ -470,6 +476,13 @@ private fun TextDialog(
     }
 }
 
+/**
+ * For a one-line field. While a word is being typed, Enter on a real keyboard may come from the on-screen keyboard as a changed word
+ * with a line break (Gboard, Korean): that is [onEnter], and the text stays as it was.
+ */
+internal fun oneLine(onEnter: () -> Unit, onChange: (String) -> Unit): (String) -> Unit =
+    { text -> if (text.endsWith('\n')) onEnter() else onChange(text.replace('\n', ' ')) }
+
 @Composable
 internal fun Field(
     text: String, onChange: (String) -> Unit, modifier: Modifier, keyboard: KeyboardType, label: String = "",
@@ -480,7 +493,7 @@ internal fun Field(
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty() && label.isNotEmpty()) GlassText(label, GlassType.Row, color = GlassColors.T3, maxLines = 1)
             BasicTextField(
-                value = text, onValueChange = onChange, singleLine = true, textStyle = style,
+                value = text, onValueChange = oneLine({ onDone?.invoke() }, onChange), singleLine = true, textStyle = style,
                 cursorBrush = SolidColor(GlassColors.Accent),
                 keyboardOptions = KeyboardOptions(
                     autoCorrectEnabled = false, keyboardType = keyboard, imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next,

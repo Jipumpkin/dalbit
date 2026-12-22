@@ -109,4 +109,34 @@
     <string name="presets_delete_title">\"%1$s\" 프리셋을 삭제할까요?</string>
     <string name="presets_delete_message">삭제하면 되돌릴 수 없습니다.</string>
     <string name="presets_delete_last">이 PC의 마지막 프리셋입니다. 삭제하면 이 PC는 다시 공유 프리셋을 씁니다. 되돌릴 수 없습니다.</string>
+    <string name="settings_search">설정 검색</string>
+    <string name="settings_search_close">검색 닫기</string>
+    <string name="settings_search_clear">지우기</string>
+    <string name="settings_search_hint">설정의 이름, 설명, 선택지에서 찾습니다.\n찾는 범위 · %1$s</string>
+    <plurals name="settings_search_count">
+        <item quantity="other">%1$d개 항목 · %2$s</item>
+    </plurals>
+    <string name="settings_search_none">\"%1$s\"에 맞는 설정이 없습니다 · %2$s</string>
+    <string name="settings_search_option">선택지: %1$s</string>
+    <plurals name="settings_search_global">
+        <item quantity="other">전역 설정에만 있는 항목이 %1$d개 더 있습니다.</item>
+    </plurals>
+    <string name="settings_search_global_show">전역에서 보기</string>
+    <string name="settings_import">다른 앱 설정 가져오기</string>
+    <string name="settings_import_to">받는 앱: %1$s</string>
+    <string name="settings_import_text">고른 앱에서 바꾼 항목만 %1$s에 복사합니다. %1$s에서 이미 바꾼 항목은 덮어씁니다.</string>
+    <string name="settings_import_presets">디스플레이 프리셋이 정하는 항목은 가져오지 않습니다.</string>
+    <string name="settings_import_none">가져올 설정이 있는 앱이 없습니다. 이 앱과 다르게 바꾼 설정이 있는 앱만 여기에 나옵니다.</string>
+    <string name="settings_import_close">닫기</string>
+    <string name="settings_import_items">가져올 항목 (%1$s)</string>
+    <plurals name="settings_import_count">
+        <item quantity="other">항목 %1$d개</item>
+    </plurals>
+    <plurals name="settings_import_replaces">
+        <item quantity="other">이 중 %1$d개는 %2$s에서 이미 바꾼 항목이라 덮어씁니다.</item>
+    </plurals>
+    <string name="settings_import_do">가져오기</string>
+    <plurals name="settings_import_do_count">
+        <item quantity="other">%1$d개 항목 가져오기</item>
+    </plurals>
 </resources>

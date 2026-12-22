@@ -112,4 +112,39 @@
     <string name="presets_delete_title">Delete “%1$s”?</string>
     <string name="presets_delete_message">This can\'t be undone.</string>
     <string name="presets_delete_last">This is the last preset of this PC. After deleting it, the PC uses the shared presets again.</string>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_search_close">Close search</string>
+    <string name="settings_search_clear">Clear</string>
+    <string name="settings_search_hint">Finds names, descriptions and choices of the settings.\nSearching in %1$s</string>
+    <plurals name="settings_search_count">
+        <item quantity="one">%1$d setting · %2$s</item>
+        <item quantity="other">%1$d settings · %2$s</item>
+    </plurals>
+    <string name="settings_search_none">No setting matches \"%1$s\" · %2$s</string>
+    <string name="settings_search_option">Choice: %1$s</string>
+    <plurals name="settings_search_global">
+        <item quantity="one">%1$d more match can only be set globally.</item>
+        <item quantity="other">%1$d more matches can only be set globally.</item>
+    </plurals>
+    <string name="settings_search_global_show">Show in global</string>
+    <string name="settings_import">Import from another app</string>
+    <string name="settings_import_to">Into: %1$s</string>
+    <string name="settings_import_text">Copies only the settings changed for the chosen app into %1$s. Settings already changed for %1$s are replaced.</string>
+    <string name="settings_import_presets">Settings the display preset decides are left out.</string>
+    <string name="settings_import_none">No other app has settings to import. Only apps with changed settings that differ from this app show up here.</string>
+    <string name="settings_import_close">Close</string>
+    <string name="settings_import_items">To import from %1$s</string>
+    <plurals name="settings_import_count">
+        <item quantity="one">%1$d setting</item>
+        <item quantity="other">%1$d settings</item>
+    </plurals>
+    <plurals name="settings_import_replaces">
+        <item quantity="one">%1$d of these replaces a setting of %2$s.</item>
+        <item quantity="other">%1$d of these replace settings of %2$s.</item>
+    </plurals>
+    <string name="settings_import_do">Import</string>
+    <plurals name="settings_import_do_count">
+        <item quantity="one">Import %1$d setting</item>
+        <item quantity="other">Import %1$d settings</item>
+    </plurals>
 </resources>
