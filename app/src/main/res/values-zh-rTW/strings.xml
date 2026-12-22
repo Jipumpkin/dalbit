@@ -477,7 +477,6 @@
 	<string name="title_floating_button">浮動按鈕</string>
 	<string name="summary_floating_button">啟用浮動按鈕</string>
 
-	<string name="dialog_custom_resolution">設定解析度並離開設定頁面後生效！</string>
 	<string name="summary_custom_resolution">新增自訂解析度，以 x 分隔；不常見的解析度可能無法運作。\n例如：1920x1080\n若非原生解析度，預設可能不會填滿瀏海區域。若長寬比相同，可手動設定拉伸畫面以全螢幕顯示。</string>
 	<string name="title_custom_resolution">自訂解析度</string>
 
@@ -760,27 +759,10 @@
 	<string name="title_checkbox_enable_perf_overlay_bottom">將效能資訊移至底部</string>
 	<string name="summary_checkbox_enable_perf_overlay_bottom">在非原生解析度串流、同時啟用「置頂置中顯示」與精簡模式時特別有用。</string>
 
-	<string name="title_edit_profile">編輯設定檔</string>
-	<string name="profile_manager_new_profile">新增設定檔</string>
-	<string name="profile_manager_profile_not_found">找不到設定檔</string>
-	<string name="profile_manager_edit_profile">"編輯設定檔："</string>
-	<string name="profile_manager_profile">"設定檔 "</string>
-	<string name="profile_manager_profile_saved">已儲存設定檔『%s』。</string>
-	<string name="profile_manager_edit_profile_name">編輯設定檔名稱</string>
-	<string name="profile_manager_name_cannot_be_blank">名稱不可為空白</string>
 	<string name="profile_manager_edit_profile_with">編輯設定檔：%s</string>
-	<string name="profile_manager_new_profile_with">新增設定檔：%s</string>
-	<string name="profile_manager_no_profiles_yet">尚無設定檔</string>
-	<string name="profile_manager_profiles_description">設定檔可讓你建立並儲存不同的串流組態。每個設定檔都有自己的設定，並可快速切換。</string>
-	<string name="profile_manager_tap_create_profile">點選 + 以建立第一個設定檔</string>
 	<string name="profile_manager_choose_profile">選擇設定檔</string>
 	<string name="profile_manager_deactivated_profile">已停用的設定檔</string>
 	<string name="profile_manager_activated_profile">已啟用設定檔『%s』</string>
-	<string name="profile_manager_delete_profile">刪除設定檔</string>
-	<string name="profile_manager_confirm_profile_deleteion">確定要刪除『%s』嗎？</string>
-	<string name="profile_manager_delete">刪除</string>
-	<string name="profile_manager_profile_deleted">已刪除設定檔『%s』</string>
-	<string name="profile_manager_failed_to_save">無法儲存設定檔。請查看 logcat 以取得詳細資訊。</string>
 	<string name="profile_manager_failed_to_load">無法載入設定檔。請查看 logcat 以取得詳細資訊。</string>
 	<string name="profile_manager_active_profile">使用中的設定檔：%s</string>
 	<string name="rename">重新命名</string>

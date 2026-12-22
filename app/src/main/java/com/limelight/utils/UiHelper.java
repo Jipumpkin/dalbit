@@ -131,23 +131,6 @@ public class UiHelper {
         activity.getResources().updateConfiguration(config, activity.getResources().getDisplayMetrics());
     }
 
-    public static void applyStatusBarPadding(View view) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // This applies the padding that we omitted in notifyNewRootView() on Q
-            view.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-                @Override
-                public WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {
-                    view.setPadding(view.getPaddingLeft(),
-                            view.getPaddingTop(),
-                            view.getPaddingRight(),
-                            windowInsets.getTappableElementInsets().bottom);
-                    return windowInsets;
-                }
-            });
-            view.requestApplyInsets();
-        }
-    }
-
     /**
      * notifyNewRootView for a Compose screen that draws edge to edge and places itself by the
      * window insets: no root padding and no stable-layout flags, which would keep the hidden

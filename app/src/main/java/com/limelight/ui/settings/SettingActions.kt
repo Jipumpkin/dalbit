@@ -19,13 +19,11 @@ import com.limelight.DebugInfoActivity
 import com.limelight.GameMenu
 import com.limelight.LimeLog
 import com.limelight.PcView
-import com.limelight.ProfilesActivity
 import com.limelight.R
 import com.limelight.preferences.ControlDeckProfilesActivity
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.SettingSpec
 import com.limelight.preferences.SettingsRegistry
-import com.limelight.profiles.SettingsProfile
 import com.limelight.ui.ThemeMode
 import com.limelight.utils.FileUriUtils
 import com.limelight.utils.HelpLauncher
@@ -68,9 +66,6 @@ internal class SettingActions(
     /** An action or link row that needs no dialog of this screen. */
     fun open(spec: SettingSpec) {
         when (spec.key) {
-            "pref_profiles_overview" -> start(
-                Intent(activity, ProfilesActivity::class.java).putExtra(ProfilesActivity.EXTRA_KIND, SettingsProfile.KIND_USAGE)
-            )
             "control_deck_profiles" -> start(Intent(activity, ControlDeckProfilesActivity::class.java))
             "pref_debug_info" -> start(Intent(activity, DebugInfoActivity::class.java))
             "pref_add_current_wifi" ->

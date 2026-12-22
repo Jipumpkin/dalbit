@@ -39,14 +39,13 @@ public class ProfilesManager {
     // Per-stream override of the active profile (network presets). Not persisted.
     private boolean sessionOverride;
     private UUID sessionProfileId;
-    // Settings presets linked to host apps: appKey()/nameKey() -> preset uuid. Before settings
-    // layers; emptied by migrateToLayers(), kept only to read files saved before it.
+    // Settings presets linked to host apps: appKey(), or "*/" and the app's name -> preset uuid. Before
+    // settings layers; emptied by migrateToLayers(), kept only to read files saved before it.
     private final Map<String, String> appPresets = new LinkedHashMap<>();
     // The PC and app of the current stream: which settings layers apply. Not persisted.
     private StreamTarget sessionTarget;
     // Tests replace the PC / app list the migration reads
     static LayerMigration.AppDirectory directoryForTests;
-    private final List<ProfileChangeListener> listeners = new ArrayList<>();
     private Context appContext; // Application context for auto-save
 
     private ProfilesManager() {}
@@ -223,7 +222,6 @@ public class ProfilesManager {
                 profiles.put(copy.getUuid(), copy);
             }
             normalize();
-            notifyListeners();
             saveIfPossible();
         }
         return networkOf(pcUuid);
@@ -235,7 +233,6 @@ public class ProfilesManager {
         for (SettingsProfile p : networkOf(pcUuid)) {
             profiles.remove(p.getUuid());
         }
-        notifyListeners();
         saveIfPossible();
     }
 
@@ -245,99 +242,14 @@ public class ProfilesManager {
     }
 
     /**
-     * The usage profiles, in list order.
-     */
-    public List<SettingsProfile> getUsageProfiles() {
-        return ofKind(SettingsProfile.KIND_USAGE);
-    }
-
-    /**
      * Key of an app of one PC. Apollo / Vibepollo give apps a uuid; other hosts only an id.
      */
     public static String appKey(String pcUuid, String appUuid, int appId) {
         return pcUuid + "/" + (appUuid != null && !appUuid.isEmpty() ? appUuid : "#" + appId);
     }
 
-    /** Key of every app with this name, on any PC. */
-    public static String nameKey(String appName) {
-        return "*/" + appName;
-    }
-
-    private SettingsProfile presetAt(String key) {
-        String id = key == null ? null : appPresets.get(key);
-        if (id == null) return null;
-        try {
-            SettingsProfile p = profiles.get(UUID.fromString(id));
-            return p != null && p.getKind() == SettingsProfile.KIND_USAGE ? p : null;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    /** The preset linked to this app of this PC only, or null. */
-    public SettingsProfile getPresetForThisApp(String pcUuid, String appUuid, int appId) {
-        return pcUuid == null ? null : presetAt(appKey(pcUuid, appUuid, appId));
-    }
-
-    /** The preset linked to every app with this name, or null. */
-    public SettingsProfile getPresetForAppName(String appName) {
-        return appName == null ? null : presetAt(nameKey(appName));
-    }
-
-    /**
-     * The settings preset an app starts with: linked to this app of this PC, else to every
-     * app of its name, or null (the main settings).
-     */
-    public SettingsProfile presetForApp(String pcUuid, String appUuid, int appId, String appName) {
-        SettingsProfile p = getPresetForThisApp(pcUuid, appUuid, appId);
-        if (p == null) p = getPresetForAppName(appName);
-        return p;
-    }
-
-    /**
-     * Gives an app the settings of a preset: they become the app's own settings (its settings
-     * layer), replacing the preset settings it had; null clears them. With allPcs, every known
-     * app of that name on every PC gets them. Presets are no longer linked to apps.
-     */
-    public void setAppPreset(String pcUuid, String appUuid, int appId, String appName, UUID preset, boolean allPcs) {
-        if (appContext == null) return;
-        SettingsProfile p = getProfile(preset);
-        java.util.List<String> keys = new ArrayList<>();
-        if (pcUuid != null) keys.add(appKey(pcUuid, appUuid, appId));
-        if (allPcs && appName != null) {
-            LayerMigration.AppDirectory directory = directory(appContext);
-            for (String pc : directory.pcUuids()) {
-                for (LayerMigration.App app : directory.apps(pc)) {
-                    String key = appKey(pc, app.getUuid(), app.getId());
-                    if (appName.equals(app.getName()) && !keys.contains(key)) keys.add(key);
-                }
-            }
-        }
-        SettingsLayers layers = SettingsLayers.of(appContext);
-        for (String key : keys) {
-            Map<String, Object> values = new LinkedHashMap<>();
-            for (String k : ProfileKeys.USAGE) values.put(k, null);
-            if (p != null && p.getOptions() != null) {
-                for (Map.Entry<String, Object> e : p.getOptions().entrySet()) {
-                    if (ProfileKeys.USAGE.contains(e.getKey()) && e.getValue() != null) values.put(e.getKey(), e.getValue());
-                }
-            }
-            layers.putAll(SettingsLayers.Layer.app(key), values);
-        }
-        notifyListeners();
-    }
-
     private static LayerMigration.AppDirectory directory(Context context) {
         return directoryForTests != null ? directoryForTests : new LayerMigration.CachedAppDirectory(context);
-    }
-
-    /** How many apps a preset is linked to. */
-    public int countAppLinks(UUID preset) {
-        int count = 0;
-        for (String id : appPresets.values()) {
-            if (id.equals(preset.toString())) count++;
-        }
-        return count;
     }
 
     /**
@@ -365,27 +277,15 @@ public class ProfilesManager {
         return sessionOverride ? profiles.get(sessionProfileId) : null;
     }
 
-    public List<SettingsProfile> ofKind(int kind) {
-        List<SettingsProfile> result = new ArrayList<>();
-        for (SettingsProfile p : profiles.values()) {
-            if (p.getKind() == kind) {
-                result.add(p);
-            }
-        }
-        return result;
-    }
-
     public void add(SettingsProfile profile) {
         profiles.put(profile.getUuid(), profile);
         normalize();
-        notifyListeners();
         saveIfPossible();
     }
 
     public void update(SettingsProfile profile) {
         profiles.put(profile.getUuid(), profile);
         normalize();
-        notifyListeners();
         saveIfPossible();
     }
 
@@ -393,44 +293,7 @@ public class ProfilesManager {
         profiles.remove(uuid);
         appPresets.values().removeIf(id -> id.equals(uuid.toString()));
         normalize();
-        notifyListeners();
         saveIfPossible();
-    }
-
-    /**
-     * Moves a profile in the list (the order of the profile list and of the network preset
-     * picker). Not saved until saveOrder(), so a drag can move it step by step.
-     */
-    public void move(int from, int to) {
-        move(SettingsProfile.KIND_NETWORK, from, to);
-    }
-
-    /**
-     * Moves a profile within the list of its kind (positions in that list; for network
-     * profiles, the shared list).
-     */
-    public void move(int kind, int from, int to) {
-        List<SettingsProfile> list = kind == SettingsProfile.KIND_NETWORK ? networkOf(null) : ofKind(kind);
-        if (from < 0 || from >= list.size() || to < 0 || to >= list.size()) {
-            return;
-        }
-        list.add(to, list.remove(from));
-        List<SettingsProfile> others = new ArrayList<>();
-        for (SettingsProfile p : profiles.values()) {
-            if (!list.contains(p)) others.add(p);
-        }
-        profiles.clear();
-        for (SettingsProfile p : list) {
-            profiles.put(p.getUuid(), p);
-        }
-        for (SettingsProfile p : others) {
-            profiles.put(p.getUuid(), p);
-        }
-    }
-
-    public void saveOrder(Context context) {
-        save(context);
-        notifyListeners();
     }
 
     /**
@@ -450,7 +313,6 @@ public class ProfilesManager {
             p.setDefaultNetworkMask(def ? p.getDefaultNetworkMask() | bit : p.getDefaultNetworkMask() & ~bit);
         }
         normalize();
-        notifyListeners();
         saveIfPossible();
     }
 
@@ -512,7 +374,6 @@ public class ProfilesManager {
             p.setDefaultNetworkMask(def ? p.getDefaultNetworkMask() | bit : p.getDefaultNetworkMask() & ~bit);
         }
         normalize();
-        notifyListeners();
         saveIfPossible();
     }
 
@@ -799,29 +660,11 @@ public class ProfilesManager {
         }
     }
 
-    public void addListener(ProfileChangeListener listener) {
-        listeners.add(listener);
-    }
-
-    public void removeListener(ProfileChangeListener listener) {
-        listeners.remove(listener);
-    }
-
-    private void notifyListeners() {
-        for (ProfileChangeListener listener : listeners) {
-            listener.onProfilesChanged();
-        }
-    }
-
     private static class ProfilesData {
         List<SettingsProfile> profiles;
         UUID activeProfileId;
         UUID defaultPresetId;
         Map<String, String> appPresets;
-    }
-
-    public interface ProfileChangeListener {
-        void onProfilesChanged();
     }
 
     /**

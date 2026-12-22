@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: the new settings with their own launcher entry, and the liquid glass component preview (no icon, start it with adb). -->
+<!-- Debug builds only: the liquid glass component preview (no icon, start it with adb). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
@@ -8,17 +8,5 @@
             android:label="Dalbit 부품 미리보기"
             android:screenOrientation="fullSensor"
             android:theme="@style/AppTheme" />
-        <activity
-            android:name="com.limelight.ui.settings.NewSettingsActivity"
-            android:exported="true"
-            android:label="Dalbit 테스트 · 새 설정"
-            android:windowSoftInputMode="adjustResize"
-            android:screenOrientation="fullSensor"
-            android:theme="@style/AppTheme">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
     </application>
 </manifest>

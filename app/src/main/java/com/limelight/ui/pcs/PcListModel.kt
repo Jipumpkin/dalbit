@@ -87,8 +87,6 @@ interface PcScreenActions {
 
     fun openSettings()
     fun openPresets()
-    /** Whether the settings of one PC have a screen (test builds only until step 4-7). */
-    fun hasPcSettings(): Boolean
     fun openPcSettings(card: PcCard)
     fun addPc()
     fun updateCheck()

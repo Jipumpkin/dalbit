@@ -1,4 +1,4 @@
-// 참고: DELOS-STREAM shell/settings/SettingsCatalog.kt 의 SettingSpec 구조. 항목 값은 res/xml/preferences.xml 에서 옮김.
+// 참고: DELOS-STREAM shell/settings/SettingsCatalog.kt 의 SettingSpec 구조. 항목 값은 옛 res/xml/preferences.xml 에서 옮김.
 package com.limelight.preferences
 
 import android.content.Context
@@ -12,12 +12,11 @@ import com.limelight.profiles.ProfileKeys
 import com.limelight.profiles.SettingsLayers
 
 /**
- * Every setting, as a code table (liquid-glass-plan.md, step 4-1). The new settings screens and
- * search read it. The old screen still reads preferences.xml, so until step 4-7 removes that file a
- * change has to be made in both; SettingsRegistryTest fails when they differ.
+ * Every setting, as a code table (liquid-glass-plan.md, step 4-1). The settings screen and its
+ * search read it. SettingsRegistryTest compares the defaults with PreferenceConfiguration.
  */
 
-/** The categories of the new settings screen, in the order it lists them. */
+/** The categories of the settings screen, in the order it lists them. */
 enum class SettingGroup(@StringRes val titleRes: Int) {
     VIDEO(R.string.settings_group_video),
     AUDIO(R.string.settings_group_audio),
@@ -30,27 +29,25 @@ enum class SettingGroup(@StringRes val titleRes: Int) {
     ADVANCED(R.string.settings_group_advanced),
 }
 
-/** The categories of preferences.xml, kept as the headings inside a group. */
-enum class SettingSection(val xmlKey: String, @StringRes val titleRes: Int) {
-    PROFILE_NETWORK("category_profile_network", R.string.category_profile_network),
-    PROFILES_OVERVIEW("category_profiles_overview", R.string.category_profiles_overview),
-    ONSCREEN_CONTROLS("category_onscreen_controls", R.string.category_control_deck),
-    VIDEO("category_video_settings", R.string.category_video_settings),
-    NETWORK_PRESETS("category_network_presets", R.string.category_network_presets),
-    NETWORK_PRESET_ASSIGN("category_network_preset_assign", R.string.category_network_preset_assign),
-    DISPLAY("category_display_settings", R.string.category_display_settings),
-    THREE_D("category_3d_settings", R.string.category_3d_settings),
-    AUDIO("category_audio_settings", R.string.category_audio_settings),
-    GAMEPAD("category_gamepad_settings", R.string.category_gamepad_settings),
-    GYRO_AIM("category_gyro_aim", R.string.gyro_menu_title),
-    INPUT("category_input_settings", R.string.category_input_settings),
-    HOST("category_host_settings", R.string.category_host_settings),
-    GENERAL("category_general_settings", R.string.category_general_settings),
-    UI("category_ui_settings", R.string.category_ui_settings),
-    VIRTUAL_TRACKPAD("category_virtual_trackpad_settings", R.string.title_virtual_trackpad_settings),
-    PERF_MONITOR("category_perf_monitor_settings", R.string.category_perf_monitor_settings),
-    ADVANCED("category_advanced_settings", R.string.category_advanced_settings),
-    MISC("category_settings_misc", R.string.title_settings_misc),
+/** The headings inside a group. */
+enum class SettingSection(@StringRes val titleRes: Int) {
+    ONSCREEN_CONTROLS(R.string.category_control_deck),
+    VIDEO(R.string.category_video_settings),
+    NETWORK_PRESETS(R.string.category_network_presets),
+    NETWORK_PRESET_ASSIGN(R.string.category_network_preset_assign),
+    DISPLAY(R.string.category_display_settings),
+    THREE_D(R.string.category_3d_settings),
+    AUDIO(R.string.category_audio_settings),
+    GAMEPAD(R.string.category_gamepad_settings),
+    GYRO_AIM(R.string.gyro_menu_title),
+    INPUT(R.string.category_input_settings),
+    HOST(R.string.category_host_settings),
+    GENERAL(R.string.category_general_settings),
+    UI(R.string.category_ui_settings),
+    VIRTUAL_TRACKPAD(R.string.title_virtual_trackpad_settings),
+    PERF_MONITOR(R.string.category_perf_monitor_settings),
+    ADVANCED(R.string.category_advanced_settings),
+    MISC(R.string.title_settings_misc),
 }
 
 enum class SettingKind {
@@ -69,7 +66,7 @@ enum class SettingKind {
     TRACKPAD_STEPS,
 }
 
-/** What the device needs for the row to be shown (StreamSettings.initializePreferences). */
+/** What the device needs for the row to be shown (see SettingRequirements). */
 enum class SettingRequirement {
     TOUCHSCREEN,
     ABSOLUTE_MOUSE,
@@ -98,8 +95,7 @@ class SettingSpec(
     val key: String,
     val kind: SettingKind,
     val section: SettingSection,
-    /** Null for the rows that only the profile editor shows. */
-    val group: SettingGroup?,
+    val group: SettingGroup,
     @StringRes val titleRes: Int,
     @StringRes val summaryRes: Int = 0,
     /** A fixed default: Boolean, Int or String. Null when there is none or it is [computed]. */
@@ -127,10 +123,10 @@ class SettingSpec(
 }
 
 object SettingsRegistry {
-    /** In the order of preferences.xml. */
+    /** In the order the screen lists them, within a group. */
     @JvmStatic
     val all: List<SettingSpec> by lazy {
-        profileRows() + videoRows() + networkRows() + displayRows() + audioRows() +
+        deckRows() + videoRows() + networkRows() + displayRows() + audioRows() +
             controllerRows() + inputRows() + hostAndGeneralRows() + uiRows() + trackpadRows() +
             perfRows() + advancedRows() + miscRows()
     }
@@ -141,10 +137,10 @@ object SettingsRegistry {
     fun find(key: String): SettingSpec? = byKey[key]
 
     /**
-     * PreferenceManager.setDefaultValues(context, R.xml.preferences, false) from this table, for
-     * PcView once step 4-7 removes that file: some readers have no fallback of their own. Once per
-     * install, with the mark the file's version leaves, and never over a stored value. Sliders and
-     * computed defaults are left to the readers, which have a fallback for those.
+     * Stores the defaults, as PreferenceManager.setDefaultValues did with the old preferences.xml:
+     * some readers have no fallback of their own. Once per install, with the mark that call leaves,
+     * and never over a stored value. Sliders and computed defaults are left to the readers, which
+     * have a fallback for those.
      */
     @JvmStatic
     fun storeDefaults(context: Context) {
@@ -166,13 +162,13 @@ object SettingsRegistry {
 
     fun inGroup(group: SettingGroup): List<SettingSpec> = all.filter { it.group == group }
 
-    private class Rows(val section: SettingSection, val group: SettingGroup?) {
+    private class Rows(val section: SettingSection, val group: SettingGroup) {
         val list = mutableListOf<SettingSpec>()
 
         fun toggle(
             key: String, title: Int, summary: Int, default: Boolean = false,
             dependency: String? = null, requires: SettingRequirement? = null,
-            group: SettingGroup? = this.group,
+            group: SettingGroup = this.group,
             computed: ((Context, SharedPreferences) -> Any)? = null,
         ) {
             list += SettingSpec(
@@ -185,7 +181,7 @@ object SettingsRegistry {
         fun choice(
             key: String, title: Int, summary: Int, entries: Int, values: Int, default: String? = null,
             dependency: String? = null, requires: SettingRequirement? = null,
-            group: SettingGroup? = this.group,
+            group: SettingGroup = this.group,
             computed: ((Context, SharedPreferences) -> Any)? = null,
         ) {
             list += SettingSpec(
@@ -198,7 +194,7 @@ object SettingsRegistry {
         fun slider(
             key: String, title: Int, summary: Int, default: Int?, range: SliderRange,
             dependency: String? = null, requires: SettingRequirement? = null,
-            group: SettingGroup? = this.group,
+            group: SettingGroup = this.group,
             computed: ((Context, SharedPreferences) -> Any)? = null,
         ) {
             list += SettingSpec(
@@ -210,7 +206,7 @@ object SettingsRegistry {
 
         fun text(
             key: String, title: Int, summary: Int, default: String?,
-            dependency: String? = null, dialog: Int = 0, group: SettingGroup? = this.group,
+            dependency: String? = null, dialog: Int = 0, group: SettingGroup = this.group,
         ) {
             list += SettingSpec(
                 key, SettingKind.TEXT, section, group, title, summary,
@@ -220,7 +216,7 @@ object SettingsRegistry {
 
         fun action(
             key: String, title: Int, summary: Int = 0,
-            dependency: String? = null, group: SettingGroup? = this.group,
+            dependency: String? = null, group: SettingGroup = this.group,
         ) {
             list += SettingSpec(key, SettingKind.ACTION, section, group, title, summary, dependency = dependency)
         }
@@ -230,15 +226,10 @@ object SettingsRegistry {
         }
     }
 
-    private fun rows(section: SettingSection, group: SettingGroup?, block: Rows.() -> Unit): List<SettingSpec> =
+    private fun rows(section: SettingSection, group: SettingGroup, block: Rows.() -> Unit): List<SettingSpec> =
         Rows(section, group).apply(block).list
 
-    private fun profileRows() = rows(SettingSection.PROFILE_NETWORK, null) {
-        action("pref_profile_name", R.string.title_profile_name)
-        action("pref_profile_network", R.string.title_profile_network, R.string.summary_profile_network)
-    } + rows(SettingSection.PROFILES_OVERVIEW, SettingGroup.NETWORK) {
-        action("pref_profiles_overview", R.string.title_profiles_overview, R.string.summary_profiles_overview)
-    } + rows(SettingSection.ONSCREEN_CONTROLS, SettingGroup.CONTROL_DECK) {
+    private fun deckRows() = rows(SettingSection.ONSCREEN_CONTROLS, SettingGroup.CONTROL_DECK) {
         val touch = SettingRequirement.TOUCHSCREEN
         toggle("checkbox_enable_crown", R.string.title_crown_enable, R.string.summary_crown_super_features, requires = touch)
         list += SettingSpec(
@@ -256,7 +247,7 @@ object SettingsRegistry {
     private fun videoRows() = rows(SettingSection.VIDEO, SettingGroup.VIDEO) {
         choice("list_resolution", R.string.title_resolution_list, R.string.summary_resolution_list,
             R.array.resolution_names, R.array.resolution_values, "1280x720")
-        // A plain row in the XML; its dialog stores the size under this key as "WxH".
+        // Its dialog stores the size under this key as "WxH".
         text("edit_diy_w_h", R.string.title_custom_resolution, R.string.summary_custom_resolution, null)
         choice("list_fps", R.string.title_fps_list, R.string.summary_fps_list,
             R.array.fps_names, R.array.fps_values, "60")

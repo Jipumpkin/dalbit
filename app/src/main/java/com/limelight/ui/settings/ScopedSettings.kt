@@ -193,7 +193,7 @@ class ScopedSettings(
      */
     fun importable(source: StreamTarget): List<Importable> {
         val theirs = source.appLayer?.let { layers.values(it) }.orEmpty()
-        return SettingsRegistry.all.filter { it.group != null && it.overridable && !locked(it) }.mapNotNull { spec ->
+        return SettingsRegistry.all.filter { it.overridable && !locked(it) }.mapNotNull { spec ->
             theirs[spec.key]?.takeIf { it != own[spec.key] }?.let { Importable(spec, it, spec.key in own) }
         }
     }

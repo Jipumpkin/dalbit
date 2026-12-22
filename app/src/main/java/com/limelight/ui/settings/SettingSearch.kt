@@ -142,18 +142,18 @@ internal class SearchHit(val entry: SearchEntry, val mark: IntRange?, val option
 
 /** By category as the screen has them, but one with a match in a title comes first; so do such rows. */
 internal fun List<SearchHit>.byGroup(): List<Pair<SettingGroup, List<SearchHit>>> =
-    groupBy { it.spec.group!! }.toList()
+    groupBy { it.spec.group }.toList()
         .sortedWith(compareBy({ (_, hits) -> hits.none { it.mark != null } }, { (group, _) -> group }))
         .map { (group, hits) -> group to hits.sortedBy { it.mark == null } }
 
 /** Everything this device has a row for, whatever the scope. */
 internal fun searchEntries(context: Context, model: SettingsModel): List<SearchEntry> =
-    SettingsRegistry.all.filter { it.group != null && model.available(it) }.map { spec ->
+    SettingsRegistry.all.filter { model.available(it) }.map { spec ->
         SearchEntry(
             spec, context.getString(spec.titleRes),
             if (spec.summaryRes != 0) context.getString(spec.summaryRes) else "",
             if (spec.entriesRes != 0) choices(context, model.settings, spec, model.modes).map { it.name } else emptyList(),
-            context.getString(spec.group!!.titleRes),
+            context.getString(spec.group.titleRes),
         )
     }
 

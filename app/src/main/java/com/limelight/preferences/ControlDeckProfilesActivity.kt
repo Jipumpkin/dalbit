@@ -32,7 +32,7 @@ import com.limelight.binding.input.advance_setting.CrownThumbnailView
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
-import com.limelight.profiles.ProfilesAdapter
+import com.limelight.ui.CardDecoration
 import com.limelight.utils.UiHelper
 import java.io.File
 
@@ -108,8 +108,8 @@ class ControlDeckProfilesActivity : AppCompatActivity() {
                 }
             }
         }).also { it.attachToRecyclerView(list) }
-        // Same cards as the settings and the settings profiles, in a centered column
-        list.addItemDecoration(ProfilesAdapter.CardDecoration(this))
+        // Rounded cards in a centered column
+        list.addItemDecoration(CardDecoration(this))
         list.addItemDecoration(object : RecyclerView.ItemDecoration() {
             override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
                 // Gap between the actions card and the profiles card

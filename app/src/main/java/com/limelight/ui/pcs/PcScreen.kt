@@ -380,7 +380,7 @@ private fun SleepButton(card: PcCard, actions: PcScreenActions) {
 /** The settings of this PC only. */
 @Composable
 private fun PcSettingsButton(card: PcCard, actions: PcScreenActions) {
-    if (actions.isDebug(card) || !actions.hasPcSettings()) return
+    if (actions.isDebug(card)) return
     GlassIconButton(
         R.drawable.gl_ic_sliders, stringResource(R.string.pcs_settings_caption), { actions.openPcSettings(card) }, size = 52.dp,
     )
@@ -425,7 +425,7 @@ private fun CardMenu(card: PcCard, actions: PcScreenActions, close: () -> Unit) 
         if (d.macAddress != null) {
             GlassMenuItem(stringResource(R.string.pcview_menu_send_wol), { act(PcAction.WOL) }, R.drawable.gl_ic_power)
         }
-        if (!actions.isDebug(card) && actions.hasPcSettings()) {
+        if (!actions.isDebug(card)) {
             GlassMenuItem(stringResource(R.string.pcs_settings_caption), { close(); actions.openPcSettings(card) }, R.drawable.gl_ic_sliders)
         }
         GlassMenuItem(stringResource(R.string.pcview_menu_test_network), { act(PcAction.TEST_NETWORK) }, R.drawable.gl_ic_wifi)

@@ -1,4 +1,4 @@
-// 참고: preferences/StreamSettings.java initializePreferences()의 기기 검사.
+// 참고: 옛 preferences/StreamSettings.java initializePreferences()의 기기 검사.
 package com.limelight.preferences
 
 import android.content.Context

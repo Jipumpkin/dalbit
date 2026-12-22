@@ -162,7 +162,7 @@ Phones (smallest width under 600dp) run landscape only, outside the stream as we
 
 - Home and app list: sizes live in `res/values/dalbit_dimens.xml` (phone) and `res/values-sw600dp/dalbit_dimens.xml` (tablet). On phones: header 52dp, chips 34dp at 12sp, icon buttons 40dp, PC cards 120dp, app cards 128×166dp.
 - Loading panel on phones: 240–320dp wide, mark 40–56dp, title 15sp.
-- Control Deck panels (inflated and code-built views), edit toolbars, the full keyboard, DeckDialog and the settings and profile screens use `DeckScale` on phones: spacing and sizes at 72% (`PHONE_SCALE`), type at 85% (`PHONE_TEXT_SCALE`), so panels get tighter while text stays readable. On-screen controls themselves are never scaled.
+- Control Deck panels (inflated and code-built views), edit toolbars, the full keyboard, DeckDialog and the Control Deck profile list use `DeckScale` on phones: spacing and sizes at 72% (`PHONE_SCALE`), type at 85% (`PHONE_TEXT_SCALE`), so panels get tighter while text stays readable. On-screen controls themselves are never scaled.
 - Short screens are short: on phones and on any screen under 800dp tall (8-inch tablets, an unfolded foldable), DeckDialog menus go wide (up to 620dp) with rows two to a line and the leave/quit buttons side by side on one line, so the Quick Menu fits without scrolling.
 - The edit toolbar stays beside the deck panel, never under it: centred when there is room, otherwise at the start of the free side, scrolling sideways if it is still too long.
 - Screen sides keep clear of a camera cutout (non-stream screens pad by the cutout's safe inset).
@@ -192,7 +192,7 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Home grids.** The PC list and the app list share one spacing: grid edge in line with the header content (24dp tablet / 16dp phone), 16dp / 12dp below the header, 14dp / 10dp between cards both ways, left aligned. Cards are flat (no shadow, 16dp corners).
 
-**Choice in use.** In any pick-one list (Control Deck profiles, mouse mode, gyro mode and activation, app settings preset) the row in use gets the soft accent fill with a 1dp accent outline and an 18dp round accent check with a white ✓ at its end; an ⓘ, if any, comes after the check. Build every new picker this way (DeckDialog `Item.selected`, `MenuOption.selected(...)`), never with a "✓ " label prefix. A pick returns to the menu that opened the picker, which shows the new value; it never closes the menus and drops back to the stream. The picker's footer has ‹ back to that menu.
+**Choice in use.** In any pick-one list (Control Deck profiles, mouse mode, gyro mode and activation) the row in use gets the soft accent fill with a 1dp accent outline and an 18dp round accent check with a white ✓ at its end; an ⓘ, if any, comes after the check. Build every new picker this way (DeckDialog `Item.selected`, `MenuOption.selected(...)`), never with a "✓ " label prefix. A pick returns to the menu that opened the picker, which shows the new value; it never closes the menus and drops back to the stream. The picker's footer has ‹ back to that menu.
 
 **Current value.** A row that opens a picker or a value dialog shows its name as the label and the value in use in grey at the row's end (`withValue(...)`, iOS Settings style): "마우스 … 관성 트랙패드", not "마우스: 관성 트랙패드". An on/off setting is a switch at the row's end (`withSwitch(...)`); a tap flips it and the menu stays open.
 
@@ -204,7 +204,7 @@ Flat. Depth comes from tone steps (ground → surface → elevated → raised) a
 
 **Header chip (Profile pill).** Raised surface, 1dp outline, pill. Network icon, label, then an 8dp status-light dot for the current network type.
 
-**Segmented switch.** Two or more choices in a track (profile kinds, Control Deck panel tabs): the selected one is a raised pill in the selected-segment tone, the others plain text on the track.
+**Segmented switch.** Two or more choices in a track (Control Deck panel tabs): the selected one is a raised pill in the selected-segment tone, the others plain text on the track.
 
 **Control Deck panel.** Panel tone, 16dp corners, 1dp outline; sections inside on the surface tone at 12dp corners; section labels in the section-label tone.
 

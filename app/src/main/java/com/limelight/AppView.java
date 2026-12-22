@@ -279,17 +279,13 @@ public class AppView extends AppCompatActivity {
 
         @Override
         public void openSettings() {
-            startActivity(new Intent(AppView.this, com.limelight.preferences.StreamSettings.class));
+            com.limelight.ui.settings.SettingsEntry.open(AppView.this);
         }
 
         @Override
         public void editPresets() {
-            if (computer != null && com.limelight.ui.settings.SettingsEntry.available(AppView.this)) {
-                com.limelight.ui.settings.SettingsEntry.openPresets(AppView.this,
-                        com.limelight.ui.settings.PcChoice.of(computer));
-                return;
-            }
-            startActivity(new Intent(AppView.this, ProfilesActivity.class));
+            com.limelight.ui.settings.SettingsEntry.openPresets(AppView.this,
+                    computer != null ? com.limelight.ui.settings.PcChoice.of(computer) : null);
         }
 
         @Override
@@ -416,13 +412,12 @@ public class AppView extends AppCompatActivity {
                 }, null);
                 break;
             case APP_SETTINGS:
-                if (computer != null && com.limelight.ui.settings.SettingsEntry.available(this)) {
+                // The app's settings are stored under its PC, so there are none before that is known
+                if (computer != null) {
                     com.limelight.ui.settings.SettingsEntry.open(this, com.limelight.ui.settings.PcChoice.of(computer),
                             new com.limelight.ui.settings.AppChoice(
                                     com.limelight.profiles.ProfilesManager.appKey(computer.uuid, app.getAppUUID(), app.getAppId()),
                                     app.getAppName()));
-                } else {
-                    com.limelight.utils.AppPresetDialog.show(this, computer, app);
                 }
                 break;
             case DETAILS:

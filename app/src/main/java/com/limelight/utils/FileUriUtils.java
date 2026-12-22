@@ -4,8 +4,6 @@ import android.content.Context;
 import android.net.Uri;
 
 import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -78,25 +76,5 @@ public class FileUriUtils {
             e.getLocalizedMessage();
         }
         return false;
-    }
-
-    public static boolean writerFileString(File file, String content) {
-        FileOutputStream fileOutputStream = null;
-        try {
-            fileOutputStream = new FileOutputStream(file);
-            fileOutputStream.write(content.getBytes());
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
-        } finally {
-            if (fileOutputStream != null) {
-                try {
-                    fileOutputStream.close();
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
-            }
-        }
-        return true;
     }
 }

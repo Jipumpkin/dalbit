@@ -1,4 +1,4 @@
-// 참고: ui/glass/GlassPreviewActivity.kt (디버그 전용 진입점), PcView.java (화면 준비 순서).
+// 참고: PcView.java (화면 준비 순서).
 package com.limelight.ui.settings
 
 import android.app.Application
@@ -9,8 +9,8 @@ import androidx.lifecycle.ViewModelProvider
 import com.limelight.profiles.ProfilesManager
 import com.limelight.utils.UiHelper
 
-/** Debug builds only, until the new settings replace StreamSettings. */
-class NewSettingsActivity : ComponentActivity() {
+/** The settings, for everything, one PC or one app of it. Opened through [SettingsEntry]. */
+class SettingsActivity : ComponentActivity() {
     /** Keeps the scope and category when the window is recreated. */
     class Holder(app: Application) : AndroidViewModel(app) {
         val model = SettingsModel(app)
@@ -31,7 +31,7 @@ class NewSettingsActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // The old settings screen may have changed something meanwhile
+        // A screen opened from here (Control Deck profiles) or a stream may have changed something
         model.refresh()
     }
 }

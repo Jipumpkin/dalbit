@@ -228,7 +228,8 @@ public class SettingsLayersTest {
         // The active usage profile went into the main settings
         assertTrue(main.getBoolean("checkbox_host_audio", false));
         // Links are gone; display presets are untouched
-        assertNull(pm.presetForApp("pc-a", "steam-a", 1, "Steam"));
+        assertEquals("{}", com.google.gson.JsonParser.parseString(new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8))
+                .getAsJsonObject().get("appPresets").toString());
         assertEquals(NETWORK_LAN, pm.getDefaultPresetForNetwork(0).getUuid().toString());
         assertEquals(80000, pm.overlay(context, pm.getDefaultPresetForNetwork(0),
                 StreamTarget.app("pc-a", "steam-a", 1)).getInt(BITRATE, 0));
@@ -277,27 +278,6 @@ public class SettingsLayersTest {
         // A network profile holds network settings only
         assertEquals(60000.0, result.getMainSettings().get(BITRATE));
         assertFalse(result.getMainSettings().containsKey(MOUSE));
-    }
-
-    @Test
-    public void appPresetCopiesIntoTheAppLayer() {
-        ProfilesManager.directoryForTests = directory();
-        ProfilesManager pm = ProfilesManager.getInstance();
-        pm.load(context);
-        SettingsProfile work = new SettingsProfile(UUID.randomUUID(), "Work", 0, 0, map(MOUSE, "3"));
-        work.setKind(SettingsProfile.KIND_USAGE);
-        pm.add(work);
-        SettingsLayers.Layer desk = SettingsLayers.Layer.app("pc-b/desk");
-        layers.putAll(desk, map(CROWN, true, BITRATE, 20000));
-
-        pm.setAppPreset("pc-b", "desk", 2, "Desktop", work.getUuid(), false);
-        Map<String, Object> values = layers.values(desk);
-        assertEquals("3", values.get(MOUSE));
-        assertFalse(values.containsKey(CROWN));   // replaced: usage settings come from the preset
-        assertEquals(20000, values.get(BITRATE)); // network settings stay
-
-        pm.setAppPreset("pc-a", "steam-a", 1, "Steam", work.getUuid(), true);
-        assertEquals("3", layers.values(SettingsLayers.Layer.app("pc-b/#5")).get(MOUSE));
     }
 
     // --- Display presets of each PC ---

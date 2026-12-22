@@ -29,7 +29,6 @@
     <string name="no_game_instance">未检测到游戏实例</string>
 
     <!-- Edit Profile -->
-    <string name="title_edit_profile">编辑配置</string>
     <!-- Help strings -->
     <string name="help_loading_title"> 查看帮助 </string>
     <string name="help_loading_msg"> 正在加载帮助页面…… </string>
@@ -420,7 +419,6 @@
     <string name="summary_quit_dialog">启用返回菜单</string>
     <string name="title_floating_button">悬浮按钮</string>
     <string name="summary_floating_button">启用悬浮按钮</string>
-    <string name="dialog_custom_resolution">设置完分辨率后，退出设置页面 重新打开生效！</string>
     <string name="summary_custom_resolution">添加一个自定义分辨率,x号分割,比较奇怪的分辨率可能无法生效。
             \n例如：1920x1080
             \n非原生分辨率如果是刘海屏可能不会默认填充刘海区域，
@@ -659,26 +657,10 @@
     <string name="summary_checkbox_remember_zoom_pan">在不同会话间记住缩放及位置</string>
     <string name="title_checkbox_enable_perf_overlay_bottom">移动性能信息至底部</string>
     <string name="summary_checkbox_enable_perf_overlay_bottom">当串流分辨率非本地原生且启用了画面顶部居中显示时有用。</string>
-    <string name="profile_manager_new_profile">新配置</string>
-    <string name="profile_manager_profile_not_found">配置未找到</string>
-    <string name="profile_manager_edit_profile">编辑配置：</string>
-    <string name="profile_manager_profile">配置</string>
-    <string name="profile_manager_profile_saved">配置 %s 已保存</string>
-    <string name="profile_manager_edit_profile_name">编辑配置名称</string>
-    <string name="profile_manager_name_cannot_be_blank">名称不能为空</string>
     <string name="profile_manager_edit_profile_with">编辑配置：%s</string>
-    <string name="profile_manager_new_profile_with">新配置：%s</string>
-    <string name="profile_manager_no_profiles_yet">尚无配置</string>
-    <string name="profile_manager_profiles_description">配置文件允许您创建并保存不同的串流配置。每个配置文件都存储各自的设置，可以快速切换。</string>
-    <string name="profile_manager_tap_create_profile">点击 + 以创建您的第一个配置文件</string>
     <string name="profile_manager_choose_profile">选择配置</string>
     <string name="profile_manager_deactivated_profile">配置已停用</string>
     <string name="profile_manager_activated_profile">已激活配置 %s</string>
-    <string name="profile_manager_delete_profile">删除配置</string>
-    <string name="profile_manager_confirm_profile_deleteion">确认要删除配置 %s 吗?</string>
-    <string name="profile_manager_delete">删除</string>
-    <string name="profile_manager_profile_deleted">配置 %s 已删除</string>
-    <string name="profile_manager_failed_to_save">配置保存失败，请检查 logcat 以获取详细信息。</string>
     <string name="profile_manager_failed_to_load">配置加载失败，请检查 logcat 以获取详细信息。</string>
     <string name="profile_manager_active_profile">当前配置：%s</string>
     <string name="rename">重命名</string>

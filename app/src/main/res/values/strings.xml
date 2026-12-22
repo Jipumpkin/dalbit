@@ -505,7 +505,6 @@
     <string name="summary_quit_dialog">When enabled, clicking the physical back button on the streaming interface will show related options!\nSoft keyboard, performance information, touch mode switching, send special keys</string>
     <string name="title_floating_button">Floating Button</string>
     <string name="summary_floating_button">Enable floating button</string>
-    <string name="dialog_custom_resolution">Enter a width and height and tap Add.\nEach resolution you add appears in the resolution list as a Custom entry.</string>
     <string name="summary_custom_resolution">Add or remove resolutions for the resolution list, one at a time.\nUnusual resolutions may not work.</string>
     <string name="title_custom_resolution">Custom Resolution</string>
     <string name="title_auto_orientation">Auto Orientation</string>
@@ -563,7 +562,6 @@
     <string name="summary_debug_info">Test gamepad vibration and other stuff.</string>
     <string name="title_ui_debug_log">Record settings animations</string>
     <string name="summary_ui_debug_log">When a settings list animates, the position of every row and card in each frame is copied to the clipboard as text, to report display problems.</string>
-    <string name="ui_debug_log_copied">Animation record copied (%1$d frames)</string>
     <string name="title_touchpad_sensitivity_x">Trackpad cursor speed X</string>
     <string name="summary_touchpad_sensitivity_x">Applies to the trackpad mouse modes and the virtual keyboard\'s touchpad button</string>
     <string name="title_touchpad_sensitivity_y">Trackpad cursor speed Y</string>
@@ -748,27 +746,10 @@
     <string name="summary_checkbox_remember_zoom_pan">Save changes to zoom and pan position between sessions</string>
     <string name="title_checkbox_enable_perf_overlay_bottom">Move overlay to bottom</string>
     <string name="summary_checkbox_enable_perf_overlay_bottom">Useful when Display in Top Center and Lite mode are enabled during non-native resolution streaming.</string>
-    <string name="title_edit_profile">Edit Preset</string>
-    <string name="profile_manager_new_profile">New Preset</string>
-    <string name="profile_manager_profile_not_found">Preset not found</string>
-    <string name="profile_manager_edit_profile">"Edit Preset: "</string>
-    <string name="profile_manager_profile">"Preset "</string>
-    <string name="profile_manager_profile_saved">Preset \'%s\' saved.</string>
-    <string name="profile_manager_edit_profile_name">Edit Preset Name</string>
-    <string name="profile_manager_name_cannot_be_blank">Name cannot be blank</string>
     <string name="profile_manager_edit_profile_with">Edit Preset: %s</string>
-    <string name="profile_manager_new_profile_with">New Preset: %s</string>
-    <string name="profile_manager_no_profiles_yet">No presets yet</string>
-    <string name="profile_manager_profiles_description">Each display preset stores its own streaming settings.\n• LAN, WAN, mobile data: presets used when connecting over that network.\nThe starred one is the default; with several, you can choose when connecting.\nWithout a preset, the resolution, FPS and bitrate of the settings (the default preset) are used.\n• No network: presets no network uses. Pick a network in the editor to use one again.\nDrag the handle, or long press, to reorder within a group.</string>
-    <string name="profile_manager_tap_create_profile">Tap + to create your first preset</string>s
     <string name="profile_manager_choose_profile">Choose Preset</string>
     <string name="profile_manager_deactivated_profile">Deactivated preset</string>
     <string name="profile_manager_activated_profile">Activated preset \'%s\'</string>
-    <string name="profile_manager_delete_profile">Delete Preset</string>
-    <string name="profile_manager_confirm_profile_deleteion">Are you sure you want to delete \'%s\'?</string>
-    <string name="profile_manager_delete">Delete</string>
-    <string name="profile_manager_profile_deleted">Deleted preset \'%s\'</string>
-    <string name="profile_manager_failed_to_save">Failed to save preset.\nPlease check logcat for details.</string>
     <string name="profile_manager_failed_to_load">Failed to load presets.\nPlease check logcat for details.</string>
     <string name="profile_manager_active_profile">Active preset: %s</string>
     <string name="rename">Rename</string>
@@ -808,10 +789,6 @@
     <string name="network_preset_connect_in">Connect in %1$d</string>
     <string name="network_preset_resume_warning">This app is still running.\nChoosing a preset with a different resolution may not change the host display as expected.</string>
     <string name="network_tags_menu">Assign networks</string>
-    <string name="network_tags_title">Preset category</string>
-    <string name="network_tags_use_local">LAN</string>
-    <string name="network_tags_use_remote">WAN</string>
-    <string name="network_tags_use_metered">Mobile data</string>
     <string name="network_tags_default_local">Default preset on LAN</string>
     <string name="network_tags_default_remote">Default preset on WAN</string>
     <string name="network_tags_default_metered">Default preset on mobile data</string>
@@ -819,15 +796,7 @@
     <string name="category_network_presets">Network &amp; data</string>
     <string name="category_display_settings">Display</string>
     <string name="category_3d_settings">3D</string>
-    <string name="category_expand">Show %1$d advanced settings</string>
-    <string name="category_expand_short">Show advanced settings</string>
-    <string name="category_collapse">Hide advanced settings</string>
-    <string name="category_header_expand">Expand</string>
-    <string name="category_header_collapse">Collapse</string>
-    <string name="preference_current_value">Current: %1$s</string>
-    <string name="preference_value_preset_override">Set by display presets · without a preset: %1$s</string>
     <string name="custom_resolution_invalid">%1$s is not a valid resolution.\nWidth and height must be between 1 and 16384.</string>
-    <string name="preference_info_description" formatted="false">Details</string>
     <string name="detail_resolution" formatted="false">The resolution of the video stream requested from the PC (host).\n\n• Higher is sharper, but increases the PC\'s encoding load, the bitrate needed and this device\'s decoding load.\n• The Native entry matches this device\'s screen, so it is shown 1:1 at its sharpest.\n• If the aspect ratio differs from this screen, the video scale mode decides whether it is letterboxed, cropped or stretched.\n• With a virtual display the PC creates a virtual monitor at this resolution, so it is streamed as is regardless of the PC monitor.\n\nResolutions not in the list can be added with Custom resolution right below.</string>
     <string name="detail_custom_resolution" formatted="false">Adds resolutions that are not in the list, one at a time.\nEnter a width and height and tap Add; remove one with the X button next to it.\n\n• Each resolution is added to the resolution list as a Custom entry.\nSelect that entry in the resolution list to use it.\n• Useful for 16:10 tablets, or to fit a specific size around notches and rounded corners.\n• Unusual resolutions may not be supported by the GPU encoder of the PC and can fail to connect.\nMultiples of 8 are the safest.</string>
     <string name="detail_fps" formatted="false">How many video frames the PC sends per second.\n\n• Higher is smoother and more responsive, but needs more bitrate, PC power and decoding power.\n• Values above this screen\'s refresh rate are hidden by default.\nTurn on Unlock all possible frame rates in the advanced settings to show them.\n• The refresh rate of this device\'s screen is picked automatically to match this FPS.\n\nFPS vs. custom refresh rate\n• FPS: pick the stream frame rate from fixed values such as 30, 60, 90 and 120.\n• Custom refresh rate: adds a value that isn\'t listed, such as 59.94 or 72, to this FPS list.\nSelect it here after adding it.\nBoth set the stream frame rate.\nNeither changes this device\'s screen refresh rate directly.</string>
@@ -862,8 +831,6 @@
     <string name="detail_full_range" formatted="false">An experimental option that requests full range (0-255) video instead of limited range (16-235).\n\n• If the device handles it correctly, very dark and bright areas keep a bit more detail.\n• If not, blacks turn gray, or shadows and highlights get crushed.\n\nOff is the safe choice.\nTurn it off right away if the picture looks wrong.</string>
     <string name="detail_prevent_packet_loss" formatted="false">Sends a tiny empty packet to the PC every 20 ms while streaming.\n\nSome devices and routers put Wi-Fi into power saving on connections that only receive, which drops video packets; sending data keeps it awake.\nTry it if you see packet loss with no clear cause.\nIt uses a tiny bit more battery and data.</string>
     <string name="detail_sops" formatted="false">Lets an NVIDIA GeForce Experience host change game graphics settings to suit the stream resolution.\n\nNot used by Apollo, Vibepollo or Sunshine.</string>
-    <string name="seekbar_manual_input_hint">Tap the number to type a value</string>
-    <string name="seekbar_manual_input_range">Enter a value (%1$s)</string>
     <string name="title_device_vibration">Vibrate this device</string>
     <string name="summary_device_vibration">Use the phone\'s vibration motor for controller rumble</string>
     <string name="device_fallback_off">Off</string>
@@ -911,8 +878,6 @@
     <string name="custom_resolution_height">Height</string>
     <string name="custom_resolution_remove">Remove %1$s</string>
     <string name="custom_resolution_duplicate">%1$s is already in the list</string>
-    <string name="preference_value_metered_preset">Set by the mobile data preset (%1$s) · without a preset: %2$s</string>
-    <string name="preference_value_metered_no_preset">No mobile data preset, so this value is used: %1$s</string>
     <string name="category_network_preset_assign">Display presets</string>
     <string name="title_network_preset_local">LAN presets</string>
     <string name="title_network_preset_remote">WAN presets</string>
@@ -920,44 +885,22 @@
     <string name="summary_network_preset_local">Presets used when connecting over the local network, such as home Wi-Fi.</string>
     <string name="summary_network_preset_remote">Presets used when connecting from outside (WAN, VPN).</string>
     <string name="summary_network_preset_metered">Presets used on mobile data or metered Wi-Fi.</string>
-    <string name="network_preset_assign_none">No preset · the default preset is used</string>
     <string name="network_preset_assign_default_name">%1$s (default)</string>
-    <string name="network_preset_assign_default">Default</string>
-    <string name="network_preset_assign_title">%1$s presets</string>
-    <string name="network_preset_assign_message">Checked presets are used on this network.\nWith several, you can choose one when connecting; the default one is selected first.</string>
-    <string name="network_preset_assign_no_profiles">There are no presets yet.\nCreate one in the preset manager first.</string>
-    <string name="network_preset_assign_manage">Presets</string>
     <string name="profile_manager_drag">Drag to reorder</string>
     <string name="metered_bitrate_quarter">¼ of the bitrate above (%1$s)</string>
     <string name="network_preset_assign_forced">Not used: %1$s is used as the override</string>
     <string name="preference_value_metered_forced">The override preset %1$s is used · without it: %2$s</string>
-    <string name="profiles_section_unassigned">No network</string>
     <string name="profiles_section_network_hint">Used when connecting over this network.\nThe selected preset is the default; with several, you can choose when connecting.</string>
     <string name="profiles_section_presets_off">Used once display presets are turned on in the settings.</string>
     <string name="profiles_section_forced">Not used while a forced preset is selected.</string>
     <string name="profiles_section_unassigned_hint">The selected preset is always used, whatever the network.\nWithout one, the display presets or the default settings are used.</string>
-    <string name="profiles_section_empty_network">The default settings are used.</string>
-    <string name="profiles_section_empty_unassigned">No override presets.\nCreate one with the preset category set to Override.</string>
-    <string name="profiles_default_set">%1$s default preset: %2$s</string>
     <string name="profiles_forced_set">%1$s is now used on every network</string>
     <string name="profiles_forced_cleared">Override cleared</string>
     <string name="profiles_status_override">Override on: %1$s is used on every network.\nThe network groups are not used.</string>
-    <string name="profiles_status_presets_off">Display presets are off, so the LAN, WAN and mobile data groups are not used.\nTurn them on in the settings.</string>
     <string name="profile_manager_more">More options</string>
-    <string name="profiles_menu_set_default">Set as default</string>
     <string name="profiles_menu_override">Use as override</string>
     <string name="profiles_menu_override_off">Stop overriding</string>
-    <string name="profiles_menu_edit">Edit</string>
-    <string name="profiles_menu_delete">Delete</string>
-    <string name="profiles_default_mark">Default</string>
     <string name="network_tags_use_override">Override</string>
-    <string name="network_tags_not_selected">Not chosen</string>
-    <string name="network_tags_required">Choose a preset category to save</string>
-    <string name="category_profile_network">Preset</string>
-    <string name="title_profile_network">Preset category</string>
-    <string name="summary_profile_network">Choose the network this preset is for.\nAn override preset is used on every network once it is selected in the preset list.</string>
-    <string name="summary_category_video_fallback">Display presets are on: networks without a preset use the values below.</string>
-    <string name="title_profile_name">Preset name</string>
     <string name="game_menu_quit_and_sleep">Sleep</string>
     <string name="pcview_menu_sleep_pc">Sleep PC</string>
     <string name="pc_sleep_confirm_title">Sleep PC</string>
@@ -971,9 +914,6 @@
     <string name="pc_sleep_error_busy">The PC cannot sleep while an app or session is running.</string>
     <string name="pc_sleep_error_not_owner">This session was started by another device, so it could not be quit and the PC was not put to sleep.</string>
     <string name="pc_sleep_error_failed">PC sleep request failed: %1$s</string>
-    <string name="profile_state_pinned">Preset value · always saved in every preset</string>
-    <string name="profile_state_own">Preset value · saved in this preset</string>
-    <string name="profile_state_main">Follows the global settings</string>
     <string name="host_setting_title">The host may override this</string>
     <string name="host_setting_message">\"%1$s\" may also exist in the host app (Vibepollo, Apollo, etc.).\nIf the host app sets it, the host value wins and can override the value set here.\n\nRelated host settings:\n%2$s</string>
     <string name="host_setting_resolution">• Display settings: resolution change mode, manual resolution, resolution overrides\n• Per-app display settings\n• Per-client display mode</string>
@@ -985,21 +925,9 @@
     <string name="host_setting_codec">• Encoder settings: HEVC and AV1 support\n• Per-app and per-client overrides</string>
     <string name="host_setting_clipboard">• Per-client permissions (clipboard read and write)</string>
     <string name="host_setting_gamepad">• Input settings: gamepad emulation type (DS4, DS5, etc.) and motion and touchpad options</string>
-    <string name="profile_add_setting_title">Add settings</string>
-    <string name="profile_add_setting_summary">Pick settings this preset sets on its own.\nSettings not added follow the global settings.</string>
-    <string name="profile_add_setting_category">%1$s (%2$d)</string>
-    <string name="profile_add_setting_add">Add</string>
-    <string name="profile_add_setting_none">There are no more settings to add.</string>
-    <string name="profile_remove_setting">Remove from preset</string>
-    <string name="profile_remove_setting_message">Remove \"%1$s\" from the preset?\nIt will follow the main settings.</string>
-    <string name="profile_remove_setting_confirm">Remove</string>
     <string name="profile_more_title">Other settings</string>
-    <string name="profile_other_section_title">Other settings not added to this preset</string>
     <string name="profile_show_other_settings">Show all settings</string>
     <string name="profile_hide_other_settings">Hide other settings</string>
-    <string name="profile_other_settings_summary">Settings not added to this preset follow the global settings (the values in the main settings).\nChanging one below saves its value in this preset.\nTo list a setting at the top, use \"Add settings\".</string>
-    <string name="settings_screen_title">Settings</string>
-    <string name="network_profiles_screen_title">Display presets</string>
     <string name="game_menu_close">Close</string>
     <string name="action_quit">Quit</string>
     <string name="action_delete">Delete</string>
@@ -1021,11 +949,9 @@
     <string name="conn_stage_audio">Connecting audio</string>
     <string name="conn_stage_input">Connecting input</string>
     <string name="title_trackpad_speed_steps">Trackpad speed steps</string>
-    <string name="summary_trackpad_speed_steps">Steps of the in-stream trackpad speed slider: %1$s</string>
     <string name="trackpad_steps_hint">The leftmost is the slowest. Enter values from 10 to 300, each larger than the one to its left.</string>
     <string name="trackpad_steps_error_range">Enter a number from 10 to 300 in all five boxes</string>
     <string name="trackpad_steps_error_order">Each value must be larger than the one to its left</string>
-    <string name="trackpad_steps_reset">Default</string>
     <string name="trackpad_speed_slow">Slow</string>
     <string name="trackpad_speed_fast">Fast</string>
     <string name="trackpad_speed_value">Step %1$d · %2$d</string>

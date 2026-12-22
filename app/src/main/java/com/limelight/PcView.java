@@ -25,7 +25,7 @@ import com.limelight.nvstream.wol.WakeOnLanSender;
 import com.limelight.preferences.AddComputerManually;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
-import com.limelight.preferences.StreamSettings;
+import com.limelight.preferences.SettingsRegistry;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
@@ -113,7 +113,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
     /** Shows the Compose PC list once the first-run GL probe is done. */
     private void initializeViews() {
         // Set default preferences if we've never been run
-        PreferenceManager.setDefaultValues(this, R.xml.preferences, false);
+        SettingsRegistry.storeDefaults(this);
 
         // Allow floating expanded PiP overlays while browsing PCs
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -775,17 +775,12 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
 
     @Override
     public void openSettings() {
-        startActivity(new Intent(this, StreamSettings.class));
+        com.limelight.ui.settings.SettingsEntry.open(this);
     }
 
     @Override
     public void openPresets() {
-        startActivity(new Intent(this, ProfilesActivity.class));
-    }
-
-    @Override
-    public boolean hasPcSettings() {
-        return com.limelight.ui.settings.SettingsEntry.available(this);
+        com.limelight.ui.settings.SettingsEntry.openPresets(this, null);
     }
 
     @Override

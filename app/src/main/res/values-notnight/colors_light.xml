@@ -41,13 +41,9 @@
     <color name="you_accent_50">#80007AFF</color>
     <color name="you_accent_80">#CC007AFF</color>
     <color name="settingsAccent">#007AFF</color>
-    <color name="settingsToggleText">#007AFF</color>
-    <color name="settingsToggleIcon">#007AFF</color>
     <color name="profileGroupLocal">#34C759</color>
     <color name="profileGroupRemote">#5856D6</color>
     <color name="profileGroupMetered">#FF9500</color>
-    <color name="profileGroupOverride">#FF2D55</color>
-    <color name="profileDefaultStar">#FFCC00</color>
     <color name="ui_card_fill">#FFFFFFFF</color>
     <color name="ui_card_stroke">#00000000</color>
     <color name="ui_card_band">#08000000</color>
@@ -71,6 +67,4 @@
     <color name="ui_card_divider">#4A3C3C43</color>
     <color name="loading_panel">#F23A3936</color>
     <color name="loading_cover">#FFFFFFFF</color>
-    <color name="settingsCategoryTitle">#6D6D72</color>
-    <color name="settingsCurrentValue">#8A8A8E</color>
 </resources>

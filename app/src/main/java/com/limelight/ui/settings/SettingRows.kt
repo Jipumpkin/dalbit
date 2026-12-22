@@ -148,24 +148,17 @@ private fun subLine(settings: ScopedSettings, spec: SettingSpec, locked: Boolean
     }
 }
 
-/** What an action row is set to now: the presets of a network, how many presets there are. */
+/** What an action row is set to now: the presets of a network. */
 @Composable
 private fun actionValue(spec: SettingSpec): String? {
     val manager = ProfilesManager.getInstance()
-    val network = spec.assignedNetwork
-    return when {
-        network != null -> {
-            val default = manager.getDefaultPresetForNetwork(network)
-            val names = manager.getPresetsForNetwork(network).map {
-                if (it === default) stringResource(R.string.network_preset_assign_default_name, it.name.orEmpty())
-                else it.name.orEmpty()
-            }
-            if (names.isEmpty()) stringResource(R.string.settings_none) else names.joinToString()
-        }
-        spec.key == "pref_profiles_overview" ->
-            stringResource(R.string.profiles_overview_counts, manager.usageProfiles.size)
-        else -> null
+    val network = spec.assignedNetwork ?: return null
+    val default = manager.getDefaultPresetForNetwork(network)
+    val names = manager.getPresetsForNetwork(network).map {
+        if (it === default) stringResource(R.string.network_preset_assign_default_name, it.name.orEmpty())
+        else it.name.orEmpty()
     }
+    return if (names.isEmpty()) stringResource(R.string.settings_none) else names.joinToString()
 }
 
 /** The network whose presets the row picks (pref_network_preset_0…2), or null. */

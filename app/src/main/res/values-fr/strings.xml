@@ -401,7 +401,6 @@
     <string name="title_virtual_trackpad_settings">Paramètres du trackpad virtuel</string>
     <string name="title_quit_dialog">Menu retour</string>
     <string name="summary_quit_dialog">Lorsqu\'il est activé, cliquer sur le bouton retour physique de l\'interface de streaming affichera les options associées !\nClavier logiciel, informations de performance, basculement du mode tactile, envoi de touches spéciales</string>
-    <string name="dialog_custom_resolution">Définissez la résolution et quittez la page des paramètres pour prendre effet !</string>
     <string name="summary_custom_resolution">Ajoutez une résolution personnalisée, séparée par x, les résolutions étranges peuvent ne pas fonctionner.\nPar exemple : 1920x1080\nSi ce n\'est pas une résolution native, elle peut ne pas remplir la zone d\'encoche par défaut. Si l\'aspect ratio est le même, vous pouvez ajuster manuellement les paramètres pour étirer l\'écran afin de remplir tout l\'écran</string>
     <string name="title_custom_resolution">Résolution personnalisée</string>
     <string name="title_auto_orientation">Orientation automatique</string>
@@ -589,5 +588,4 @@
     <string name="summary_show_overlay_zoom_toggle_button">Affiche un bouton déplaçable en haut de l\'écran pour activer/désactiver le mode panoramique/zoom.</string>
     <string name="title_checkbox_remember_zoom_pan">Mémoriser le zoom et le panoramique</string>
     <string name="summary_checkbox_remember_zoom_pan">Enregistre la position de zoom et de panoramique entre les sessions.</string>
-    <string name="title_edit_profile">Modifier le profil</string>
 </resources>

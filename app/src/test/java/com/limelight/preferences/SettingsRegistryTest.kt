@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
-import com.limelight.R
 import com.limelight.profiles.SettingsLayers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -12,12 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.xmlpull.v1.XmlPullParser
-import java.io.File
 
 /**
- * The settings table against preferences.xml and PreferenceConfiguration
- * (liquid-glass-plan.md, step 4-1). Writes the comparison to build/reports/dalbit/settings-registry.md.
+ * The settings table: its own consistency, and its defaults against PreferenceConfiguration
+ * (liquid-glass-plan.md, step 4-1).
  */
 @Config(
     sdk = [33],
@@ -27,87 +24,23 @@ import java.io.File
 class SettingsRegistryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    private class XmlRow(val tag: String, val section: String, val attrs: Map<String, Pair<String, Int>>) {
-        fun text(name: String) = attrs[name]?.first
-        fun res(name: String) = attrs[name]?.second ?: 0
-        fun int(name: String, fallback: Int) = text(name)?.toInt() ?: fallback
-    }
-
-    private var categories = mutableListOf<String>()
-
-    private fun readXml(): List<XmlRow> {
-        val parser = context.resources.getXml(R.xml.preferences)
-        val rows = mutableListOf<XmlRow>()
-        categories = mutableListOf()
-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType != XmlPullParser.START_TAG || parser.name == "PreferenceScreen") continue
-            val attrs = (0 until parser.attributeCount).associate { i ->
-                val res = parser.getAttributeResourceValue(i, 0)
-                val value = if (res != 0) "@$res" else parser.getAttributeValue(i)
-                parser.getAttributeName(i) to (value to res)
-            }
-            val tag = parser.name.substringAfterLast('.')
-            if (tag == "CollapsiblePreferenceCategory") {
-                categories += attrs.getValue("key").first
-                continue
-            }
-            rows += XmlRow(tag, categories.last(), attrs)
-        }
-        return rows
-    }
-
-    private fun kindOf(row: XmlRow): SettingKind = when (row.tag) {
-        "CheckBoxPreference", "SmallIconCheckboxPreference" -> SettingKind.TOGGLE
-        "ListPreference", "LanguagePreference" -> SettingKind.CHOICE
-        "SeekBarPreference" -> SettingKind.SLIDER
-        "EditTextPreference" -> SettingKind.TEXT
-        "WebLauncherPreference" -> SettingKind.LINK
-        "TrackpadStepsPreference" -> SettingKind.TRACKPAD_STEPS
-        // A plain row that stores a value of its own
-        "Preference" -> if (row.text("key") == "edit_diy_w_h") SettingKind.TEXT else SettingKind.ACTION
-        else -> error("Unknown preference type ${row.tag}")
-    }
-
     @Test
-    fun matchesTheXml() {
-        val xml = readXml()
-        assertEquals(xml.map { it.text("key") }, SettingsRegistry.all.map { it.key })
-        assertEquals(categories, SettingSection.values().map { it.xmlKey })
-
+    fun rowsAreConsistent() {
+        val all = SettingsRegistry.all
+        assertEquals(all.map { it.key }.distinct(), all.map { it.key })
         val problems = mutableListOf<String>()
-        fun check(key: String, what: String, expected: Any?, actual: Any?) {
-            if (expected != actual) problems += "$key $what: xml=$expected table=$actual"
-        }
-        for (row in xml) {
-            val spec = SettingsRegistry.find(row.text("key")!!)!!
-            check(spec.key, "kind", kindOf(row), spec.kind)
-            check(spec.key, "section", row.section, spec.section.xmlKey)
-            check(spec.key, "title", row.res("title"), spec.titleRes)
-            check(spec.key, "summary", row.res("summary"), spec.summaryRes)
-            check(spec.key, "dependency", row.text("dependency"), spec.dependency)
-            check(spec.key, "entries", row.res("entries"), spec.entriesRes)
-            check(spec.key, "entryValues", row.res("entryValues"), spec.valuesRes)
-
-            val xmlDefault = row.text("defaultValue")
-            if (xmlDefault != null) {
-                val value = spec.defaultValue(context, emptyPrefs())
-                check(spec.key, "default", xmlDefault, value?.toString())
+        for (spec in all) {
+            val parent = spec.dependency?.let { SettingsRegistry.find(it) }
+            if (spec.dependency != null && parent?.kind != SettingKind.TOGGLE) {
+                problems += "${spec.key}: depends on ${spec.dependency}, which is no switch"
             }
-            if (spec.kind == SettingKind.SLIDER) {
-                val range = spec.range!!
-                check(spec.key, "min", row.int("min", 1), range.min)
-                check(spec.key, "max", row.int("max", 100), range.max)
-                check(spec.key, "step", row.int("step", 1), range.step)
-                check(spec.key, "divisor", row.int("divisor", 1), range.divisor)
-                check(spec.key, "keyStep", row.int("keyStep", 0), range.keyStep)
-                check(spec.key, "manualMax", row.int("manualMax", 0), range.manualMax)
-                check(spec.key, "unit res", row.res("text"), range.unitRes)
-                if (row.res("text") == 0) check(spec.key, "unit", row.text("text") ?: "", range.unit)
+            if (spec.kind == SettingKind.CHOICE) {
+                val values = context.resources.getStringArray(spec.valuesRes)
+                val names = context.resources.getStringArray(spec.entriesRes)
+                if (values.size != names.size) problems += "${spec.key}: ${names.size} names, ${values.size} values"
+                if (spec.default != null && spec.default !in values) problems += "${spec.key}: ${spec.default} is no choice"
             }
-            if (spec.kind == SettingKind.LINK) {
-                check(spec.key, "url res", row.res("url"), spec.urlRes)
-                if (row.res("url") == 0) check(spec.key, "url", row.text("url"), spec.url)
-            }
+            if (spec.kind == SettingKind.SLIDER && spec.range == null) problems += "${spec.key}: no range"
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
@@ -118,35 +51,36 @@ class SettingsRegistryTest {
         val problems = read.mapNotNull { (key, value) ->
             val spec = SettingsRegistry.find(key) ?: return@mapNotNull null
             if (spec.computed != null) return@mapNotNull null
-            // No fallback in the code: the XML default, saved by setDefaultValues (PcView), applies.
+            // No fallback in the code: the default PcView saves with storeDefaults applies.
             if (value == null) return@mapNotNull null
             if (spec.default == value) null else "$key: code=$value table=${spec.default}"
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
-    /** For step 4-7: the table can store the defaults once the XML is gone. */
     @Test
-    fun storesTheDefaultsTheXmlStores() {
+    fun storesTheDefaultsOnce() {
         val done = PreferenceManager.KEY_HAS_SET_DEFAULT_VALUES
         val mark = context.getSharedPreferences(done, Context.MODE_PRIVATE)
-        fun stored(store: () -> Unit): Map<String, Any?> {
-            mark.edit().clear().commit()
-            emptyPrefs().edit().putString("list_fps", "90").commit()
-            store()
-            assertTrue(mark.getBoolean(done, false))
-            return PreferenceManager.getDefaultSharedPreferences(context).all.toSortedMap()
-        }
-        val xml = stored { PreferenceManager.setDefaultValues(context, R.xml.preferences, false) }
-        val table = stored { SettingsRegistry.storeDefaults(context) }
-        assertEquals("90", table["list_fps"])
-        // Computed in the table; readPreferences works it out when nothing is stored
-        assertEquals(xml - "checkbox_gamepad_motion_sensors", table)
+        // Some readers have no fallback of their own for these. Read first: reading stores values too.
+        val needed = codeDefaults().filterValues { it == null }.keys
+            .mapNotNull { SettingsRegistry.find(it) }.filter { it.default != null }
+        assertTrue(needed.isNotEmpty())
+        mark.edit().clear().commit()
+        val prefs = emptyPrefs()
+        prefs.edit().putString("list_fps", "90").commit()
+        SettingsRegistry.storeDefaults(context)
+        assertTrue(mark.getBoolean(done, false))
+        assertEquals("90", prefs.getString("list_fps", null))
+        for (spec in needed - SettingsRegistry.find("list_fps")!!) assertEquals(spec.key, spec.default, prefs.all[spec.key])
+        // Sliders and computed defaults are left to the readers
+        val left = SettingsRegistry.all.filter { it.kind == SettingKind.SLIDER || it.computed != null }.map { it.key }
+        assertEquals(emptySet<String>(), prefs.all.keys intersect left.toSet())
 
-        // Only once: a value removed later stays away, as with the XML
+        // Only once: a value removed later stays away
         emptyPrefs()
         SettingsRegistry.storeDefaults(context)
-        assertTrue(PreferenceManager.getDefaultSharedPreferences(context).all.isEmpty())
+        assertTrue(prefs.all.isEmpty())
     }
 
     @Test
@@ -159,45 +93,9 @@ class SettingsRegistryTest {
     @Test
     fun scopeFlagsComeFromTheLayers() {
         val keys = SettingsRegistry.all.map { it.key }.toSet()
-        // The Deck profile choice is stored per PC and app but has no row in the XML.
+        // The Deck profile choice is stored per PC and app but has no row of its own.
         assertEquals(setOf("current_config_id"), SettingsLayers.OVERRIDABLE - keys)
         assertEquals(11, SettingsRegistry.all.count { it.presetControlled })
-    }
-
-    @Test
-    fun writeComparison() {
-        val xml = readXml().associateBy { it.text("key")!! }
-        val code = codeDefaults()
-        val all = SettingsRegistry.all
-        val out = StringBuilder()
-        out.appendLine("# 설정 등록표 대조\n")
-        out.appendLine("| 항목 | xml | 등록표 |\n|---|---|---|")
-        out.appendLine("| 키가 있는 항목 | ${xml.size} | ${all.size} |")
-        out.appendLine("| 범주 | ${categories.size} | ${SettingSection.values().size} |")
-        for (kind in SettingKind.values()) {
-            out.appendLine("| $kind | ${xml.values.count { kindOf(it) == kind }} | ${all.count { it.kind == kind }} |")
-        }
-        out.appendLine("\n| 새 범주 | 항목 | 범위 가능 | 프리셋이 정함 |\n|---|---|---|---|")
-        for (group in listOf<SettingGroup?>(*SettingGroup.values(), null)) {
-            val rows = all.filter { it.group == group }
-            out.appendLine("| ${group ?: "(프로필 편집 전용)"} | ${rows.size} | " +
-                "${rows.count { it.overridable }} | ${rows.count { it.presetControlled }} |")
-        }
-        out.appendLine("\n코드 기본값은 `PreferenceConfiguration.readPreferences`가 실제로 읽는 값이다. `-`는 그 경로에서 읽지 않는 키.\n")
-        out.appendLine("| 키 | 범주 | 종류 | xml 기본값 | 코드 기본값 | 등록표 | 범위 | 프리셋 |\n|---|---|---|---|---|---|---|---|")
-        for (spec in all) {
-            val stored = spec.kind != SettingKind.ACTION && spec.kind != SettingKind.LINK
-            val table = when {
-                !stored -> "-"
-                spec.computed != null -> "계산(${spec.defaultValue(context, emptyPrefs())})"
-                else -> "`${spec.default}`"
-            }
-            out.appendLine("| ${spec.key} | ${spec.group ?: "-"} | ${spec.kind} | " +
-                "${xml.getValue(spec.key).text("defaultValue")?.let { "`$it`" } ?: "-"} | " +
-                "${if (spec.key in code) "`${code[spec.key]}`" else "-"} | $table | " +
-                "${if (spec.overridable) "O" else ""} | ${if (spec.presetControlled) "O" else ""} |")
-        }
-        File("build/reports/dalbit").apply { mkdirs() }.resolve("settings-registry.md").writeText(out.toString())
     }
 
     private fun emptyPrefs(): SharedPreferences =

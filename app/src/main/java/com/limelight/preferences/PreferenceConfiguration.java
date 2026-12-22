@@ -94,37 +94,7 @@ public class PreferenceConfiguration {
         return sizes;
     }
 
-    // Resolution, FPS and bitrate stay editable with presets on: they are the settings used
-    // when a network has no preset. Only the mobile data bitrate is replaced by a preset.
-    public static final String[] NETWORK_PRESET_CONTROLLED_PREFS = {"seekbar_metered_bitrate_kbps"};
-    /**
-     * Names of the presets used on mobile data (empty if none): with one, the metered bitrate
-     * setting is not used.
-     */
-    public static java.util.List<String> getMeteredPresetNames() {
-        java.util.List<String> names = new java.util.ArrayList<>();
-        for (com.limelight.profiles.SettingsProfile p : com.limelight.profiles.ProfilesManager.getInstance()
-                .getPresetsForNetwork(com.limelight.utils.NetworkProfileDetector.PROFILE_METERED)) {
-            names.add(p.getName());
-        }
-        return names;
-    }
-
     public static final String NETWORK_PRESET_ASSIGN_PREFIX = "pref_network_preset_";
-
-    /**
-     * The presets of a network for the settings list, such as "Quality (default), Data saver".
-     */
-    public static String describeNetworkPresets(android.content.Context context, int networkProfile) {
-        com.limelight.profiles.ProfilesManager mgr = com.limelight.profiles.ProfilesManager.getInstance();
-        com.limelight.profiles.SettingsProfile def = mgr.getDefaultPresetForNetwork(networkProfile);
-        StringBuilder text = new StringBuilder();
-        for (com.limelight.profiles.SettingsProfile p : mgr.getPresetsForNetwork(networkProfile)) {
-            if (text.length() > 0) text.append(", ");
-            text.append(p == def ? context.getString(com.limelight.R.string.network_preset_assign_default_name, p.getName()) : p.getName());
-        }
-        return text.length() > 0 ? text.toString() : context.getString(com.limelight.R.string.network_preset_assign_none);
-    }
 
     public static final String NETWORK_PRESET_PICKER_PREF_STRING = "checkbox_network_preset_picker";
     private static final String ENABLE_ULTRA_LOW_LATENCY_PREF_STRING = "checkbox_ultra_low_latency";
