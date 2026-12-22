@@ -488,7 +488,7 @@
         <item>Close heavy apps on your phone for steadier decoding.</item>
         <item>Gyro aiming in the quick menu turns phone tilt into right-stick or mouse movement.</item>
         <item>Pan/Zoom mode lets you zoom into small text on the stream.</item>
-        <item>Network profiles pick bitrate and frame rate for home, remote or mobile data.</item>
+        <item>Display presets pick bitrate and frame rate for home, remote or mobile data.</item>
         <item>The performance overlay shows latency and frame drops while you play.</item>
     </string-array>
     <string name="deck_menu_more">All Control Deck options…</string>
@@ -572,14 +572,14 @@
         <item>light</item>
         <item>system</item>
     </string-array>
-    <string name="profile_split_title">Network profiles tidied up</string>
-    <string name="profile_split_note">Network profiles now only hold settings that depend on the connection (resolution, FPS, bitrate, codec and so on).</string>
+    <string name="profile_split_title">Display presets tidied up</string>
+    <string name="profile_split_note">Display presets now only hold settings that depend on the connection (resolution, FPS, bitrate, codec and so on).</string>
     <string name="profile_split_moved">%1$d screen and control settings were moved to settings presets of the same name, under Settings presets above.</string>
-    <string name="profile_split_dropped">%1$d device settings were taken out of profiles. They follow the main settings.</string>
-    <string name="profiles_screen_title">Profiles</string>
-    <string name="profiles_kind_network">Network profiles</string>
+    <string name="profile_split_dropped">%1$d device settings were taken out of presets. They follow the main settings.</string>
+    <string name="profiles_screen_title">Presets</string>
+    <string name="profiles_kind_network">Display presets</string>
     <string name="profiles_kind_preset">Settings presets</string>
-    <string name="presets_description">Screen and control settings saved per use, such as game, remote monitor or virtual desktop. Quality (resolution, FPS, bitrate) is set by the network profiles.\nLink a preset to an app from the app list: ⋮ → Settings preset.\nApps without a preset use the global settings (the values in Settings).\nDrag a handle or long-press to reorder.</string>
+    <string name="presets_description">Screen and control settings saved per use, such as game, remote monitor or virtual desktop. Quality (resolution, FPS, bitrate) is set by the display presets.\nLink a preset to an app from the app list: ⋮ → Settings preset.\nApps without a preset use the global settings (the values in Settings).\nDrag a handle or long-press to reorder.</string>
     <string name="presets_none_yet">No settings presets yet</string>
     <string name="presets_none_hint">Tap + to make one</string>
     <string name="presets_status_default">Default preset: %1$s</string>

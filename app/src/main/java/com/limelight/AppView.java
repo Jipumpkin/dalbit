@@ -318,8 +318,18 @@ public class AppView extends AppCompatActivity {
             if (computer == null) return;
             NvApp app = card.getApp();
             if (com.limelight.utils.DebugStream.isDebugPc(uuidString)) {
-                startActivity(com.limelight.utils.DebugStream.startIntent(
-                        AppView.this, app.getAppName(), app.getAppId()));
+                Intent start = com.limelight.utils.DebugStream.startIntent(
+                        AppView.this, app.getAppName(), app.getAppId());
+                if (!NetworkPresetPicker.isEnabled(AppView.this)) {
+                    startActivity(start);
+                    return;
+                }
+                ComputerDetails pc = com.limelight.utils.DebugStream.pcDetails();
+                pc.activeAddress = new ComputerDetails.AddressTuple(chipAddress(), com.limelight.nvstream.http.NvHTTP.DEFAULT_HTTP_PORT);
+                NetworkPresetPicker.pick(AppView.this, app, pc, extras -> {
+                    if (extras != null) start.putExtras(extras);
+                    startActivity(start);
+                });
                 return;
             }
             // Its settings decide whether it starts on a virtual display

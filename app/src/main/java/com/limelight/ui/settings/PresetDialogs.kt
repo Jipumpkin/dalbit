@@ -49,7 +49,7 @@ import com.limelight.utils.NetworkPresetPicker
 import com.limelight.utils.NetworkProfileDetector
 
 private val TileShape = GlassShapes.Field
-private val DefaultStar = Color(0xFFFFD60A)
+internal val DefaultStar = Color(0xFFFFD60A)
 
 /** What a preset mostly decides, then the rest of ProfileKeys.NETWORK. */
 private val MainKeys = listOf(
@@ -179,9 +179,9 @@ private fun NetworkPresets(
     }
 }
 
-private class NetworkLook(val icon: Int, val color: Color, @StringRes val about: Int)
+internal class NetworkLook(val icon: Int, val color: Color, @StringRes val about: Int)
 
-private val NetworkLooks = mapOf(
+internal val NetworkLooks = mapOf(
     NetworkProfileDetector.PROFILE_LOCAL to NetworkLook(R.drawable.gl_ic_wifi, GlassColors.Ok, R.string.presets_local_about),
     NetworkProfileDetector.PROFILE_REMOTE to NetworkLook(R.drawable.gl_ic_globe, Color(0xFF64B5FF), R.string.presets_remote_about),
     NetworkProfileDetector.PROFILE_METERED to NetworkLook(R.drawable.gl_ic_cellular, Color(0xFFFFC24A), R.string.presets_metered_about),

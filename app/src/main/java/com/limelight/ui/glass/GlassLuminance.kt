@@ -57,8 +57,9 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer) {
                 val image = layer.toImageBitmap()
                 // Scaling and reading pixels off the main thread, so sampling never costs a frame.
                 val average = withContext(Dispatchers.Default) {
-                    val thumbnail = Bitmap.createScaledBitmap(image.asAndroidBitmap(), 5, 5, false)
-                        .copy(Bitmap.Config.ARGB_8888, false)
+                    // Copy out of the GPU first: scaling a hardware bitmap uploads the result back to it.
+                    val pixels = image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+                    val thumbnail = Bitmap.createScaledBitmap(pixels, 5, 5, false)
                     thumbnail.getPixels(buffer, 0, 5, 0, 0, 5, 5)
                     buffer.sumOf { argb ->
                         val r = (argb shr 16 and 0xFF) / 255f

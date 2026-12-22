@@ -736,12 +736,13 @@ internal fun Actions(compact: Boolean, start: (@Composable () -> Unit)?, end: @C
 internal fun DialogFrame(
     title: String, width: Dp = 500.dp, style: TextStyle = GlassType.H2, badge: @Composable () -> Unit = {},
     margin: Dp = 24.dp, actions: @Composable RowScope.() -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
+    icon: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
 ) {
     GlassDialogCard(
         Modifier.imePadding().padding(margin).widthIn(max = width).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            icon()
             GlassText(title, style, Modifier.weight(1f))
             Box(Modifier.widthIn(max = width / 2)) { badge() }
             actions()

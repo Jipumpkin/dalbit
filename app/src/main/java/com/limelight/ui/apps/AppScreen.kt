@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -159,13 +163,27 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
         menuFor = card
     }
 
+    // The preset chooser is a view of its own, so opening it takes the focus out of this screen.
+    // Closing it must put a keyboard or gamepad back on the card, not on the back button.
+    val listState = rememberLazyListState()
+    val launchedCard = remember { FocusRequester() }
+    var launchedId by remember { mutableStateOf<Int?>(null) }
     GlassScreen(wallpaper = { NightWallpaper() }) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .focusProperties {
+                    onEnter = {
+                        if (listState.layoutInfo.visibleItemsInfo.any { it.key == launchedId }) launchedCard.requestFocus()
+                        launchedId = null
+                    }
+                }
+                .focusGroup(),
+        ) {
             val portrait = maxHeight > maxWidth
             // Landscape: under the header. Portrait: a little above the middle (prototype 360 of 1280).
             val rowTop = if (portrait) maxHeight * 0.28f else 116.dp
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                val listState = rememberLazyListState()
                 LazyRow(
                     state = listState,
                     modifier = Modifier
@@ -188,13 +206,15 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                                 else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
                                 else {
                                     model.launchingId = card.app.appId
+                                    launchedId = card.app.appId
                                     actions.launch(card)
                                 }
                             },
                             onMenu = { openMenu(card) },
                             modifier = Modifier
                                 .animateItem()
-                                .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() },
+                                .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() }
+                                .then(if (card.app.appId == launchedId) Modifier.focusRequester(launchedCard) else Modifier),
                         )
                     }
                 }

@@ -488,7 +488,7 @@
         <item>휴대폰의 무거운 앱을 닫으면 디코딩이 더 안정됩니다.</item>
         <item>빠른 메뉴의 자이로 조준으로 휴대폰 기울기를 오른쪽 스틱이나 마우스로 쓸 수 있습니다.</item>
         <item>확대/이동 모드로 스트리밍 화면의 작은 글씨를 크게 볼 수 있습니다.</item>
-        <item>네트워크 프로필이 집, 원격, 모바일 데이터에 맞는 비트레이트와 FPS를 고릅니다.</item>
+        <item>디스플레이 프리셋이 집, 원격, 모바일 데이터에 맞는 비트레이트와 FPS를 고릅니다.</item>
         <item>성능 오버레이로 플레이 중 지연과 프레임 손실을 볼 수 있습니다.</item>
     </string-array>
     <string name="deck_menu_more">Control Deck 전체 메뉴…</string>
@@ -562,14 +562,14 @@
         <item>라이트</item>
         <item>시스템 설정 따르기</item>
     </string-array>
-    <string name="profile_split_title">네트워크 프로필 정리</string>
-    <string name="profile_split_note">이제 네트워크 프로필에는 화질과 지연에 관련된 설정(해상도, FPS, 비트레이트, 코덱 등)만 들어갑니다.</string>
+    <string name="profile_split_title">디스플레이 프리셋 정리</string>
+    <string name="profile_split_note">이제 디스플레이 프리셋에는 화질과 지연에 관련된 설정(해상도, FPS, 비트레이트, 코덱 등)만 들어갑니다.</string>
     <string name="profile_split_moved">화면과 조작에 관련된 설정 %1$d개는 같은 이름의 설정 프리셋으로 옮겨 두었습니다. 위쪽의 설정 프리셋에서 볼 수 있습니다.</string>
-    <string name="profile_split_dropped">기기에 관련된 설정 %1$d개는 프로필에서 뺐습니다. 이 설정들은 설정 화면의 값을 따릅니다.</string>
-    <string name="profiles_screen_title">프로필</string>
-    <string name="profiles_kind_network">네트워크 프로필</string>
+    <string name="profile_split_dropped">기기에 관련된 설정 %1$d개는 프리셋에서 뺐습니다. 이 설정들은 설정 화면의 값을 따릅니다.</string>
+    <string name="profiles_screen_title">프리셋</string>
+    <string name="profiles_kind_network">디스플레이 프리셋</string>
     <string name="profiles_kind_preset">설정 프리셋</string>
-    <string name="presets_description">게임, 원격 모니터, 가상 데스크톱처럼 쓰임새마다 화면·조작 설정을 묶어 둡니다. 화질(해상도, FPS, 비트레이트)은 네트워크 프로필이 정합니다.\n앱 목록에서 앱의 ⋮ → 설정 프리셋으로 앱마다 연결합니다.\n프리셋을 연결하지 않은 앱은 전역 설정(설정 화면의 값)을 따릅니다.\n손잡이를 끌거나 길게 눌러 순서를 바꿀 수 있습니다.</string>
+    <string name="presets_description">게임, 원격 모니터, 가상 데스크톱처럼 쓰임새마다 화면·조작 설정을 묶어 둡니다. 화질(해상도, FPS, 비트레이트)은 디스플레이 프리셋이 정합니다.\n앱 목록에서 앱의 ⋮ → 설정 프리셋으로 앱마다 연결합니다.\n프리셋을 연결하지 않은 앱은 전역 설정(설정 화면의 값)을 따릅니다.\n손잡이를 끌거나 길게 눌러 순서를 바꿀 수 있습니다.</string>
     <string name="presets_none_yet">아직 설정 프리셋이 없습니다</string>
     <string name="presets_none_hint">+를 눌러 프리셋을 만드세요</string>
     <string name="presets_status_default">기본 프리셋: %1$s</string>

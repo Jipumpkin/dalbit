@@ -27,7 +27,7 @@
     <string name="settings_presets">디스플레이 프리셋</string>
     <string name="settings_presets_sub">네트워크마다 고른 프리셋으로 해상도·FPS·비트레이트를 정합니다</string>
     <string name="settings_presets_off_pc">이 PC에서는 껐습니다. 아래 설정값을 그대로 씁니다.</string>
-    <string name="settings_presets_off_all">전역 설정에서 네트워크별 프리셋이 꺼져 있습니다. 아래 설정값을 그대로 씁니다.</string>
+    <string name="settings_presets_off_all">전역 설정에서 디스플레이 프리셋이 꺼져 있습니다. 아래 설정값을 그대로 씁니다.</string>
     <string name="settings_presets_global">디스플레이 프리셋은 PC마다 따로 정합니다. 자기 프리셋이 없는 PC는 공유 프리셋을 씁니다.</string>
     <string name="settings_presets_now">● %1$s · 지금 연결됨</string>
     <string name="settings_presets_none">프리셋 없음</string>

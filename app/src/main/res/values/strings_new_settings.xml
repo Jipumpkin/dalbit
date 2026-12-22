@@ -29,7 +29,7 @@
     <string name="settings_presets">Display presets</string>
     <string name="settings_presets_sub">The preset of each network decides resolution, frame rate and bitrate</string>
     <string name="settings_presets_off_pc">Off for this PC. The settings below are used as they are.</string>
-    <string name="settings_presets_off_all">Presets per network are off in the global settings. The settings below are used as they are.</string>
+    <string name="settings_presets_off_all">Display presets are off in the global settings. The settings below are used as they are.</string>
     <string name="settings_presets_global">Display presets are chosen per PC. PCs without their own use the shared ones.</string>
     <string name="settings_presets_now">● %1$s · connected now</string>
     <string name="settings_presets_none">No preset</string>
