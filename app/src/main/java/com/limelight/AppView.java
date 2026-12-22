@@ -284,6 +284,11 @@ public class AppView extends AppCompatActivity {
 
         @Override
         public void editPresets() {
+            if (computer != null && com.limelight.ui.settings.SettingsEntry.available(AppView.this)) {
+                com.limelight.ui.settings.SettingsEntry.openPresets(AppView.this,
+                        com.limelight.ui.settings.PcChoice.of(computer));
+                return;
+            }
             startActivity(new Intent(AppView.this, ProfilesActivity.class));
         }
 

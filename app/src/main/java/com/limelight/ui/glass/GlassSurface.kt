@@ -2,6 +2,7 @@ package com.limelight.ui.glass
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -123,7 +124,9 @@ fun GlassScreen(
                 },
             content = wallpaper,
         )
-        CompositionLocalProvider(LocalGlassDim provides dim, LocalGlassLight provides light) {
+        CompositionLocalProvider(
+            LocalGlassDim provides dim, LocalGlassLight provides light, LocalOverscrollFactory provides ScrollBounceFactory,
+        ) {
             ProvideGlassBackdrop(backdrop) {
                 Box(Modifier.fillMaxSize(), content = content)
             }

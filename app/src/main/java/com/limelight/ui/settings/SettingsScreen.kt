@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,7 +65,6 @@ import com.limelight.profiles.ProfilesManager
 import com.kyant.shapes.RoundedRectangle
 import com.limelight.ui.glass.*
 import com.limelight.utils.NetworkPresetPicker
-import com.limelight.utils.NetworkProfileDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -67,7 +72,7 @@ import kotlinx.coroutines.withContext
  * Streaming settings (prototype "설정 3단계 구조"): the scope (global, PC, app) at the top right,
  * the categories with the number of changed settings on the left, the settings on the right.
  *
- * The rows are in SettingRows.kt, their editors in SettingDialogs.kt, what else a row does in SettingActions.kt. Presets are edited in 4-5, search and import come in 4-6.
+ * The rows are in SettingRows.kt, their editors in SettingDialogs.kt, what else a row does in SettingActions.kt. Presets are in PresetDialogs.kt, search and import come in 4-6.
  */
 
 fun showSettingsScreen(activity: ComponentActivity, model: SettingsModel) {
@@ -96,16 +101,20 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     val onClose = { leaveSettings(activity, model) }
     // The first of the back handlers: those below come before it
     BackHandler { onClose() }
-    var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
+    val dialog = model.dialog
+    val focusReturn = remember { FocusReturn() }
+    val input = LocalInputModeManager.current
+    val show = { next: SettingsDialog? ->
+        model.dialog = next
+        // While the dialog still has the focus: once it is gone the window gives the focus to its first item
+        if (next == null && input.inputMode == InputMode.Keyboard) focusReturn.back()
+    }
     // Narrow windows show the categories first, then the settings of the one tapped
     var inGroup by rememberSaveable { mutableStateOf(false) }
     val status = rememberDalbitStatus { model.pc?.let { pc -> pc.address?.let { it to pc.port } } }
 
     val pc = model.pc
     LaunchedEffect(Unit) { model.showPcs(withContext(Dispatchers.IO) { model.readPcs() }) }
-    LaunchedEffect(pc?.uuid) {
-        if (pc != null) model.showApps(pc, withContext(Dispatchers.IO) { model.readApps(pc) })
-    }
     LaunchedEffect(Unit) { if (model.modes == null) model.modes = withContext(Dispatchers.IO) { readDeviceModes(activity) } }
     // Again when the device moves between Wi-fi and mobile data, or the home Wi-Fi changes: another preset applies then
     LaunchedEffect(pc?.uuid, status.transport, model.homeWifi) {
@@ -121,22 +130,23 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
-            val scopeBar: @Composable () -> Unit = {
-                ScopeBar(
-                    model,
-                    onPickPc = { dialog = SettingsDialog.PickPc(thenApp = it) },
-                    onPickApp = { dialog = SettingsDialog.PickApp },
-                )
-            }
+            val scopeBar: @Composable () -> Unit = { ScopeBar(model) { show(SettingsDialog.PickPc) } }
             BackHandler(enabled = compact && inGroup) { inGroup = false }
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            CompositionLocalProvider(LocalFocusReturn provides focusReturn) { Box(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    // The keyboard stays in an open dialog and comes back to the row it was opened from
+                    .focusProperties { onEnter = { if (dialog != null) cancelFocusChange() } }
+                    .focusGroup(),
+            ) {
                 if (compact) {
                     Column(
                         Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 112.dp, bottom = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         scopeBar()
-                        if (inGroup) SettingList(model, actions, Modifier.fillMaxWidth().weight(1f), compact = true) { dialog = it }
+                        if (inGroup) SettingList(model, actions, Modifier.fillMaxWidth().weight(1f), compact = true) { show(it) }
                         else Categories(model, Modifier.fillMaxWidth().weight(1f, fill = false), marked = false) { inGroup = true }
                     }
                 } else {
@@ -145,7 +155,7 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Categories(model, Modifier.width(236.dp).fillMaxHeight(), marked = true) {}
-                        SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false) { dialog = it }
+                        SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false) { show(it) }
                     }
                 }
                 DalbitTopBar(
@@ -154,17 +164,18 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
                     onBack = { if (compact && inGroup) inGroup = false else onClose() },
                     backLabel = stringResource(R.string.applist_back),
                 ) { if (!compact) scopeBar() }
-            }
-            BackHandler(enabled = dialog != null) { dialog = null }
-            dialog?.let { SettingsDialogs(model, actions, it, compact) { next -> dialog = next } }
+            } }
+            BackHandler(enabled = dialog != null) { show(dialog?.back()) }
+            dialog?.let { SettingsDialogs(model, actions, it, compact, show) }
         }
     }
 }
 
 // ---- scope -----------------------------------------------------------------------------------
 
+/** Global and PC; the app joins them when the settings were opened from its menu. */
 @Composable
-private fun ScopeBar(model: SettingsModel, onPickPc: (thenApp: Boolean) -> Unit, onPickApp: () -> Unit) {
+private fun ScopeBar(model: SettingsModel, onPickPc: () -> Unit) {
     val choose = stringResource(R.string.settings_scope_choose)
     val label = stringResource(R.string.settings_scope)
     CapsuleBar(selected = model.scope.ordinal, modifier = Modifier.semantics { contentDescription = label }) {
@@ -172,27 +183,22 @@ private fun ScopeBar(model: SettingsModel, onPickPc: (thenApp: Boolean) -> Unit,
             stringResource(R.string.settings_scope_global_name), 0, model.scope == Scope.GLOBAL,
             onClick = model::openGlobal, caption = stringResource(R.string.settings_scope_global),
         )
-        // Tapping the scope one is already in picks another PC or app
+        // Tapping the scope one is already in picks another PC
         CapsuleItem(
             (model.pc?.name ?: choose).short(), 1, model.scope == Scope.PC,
             onClick = {
                 val pc = model.pc ?: model.pcs.singleOrNull()
-                if (pc != null && model.scope != Scope.PC) model.openPc(pc) else onPickPc(false)
+                if (pc != null && model.scope != Scope.PC) model.openPc(pc) else onPickPc()
             },
             caption = stringResource(R.string.settings_scope_pc),
         )
-        CapsuleItem(
-            (model.app?.name ?: choose).short(), 2, model.scope == Scope.APP,
-            onClick = {
-                val app = model.app
-                when {
-                    app != null && model.scope != Scope.APP -> model.openApp(app)
-                    model.pc != null -> onPickApp()
-                    else -> onPickPc(true)
-                }
-            },
-            caption = stringResource(R.string.settings_scope_app),
-        )
+        model.app?.let { app ->
+            CapsuleItem(
+                app.name.short(), 2, model.scope == Scope.APP,
+                onClick = { if (model.scope != Scope.APP) model.openApp(app) },
+                caption = stringResource(R.string.settings_scope_app),
+            )
+        }
     }
 }
 
@@ -225,10 +231,10 @@ private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .pressable({ model.group = group; onOpen() }, role = Role.Tab)
+                        .pressable({ model.group = group; onOpen() }, role = Role.Tab, shape = CategoryShape)
                         .clip(CategoryShape)
                         .background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent)
-                        .height(46.dp)
+                        .height(48.dp)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -276,7 +282,7 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item("summary") { Summary(model) { openDialog(SettingsDialog.ResetAll) } }
-            if (rows.any { it.presetControlled }) item("presets") { Presets(model) }
+            if (rows.any { it.presetControlled }) item("presets") { Presets(model) { openDialog(SettingsDialog.Presets(model.presetBook())) } }
             settingRows(model, actions, rows, compact, openDialog)
         }
     }
@@ -290,8 +296,15 @@ private fun LazyListScope.settingRows(
         items(specs, key = { it.key }) { spec ->
             SettingItem(
                 model, actions, spec, compact,
-                onOpen = { if (spec.hasEditor) openDialog(SettingsDialog.Edit(spec)) else actions.open(spec) },
+                onOpen = {
+                    when {
+                        spec.hasEditor -> openDialog(SettingsDialog.Edit(spec))
+                        spec.assignedNetwork != null -> openDialog(SettingsDialog.Presets(model.presetBook()))
+                        else -> actions.open(spec)
+                    }
+                },
                 onInfo = { openDialog(SettingsDialog.Info(spec)) },
+                onPreset = { preset -> model.presetBook().let { openDialog(SettingsDialog.PresetEdit(it, it.edit(preset), null)) } },
             )
         }
     }
@@ -328,6 +341,9 @@ private fun Summary(model: SettingsModel, onResetAll: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 GlassText(title, GlassType.H2)
                 GlassText(sub, GlassType.Small.copy(fontSize = 14.sp), color = GlassColors.T2)
+                if (model.scope == Scope.PC) {
+                    GlassText(stringResource(R.string.settings_sum_pc_apps), GlassType.Small.copy(fontSize = 14.sp), color = GlassColors.T2)
+                }
             }
             if (model.settings.hasOwnValues) {
                 GlassPill(stringResource(R.string.settings_reset_all), onResetAll, tone = ButtonTone.Danger)
@@ -339,7 +355,7 @@ private fun Summary(model: SettingsModel, onResetAll: () -> Unit) {
 // ---- display presets -------------------------------------------------------------------------
 
 @Composable
-private fun Presets(model: SettingsModel) {
+private fun Presets(model: SettingsModel, onManage: () -> Unit) {
     val settings = model.settings
     val pc = model.pc
     GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.06f), shape = ListItemShape) {
@@ -347,7 +363,8 @@ private fun Presets(model: SettingsModel) {
             if (model.scope == Scope.GLOBAL || pc == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlassIcon(R.drawable.gl_ic_wifi, 18.dp, tint = GlassColors.T3)
-                    GlassText(stringResource(R.string.settings_presets_global), GlassType.Small, color = GlassColors.T2)
+                    GlassText(stringResource(R.string.settings_presets_global), GlassType.Small, Modifier.weight(1f), color = GlassColors.T2)
+                    GlassPill(stringResource(R.string.presets_shared), onManage)
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -357,6 +374,8 @@ private fun Presets(model: SettingsModel) {
                         stringResource(if (settings.presetsOn) R.string.settings_on else R.string.settings_off),
                         if (settings.presetsOn) BadgeTone.Ok else BadgeTone.Neutral,
                     )
+                    Spacer(Modifier.weight(1f))
+                    GlassPill(stringResource(R.string.presets_manage), onManage)
                 }
                 GlassText(
                     stringResource(
@@ -370,7 +389,7 @@ private fun Presets(model: SettingsModel) {
                 )
                 if (settings.presetsOn) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (network in Networks) PresetTile(pc.uuid, network, now = network == settings.network)
+                        for (network in Networks) PresetTile(pc.uuid, network, now = network == settings.network, onManage)
                     }
                 }
             }
@@ -378,14 +397,8 @@ private fun Presets(model: SettingsModel) {
     }
 }
 
-private val Networks = listOf(
-    NetworkProfileDetector.PROFILE_LOCAL,
-    NetworkProfileDetector.PROFILE_REMOTE,
-    NetworkProfileDetector.PROFILE_METERED,
-)
-
 @Composable
-private fun RowScope.PresetTile(pcUuid: String, network: Int, now: Boolean) {
+private fun RowScope.PresetTile(pcUuid: String, network: Int, now: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
     val manager = ProfilesManager.getInstance()
     val preset = manager.getDefaultPresetForNetwork(pcUuid, network)
@@ -393,6 +406,7 @@ private fun RowScope.PresetTile(pcUuid: String, network: Int, now: Boolean) {
     Column(
         Modifier
             .weight(1f)
+            .pressable(onClick, shape = PresetTileShape)
             .clip(PresetTileShape)
             .background(if (now) GlassColors.Ok.copy(alpha = 0.16f) else GlassColors.Fill)
             .then(if (now) Modifier.border(1.5.dp, GlassColors.Ok.copy(alpha = 0.6f), PresetTileShape) else Modifier)

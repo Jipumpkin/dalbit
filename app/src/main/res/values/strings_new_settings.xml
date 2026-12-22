@@ -9,9 +9,7 @@
     <string name="settings_scope_app">App</string>
     <string name="settings_scope_choose">Choose</string>
     <string name="settings_choose_pc">Choose a PC</string>
-    <string name="settings_choose_app">Choose an app of %1$s</string>
     <string name="settings_no_pcs">No saved PCs. Add one in the PC list first.</string>
-    <string name="settings_no_apps">No app list yet. Open this PC\'s app list once first.</string>
     <string name="settings_sum_global">Defaults for every PC</string>
     <string name="settings_sum_global_sub">What you change here applies to every PC and app without a setting of its own</string>
     <string name="settings_sum_none">%1$s · no custom settings</string>
@@ -20,6 +18,7 @@
         <item quantity="other">%1$s · %2$d custom settings</item>
     </plurals>
     <string name="settings_sum_pc_sub">Settings you have not changed follow the global settings.</string>
+    <string name="settings_sum_pc_apps">Settings for a single app open from its menu in the app list.</string>
     <string name="settings_sum_app_sub">Settings you have not changed follow %1$s.</string>
     <string name="settings_sum_preset_sub">The display preset decides the settings marked with its badge.</string>
     <string name="settings_reset_all">Reset all</string>
@@ -31,7 +30,7 @@
     <string name="settings_presets_sub">The preset of each network decides resolution, frame rate and bitrate</string>
     <string name="settings_presets_off_pc">Off for this PC. The settings below are used as they are.</string>
     <string name="settings_presets_off_all">Presets per network are off in the global settings. The settings below are used as they are.</string>
-    <string name="settings_presets_global">Display presets are chosen per PC. Choose a PC to see its presets.</string>
+    <string name="settings_presets_global">Display presets are chosen per PC. PCs without their own use the shared ones.</string>
     <string name="settings_presets_now">● %1$s · connected now</string>
     <string name="settings_presets_none">No preset</string>
     <plurals name="settings_presets_detail">
@@ -71,4 +70,46 @@
     <string name="settings_advice_fps">Up to the refresh rate of this screen</string>
     <string name="settings_advice_bitrate">1080p 20–30, 1440p 40–60, 4K 80–150 Mbps</string>
     <string name="settings_advice_hdr">Only for HDR games</string>
+
+    <!-- Display presets -->
+    <string name="presets_shared">Shared presets</string>
+    <string name="presets_manage">Manage presets</string>
+    <string name="presets_about">Picks the resolution, FPS and bitrate by the network you are on. While on, a preset comes before the settings of an app. ★ marks the default for that network.</string>
+    <string name="presets_off_everywhere">Display presets are off for every PC.</string>
+    <string name="presets_turn_on">Turn on for every PC</string>
+    <string name="presets_uses_shared">This PC uses the shared presets. Changing one here copies them for this PC.</string>
+    <string name="presets_now">Now</string>
+    <string name="presets_local_about">Same network as the PC, like home Wi‑Fi</string>
+    <string name="presets_remote_about">Connecting over the internet from outside</string>
+    <string name="presets_metered_about">Connections that use data, like a phone hotspot</string>
+    <string name="presets_add">Add preset</string>
+    <string name="presets_new_name">%1$s preset</string>
+    <string name="presets_default">Default</string>
+    <string name="presets_more">More for %1$s</string>
+    <string name="presets_make_default">Make default for %1$s</string>
+    <string name="presets_edit">Edit</string>
+    <string name="presets_copy">Duplicate</string>
+    <string name="presets_delete">Delete</string>
+    <string name="presets_ask">Choose a preset when connecting</string>
+    <string name="presets_ask_sub">For every PC. Asks before connecting when a network has several presets, and uses the default after 5 seconds.</string>
+    <string name="presets_one">Preset</string>
+    <string name="presets_new">New preset</string>
+    <string name="presets_name">Name</string>
+    <string name="presets_networks">Networks</string>
+    <string name="presets_picture">Picture and network</string>
+    <string name="presets_more_values">More</string>
+    <string name="presets_wins">While this preset is in use, its values come before the same settings of an app.</string>
+    <string name="presets_need_name">Enter a name to save.</string>
+    <string name="presets_need_network">Choose at least one network to save.</string>
+    <string name="presets_follows_pc">Not in the preset · follows the PC</string>
+    <string name="presets_follows_global">Not in the preset · follows the global setting</string>
+    <string name="presets_take_out">Take out of the preset</string>
+    <string name="presets_take_out_one">Take %1$s out of the preset</string>
+    <string name="presets_leave_title">Save the changes?</string>
+    <string name="presets_leave_message">Changes to this preset are not saved yet.</string>
+    <string name="presets_leave_discard">Discard</string>
+    <string name="presets_leave_stay">Keep editing</string>
+    <string name="presets_delete_title">Delete “%1$s”?</string>
+    <string name="presets_delete_message">This can\'t be undone.</string>
+    <string name="presets_delete_last">This is the last preset of this PC. After deleting it, the PC uses the shared presets again.</string>
 </resources>

@@ -14,8 +14,6 @@ import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingRequirements
 import com.limelight.preferences.SettingSpec
 import com.limelight.preferences.SettingsRegistry
-import com.limelight.profiles.LayerMigration
-import com.limelight.profiles.ProfilesManager
 import com.limelight.profiles.SettingsLayers
 import com.limelight.profiles.StreamTarget
 import com.limelight.utils.DebugStream
@@ -59,13 +57,12 @@ class SettingsModel(private val context: Context) {
 
     var pcs by mutableStateOf<List<PcChoice>>(emptyList())
         private set
-    var apps by mutableStateOf<List<AppChoice>>(emptyList())
-        private set
 
     var scope by mutableStateOf(Scope.GLOBAL)
         private set
     var pc by mutableStateOf<PcChoice?>(null)
         private set
+    /** The app whose menu opened the settings. They offer no other: here one could not tell apps of the same name apart. */
     var app by mutableStateOf<AppChoice?>(null)
         private set
     var group by mutableStateOf(SettingGroup.VIDEO)
@@ -77,6 +74,15 @@ class SettingsModel(private val context: Context) {
     /** The connection to [pc]; null until [detectNetwork] answers. */
     private var network: Int? = null
 
+    /** The open dialog. Here, so that a preset being edited survives turning the device. */
+    internal var dialog: SettingsDialog? by mutableStateOf(null)
+
+    /** The presets this scope uses: those of the PC, or the shared ones. */
+    fun presetBook() = PresetBook(context, if (scope == Scope.GLOBAL) null else pc?.uuid)
+
+    /** Does this device have the setting at all? */
+    fun available(spec: SettingSpec): Boolean = requirements.met(spec.requires)
+
     /** The categories that have a row in this scope. */
     val groups: List<SettingGroup> get() = SettingGroup.entries.filter { rows(it).isNotEmpty() }
 
@@ -84,7 +90,7 @@ class SettingsModel(private val context: Context) {
     val shownGroup: SettingGroup get() = if (rows(group).isNotEmpty()) group else groups.first()
 
     fun rows(group: SettingGroup): List<SettingSpec> =
-        SettingsRegistry.inGroup(group).filter { requirements.met(it.requires) && settings.offers(it) }
+        SettingsRegistry.inGroup(group).filter { available(it) && settings.offers(it) }
 
     /** What this device can show, once it has been read. */
     var modes: DeviceModes? by mutableStateOf(null)
@@ -120,11 +126,6 @@ class SettingsModel(private val context: Context) {
         emptyList()
     }
 
-    /** Reads the apps last seen on a PC. Off the main thread. */
-    fun readApps(pc: PcChoice): List<AppChoice> =
-        LayerMigration.CachedAppDirectory(context).apps(pc.uuid)
-            .map { AppChoice(ProfilesManager.appKey(pc.uuid, it.uuid, it.id), it.name) }
-
     /** Works out the connection to a PC (a name look-up may take two seconds). Off the main thread. */
     fun detectNetwork(pc: PcChoice): Int = NetworkProfileDetector.detect(context, pc.address)
 
@@ -156,11 +157,7 @@ class SettingsModel(private val context: Context) {
 
     fun showPcs(list: List<PcChoice>) { pcs = list }
 
-    /** Ignored when the screen has moved to another PC since the read began; so is [showNetwork]. */
-    fun showApps(of: PcChoice, list: List<AppChoice>) {
-        if (pc?.uuid == of.uuid) apps = list
-    }
-
+    /** Ignored when the screen has moved to another PC since the look-up began; so is [showNetwork]. */
     fun showLocated(found: PcChoice) {
         if (pc?.uuid == found.uuid) pc = found
     }
@@ -180,7 +177,6 @@ class SettingsModel(private val context: Context) {
         if (choice.uuid != pc?.uuid) {
             pc = choice
             app = null
-            apps = emptyList()
             network = null
         }
         scope = Scope.PC

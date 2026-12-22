@@ -72,6 +72,8 @@ fun Modifier.pressable(
     enabled: Boolean = true,
     role: Role = Role.Button,
     label: String? = null,
+    /** Outline of the focus ring. */
+    shape: Shape = GlassShapes.Pill,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -83,6 +85,7 @@ fun Modifier.pressable(
     return this
         .scale(scale)
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+        .focusRing(shape)
         .clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
 }
 
@@ -385,7 +388,7 @@ fun SettingRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = 74.dp)
-            .then(if (onClick != null) Modifier.pressable(onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pressable(onClick, shape = shape) else Modifier)
             .clip(shape)
             .background(Color.White.copy(alpha = 0.06f))
             .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
@@ -481,7 +484,7 @@ fun GlassMenuItem(
         Modifier
             .fillMaxWidth()
             .height(46.dp)
-            .pressable(onClick)
+            .pressable(onClick, shape = GlassShapes.MenuItem)
             .clip(GlassShapes.MenuItem)
             .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
             .padding(horizontal = 18.dp),

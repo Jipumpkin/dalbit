@@ -353,6 +353,7 @@ private fun StatusLine(status: DalbitStatus, open: Boolean, onToggle: () -> Unit
                 .clip(GlassShapes.Pill)
                 .then(if (open) Modifier.background(Color.White.copy(alpha = 0.18f)) else Modifier)
                 .semantics { contentDescription = desc }
+                .focusRing(GlassShapes.Pill)
                 .clickable(onClick = onToggle)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -491,6 +492,7 @@ private fun StatusPanel(status: DalbitStatus, tiles: List<StatusTile>, onNetwork
                         .height(48.dp)
                         .clip(GlassShapes.Pill)
                         .background(Color.White.copy(alpha = 0.10f))
+                        .focusRing(GlassShapes.Pill)
                         .clickable(onClick = onNetworkTest),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

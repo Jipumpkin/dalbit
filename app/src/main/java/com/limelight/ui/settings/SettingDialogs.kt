@@ -3,7 +3,10 @@
 package com.limelight.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +30,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -37,12 +42,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,49 +80,91 @@ import com.limelight.preferences.PreferenceDetails
 import com.limelight.preferences.SettingKind
 import com.limelight.preferences.SettingSpec
 import com.limelight.preferences.SliderRange
-import com.limelight.profiles.ProfilesManager
+import com.limelight.profiles.SettingsProfile
 import com.limelight.ui.glass.*
-import com.limelight.utils.NetworkPresetPicker
-import java.util.UUID
 import kotlin.math.roundToInt
 
 internal sealed interface SettingsDialog {
-    /** [thenApp]: go on to the apps of the PC once it is picked. */
-    class PickPc(val thenApp: Boolean) : SettingsDialog
-    data object PickApp : SettingsDialog
+    /** Where leaving it goes; null for the screen. */
+    val parent: SettingsDialog? get() = null
+
+    data object PickPc : SettingsDialog
     data object ResetAll : SettingsDialog
     /** The editor of a setting. */
     class Edit(val spec: SettingSpec) : SettingsDialog
-    class Info(val spec: SettingSpec) : SettingsDialog
+    class Info(val spec: SettingSpec, override val parent: SettingsDialog? = null) : SettingsDialog
     /** Shown after a native resolution or frame rate was chosen. */
-    class NativeWarning(@StringRes val title: Int) : SettingsDialog
+    class NativeWarning(@StringRes val title: Int, override val parent: SettingsDialog? = null) : SettingsDialog
+
+    /** One that others open on top of: where it was scrolled to and what opened the other. */
+    sealed class Base : SettingsDialog {
+        val scroll = ScrollState(0)
+        val focus = FocusRequester()
+        var opened: Any? by mutableStateOf(null)
+    }
+    class Presets(val book: PresetBook) : Base()
+    class PresetMenu(val preset: SettingsProfile, val network: Int, override val parent: Presets) : SettingsDialog
+    class PresetEdit(val book: PresetBook, val draft: PresetDraft, override val parent: Presets?) : Base()
+    class PresetValue(val spec: SettingSpec, override val parent: PresetEdit) : SettingsDialog
+    class PresetLeave(override val parent: PresetEdit) : SettingsDialog
+    class PresetDelete(val book: PresetBook, val preset: SettingsProfile, override val parent: Base) : SettingsDialog
 }
+
+/** Where back, Esc and a tap beside the dialog go. A changed preset is asked about first. */
+internal fun SettingsDialog.back(): SettingsDialog? =
+    if (this is SettingsDialog.PresetEdit && draft.changed) SettingsDialog.PresetLeave(this) else parent
 
 /** Does a tap on the row open a dialog here, as opposed to another screen? */
 internal val SettingSpec.hasEditor: Boolean
-    get() = kind != SettingKind.TOGGLE && (stores || assignedNetwork != null)
+    get() = kind != SettingKind.TOGGLE && stores
 
 @Composable
 internal fun SettingsDialogs(
     model: SettingsModel, actions: SettingActions, dialog: SettingsDialog, compact: Boolean, show: (SettingsDialog?) -> Unit,
 ) {
-    val close = { show(null) }
+    val close = { show(dialog.back()) }
     GlassScrim(close, if (dialog is SettingsDialog.Info) Color.Black.copy(alpha = 0.12f) else GlassColors.Scrim) {
-        when (dialog) {
-            is SettingsDialog.PickPc -> PickDialog(
+        val focus = remember { FocusRequester() }
+        val input = LocalInputModeManager.current
+        // Only for the keyboard and gamepad: by touch it would open the on-screen keyboard over a text field
+        // The frame takes it then, and when nothing in the dialog can: Esc must work and no key reach the screen behind
+        val frame = remember { FocusRequester() }
+        var bare by remember(dialog) { mutableStateOf(false) }
+        LaunchedEffect(dialog) {
+            if (input.inputMode != InputMode.Keyboard) {
+                bare = true
+                frame.requestFocus()
+                return@LaunchedEffect
+            }
+            // Back in a dialog: to what was open on top of it
+            if ((dialog as? SettingsDialog.Base)?.run { opened != null && this.focus.requestFocus(FocusDirection.Enter) } == true) return@LaunchedEffect
+            if (!focus.requestFocus(FocusDirection.Enter)) {
+                bare = true
+                frame.requestFocus()
+            }
+        }
+        val escape = { key: KeyEvent ->
+            (key.key == Key.Escape).also { if (it && key.type == KeyEventType.KeyUp) close() }
+        }
+        Box(
+            Modifier
+                // Twice: while a text field has the focus, the on-screen keyboard would swallow Esc
+                .onInterceptKeyBeforeSoftKeyboard(escape)
+                .onPreviewKeyEvent(escape)
+                .focusRequester(frame)
+                .onFocusChanged { if (it.hasFocus && !it.isFocused) bare = false }
+                .focusProperties { canFocus = bare }
+                .focusable()
+                .focusRequester(focus)
+                .focusGroup(),
+            contentAlignment = Alignment.Center,
+        ) { key(dialog) { when (dialog) {
+            SettingsDialog.PickPc -> PickDialog(
                 stringResource(R.string.settings_choose_pc),
                 model.pcs.map { it.name }, model.pcs.indexOfFirst { it.uuid == model.pc?.uuid },
                 stringResource(R.string.settings_no_pcs), close,
             ) {
                 model.openPc(model.pcs[it])
-                show(if (dialog.thenApp) SettingsDialog.PickApp else null)
-            }
-            SettingsDialog.PickApp -> PickDialog(
-                stringResource(R.string.settings_choose_app, model.pc?.name.orEmpty()),
-                model.apps.map { it.name }, model.apps.indexOfFirst { it.key == model.app?.key },
-                stringResource(R.string.settings_no_apps), close,
-            ) {
-                model.openApp(model.apps[it])
                 close()
             }
             SettingsDialog.ResetAll -> DialogFrame(stringResource(R.string.settings_reset_all_title, model.scopeName().orEmpty())) {
@@ -123,25 +183,31 @@ internal fun SettingsDialogs(
                     )
                 }
             }
-            is SettingsDialog.Edit -> EditDialog(model, actions, dialog.spec, compact, show)
+            is SettingsDialog.Edit -> EditDialog(scopeEditor(model, actions, dialog.spec, compact, close)) {
+                show(SettingsDialog.NativeWarning(it))
+            }
             is SettingsDialog.Info -> InfoDialog(dialog.spec)
             is SettingsDialog.NativeWarning -> DialogFrame(stringResource(dialog.title)) {
                 GlassText(stringResource(R.string.text_native_res_dialog), GlassType.Body)
                 DialogActions { GlassPill(stringResource(R.string.custom_resolution_done), close, tone = ButtonTone.Accent) }
             }
-        }
+            is SettingsDialog.Presets -> PresetsDialog(model, dialog, compact, show)
+            is SettingsDialog.PresetMenu -> PresetMenuDialog(model, dialog, show)
+            is SettingsDialog.PresetEdit -> PresetEditDialog(model, actions, dialog, compact, show)
+            is SettingsDialog.PresetValue -> EditDialog(presetEditor(model, actions, dialog, compact, show)) {
+                show(SettingsDialog.NativeWarning(it, dialog.parent))
+            }
+            is SettingsDialog.PresetLeave -> PresetLeaveDialog(model, dialog, show)
+            is SettingsDialog.PresetDelete -> PresetDeleteDialog(model, dialog, show)
+        } } }
     }
 }
 
 @Composable
-private fun EditDialog(
-    model: SettingsModel, actions: SettingActions, spec: SettingSpec, compact: Boolean, show: (SettingsDialog?) -> Unit,
-) {
-    val editor = Editor(model, actions, spec, compact) { show(null) }
-    val network = spec.assignedNetwork
+private fun EditDialog(editor: Editor, warnNative: (Int) -> Unit) {
+    val spec = editor.spec
     when {
-        network != null -> NetworkPresetsDialog(editor, network)
-        spec.kind == SettingKind.CHOICE -> ListDialog(editor) { show(SettingsDialog.NativeWarning(it)) }
+        spec.kind == SettingKind.CHOICE -> ListDialog(editor, warnNative)
         spec.kind == SettingKind.SLIDER -> SliderDialog(editor, spec.range!!)
         spec.kind == SettingKind.TRACKPAD_STEPS -> TrackpadStepsDialog(editor)
         spec.key == "edit_diy_w_h" -> CustomSizesDialog(editor)
@@ -151,23 +217,55 @@ private fun EditDialog(
 }
 
 /** What every editor needs: the setting, where it goes, and how to leave. */
-private class Editor(
-    val model: SettingsModel, val actions: SettingActions, val spec: SettingSpec, val compact: Boolean, val close: () -> Unit,
+internal class Editor(
+    val settings: ScopedSettings, val spec: SettingSpec, val modes: DeviceModes?, val compact: Boolean,
+    /** The button that gives the value up, and the name of what the setting follows then. */
+    @StringRes val follow: Int, @StringRes val below: Int,
+    /** Whose setting it is. */
+    val badge: @Composable () -> Unit,
+    private val store: (Any) -> Unit, private val drop: () -> Unit, val close: () -> Unit,
 ) {
     fun save(value: Any) {
-        // "Done" without a change must not turn a followed value into one of this scope
-        if (value != model.settings.value(spec)) actions.set(spec, value)
+        // "Done" without a change must not turn a followed value into one of its own
+        if (value != settings.value(spec)) store(value)
+        close()
+    }
+
+    fun reset() {
+        drop()
         close()
     }
 }
+
+private fun scopeEditor(model: SettingsModel, actions: SettingActions, spec: SettingSpec, compact: Boolean, close: () -> Unit) = Editor(
+    model.settings, spec, model.modes, compact,
+    follow = when (model.scope) {
+        Scope.GLOBAL -> R.string.settings_to_default
+        Scope.PC -> R.string.settings_follow_global
+        Scope.APP -> R.string.settings_follow_pc
+    },
+    below = when (model.scope) {
+        Scope.GLOBAL -> R.string.settings_badge_default
+        Scope.PC -> R.string.settings_value_global
+        Scope.APP -> R.string.settings_value_pc
+    },
+    badge = {
+        when (model.scope) {
+            Scope.GLOBAL -> {}
+            Scope.PC -> GlassBadge(stringResource(R.string.settings_scope_named, stringResource(R.string.settings_scope_pc), model.pc?.name.orEmpty()), BadgeTone.Teal)
+            Scope.APP -> GlassBadge(stringResource(R.string.settings_scope_named, stringResource(R.string.settings_scope_app), model.app?.name.orEmpty()), BadgeTone.Accent)
+        }
+    },
+    store = { actions.set(spec, it) }, drop = { actions.reset(spec) }, close = close,
+)
 
 // ---- list ------------------------------------------------------------------------------------
 
 @Composable
 private fun ListDialog(editor: Editor, warnNative: (Int) -> Unit) {
     val spec = editor.spec
-    val settings = editor.model.settings
-    val list = choices(LocalContext.current, settings, spec, editor.model.modes)
+    val settings = editor.settings
+    val list = choices(LocalContext.current, settings, spec, editor.modes)
     val now = choiceValue(spec, settings.value(spec))
     val below = choiceValue(spec, settings.inherited(spec))
     var picked by remember { mutableStateOf(now) }
@@ -183,20 +281,13 @@ private fun ListDialog(editor: Editor, warnNative: (Int) -> Unit) {
         }
     }) {
         ChoiceList(list.map { it.name }, list.indexOfFirst { it.value == picked }, note = { i ->
-            if (list[i].value == below) stringResource(belowName(editor.model.scope)) else null
+            if (list[i].value == below) stringResource(editor.below) else null
         }) { picked = list[it].value }
     }
 }
 
-@StringRes
-private fun belowName(scope: Scope) = when (scope) {
-    Scope.GLOBAL -> R.string.settings_badge_default
-    Scope.PC -> R.string.settings_value_global
-    Scope.APP -> R.string.settings_value_pc
-}
-
 @Composable
-private fun ColumnScope.ChoiceList(
+internal fun ColumnScope.ChoiceList(
     names: List<String>, selected: Int, note: @Composable (Int) -> String? = { null }, onPick: (Int) -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -207,7 +298,7 @@ private fun ColumnScope.ChoiceList(
                     Modifier
                         .fillMaxWidth()
                         .semantics { this.selected = i == selected }
-                        .pressable({ onPick(i) }, role = Role.RadioButton)
+                        .pressable({ onPick(i) }, role = Role.RadioButton, shape = GlassShapes.Row)
                         .clip(GlassShapes.Row)
                         .heightIn(min = 52.dp)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -223,7 +314,7 @@ private fun ColumnScope.ChoiceList(
     }
 }
 
-/** Picks a PC or an app at the tap. */
+/** Picks a PC at the tap. */
 @Composable
 private fun PickDialog(
     title: String, names: List<String>, selected: Int, emptyText: String, onClose: () -> Unit, onPick: (Int) -> Unit,
@@ -251,7 +342,7 @@ private fun SliderRange.stepped(value: Float): Int = ((value / step).roundToInt(
 @Composable
 private fun SliderDialog(editor: Editor, range: SliderRange) {
     val spec = editor.spec
-    val start = remember { (editor.model.settings.value(spec) as? Int) ?: range.min }
+    val start = remember { (editor.settings.value(spec) as? Int) ?: range.min }
     val limit = if (range.manualMax > 0) range.manualMax else range.max
     var value by remember { mutableIntStateOf(start) }
     // Where the thumb is. Feeding the stepped value back would swallow small drags.
@@ -307,7 +398,7 @@ private fun SliderDialog(editor: Editor, range: SliderRange) {
         }
         if (value == 0 && typed == null && spec.key == "seekbar_metered_bitrate_kbps") {
             GlassText(
-                valueText(editor.model.settings, spec, 0), GlassType.Small, Modifier.align(Alignment.CenterHorizontally),
+                valueText(editor.settings, spec, 0), GlassType.Small, Modifier.align(Alignment.CenterHorizontally),
                 color = GlassColors.T2,
             )
         }
@@ -366,7 +457,7 @@ private fun TextDialog(
 ) {
     // One line: a list of names may have been stored with line breaks
     var text by remember {
-        mutableStateOf(editor.model.settings.value(editor.spec)?.toString().orEmpty().split('\n').joinToString(", ") { it.trim() })
+        mutableStateOf(editor.settings.value(editor.spec)?.toString().orEmpty().split('\n').joinToString(", ") { it.trim() })
     }
     var wrong by remember { mutableStateOf(false) }
     val done = {
@@ -380,7 +471,7 @@ private fun TextDialog(
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     text: String, onChange: (String) -> Unit, modifier: Modifier, keyboard: KeyboardType, label: String = "",
     style: TextStyle = GlassType.Row, onDone: (() -> Unit)? = null,
 ) {
@@ -407,7 +498,7 @@ private fun CustomSizesDialog(editor: Editor) {
     val context = LocalContext.current
     val sizes = remember {
         mutableStateListOf<String>().apply {
-            PreferenceConfiguration.parseCustomResolutions(editor.model.settings.value(editor.spec)?.toString())
+            PreferenceConfiguration.parseCustomResolutions(editor.settings.value(editor.spec)?.toString())
                 .forEach { add("${it[0]}x${it[1]}") }
         }
     }
@@ -433,7 +524,7 @@ private fun CustomSizesDialog(editor: Editor) {
         // Typed but not added yet: that is what the user wants too
         if ((width.isEmpty() && height.isEmpty()) || add()) {
             val value = sizes.joinToString(", ")
-            if (value.isEmpty() && editor.model.settings.value(editor.spec) == null) editor.close() else editor.save(value)
+            if (value.isEmpty() && editor.settings.value(editor.spec) == null) editor.close() else editor.save(value)
         }
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -474,7 +565,7 @@ private fun TrackpadStepsDialog(editor: Editor) {
     val steps = remember {
         mutableStateListOf<String>().apply {
             addAll(
-                fields(editor.model.settings.value(editor.spec)?.toString())
+                fields(editor.settings.value(editor.spec)?.toString())
                     ?: fields(PreferenceConfiguration.DEFAULT_TRACKPAD_SPEED_STEPS)!!
             )
         }
@@ -507,79 +598,6 @@ private fun TrackpadStepsDialog(editor: Editor) {
             }
         }
         if (problem != 0) GlassText(stringResource(problem), GlassType.Small, color = GlassColors.DangerText)
-    }
-}
-
-// ---- presets of a network --------------------------------------------------------------------
-
-/** Which presets a network uses and which comes first, until the preset screens of step 4-5. */
-@Composable
-private fun NetworkPresetsDialog(editor: Editor, network: Int) {
-    val context = LocalContext.current
-    val manager = ProfilesManager.getInstance()
-    val presets = remember { manager.profiles.toList() }
-    val used = remember { mutableStateListOf<UUID>().apply { addAll(presets.filter { it.isForNetwork(network) }.map { it.uuid }) } }
-    var default by remember { mutableStateOf(manager.getDefaultPresetForNetwork(network)?.uuid) }
-    DialogFrame(
-        stringResource(R.string.network_preset_assign_title, NetworkPresetPicker.getNetworkName(context, network)), width = 560.dp,
-    ) {
-        GlassText(
-            stringResource(if (presets.isEmpty()) R.string.network_preset_assign_no_profiles else R.string.network_preset_assign_message),
-            GlassType.Small, color = GlassColors.T2,
-        )
-        if (presets.isNotEmpty()) {
-            val scroll = rememberScrollState()
-            GlassCard(Modifier.weight(1f, fill = false)) {
-                Column(Modifier.scrollEdgeFade(scroll, 36.dp).verticalScroll(scroll).padding(6.dp)) {
-                    presets.forEach { preset ->
-                        val name = preset.name.orEmpty()
-                        fun use(on: Boolean) {
-                            used -= preset.uuid
-                            if (on) used += preset.uuid else if (default == preset.uuid) default = null
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                GlassText(name, GlassType.Row, maxLines = 1)
-                                GlassText(NetworkPresetPicker.describe(context, preset).orEmpty(), GlassType.Small, color = GlassColors.T3)
-                            }
-                            val label = stringResource(R.string.network_preset_assign_default)
-                            Row(
-                                Modifier.semantics { selected = default == preset.uuid }.pressable(
-                                    { use(true); default = preset.uuid }, role = Role.RadioButton, label = "$name $label",
-                                ).heightIn(min = 44.dp).padding(horizontal = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                GlassRadio(default == preset.uuid)
-                                GlassText(label, GlassType.Small, maxLines = 1)
-                            }
-                            GlassToggle(preset.uuid in used, ::use, label = name)
-                        }
-                    }
-                }
-            }
-        }
-        Actions(
-            editor.compact,
-            start = {
-                GlassPill(
-                    stringResource(R.string.network_preset_assign_manage), { editor.close(); editor.actions.managePresets() },
-                    tone = ButtonTone.Ghost,
-                )
-            },
-        ) {
-            GlassPill(stringResource(R.string.cancel), editor.close, tone = ButtonTone.Ghost)
-            if (presets.isNotEmpty()) {
-                GlassPill(stringResource(R.string.custom_resolution_done), {
-                    manager.setPresetsForNetwork(network, used.toSet(), default)
-                    manager.save(context)
-                    editor.model.refresh()
-                    editor.close()
-                }, tone = ButtonTone.Accent)
-            }
-        }
     }
 }
 
@@ -665,16 +683,10 @@ private fun EditorFrame(
 ) = BoxWithConstraints(Modifier.imePadding(), contentAlignment = Alignment.Center) {
     val short = maxHeight < 440.dp
     val tiny = maxHeight < 280.dp
-    val follow: (@Composable () -> Unit)? = if (!editor.model.settings.canReset(editor.spec)) null else ({
+    val follow: (@Composable () -> Unit)? = if (!editor.settings.canReset(editor.spec)) null else ({
         GlassPill(
-            stringResource(
-                when (editor.model.scope) {
-                    Scope.GLOBAL -> R.string.settings_to_default
-                    Scope.PC -> R.string.settings_follow_global
-                    Scope.APP -> R.string.settings_follow_pc
-                }
-            ),
-            { editor.actions.reset(editor.spec); editor.close() }, icon = R.drawable.gl_ic_reset, tone = ButtonTone.Ghost,
+            stringResource(editor.follow),
+            editor::reset, icon = R.drawable.gl_ic_reset, tone = ButtonTone.Ghost,
         )
     })
     val leave: @Composable () -> Unit = {
@@ -683,15 +695,8 @@ private fun EditorFrame(
     }
 
     val spec = editor.spec
-    val model = editor.model
     val text = if (description != 0) description else if (spec.dialogRes != 0) spec.dialogRes else spec.summaryRes
-    DialogFrame(stringResource(spec.titleRes), if (short) maxOf(width, 720.dp) else width, margin = if (short) 8.dp else 24.dp, badge = {
-        when (model.scope) {
-            Scope.GLOBAL -> {}
-            Scope.PC -> GlassBadge(stringResource(R.string.settings_scope_named, stringResource(R.string.settings_scope_pc), model.pc?.name.orEmpty()), BadgeTone.Teal)
-            Scope.APP -> GlassBadge(stringResource(R.string.settings_scope_named, stringResource(R.string.settings_scope_app), model.app?.name.orEmpty()), BadgeTone.Accent)
-        }
-    }, actions = {
+    DialogFrame(stringResource(spec.titleRes), if (short) maxOf(width, 720.dp) else width, margin = if (short) 8.dp else 24.dp, badge = editor.badge, actions = {
         if (short) {
             follow?.invoke()
             leave()
@@ -709,7 +714,7 @@ private fun EditorFrame(
 
 /** [start] sits at the left; on narrow windows it gets a line of its own. */
 @Composable
-private fun Actions(compact: Boolean, start: (@Composable () -> Unit)?, end: @Composable () -> Unit) {
+internal fun Actions(compact: Boolean, start: (@Composable () -> Unit)?, end: @Composable () -> Unit) {
     if (compact && start != null) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             start()
@@ -728,7 +733,7 @@ private fun Actions(compact: Boolean, start: (@Composable () -> Unit)?, end: @Co
 
 /** A dialog card that keeps taps on itself (the scrim behind it closes on a tap) and clear of the keyboard. */
 @Composable
-private fun DialogFrame(
+internal fun DialogFrame(
     title: String, width: Dp = 500.dp, style: TextStyle = GlassType.H2, badge: @Composable () -> Unit = {},
     margin: Dp = 24.dp, actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,

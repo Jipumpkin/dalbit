@@ -42,10 +42,13 @@ internal class SettingActions(
     private val askForLocation: () -> Unit,
 ) {
     fun set(spec: SettingSpec, value: Any) = changing(spec) {
-        model.set(spec, value)?.let { bitrate ->
-            val range = SettingsRegistry.find("seekbar_bitrate_kbps")!!.range!!
-            toast(activity.getString(R.string.settings_bitrate_too, range.number(bitrate)))
-        }
+        model.set(spec, value)?.let(::tellBitrate)
+    }
+
+    /** The bitrate changed along with a resolution or frame rate. */
+    fun tellBitrate(bitrate: Int) {
+        val range = SettingsRegistry.find("seekbar_bitrate_kbps")!!.range!!
+        toast(activity.getString(R.string.settings_bitrate_too, range.number(bitrate)))
     }
 
     fun reset(spec: SettingSpec) = changing(spec) { model.reset(spec) }
@@ -81,8 +84,6 @@ internal class SettingActions(
             }
         }
     }
-
-    fun managePresets() = start(Intent(activity, ProfilesActivity::class.java))
 
     fun onLocationAnswer(granted: Boolean) =
         if (granted) addCurrentWifi() else toast(activity.getString(R.string.home_wifi_permission_denied), long = true)

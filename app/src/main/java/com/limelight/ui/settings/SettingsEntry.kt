@@ -19,6 +19,7 @@ object SettingsEntry {
     private const val PC_PORTS = "pcPorts"
     private const val APP_KEY = "appKey"
     private const val APP_NAME = "appName"
+    private const val PRESETS = "presets"
 
     private fun intent(context: Context) = Intent().setClassName(context, ACTIVITY)
 
@@ -27,7 +28,13 @@ object SettingsEntry {
         intent(context).resolveActivity(context.packageManager) != null
 
     @JvmStatic
-    fun open(context: Context, pc: PcChoice, app: AppChoice?) {
+    fun open(context: Context, pc: PcChoice, app: AppChoice?) = start(context, pc, app, presets = false)
+
+    /** With the display presets of the PC open. */
+    @JvmStatic
+    fun openPresets(context: Context, pc: PcChoice) = start(context, pc, null, presets = true)
+
+    private fun start(context: Context, pc: PcChoice, app: AppChoice?, presets: Boolean) {
         context.startActivity(
             intent(context)
                 .putExtra(PC_UUID, pc.uuid).putExtra(PC_NAME, pc.name)
@@ -35,6 +42,7 @@ object SettingsEntry {
                 .putExtra(PC_ADDRESSES, pc.addresses.map { it.address }.toTypedArray())
                 .putExtra(PC_PORTS, pc.addresses.map { it.port }.toIntArray())
                 .putExtra(APP_KEY, app?.key).putExtra(APP_NAME, app?.name)
+                .putExtra(PRESETS, presets)
         )
     }
 
@@ -50,6 +58,7 @@ object SettingsEntry {
                 intent.getStringExtra(PC_ADDRESS), intent.getIntExtra(PC_PORT, 0), addresses,
             )
         )
+        if (intent.getBooleanExtra(PRESETS, false)) model.dialog = SettingsDialog.Presets(model.presetBook())
         val key = intent.getStringExtra(APP_KEY) ?: return
         model.openApp(AppChoice(key, intent.getStringExtra(APP_NAME) ?: key))
     }

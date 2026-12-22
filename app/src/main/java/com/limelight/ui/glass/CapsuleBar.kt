@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +66,8 @@ class CapsuleBarScope internal constructor(
     row: RowScope,
     internal val slots: MutableMap<Int, Pair<Float, Float>>,
     internal val clicks: MutableMap<Int, () -> Unit>,
+    /** The invisible copy for the lens: the keyboard must not stop on its items a second time. */
+    internal val copy: Boolean = false,
 ) : RowScope by row {
     internal fun Modifier.slot(index: Int): Modifier =
         this.onPlaced { slots[index] = it.positionInParent().x to it.size.width.toFloat() }
@@ -93,7 +98,9 @@ fun CapsuleBar(
     val animationScope = rememberCoroutineScope()
     val offsetAnimation = remember { Animatable(0f) }
     val last = (count - 1).coerceAtLeast(1).toFloat()
+    val slop = LocalViewConfiguration.current.touchSlop
     val drag = remember(animationScope, count) {
+        var travelled = 0f
         DampedDragAnimation(
             animationScope = animationScope,
             initialValue = current.toFloat(),
@@ -101,14 +108,16 @@ fun CapsuleBar(
             visibilityThreshold = 0.001f,
             initialScale = 1f,
             pressedScale = 78f / 56f,
-            onDragStarted = {},
+            onDragStarted = { travelled = 0f },
             onDragStopped = {
                 val target = targetValue.fastRoundToInt().fastCoerceIn(0, count - 1)
                 animateToValue(target.toFloat())
-                if (target != current) clicks[target]?.invoke()
+                // The highlight lies over the selected item, so a tap on that item ends here too
+                if (target != current || travelled < slop) clicks[target]?.invoke()
                 animationScope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
             },
             onDrag = { _, dragAmount ->
+                travelled += abs(dragAmount.x)
                 val width = slots[value.fastRoundToInt()]?.second ?: 1f
                 updateValue((targetValue + dragAmount.x / width).fastCoerceIn(0f, last))
                 animationScope.launch { offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x) }
@@ -177,7 +186,7 @@ fun CapsuleBar(
                     .height(ItemHeight)
                     .padding(horizontal = GlassShapes.CapsuleInset),
                 verticalAlignment = Alignment.CenterVertically,
-            ) { CapsuleBarScope(this, slots, clicks).content() }
+            ) { CapsuleBarScope(this, slots, clicks, copy = true).content() }
         }
 
         // The highlight: placed in the layout phase, so moving it never recomposes the bar.
@@ -248,10 +257,21 @@ fun CapsuleBarScope.CapsuleItem(
     caption: String? = null,
 ) {
     clicks[index] = onClick
+    if (!copy) {
+        // An item that goes away (the app of a PC no longer shown) takes its place in the bar along
+        DisposableEffect(index) {
+            onDispose {
+                slots -= index
+                clicks -= index
+            }
+        }
+    }
     Row(
         Modifier
             .slot(index)
             .height(ItemHeight)
+            .focusProperties { canFocus = !copy }
+            .focusRing(GlassShapes.Pill)
             .clickable(interactionSource = null, indication = null, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,

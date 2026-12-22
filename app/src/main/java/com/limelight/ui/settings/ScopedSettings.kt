@@ -29,11 +29,16 @@ enum class ValueSource { DEFAULT, GLOBAL, PC, APP, PRESET }
  *
  * [network] is the kind of connection to the PC now (NetworkProfileDetector.PROFILE_*), or null
  * while it is being worked out. A display preset is applied on top of the layers.
+ *
+ * With [edited] these are the settings of that display preset, for the preset editor: what it holds
+ * comes first, whether or not [target] uses presets, and changes go into its options in memory.
+ * Nothing is stored until the preset is (see PresetBook).
  */
 class ScopedSettings(
     private val context: Context,
     val target: StreamTarget?,
     val network: Int?,
+    private val edited: SettingsProfile? = null,
 ) {
     private val layers = SettingsLayers.of(context)
     private val main: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
@@ -42,7 +47,7 @@ class ScopedSettings(
 
     /** Do display presets decide the network settings here? As Game.selectNetworkPreset. */
     val presetsOn: Boolean =
-        target != null && NetworkPresetPicker.isEnabled(context) && layers.presetsEnabled(target.pcUuid)
+        edited == null && target != null && NetworkPresetPicker.isEnabled(context) && layers.presetsEnabled(target.pcUuid)
 
     /** The preset a stream started now would use. */
     val preset: SettingsProfile? =
@@ -51,20 +56,23 @@ class ScopedSettings(
     private val presetKeys: Set<String> = preset?.options?.filterValues { it != null }?.keys.orEmpty()
         .intersect(ProfileKeys.forKind(preset?.kind ?: SettingsProfile.KIND_NETWORK))
     private val effective: SharedPreferences = manager.overlay(context, preset, target)
-    private val values: Map<String, *> = effective.all
+    private val editedValues: Map<String, Any> = edited?.options.orEmpty()
+        .filter { (key, value) -> value != null && key in ProfileKeys.NETWORK }
+    private val values: Map<String, *> = effective.all + editedValues
     private val pcValues = target?.let { layers.values(it.pcLayer) }.orEmpty()
     private val appValues = target?.appLayer?.let { layers.values(it) }.orEmpty()
     private val own: Map<String, Any> = if (target?.appKey != null) appValues else pcValues
 
     /** Is the row a setting this scope can have? */
-    fun offers(spec: SettingSpec): Boolean = target == null || spec.overridable
+    fun offers(spec: SettingSpec): Boolean =
+        if (edited != null) spec.key in ProfileKeys.NETWORK else target == null || spec.overridable
 
     /** Decided by a display preset, so not changed here. Undecided while the network is unknown. */
     fun locked(spec: SettingSpec): Boolean =
         spec.key in presetKeys || (presetsOn && network == null && spec.presetControlled)
 
     fun source(spec: SettingSpec): ValueSource = when {
-        locked(spec) -> ValueSource.PRESET
+        locked(spec) || spec.key in editedValues -> ValueSource.PRESET
         spec.key in appValues -> ValueSource.APP
         spec.key in pcValues -> ValueSource.PC
         target != null -> ValueSource.GLOBAL
@@ -104,8 +112,13 @@ class ScopedSettings(
     }
 
     /** Can the row go back to what is under it (or to the default, for the global scope)? */
-    fun canReset(spec: SettingSpec): Boolean = !locked(spec) &&
-        if (target == null) source(spec) == ValueSource.GLOBAL else spec.key in own
+    fun canReset(spec: SettingSpec): Boolean = when {
+        locked(spec) -> false
+        // A preset always says what these are; without them it would decide nothing
+        edited != null -> spec.key in editedValues && spec.key !in ProfilesManager.PINNED_KEYS
+        target == null -> source(spec) == ValueSource.GLOBAL
+        else -> spec.key in own
+    }
 
     /** How many of [specs] this scope changes. Zero for the global scope, which has no badge. */
     fun changed(specs: Collection<SettingSpec>): Int =
@@ -117,6 +130,7 @@ class ScopedSettings(
     /** What the row shows once this scope's own value is gone: the PC's, the global one or the default. */
     fun inherited(spec: SettingSpec): Any? {
         val below = when {
+            edited != null -> ScopedSettings(context, target, null)
             target == null -> null
             target.appLayer != null -> ScopedSettings(context, StreamTarget.pc(target.pcUuid), null)
             else -> ScopedSettings(context, null, null)
@@ -151,6 +165,7 @@ class ScopedSettings(
     }
 
     fun reset(spec: SettingSpec) {
+        if (edited != null) return write(mapOf(spec.key to null))
         val changes = mutableMapOf<String, Any?>(
             // Write a fixed default back: some settings are read without a fallback (custom_refresh_rate)
             spec.key to if (ownLayer == null) spec.default else null,
@@ -164,7 +179,18 @@ class ScopedSettings(
         write(changes)
     }
 
+    /** What [edited] has to hold to be stored: its own options, and those every preset has. */
+    fun presetOptions(): Map<String, Any> =
+        ProfilesManager.PINNED_KEYS.mapNotNull { key -> value(SettingsRegistry.find(key)!!)?.let { key to it } }.toMap() +
+            editedValues
+
     private fun write(changes: Map<String, Any?>) {
+        if (edited != null) {
+            val options = LinkedHashMap(edited.options.orEmpty())
+            for ((key, value) in changes) if (value == null) options.remove(key) else options[key] = value
+            edited.options = options
+            return
+        }
         val layer = ownLayer
         if (layer == null) SettingsLayers.writeSettings(main, changes) else layers.putAll(layer, changes)
     }
@@ -174,6 +200,7 @@ class ScopedSettings(
      * Deck chosen for the app (current_config_id), which no row here would explain.
      */
     fun resetAll() {
+        if (edited != null) return
         val layer = ownLayer ?: return
         layers.putAll(layer, own.keys.filter { SettingsRegistry.find(it) != null }.associateWith { null })
     }

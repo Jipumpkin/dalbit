@@ -1,12 +1,11 @@
 // 참고: 시안 ui-prototype/build/src/Settings.html의 항목 줄. 값 표시는 옛 preferences/SeekBarPreference, TrackpadStepsPreference.
 package com.limelight.ui.settings
 
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -16,7 +15,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.limelight.EditProfileActivity
 import com.limelight.R
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.PreferenceDetails
@@ -37,13 +35,13 @@ internal val SettingSpec.stores: Boolean
 /**
  * One setting: title, badge and info button, the value, "back to what it follows", and what the
  * row does on a tap. [onOpen] opens the row's editor or action. A row a display preset decides
- * opens that preset instead.
+ * opens that preset instead ([onPreset]).
  */
 @Composable
 internal fun SettingItem(
-    model: SettingsModel, actions: SettingActions, spec: SettingSpec, compact: Boolean, onOpen: () -> Unit, onInfo: () -> Unit,
+    model: SettingsModel, actions: SettingActions, spec: SettingSpec, compact: Boolean,
+    onOpen: () -> Unit, onInfo: () -> Unit, onPreset: (SettingsProfile) -> Unit,
 ) {
-    val context = LocalContext.current
     val settings = model.settings
     val title = stringResource(spec.titleRes)
     val value = settings.value(spec)
@@ -66,21 +64,14 @@ internal fun SettingItem(
             else -> valueText(settings, spec, value, model.modes)
         },
         onClick = when {
-            locked -> if (preset != null) ({ context.editPreset(preset) }) else null
+            locked -> if (preset != null) ({ onPreset(preset) }) else null
             !usable -> null
             toggle -> ({ actions.set(spec, value != true) })
             else -> onOpen
         },
         shape = ListItemShape,
         valueBelow = compact,
-        afterBadge = {
-            if (spec.hasInfo) {
-                Box(
-                    Modifier.size(32.dp).pressable(onInfo, label = stringResource(R.string.settings_info, title)),
-                    contentAlignment = Alignment.Center,
-                ) { GlassIcon(R.drawable.gl_ic_info, 16.dp, tint = GlassColors.T3) }
-            }
-        },
+        afterBadge = { if (spec.hasInfo) InfoButton(title, onInfo) },
     ) {
         if (toggle && !locked) {
             // A disabled toggle still shows its state; the row is dimmed
@@ -106,13 +97,17 @@ internal fun SettingItem(
     }
 }
 
+@Composable
+internal fun InfoButton(title: String, onInfo: () -> Unit) {
+    Box(
+        Modifier.size(32.dp).pressable(onInfo, label = stringResource(R.string.settings_info, title), shape = CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { GlassIcon(R.drawable.gl_ic_info, 16.dp, tint = GlassColors.T3) }
+}
+
 /** Is there more to say than the row shows? Rows that open something show their summary already. */
 internal val SettingSpec.hasInfo: Boolean
     get() = PreferenceDetails.detailOf(key) != 0 || PreferenceDetails.hostSettingOf(key) != 0 || (stores && summaryRes != 0)
-
-/** The preset editor, until step 4-5 brings the new one. */
-internal fun Context.editPreset(preset: SettingsProfile) =
-    startActivity(Intent(this, EditProfileActivity::class.java).putExtra("profileUuid", preset.uuid.toString()))
 
 internal fun badge(source: ValueSource, scope: Scope): Pair<Int, BadgeTone> = when (source) {
     ValueSource.DEFAULT -> R.string.settings_badge_default to BadgeTone.Neutral

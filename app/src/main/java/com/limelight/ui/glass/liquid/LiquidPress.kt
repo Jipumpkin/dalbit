@@ -14,6 +14,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.lerp
+import com.limelight.ui.glass.GlassShapes
+import com.limelight.ui.glass.focusRing
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -55,7 +57,8 @@ fun GraphicsLayerScope.liquidPress(press: InteractiveHighlight) {
         (height / width).fastCoerceAtMost(1f)
 }
 
-/** Click handling plus the light that gathers under the finger. Put it after the surface. */
+/** Click handling and the focus ring of a capsule or round button, plus the light that gathers under the finger. Put it after the surface. */
+@Composable
 fun Modifier.liquidClickable(
     press: InteractiveHighlight,
     onClick: () -> Unit,
@@ -65,5 +68,6 @@ fun Modifier.liquidClickable(
 ): Modifier =
     this
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+        .focusRing(GlassShapes.Pill)
         .clickable(interactionSource = null, indication = null, enabled = enabled, role = role, onClick = onClick)
         .then(if (enabled) press.modifier.then(press.gestureModifier) else Modifier)
