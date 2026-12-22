@@ -36,6 +36,18 @@ public class PreferenceDetails {
     // Settings the host app (Vibepollo / Apollo) can also set; its value wins over the client's
     private static final Map<String, Integer> HOST_SETTINGS = new HashMap<>();
 
+    /** The long explanation of a setting, or 0. For the Compose settings. */
+    public static int detailOf(String key) {
+        Integer detail = DETAILS.get(key);
+        return detail != null ? detail : 0;
+    }
+
+    /** What the host app may set instead (for host_setting_message), or 0. */
+    public static int hostSettingOf(String key) {
+        Integer detail = HOST_SETTINGS.get(key);
+        return detail != null ? detail : 0;
+    }
+
     public static final int PROFILE_STATE_MAIN = 0;
     public static final int PROFILE_STATE_OWN = 1;
     public static final int PROFILE_STATE_PINNED = 2;

@@ -375,6 +375,10 @@ fun SettingRow(
     value: String? = null,
     onClick: (() -> Unit)? = null,
     shape: Shape = GlassShapes.Row,
+    /** Narrow windows: the value goes under the title, so both keep their room. */
+    valueBelow: Boolean = false,
+    /** After the badge (info button). */
+    afterBadge: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -390,12 +394,21 @@ fun SettingRow(
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassText(title, GlassType.Row, maxLines = 1)
+                // The title gives way, not the badge
+                GlassText(title, GlassType.Row, Modifier.weight(1f, fill = false), maxLines = if (valueBelow) 2 else 1)
                 if (badge != null) GlassBadge(badge, badgeTone)
+                afterBadge()
+            }
+            if (value != null && valueBelow) {
+                GlassText(value, GlassType.Label.copy(fontWeight = FontWeight.Bold), maxLines = 2)
             }
             if (sub != null) GlassText(sub, GlassType.Small)
         }
-        if (value != null) GlassText(value, GlassType.Row.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+        if (value != null && !valueBelow) {
+            GlassText(
+                value, GlassType.Row.copy(fontWeight = FontWeight.Bold), Modifier.widthIn(max = 320.dp), maxLines = 1,
+            )
+        }
         trailing()
     }
 }

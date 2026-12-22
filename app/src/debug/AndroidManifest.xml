@@ -12,6 +12,7 @@
             android:name="com.limelight.ui.settings.NewSettingsActivity"
             android:exported="true"
             android:label="Dalbit 테스트 · 새 설정"
+            android:windowSoftInputMode="adjustResize"
             android:screenOrientation="fullSensor"
             android:theme="@style/AppTheme">
             <intent-filter>

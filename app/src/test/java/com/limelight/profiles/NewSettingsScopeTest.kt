@@ -276,6 +276,64 @@ class NewSettingsScopeTest {
     }
 
     @Test
+    fun aNewResolutionBringsItsBitrateToTheSameScope() {
+        val bitrate = spec("seekbar_bitrate_kbps")
+        val pc = SettingsLayers.Layer.pc("pc-a")
+        main.edit().putInt(bitrate.key, 77000).putString("list_fps", "60").commit()
+        val expected = PreferenceConfiguration.getDefaultBitrate("3840x2160", "60")
+        model.openPc(pcA)
+        assertEquals(expected, model.set(spec("list_resolution"), "3840x2160"))
+        assertEquals(mapOf("list_resolution" to "3840x2160", bitrate.key to expected), layers.values(pc))
+        assertEquals(77000, main.getInt(bitrate.key, 0))
+        assertEquals(77000, model.settings.inherited(bitrate))
+        // Choosing the same again changes nothing
+        model.set(bitrate, 33000)
+        assertNull(model.set(spec("list_resolution"), "3840x2160"))
+        assertEquals(33000, layers.values(pc)[bitrate.key])
+    }
+
+    @Test
+    fun resettingTheResolutionTakesOnlyItsOwnBitrateAlong() {
+        val resolution = spec("list_resolution")
+        val bitrate = spec("seekbar_bitrate_kbps")
+        val pc = SettingsLayers.Layer.pc("pc-a")
+        main.edit().putInt(bitrate.key, 77000).commit()
+        model.openPc(pcA)
+        model.set(resolution, "3840x2160")
+        model.reset(resolution)
+        assertTrue(layers.values(pc).isEmpty())
+
+        model.set(resolution, "3840x2160")
+        model.set(bitrate, 33000)
+        model.reset(resolution)
+        assertEquals(mapOf(bitrate.key to 33000), layers.values(pc))
+    }
+
+    @Test
+    fun aPresetsBitrateIsLeftAloneByANewResolution() {
+        presetsOn()
+        main.edit().putInt("seekbar_bitrate_kbps", 77000).commit()
+        preset(local, mapOf("seekbar_bitrate_kbps" to 50000))
+        model.openPc(pcA)
+        model.showNetwork(pcA, local)
+        assertNull(model.set(spec("list_resolution"), "3840x2160"))
+        assertEquals(mapOf("list_resolution" to "3840x2160"), layers.values(SettingsLayers.Layer.pc("pc-a")))
+    }
+
+    @Test
+    fun theInheritedValueIsThatOfTheScopeBelow() {
+        val fps = spec("list_fps")
+        assertEquals(fps.default, model.settings.inherited(fps))
+        model.set(fps, "90")
+        model.openPc(pcA)
+        model.set(fps, "120")
+        assertEquals("90", model.settings.inherited(fps))
+        model.openApp(app1)
+        model.set(fps, "30")
+        assertEquals("120", model.settings.inherited(fps))
+    }
+
+    @Test
     fun aRowNeedsTheToggleItDependsOn() {
         val row = SettingsRegistry.all.first { r ->
             val on = r.dependency?.let(SettingsRegistry::find)

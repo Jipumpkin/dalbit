@@ -16,6 +16,8 @@ import com.limelight.profiles.StreamTarget
 import com.limelight.utils.NetworkPresetPicker
 
 private const val BITRATE = "seekbar_bitrate_kbps"
+private const val RESOLUTION = "list_resolution"
+private const val FPS = "list_fps"
 
 /** Where the value a row shows comes from. */
 enum class ValueSource { DEFAULT, GLOBAL, PC, APP, PRESET }
@@ -87,7 +89,7 @@ class ScopedSettings(
     private fun default(spec: SettingSpec): Any? =
         if (spec.key == BITRATE) {
             // The registry's formula reads the running stream's settings; use this scope's.
-            PreferenceConfiguration.getDefaultBitrate(text("list_resolution"), text("list_fps"))
+            PreferenceConfiguration.getDefaultBitrate(text(RESOLUTION), text(FPS))
         } else {
             spec.defaultValue(context, effective)
         }
@@ -112,18 +114,59 @@ class ScopedSettings(
     /** Anything for "reset all", settings hidden behind a preset included. */
     val hasOwnValues: Boolean get() = own.keys.any { SettingsRegistry.find(it) != null }
 
-    fun set(spec: SettingSpec, value: Any) {
+    /** What the row shows once this scope's own value is gone: the PC's, the global one or the default. */
+    fun inherited(spec: SettingSpec): Any? {
+        val below = when {
+            target == null -> null
+            target.appLayer != null -> ScopedSettings(context, StreamTarget.pc(target.pcUuid), null)
+            else -> ScopedSettings(context, null, null)
+        } ?: return default(spec)
+        // Worked out from this scope's resolution, not from that of the scope below
+        if (spec.key == BITRATE && !below.hasBitrate) return default(spec)
+        return below.value(spec)
+    }
+
+    private val hasBitrate: Boolean get() = ((values[BITRATE] as? Number)?.toInt() ?: 0) != 0
+
+    /**
+     * Stores [value] in this scope. A new resolution or frame rate also sets the bitrate to what
+     * suits it, as the old settings do; the new bitrate is returned so the screen can say so. Null
+     * when it did not change, or when no bitrate is stored and it follows on its own.
+     */
+    fun set(spec: SettingSpec, value: Any): Int? {
         check(!locked(spec)) { "Decided by the display preset: ${spec.key}" }
-        val layer = ownLayer
-        if (layer == null) SettingsLayers.writeSettings(main, mapOf(spec.key to value))
-        else layers.put(layer, spec.key, value)
+        val bitrate = if (value != value(spec)) bitrateFor(spec, value.toString()) else null
+        write(if (bitrate == null) mapOf(spec.key to value) else mapOf(spec.key to value, BITRATE to bitrate))
+        return bitrate
+    }
+
+    private fun bitrateFor(spec: SettingSpec, value: String): Int? {
+        if (!hasBitrate || locked(SettingsRegistry.find(BITRATE)!!)) return null
+        val now = value(SettingsRegistry.find(BITRATE)!!)
+        return when (spec.key) {
+            RESOLUTION -> PreferenceConfiguration.getDefaultBitrate(value, text(FPS))
+            FPS -> PreferenceConfiguration.getDefaultBitrate(text(RESOLUTION), value)
+            else -> null
+        }?.takeIf { it != now }
     }
 
     fun reset(spec: SettingSpec) {
+        val changes = mutableMapOf<String, Any?>(
+            // Write a fixed default back: some settings are read without a fallback (custom_refresh_rate)
+            spec.key to if (ownLayer == null) spec.default else null,
+        )
+        // The bitrate that came with the resolution goes with it; one the user chose stays
+        if (spec.key == RESOLUTION || spec.key == FPS) {
+            val bitrate = SettingsRegistry.find(BITRATE)!!
+            val ownBitrate = if (ownLayer == null) main.all[BITRATE] else own[BITRATE]
+            if (ownBitrate != null && ownBitrate == default(bitrate) && !locked(bitrate)) changes[BITRATE] = null
+        }
+        write(changes)
+    }
+
+    private fun write(changes: Map<String, Any?>) {
         val layer = ownLayer
-        // Write a fixed default back: some settings are read without a fallback (custom_refresh_rate)
-        if (layer == null) SettingsLayers.writeSettings(main, mapOf(spec.key to spec.default))
-        else layers.remove(layer, spec.key)
+        if (layer == null) SettingsLayers.writeSettings(main, changes) else layers.putAll(layer, changes)
     }
 
     /**

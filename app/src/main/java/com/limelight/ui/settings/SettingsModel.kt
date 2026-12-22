@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.limelight.LimeLog
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingRequirements
 import com.limelight.preferences.SettingSpec
@@ -84,6 +85,19 @@ class SettingsModel(private val context: Context) {
 
     fun rows(group: SettingGroup): List<SettingSpec> =
         SettingsRegistry.inGroup(group).filter { requirements.met(it.requires) && settings.offers(it) }
+
+    /** What this device can show, once it has been read. */
+    var modes: DeviceModes? by mutableStateOf(null)
+
+    /** The language when the settings were opened. */
+    internal val languageAtStart: String = storedLanguage(context)
+
+    /** The networks that count as home, which decide the kind of connection. */
+    val homeWifi: String get() = settings.value(SettingsRegistry.find("edit_home_wifi_ssids")!!)?.toString().orEmpty()
+
+    /** A row the device lists but cannot use: HDR on old SHIELD firmware, as in the old settings. */
+    fun broken(spec: SettingSpec): Boolean = brokenHdr && spec.key == "checkbox_enable_hdr"
+    private val brokenHdr = PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr()
 
     fun changed(group: SettingGroup): Int = settings.changed(rows(group))
 
@@ -181,10 +195,12 @@ class SettingsModel(private val context: Context) {
         refresh()
     }
 
-    fun set(spec: SettingSpec, value: Any) {
+    /** Returns the new bitrate when it changed along (see [ScopedSettings.set]). */
+    fun set(spec: SettingSpec, value: Any): Int? {
         // The network can change under an open dialog and put the setting in a preset's hands
-        if (!settings.locked(spec)) settings.set(spec, value)
+        val bitrate = if (!settings.locked(spec)) settings.set(spec, value) else null
         refresh()
+        return bitrate
     }
 
     fun reset(spec: SettingSpec) {
