@@ -241,7 +241,9 @@
 
 
         <activity android:name=".DebugInfoActivity"
-            android:launchMode="singleTask"/>
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"/>
 
         <!-- 无障碍 实体键盘 屏蔽某些快捷键 -->
         <service

@@ -623,6 +623,9 @@
     <string name="debug_info_refresh_gamepad_info">눌러서 게임패드 정보 새로고침</string>
     <string name="debug_info_refresh_gamepad_list">게임패드 목록 새로고침</string>
     <string name="debug_info_test_gamepad_rumble">게임패드 진동 테스트</string>
+    <string name="debug_info_group_device">이 기기</string>
+    <string name="debug_info_group_vibration">진동 테스트</string>
+    <string name="debug_info_group_gamepads">게임패드</string>
     <string name="pref_enter_value_0_9999">0에서 9999 사이의 값을 입력하세요.</string>
     <string name="pref_set_success">설정을 저장했습니다!</string>
     <string name="pref_empty_file">빈 파일입니다!</string>
@@ -648,6 +651,13 @@
     <string name="permission_denied">알림 권한이 거부되었습니다</string>
     <string name="no_external_display">외부 디스플레이가 감지되지 않았습니다</string>
     <string name="no_game_instance">사용할 수 있는 게임 인스턴스가 없습니다</string>
+    <string name="external_display_streaming">외부 디스플레이로 스트리밍 중</string>
+    <string name="external_display_touchpad">이 화면 전체가 터치패드입니다</string>
+    <string name="external_display_touchpad_hint">한 손가락으로 이동 · 탭으로 클릭 · 두 손가락으로 스크롤</string>
+    <string name="external_display_zoom">확대/이동 모드입니다</string>
+    <string name="external_display_zoom_hint">두 손가락으로 확대 · 끌어서 화면 이동</string>
+    <string name="external_display_touch_off">화면 터치가 꺼져 있습니다</string>
+    <string name="external_display_touch_off_hint">빠른 메뉴의 “마우스”에서 켤 수 있습니다</string>
     <string name="get_clipboard_failed">클립보드 가져오기 실패:</string>
     <string name="send_clipboard_success">클립보드를 보냈습니다</string>
     <string name="get_clipboard_success">클립보드를 가져왔습니다</string>

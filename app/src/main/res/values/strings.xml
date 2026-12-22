@@ -661,6 +661,9 @@
     <string name="debug_info_refresh_gamepad_info">Tap to refresh gamepad info</string>
     <string name="debug_info_refresh_gamepad_list">Refresh gamepad list</string>
     <string name="debug_info_test_gamepad_rumble">Test gamepad rumble</string>
+    <string name="debug_info_group_device">This device</string>
+    <string name="debug_info_group_vibration">Vibration test</string>
+    <string name="debug_info_group_gamepads">Gamepads</string>
     <string name="pref_enter_value_0_9999">Please enter a value between 0 and 9999.</string>
     <string name="pref_set_success">Settings saved successfully!</string>
     <string name="pref_empty_file">Empty file!</string>
@@ -687,6 +690,13 @@
     <string name="permission_denied">Notification permission denied</string>
     <string name="no_external_display">No external display detected</string>
     <string name="no_game_instance">No game instance available</string>
+    <string name="external_display_streaming">Streaming to an external display</string>
+    <string name="external_display_touchpad">This whole screen is a touchpad</string>
+    <string name="external_display_touchpad_hint">Move with one finger · Tap to click · Scroll with two fingers</string>
+    <string name="external_display_zoom">Pan/Zoom is on</string>
+    <string name="external_display_zoom_hint">Pinch to zoom the picture · Drag to move it</string>
+    <string name="external_display_touch_off">Touch is off</string>
+    <string name="external_display_touch_off_hint">Turn it on under “Mouse” in the Quick Menu</string>
     <string name="get_clipboard_failed">Failed to get clipboard: </string>
     <string name="send_clipboard_success">Clipboard sent successfully</string>
     <string name="get_clipboard_success">Clipboard get successfully</string>

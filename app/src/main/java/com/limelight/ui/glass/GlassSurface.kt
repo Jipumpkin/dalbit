@@ -98,17 +98,18 @@ private val DimColor = Color(0xFF121212).copy(alpha = 0.56f)
  * A screen whose [wallpaper] the glass surfaces in [content] sample. The wallpaper is recorded once
  * into a layer; every [glass] surface draws a blurred, refracted copy of the part behind it.
  * While a dialog is open the wallpaper is dimmed inside that layer, so the dialog's glass sees
- * the dimmed picture too (as the catalog's dialog does).
+ * the dimmed picture too (as the catalog's dialog does). Without [tilt] the rim light stays where it is.
  */
 @Composable
 fun GlassScreen(
     modifier: Modifier = Modifier,
+    tilt: Boolean = true,
     wallpaper: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
     val dim = remember { GlassDim() }
-    val light = rememberUISensor()
+    val light = if (tilt) rememberUISensor() else null
     val dimAmount = remember { Animatable(0f) }
     LaunchedEffect(dim) {
         snapshotFlow { dim.open > 0 }.collect { dimAmount.animateTo(if (it) 1f else 0f, tween(220)) }

@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -122,15 +124,30 @@ private fun PcDetailsScreen(
     val canEdit = polled != null && binder != null
     var edit by remember { mutableStateOf<Edit?>(null) }
     BackHandler { if (edit != null) edit = null else close() }
+    // The network test covers this window; the keyboard comes back to the button that started it
+    val test = remember { FocusRequester() }
+    var testing by remember { mutableStateOf(false) }
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
         GlassScrim(onDismiss = { if (edit != null) edit = null else close() }) {
-            Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(16.dp)
+                    .focusProperties {
+                        onEnter = {
+                            if (testing) test.requestFocus()
+                            testing = false
+                        }
+                    }
+                    .focusGroup(),
+                contentAlignment = Alignment.Center,
+            ) {
                 val e = edit
                 if (e != null && binder != null) {
                     EditCard(activity, binder, computer, uuid, e, onDone = { edit = null; version++ }, onCancel = { edit = null })
                 } else {
-                    DetailsCard(activity, computer, canEdit, close) { edit = it }
+                    DetailsCard(activity, computer, canEdit, close, { testing = true; ServerHelper.doNetworkTest(activity) }, test) { edit = it }
                 }
             }
         }
@@ -143,6 +160,8 @@ private fun DetailsCard(
     computer: ComputerDetails,
     canEdit: Boolean,
     close: () -> Unit,
+    onTest: () -> Unit,
+    test: FocusRequester,
     onEdit: (Edit) -> Unit,
 ) {
     val none = stringResource(R.string.pc_details_none)
@@ -214,7 +233,7 @@ private fun DetailsCard(
                 cm.setPrimaryClip(ClipData.newPlainText("PC", text.trim()))
                 Toast.makeText(activity, copiedText, Toast.LENGTH_SHORT).show()
             }, icon = R.drawable.gl_ic_copy)
-            GlassPill(stringResource(R.string.pcview_menu_test_network), { ServerHelper.doNetworkTest(activity) }, icon = R.drawable.gl_ic_wifi)
+            GlassPill(stringResource(R.string.pcview_menu_test_network), onTest, Modifier.focusRequester(test), icon = R.drawable.gl_ic_wifi)
         }
     }
 }

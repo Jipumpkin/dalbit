@@ -8,6 +8,7 @@ import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
+import com.limelight.ui.pcs.NetworkTestWindow;
 import com.limelight.ui.pcs.PcAction;
 import com.limelight.ui.pcs.PcCard;
 import com.limelight.ui.pcs.PcListModel;
@@ -361,6 +362,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
         super.onStop();
 
         Dialog.closeDialogs();
+        NetworkTestWindow.closeResults();
     }
 
     private void doPair(final ComputerDetails computer, String otp, String passphrase) {

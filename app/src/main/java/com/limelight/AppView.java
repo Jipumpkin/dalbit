@@ -24,6 +24,7 @@ import com.limelight.ui.apps.AppScreenActions;
 import com.limelight.ui.apps.AppScreenKt;
 import com.limelight.ui.apps.ChipPreset;
 import com.limelight.ui.apps.NetworkChip;
+import com.limelight.ui.pcs.NetworkTestWindow;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.NetworkPresetPicker;
@@ -564,6 +565,7 @@ public class AppView extends AppCompatActivity {
 
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
+        NetworkTestWindow.closeAll(this);
         model.dispose();
 
         if (managerBinder != null) {

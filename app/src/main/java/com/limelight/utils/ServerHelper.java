@@ -23,6 +23,7 @@ import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.ui.pcs.NetworkTestWindow;
 
 import org.xmlpull.v1.XmlPullParserException;
 
@@ -219,13 +220,9 @@ public class ServerHelper {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                SpinnerDialog spinnerDialog = SpinnerDialog.displayDialog(parent,
-                        parent.getResources().getString(R.string.nettest_title_waiting),
-                        parent.getResources().getString(R.string.nettest_text_waiting),
-                        false);
+                NetworkTestWindow window = NetworkTestWindow.open(parent);
 
                 int ret = MoonBridge.testClientConnectivity(CONNECTION_TEST_SERVER, 443, MoonBridge.ML_PORT_FLAG_ALL);
-                spinnerDialog.dismiss();
 
                 String dialogSummary;
                 if (ret == MoonBridge.ML_TEST_RESULT_INCONCLUSIVE) {
@@ -239,10 +236,7 @@ public class ServerHelper {
                     dialogSummary += MoonBridge.stringifyPortFlags(ret, "\n");
                 }
 
-                Dialog.displayDialog(parent,
-                        parent.getResources().getString(R.string.nettest_title_done),
-                        dialogSummary,
-                        false);
+                window.finish(dialogSummary, ret == 0);
             }
         }).start();
     }

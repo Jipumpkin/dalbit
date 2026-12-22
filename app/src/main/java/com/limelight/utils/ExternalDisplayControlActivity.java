@@ -14,22 +14,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.FrameLayout;
-import android.widget.ImageButton;
-import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -49,10 +44,13 @@ import com.limelight.StartExternalDisplayControlReceiver;
 import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.ExternalControllerView;
+import com.limelight.ui.external.ExternalDisplayActions;
+import com.limelight.ui.external.ExternalDisplayModel;
+import com.limelight.ui.external.ExternalDisplayScreenKt;
 
 /**
  * A standalone Activity providing a full-screen touchpad controller for the secondary display.
- * It creates its own UI programmatically and hosts the GameMenu for in-game options.
+ * What it shows is in ui/external/ExternalDisplayScreen.kt; it hosts the GameMenu for in-game options.
  */
 public class ExternalDisplayControlActivity extends AppCompatActivity implements View.OnKeyListener, KeyBoardLayoutController.ViewCallbacks {
 
@@ -64,7 +62,7 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
     private PreferenceConfiguration prefConfig;
 
     private ExternalControllerView rootLayout;
-    private ImageButton zoomButton;
+    private final ExternalDisplayModel model = new ExternalDisplayModel();
     private KeyBoardLayoutController keyBoardLayoutController;
 
     private boolean isKeyboardVisible = false;
@@ -141,6 +139,7 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         super.onCreate(savedInstanceState);
 
         instance = this;
+        UiHelper.setLocale(this);
         prefConfig = readLaunchPreferences();
 
         if (!isGameInstanceAvailable()) {
@@ -214,6 +213,9 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         // Intercept touch events on root layout
         rootLayout.setOnTouchListener((v, event) -> {
             handleUserActivity();
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                updateModel();
+            }
             if (Game.instance != null) {
                 Game.instance.handleMotionEvent(v, event);
             }
@@ -305,6 +307,8 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (isGameInstanceAvailable()) {
+            // The mouse mode may have been changed in the menu that just closed
+            updateModel();
             Game.instance.handleFocusChange(hasFocus);
         } else {
             finish();
@@ -425,47 +429,49 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
 
         setContentView(rootLayout);
 
-        // Top-left buttons
-        LinearLayout topLeftButtons = createButtonContainer(Gravity.TOP | Gravity.START);
-        topLeftButtons.setFocusable(false);
-//        topLeftButtons.addView(createImageButton(R.drawable.ic_focus_secondary, v -> requestFocusToGameActivity(false)));
-        zoomButton = createImageButton(R.drawable.ic_zoom_toggle, v -> toggleZoomMode(true));
-        if (Game.instance != null && Game.instance.isZoomModeEnabled()) {
-            zoomButton.setAlpha(1.0f);
-        } else {
-            zoomButton.setAlpha(0.5f);
+        // The PC and app come from the stream itself: the notification opens this without the launch intent
+        Intent gameIntent = Game.instance.getIntent();
+        String pcName = gameIntent.getStringExtra(Game.EXTRA_PC_NAME);
+        String appName = gameIntent.getStringExtra(Game.EXTRA_APP_NAME);
+        model.setSource(pcName == null ? (appName == null ? "" : appName)
+                : (appName == null ? pcName : pcName + " · " + appName));
+        updateModel();
+
+        // Takes neither the focus nor touches beside its buttons: those are rootLayout's
+        rootLayout.addView(ExternalDisplayScreenKt.externalDisplayView(this, model, new ExternalDisplayActions() {
+            @Override
+            public void toggleZoom() {
+                toggleZoomMode(true);
+            }
+
+            @Override
+            public void toggleKeyboard() {
+                _toggleKeyboard();
+            }
+
+            @Override
+            public void toggleFullKeyboard() {
+                _toggleFullKeyboard();
+            }
+
+            @Override
+            public void showMenu() {
+                showGameMenu();
+            }
+
+            @Override
+            public void close() {
+                finish();
+            }
+        }), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Shows what touches do now: move the cursor, move the picture, or nothing. */
+    private void updateModel() {
+        if (Game.instance != null) {
+            model.setZoom(Game.instance.isZoomModeEnabled());
+            model.setTouchOff(Game.instance.getCurrentMouseMode() == 4);
         }
-        topLeftButtons.addView(zoomButton);
-        rootLayout.addView(topLeftButtons);
-
-        // Top-center buttons
-//        LinearLayout topCenterButtons = createButtonContainer(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-//        topCenterButtons.setFocusable(false);
-//        rootLayout.addView(topCenterButtons);
-
-        // Top-right buttons
-        LinearLayout topRightButtons = createButtonContainer(Gravity.TOP | Gravity.END);
-        topRightButtons.setFocusable(false);
-        topRightButtons.addView(createImageButton(R.drawable.ic_menu_external, v -> showGameMenu()));
-        topRightButtons.addView(createImageButton(R.drawable.ic_close_external, v -> finish()));
-        rootLayout.addView(topRightButtons);
-
-        // Bottom-left button: Android keyboard toggle
-        LinearLayout bottomLeftButton = createButtonContainer(Gravity.BOTTOM | Gravity.START);
-        bottomLeftButton.setFocusable(false);
-        bottomLeftButton.addView(createImageButton(R.drawable.ic_android_keyboard, v -> _toggleKeyboard()));
-        rootLayout.addView(bottomLeftButton);
-
-        // Bottom-center buttons
-//        LinearLayout bottomCenterButtons = createButtonContainer(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-//        bottomCenterButtons.setFocusable(false);
-//        rootLayout.addView(bottomCenterButtons);
-
-        // Bottom-right button: Custom keyboard toggle
-        LinearLayout bottomRightButton = createButtonContainer(Gravity.BOTTOM | Gravity.END);
-        bottomRightButton.setFocusable(false);
-        bottomRightButton.addView(createImageButton(R.drawable.ic_fullscreen_keyboard, v -> _toggleFullKeyboard()));
-        rootLayout.addView(bottomRightButton);
     }
 
     /**
@@ -500,11 +506,7 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
             if (callGame) {
                 Game.instance.toggleZoomMode();
             } else {
-                if (Game.instance.isZoomModeEnabled()) {
-                    zoomButton.setAlpha(1.0f);
-                } else {
-                    zoomButton.setAlpha(0.5f);
-                }
+                updateModel();
             }
         }
     }
@@ -515,26 +517,6 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         if (gameMenu != null) {
             gameMenu.showMenu(null);
         }
-    }
-
-    // --- UI Factory Methods ---
-
-    private LinearLayout createButtonContainer(int gravity) {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.HORIZONTAL);
-        layout.setGravity(gravity);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, gravity);
-        layout.setLayoutParams(params);
-        return layout;
-    }
-
-    private ImageButton createImageButton(int imageResourceId, View.OnClickListener listener) {
-        ImageButton button = new ImageButton(this);
-        button.setImageResource(imageResourceId);
-        button.setBackgroundColor(Color.TRANSPARENT);
-        button.setOnClickListener(listener);
-        button.setLayoutParams(new LinearLayout.LayoutParams(dpToPx(56), dpToPx(56)));
-        return button;
     }
 
     // --- Notification Management ---
@@ -583,11 +565,5 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
                 Toast.makeText(this, getString(R.string.permission_denied), Toast.LENGTH_SHORT).show();
             }
         }
-    }
-
-    // --- Utility Methods ---
-
-    private int dpToPx(int dp) {
-        return (int) (dp * getResources().getDisplayMetrics().density);
     }
 }

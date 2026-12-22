@@ -121,7 +121,8 @@ fun showPresetPicker(activity: Activity, choices: PresetChoices, picked: PresetP
     behind.forEach(Behind::block)
 }
 
-private class Behind(val view: View, val accessibility: Int, val focusability: Int?) {
+/** A view under a window drawn over it. */
+internal class Behind(val view: View, val accessibility: Int, val focusability: Int?) {
     fun block() {
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         (view as? ViewGroup)?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS

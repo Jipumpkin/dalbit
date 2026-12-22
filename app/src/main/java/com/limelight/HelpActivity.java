@@ -1,45 +1,29 @@
 package com.limelight;
 
-import android.app.Activity;
 import android.graphics.Bitmap;
-import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.window.OnBackInvokedCallback;
-import android.window.OnBackInvokedDispatcher;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.limelight.utils.SpinnerDialog;
+import com.limelight.ui.settings.HelpModel;
+import com.limelight.ui.settings.HelpScreenKt;
+import com.limelight.utils.UiHelper;
 
 public class HelpActivity extends AppCompatActivity {
 
-    private SpinnerDialog loadingDialog;
+    private final HelpModel model = new HelpModel();
     private WebView webView;
-
-    private boolean backCallbackRegistered;
-    private OnBackInvokedCallback onBackInvokedCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            onBackInvokedCallback = new OnBackInvokedCallback() {
-                @Override
-                public void onBackInvoked() {
-                    // We should always be able to go back because we unregister our callback
-                    // when we can't go back. Nonetheless, we will still check anyway.
-                    if (webView.canGoBack()) {
-                        webView.goBack();
-                    }
-                }
-            };
-        }
-
         webView = new WebView(this);
-        setContentView(webView);
+        // After the WebView: creating the first one in a process puts the system language back
+        UiHelper.setLocale(this);
 
         // These allow the user to zoom the page
         webView.getSettings().setBuiltInZoomControls(true);
@@ -52,67 +36,43 @@ public class HelpActivity extends AppCompatActivity {
         // This allows the links to places on the same page to work
         webView.getSettings().setJavaScriptEnabled(true);
 
+        // No screen of the app stretches at its ends
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
-                if (loadingDialog == null) {
-                    loadingDialog = SpinnerDialog.displayDialog(HelpActivity.this,
-                            getResources().getString(R.string.help_loading_title),
-                            getResources().getString(R.string.help_loading_msg), false);
-                }
-
-                refreshBackDispatchState();
+                model.setLoading(true);
+                model.setCanGoBack(view.canGoBack());
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (loadingDialog != null) {
-                    loadingDialog.dismiss();
-                    loadingDialog = null;
-                }
+                model.setShown(true);
+                model.setLoading(false);
+                model.setCanGoBack(view.canGoBack());
+            }
 
-                refreshBackDispatchState();
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                // A link to a place on the same page adds to the history without loading anything
+                model.setCanGoBack(view.canGoBack());
             }
         });
+
+        HelpScreenKt.showHelpScreen(this, webView, model, this::goBack);
+        UiHelper.notifyNewComposeRoot(this);
 
         webView.loadUrl(getIntent().getData().toString());
     }
 
-    private void refreshBackDispatchState() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (webView.canGoBack() && !backCallbackRegistered) {
-                getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                        OnBackInvokedDispatcher.PRIORITY_DEFAULT, onBackInvokedCallback);
-                backCallbackRegistered = true;
-            }
-            else if (!webView.canGoBack() && backCallbackRegistered) {
-                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(onBackInvokedCallback);
-                backCallbackRegistered = false;
-            }
-        }
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (backCallbackRegistered) {
-                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(onBackInvokedCallback);
-            }
-        }
-
-        super.onDestroy();
-    }
-
-    @Override
-    // NOTE: This will NOT be called on Android 13+ with android:enableOnBackInvokedCallback="true"
-    public void onBackPressed() {
-        // Back goes back through the WebView history
-        // until no more history remains
+    /** Back goes back through the WebView history until no more history remains. */
+    private void goBack() {
         if (webView.canGoBack()) {
             webView.goBack();
         }
         else {
-            super.onBackPressed();
+            finish();
         }
     }
 }
