@@ -23,6 +23,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -85,10 +87,14 @@ class Reorder internal constructor(
         }
     }
 
-    /** Hides what the item at [place] is dragged over. After the item's clip, before its own background. */
-    internal fun cover(place: Int): Modifier {
+    /**
+     * Hides what the item at [place] is dragged over. After the item's clip, before its own background.
+     * @param under the see-through colour the items lie on, which the item keeps while it is dragged
+     */
+    internal fun cover(place: Int, under: Color): Modifier {
         if (raised != place) return Modifier
-        return Modifier.drawBehind { if (raise.value > 0f) drawRect(GlassColors.Lifted, alpha = raise.value.coerceAtMost(1f)) }
+        val color = under.compositeOver(GlassColors.Lifted)
+        return Modifier.drawBehind { if (raise.value > 0f) drawRect(color, alpha = raise.value.coerceAtMost(1f)) }
     }
 
     internal fun lift(place: Int) {

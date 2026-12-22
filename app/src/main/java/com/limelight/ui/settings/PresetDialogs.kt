@@ -155,9 +155,10 @@ private fun NetworkPresets(
     val book = dialog.book
     val name = NetworkPresetPicker.getNetworkName(context, network)
     val look = NetworkLooks.getValue(network)
+    val fill = if (now) GlassColors.Ok.copy(alpha = 0.16f) else GlassColors.Fill
     Column(
         modifier.clip(GlassShapes.Card)
-            .background(if (now) GlassColors.Ok.copy(alpha = 0.16f) else GlassColors.Fill)
+            .background(fill)
             .then(if (now) Modifier.border(1.5.dp, GlassColors.Ok.copy(alpha = 0.6f), GlassShapes.Card) else Modifier)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -175,7 +176,7 @@ private fun NetworkPresets(
         presets.forEachIndexed { i, preset ->
             // By place: the first change to a shared list gives the presets new ids
             PresetTile(
-                preset, isDefault = preset.uuid == default?.uuid, reorder, place = i, movable = presets.size > 1,
+                preset, isDefault = preset.uuid == default?.uuid, reorder, place = i, movable = presets.size > 1, under = fill,
                 Modifier.returnsTo(dialog, "$network/$i"), Modifier.returnsTo(dialog, "$network/$i/menu"),
                 onOpen = { open("$network/$i", SettingsDialog.PresetEdit(book, book.edit(preset), dialog)) },
                 onMenu = { open("$network/$i/menu", SettingsDialog.PresetMenu(preset, network, dialog)) },
@@ -202,7 +203,7 @@ internal val NetworkLooks = mapOf(
 
 @Composable
 private fun PresetTile(
-    preset: SettingsProfile, isDefault: Boolean, reorder: Reorder, place: Int, movable: Boolean,
+    preset: SettingsProfile, isDefault: Boolean, reorder: Reorder, place: Int, movable: Boolean, under: Color,
     modifier: Modifier, menuModifier: Modifier, onOpen: () -> Unit, onMenu: () -> Unit,
 ) {
     val defaultLabel = stringResource(R.string.presets_default)
@@ -210,7 +211,7 @@ private fun PresetTile(
         modifier.fillMaxWidth().heightIn(min = 62.dp)
             .then(reorder.item(place))
             .pressable(onOpen, shape = TileShape)
-            .clip(TileShape).then(reorder.cover(place)).background(GlassColors.Fill2)
+            .clip(TileShape).then(reorder.cover(place, under)).background(GlassColors.Fill2)
             .padding(start = if (movable) 0.dp else 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
