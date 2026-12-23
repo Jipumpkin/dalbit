@@ -4820,6 +4820,28 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         finish();
     }
 
+    public String getPcName() {
+        return pcName;
+    }
+
+    /** The display preset this stream runs with; null without one. */
+    public String getNetworkPresetName() {
+        return networkPreset != null ? networkPreset.getName() : null;
+    }
+
+    /** One of NetworkProfileDetector's networks, or -1 when presets are off. */
+    public int getNetworkProfile() {
+        return networkProfile;
+    }
+
+    /** The measured round trip to the PC in ms, -1 when not known. */
+    public int getRoundTripMs() {
+        if (debugStream) return 8;
+        if (!connected) return -1;
+        long info = com.limelight.nvstream.jni.MoonBridge.getEstimatedRttInfo();
+        return info == -1 ? -1 : (int) (info >> 32);
+    }
+
     public String getAppName() {
         return appName;
     }

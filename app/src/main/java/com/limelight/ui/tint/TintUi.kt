@@ -28,6 +28,8 @@ object Tint {
     const val OK = 0xFF30D158.toInt()
     const val DANGER_TEXT = 0xFFFF8A84.toInt()
     const val WARN_TEXT = 0xFFFFC46B.toInt()
+    const val OK_TEXT = 0xFF8BE9A4.toInt()
+    const val REMOTE_TEXT = 0xFF64B5FF.toInt()
     const val TEXT = 0xFFFFFFFF.toInt()
     const val TEXT2 = 0xBDFFFFFF.toInt()
     const val TEXT3 = 0x99FFFFFF.toInt()

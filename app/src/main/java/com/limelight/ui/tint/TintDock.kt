@@ -1,0 +1,329 @@
+// After ui-prototype/build/src/Overlay.html and src_p/Overlay.html; the hold gauge: 참고 없음
+package com.limelight.ui.tint
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Shader
+import android.graphics.drawable.LayerDrawable
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+
+/** A tile of the dock. */
+class DockTile(val label: CharSequence, val icon: Int, val onClick: () -> Unit) {
+    /** What it stands for is in use: a green dot. */
+    var on = false
+    /** Makes it a tile that is tapped to switch and held to open; the first value is whether it is on. */
+    var holdOn: Boolean? = null
+    var onHold: (() -> Unit)? = null
+    var holdLabel: CharSequence? = null
+}
+
+/** A way out of the stream, over the tiles. */
+class DockExit(val label: CharSequence, val icon: Int, val ink: Int, val fill: Int, val onClick: () -> Unit)
+
+object Dock {
+    /** `rgba(30,30,30,.72)`, the kit's tint over the dock's gradient. */
+    const val FILL = 0xB81E1E1E.toInt()
+    const val DANGER = 0xB8781C18.toInt()
+    const val WARN = 0xB86E4208.toInt()
+
+    /** The dock for [ui]'s window: one line of tiles where it is wide, a grid of three where it is tall. */
+    fun build(ui: TintUi, info: View, exits: List<DockExit>, tiles: List<DockTile>): View {
+        val tall = ui.widthDp < ui.heightDp
+        val side = when { ui.compact -> 16; tall -> 24; else -> 40 }
+        val dock = ui.column(if (ui.compact) 10 else 14).apply {
+            setPadding(ui.dp(side), ui.dp(8), ui.dp(side), ui.dp(if (ui.compact) 14 else 26))
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        }
+        dock.addView(View(ui.context).apply { background = TintDrawable.card(ui.context, -1f, 0x73FFFFFF) },
+            LinearLayout.LayoutParams(ui.dp(44), ui.dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+
+        val pills = ui.line(10)
+        for (e in exits) pills.addView(exit(ui, e), if (tall) LinearLayout.LayoutParams(0, ui.dp(48), 1f)
+            else LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(48)))
+        if (tall) {
+            dock.addView(info, wide())
+            dock.addView(pills, wide())
+        } else {
+            dock.addView(ui.line(10).apply {
+                addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(pills)
+            }, wide())
+        }
+
+        val height = ui.dp(when { ui.compact -> 84; tall -> 96; else -> 100 })
+        val gap = if (ui.compact) 8 else 10
+        val grid = ui.column(gap)
+        dock.addView(grid, wide())
+        for (line in tiles.chunked(if (tall) 3 else tiles.size)) {
+            grid.addView(ui.line(gap).apply {
+                for (t in line) {
+                    val view = tile(ui, t)
+                    if (ui.firstFocus == null) ui.firstFocus = view
+                    addView(view, LinearLayout.LayoutParams(0, height, 1f))
+                }
+            }, wide())
+        }
+        return dock
+    }
+
+    private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+    /** Words straight on the picture, with a shade so they read over a bright one. */
+    fun onPicture(text: TextView, ui: TintUi): TextView = text.apply {
+        setShadowLayer(6 * resources.displayMetrics.density, 0f, ui.dp(1).toFloat(), 0x99000000.toInt())
+    }
+
+    private fun exit(ui: TintUi, e: DockExit): View {
+        val pill = ui.line(8).apply {
+            gravity = Gravity.CENTER
+            val pad = ui.dp(if (ui.compact) 10 else 16)
+            setPadding(pad, 0, pad, 0)
+            addView(ui.icon(e.icon, 18, e.ink))
+            addView(ui.text(e.label, 14f, e.ink, true).apply { maxLines = 1 })
+        }
+        ui.pressable(pill, 0, -1f, true) { e.onClick() }
+        pill.background = LayerDrawable(arrayOf(TintDrawable.create(ui.context, -1f, e.fill), pill.background))
+        return pill
+    }
+
+    private fun tile(ui: TintUi, t: DockTile): View {
+        val radius = 24f
+        val words = ui.column(if (ui.compact) 6 else 8).apply {
+            gravity = Gravity.CENTER
+            setPadding(ui.dp(4), 0, ui.dp(4), 0)
+            addView(ui.icon(t.icon, 24))
+            addView(ui.text(t.label, if (ui.compact) 12f else 13f).apply {
+                gravity = Gravity.CENTER
+                maxLines = 2
+            })
+        }
+        val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        val tile: FrameLayout
+        if (t.holdOn != null) {
+            tile = HoldTile(ui.context, ui.dp(radius).toFloat(), t)
+        } else {
+            tile = FrameLayout(ui.context)
+            ui.pressable(tile, 0, radius, true) { t.onClick() }
+            tile.background = LayerDrawable(arrayOf(TintDrawable.create(ui.context, radius, FILL), tile.background))
+        }
+        tile.addView(words, fill)
+        if (t.on) tile.addView(View(ui.context).apply { background = TintDrawable.card(ui.context, -1f, Tint.OK) },
+            FrameLayout.LayoutParams(ui.dp(8), ui.dp(8), Gravity.TOP or Gravity.END).apply {
+                topMargin = ui.dp(10)
+                rightMargin = ui.dp(10)
+            })
+        // One thing to the screen reader, with its state
+        tile.contentDescription = t.label
+        words.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        if (t.holdOn == null) ViewCompat.setAccessibilityDelegate(tile, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.Button"
+                if (t.on) { info.isCheckable = true; info.isChecked = true }
+            }
+        })
+        return tile
+    }
+}
+
+/**
+ * A tile with two uses: a tap switches it (accent when on), holding it opens something. While it is
+ * held it fills up from the bottom, so it shows that more happens at the end; let go halfway and
+ * nothing does. The keyboard's and gamepad's confirm key work the same, and a right click opens at once.
+ */
+@SuppressLint("ViewConstructor")
+class HoldTile(context: Context, private val radius: Float, private val tile: DockTile) : FrameLayout(context) {
+    private val density = resources.displayMetrics.density
+    private val ground = TintDrawable(Dock.FILL, radius).apply { setDensity(density) }
+    private val path = Path()
+    private val gauge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = LinearGradient(0f, -1f, 0f, 1f, intArrayOf(0, 0, GAUGE, GAUGE), floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.CLAMP)
+    }
+    private val place = Matrix()
+
+    private var on = tile.holdOn == true
+    private var colour = if (on) 1f else 0f
+    private var colouring: ValueAnimator? = null
+    /** How full the gauge is, 0 to 1. */
+    private var level = 0f
+    private var filling: ValueAnimator? = null
+    private var downAt = 0L
+    private var holding = false
+
+    init {
+        background = LayerDrawable(arrayOf(ground, TintPressDrawable(0, Tint.PRESS, radius, density)))
+        setWillNotDraw(false)
+        isClickable = true
+        isLongClickable = true
+        isFocusable = true
+        if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
+        if (android.os.Build.VERSION.SDK_INT >= 23) setOnContextClickListener { open(); true }
+        paintGround()
+        ViewCompat.setAccessibilityDelegate(this, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.Switch"
+                info.isCheckable = true
+                info.isChecked = on
+                info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, tile.holdLabel))
+            }
+        })
+    }
+
+    private fun paintGround() {
+        ground.fillColor = ColorUtils.blendARGB(Dock.FILL, Tint.ACCENT, colour)
+    }
+
+    private fun switch() {
+        on = !on
+        colouring?.cancel()
+        colouring = ValueAnimator.ofFloat(colour, if (on) 1f else 0f).apply {
+            duration = 200
+            addUpdateListener { colour = it.animatedValue as Float; paintGround() }
+            start()
+        }
+        tile.onClick()
+    }
+
+    private fun open() {
+        stop(false)
+        tile.onHold?.invoke()
+    }
+
+    private fun hold() {
+        if (holding) return
+        holding = true
+        downAt = SystemClock.uptimeMillis()
+        isPressed = true
+        filling?.cancel()
+        filling = ValueAnimator.ofFloat(0f, 1f).apply {
+            // A tap is over before anything shows
+            startDelay = TAP_MS
+            duration = FILL_MS
+            interpolator = null
+            addUpdateListener { level = it.animatedValue as Float; invalidate() }
+            start()
+        }
+        postDelayed(full, TAP_MS + FILL_MS)
+    }
+
+    private val full = Runnable {
+        if (!holding) return@Runnable
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        open()
+    }
+
+    /** Let go: a tap if [counts] and it was short; otherwise the gauge only runs out. */
+    private fun stop(counts: Boolean) {
+        if (!holding) return
+        holding = false
+        isPressed = false
+        removeCallbacks(full)
+        filling?.cancel()
+        val short = SystemClock.uptimeMillis() - downAt < TAP_MS + 80
+        if (counts && short) {
+            level = 0f
+            invalidate()
+            performClick()
+            return
+        }
+        filling = ValueAnimator.ofFloat(level, 0f).apply {
+            duration = 180
+            addUpdateListener { level = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        // The right button is the context click
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
+            && event.buttonState and MotionEvent.BUTTON_PRIMARY == 0) return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> hold()
+            MotionEvent.ACTION_MOVE -> {
+                val slack = 12 * density
+                if (event.x < -slack || event.y < -slack || event.x > width + slack || event.y > height + slack) stop(false)
+            }
+            MotionEvent.ACTION_UP -> stop(true)
+            MotionEvent.ACTION_CANCEL -> stop(false)
+        }
+        return true
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode !in CONFIRM) return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) hold()
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode !in CONFIRM) return super.onKeyUp(keyCode, event)
+        stop(!event.isCanceled)
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        switch()
+        return true
+    }
+
+    /** From the screen reader. */
+    override fun performLongClick(): Boolean {
+        open()
+        return true
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus) stop(false)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(full)
+        filling?.cancel()
+        colouring?.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        squircle(path, 0f, 0f, w.toFloat(), h.toFloat(), radius)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (level <= 0f) return
+        place.setTranslate(0f, height * (1f - level))
+        gauge.shader.setLocalMatrix(place)
+        canvas.drawPath(path, gauge)
+    }
+
+    private companion object {
+        val CONFIRM = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE)
+        const val TAP_MS = 180L
+        const val FILL_MS = 520L
+        const val GAUGE = 0x59FFFFFF
+    }
+}

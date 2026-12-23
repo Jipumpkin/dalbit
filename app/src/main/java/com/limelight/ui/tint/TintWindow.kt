@@ -157,7 +157,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         shown = view
         if (animate) {
             view.alpha = 0f
-            view.translationY = 24 * d
+            view.translationY = (if (p.ground == TintGround.DOCK) 48 else 24) * d
             if (p.ground != TintGround.DOCK) {
                 view.scaleX = 0.97f
                 view.scaleY = 0.97f

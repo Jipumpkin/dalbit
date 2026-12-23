@@ -1161,4 +1161,6 @@
     <string name="server_cmd_run">Run</string>
     <string name="title_confirm_quit">Ask before ending the session</string>
     <string name="summary_confirm_quit">Off: \"End session\" in the quick menu closes the app on the PC right away. Sleep always asks.</string>
+    <string name="dock_keyboard">Keyboard</string>
+    <string name="dock_bitrate">%1$s Mbps</string>
 </resources>

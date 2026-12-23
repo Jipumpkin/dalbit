@@ -1,11 +1,16 @@
-// Pages after ui-prototype/build/src (Advanced, SendKeys, MouseMode, Gyro, ServerCmd, QuitConfirm);
+// Pages after ui-prototype/build/src (Overlay, Advanced, SendKeys, MouseMode, Gyro, ServerCmd, QuitConfirm);
 // what they offer is Artemis' game menu.
 package com.limelight
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +20,9 @@ import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.GyroAssistant
 import com.limelight.binding.input.KeyboardTranslator
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.ui.tint.Dock
+import com.limelight.ui.tint.DockExit
+import com.limelight.ui.tint.DockTile
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintAction
 import com.limelight.ui.tint.TintDrawable
@@ -27,6 +35,8 @@ import com.limelight.ui.tint.TintWindow
 import com.limelight.ui.tint.tintSlider
 import com.limelight.utils.KeyConfigHelper
 import com.limelight.utils.KeyMapper
+import com.limelight.utils.NetworkProfileDetector
+import java.text.DecimalFormat
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -90,23 +100,81 @@ class GameMenu @JvmOverloads constructor(
         quick()
     }
 
-    private fun quick(): Unit = window.present(TintPage(name = "quick") { ui ->
-        val rows = listOf(
-            TintRow(str(R.string.game_menu_disconnect)).apply { icon = R.drawable.gl_ic_unlink; onClick = { leave(game::disconnect) } },
-            TintRow(str(R.string.game_menu_quit_session)).apply { icon = R.drawable.gl_ic_power; chevron = true; onClick = { quit() } },
-            TintRow(str(R.string.game_menu_quit_and_sleep)).apply { icon = R.drawable.gl_ic_moon; chevron = true; onClick = { askSleep() } },
-            TintRow(str(R.string.game_menu_upload_clipboard)).apply { icon = R.drawable.gl_ic_clip_up; onClick = { leaveFocused { game.sendClipboard(true) } } },
-            TintRow(str(R.string.game_menu_fetch_clipboard)).apply { icon = R.drawable.gl_ic_clip_down; onClick = { leaveFocused { game.getClipboard(0) } } },
-            TintRow(str(R.string.game_menu_toggle_keyboard)).apply { icon = R.drawable.gl_ic_keyboard; onClick = { leaveFocused(game::toggleKeyboard) } },
-            TintRow(str(R.string.dock_zoom)).apply { icon = R.drawable.gl_ic_zoom; onClick = { leaveFocused(game::toggleZoomMode) } },
-            TintRow(str(R.string.mouse_page_title)).apply { icon = R.drawable.gl_ic_mouse; value = mouseModeName(); chevron = true; onClick = { mouse() } },
-            TintRow(str(R.string.gyro_menu_title)).apply { icon = R.drawable.gl_ic_gyro; chevron = true; onClick = { gyro() } },
-            TintRow(str(R.string.game_menu_server_cmd)).apply { icon = R.drawable.gl_ic_terminal; chevron = true; onClick = { serverCommands() } },
-            TintRow(str(R.string.game_menu_crown_function_title)).apply { icon = R.drawable.gl_ic_gamepad; onClick = { leave(game::openDeckPanel) } },
-            TintRow(str(R.string.game_menu_advanced)).apply { icon = R.drawable.gl_ic_more_h; chevron = true; onClick = { advanced() } },
+    /** The dock at the bottom: what is being streamed, the ways out, and nine tools. */
+    private fun quick(): Unit = window.present(TintPage(TintGround.DOCK, name = "quick") { ui ->
+        val gyro = game.controllerHandler?.gyroAssistant
+        val tiles = listOf(
+            DockTile(str(R.string.game_menu_upload_clipboard), R.drawable.gl_ic_clip_up) { leaveFocused { game.sendClipboard(true) } },
+            DockTile(str(R.string.game_menu_fetch_clipboard), R.drawable.gl_ic_clip_down) { leaveFocused { game.getClipboard(0) } },
+            DockTile(str(R.string.dock_keyboard), R.drawable.gl_ic_keyboard) { leaveFocused(game::toggleKeyboard) },
+            DockTile(str(R.string.dock_zoom), R.drawable.gl_ic_zoom) { leaveFocused(game::toggleZoomMode) }
+                .apply { on = game.isZoomModeEnabled },
+            if (game.allowChangeMouseMode || !onStream) DockTile(str(R.string.mouse_page_title), R.drawable.gl_ic_mouse) { mouse() }
+            else DockTile(str(R.string.game_menu_rotate_screen), R.drawable.gl_ic_rotate) { leaveFocused(game::rotateScreen) },
+            DockTile(str(R.string.gyro_menu_title), R.drawable.gl_ic_gyro) { gyro() }
+                .apply { on = gyro != null && gyro.hasGyroscope && gyro.mode != GyroAssistant.Mode.OFF },
+            DockTile(str(R.string.game_menu_server_cmd), R.drawable.gl_ic_terminal) { serverCommands() },
+            DockTile(str(R.string.game_menu_crown_function_title), R.drawable.gl_ic_gamepad) {
+                game.setCrownFeatureEnabled(!game.isCrownFeatureEnabled)
+            }.apply {
+                holdOn = game.isCrownFeatureEnabled
+                onHold = { leave(game::openDeckPanel) }
+                holdLabel = str(R.string.deck_menu_open_panel)
+            },
+            DockTile(str(R.string.game_menu_advanced), R.drawable.gl_ic_layers) { advanced() },
         )
-        ui.page(str(R.string.quick_menu_title), 560, null, null, ui.card(rows))
+        val exits = listOf(
+            DockExit(str(R.string.game_menu_disconnect), R.drawable.gl_ic_unlink, Tint.TEXT, Dock.FILL) { leave(game::disconnect) },
+            DockExit(str(R.string.game_menu_quit_session), R.drawable.gl_ic_power, Tint.DANGER_TEXT, Dock.DANGER) { quit() },
+            DockExit(str(R.string.pc_sleep_confirm_title), R.drawable.gl_ic_moon, Tint.WARN_TEXT, Dock.WARN) { askSleep() },
+        )
+        Dock.build(ui, streamInfo(ui), exits, tiles)
     })
+
+    /** The preset in use and its numbers; under them the PC and how fast it answers. */
+    private fun streamInfo(ui: TintUi): View {
+        val (icon, ink) = when (game.networkProfile) {
+            NetworkProfileDetector.PROFILE_LOCAL -> R.drawable.gl_ic_wifi to Tint.OK_TEXT
+            NetworkProfileDetector.PROFILE_REMOTE -> R.drawable.gl_ic_globe to Tint.REMOTE_TEXT
+            NetworkProfileDetector.PROFILE_METERED -> R.drawable.gl_ic_cellular to Tint.WARN_TEXT
+            else -> R.drawable.gl_ic_monitor to Tint.TEXT2
+        }
+        val name = SpannableStringBuilder(game.networkPresetName ?: game.appName ?: "")
+        name.setSpan(StyleSpan(Typeface.BOLD), 0, name.length, 0)
+        val from = name.length
+        name.append(" · ").append(sizeLabel(prefs.width, prefs.height)).append(' ').append(prefs.fps.roundToInt().toString())
+            .append(" · ").append(str(R.string.dock_bitrate, DecimalFormat("0.#").format(prefs.bitrate / 1000f)))
+        name.setSpan(ForegroundColorSpan(Tint.TEXT2), from, name.length, 0)
+
+        val answer = Dock.onPicture(ui.text(null, 12f, Tint.TEXT2), ui).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val update = object : Runnable {
+            override fun run() {
+                val rtt = game.roundTripMs
+                val line = listOfNotNull(game.pcName, if (rtt >= 0) str(R.string.network_preset_rtt, rtt) else null).joinToString(" · ")
+                if (line != answer.text.toString()) answer.text = line
+                answer.postDelayed(this, 1000)
+            }
+        }
+        update.run()
+        answer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { answer.removeCallbacks(update) }
+        })
+        return ui.column(2).apply {
+            setPadding(ui.dp(4), 0, ui.dp(4), 0)
+            addView(ui.line(8).apply {
+                addView(ui.icon(icon, 16, ink))
+                addView(Dock.onPicture(ui.text(name, 15f), ui).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, weighted())
+            })
+            addView(answer)
+        }
+    }
+
+    private fun sizeLabel(width: Int, height: Int): String = when {
+        width == 3840 && height == 2160 -> "4K"
+        width * 9 == height * 16 -> "${height}p"
+        else -> "$width×$height"
+    }
 
     /** A page one step in from another. */
     private fun page(title: String, width: Int, backTo: Int, back: () -> Unit, body: (TintUi) -> View): Unit =
