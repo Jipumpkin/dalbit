@@ -10,6 +10,9 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+
 import com.limelight.R;
 
 /**
@@ -22,7 +25,7 @@ public class PairingKeepAliveService extends Service {
 
     public static void start(Context context) {
         try {
-            context.startForegroundService(new Intent(context, PairingKeepAliveService.class));
+            ContextCompat.startForegroundService(context, new Intent(context, PairingKeepAliveService.class));
         } catch (RuntimeException ignored) {
             // Not allowed to start from here: pairing still works while the app is in front
         }
@@ -34,10 +37,11 @@ public class PairingKeepAliveService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL_ID,
-                getString(R.string.pcs_pair_notif_channel), NotificationManager.IMPORTANCE_LOW));
-        Notification n = new Notification.Builder(this, CHANNEL_ID)
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL_ID,
+                    getString(R.string.pcs_pair_notif_channel), NotificationManager.IMPORTANCE_LOW));
+        }
+        Notification n = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.gl_ic_link)
                 .setContentTitle(getString(R.string.pcs_pair_notif_title))
                 .setContentText(getString(R.string.pcs_pair_waiting))

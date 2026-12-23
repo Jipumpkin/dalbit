@@ -651,19 +651,14 @@ public class ProfilesManager {
 
     private static boolean backup(Context context, File profilesFile, SharedPreferences main) {
         File dir = profilesFile.getParentFile();
-        try {
-            java.nio.file.Files.copy(profilesFile.toPath(), new File(dir, BACKUP_PROFILES).toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } catch (Exception e) {
-            // Files.copy needs API 26; copy by hand below it
-            try (java.io.InputStream in = new java.io.FileInputStream(profilesFile);
-                 java.io.OutputStream out = new java.io.FileOutputStream(new File(dir, BACKUP_PROFILES))) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            } catch (IOException e2) {
-                return false;
-            }
+        // Not Files.copy: Android 7 does not have the class, and that is an Error no catch of an Exception sees
+        try (java.io.InputStream in = new java.io.FileInputStream(profilesFile);
+             java.io.OutputStream out = new java.io.FileOutputStream(new File(dir, BACKUP_PROFILES))) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        } catch (IOException e) {
+            return false;
         }
         try (Writer writer = new FileWriter(new File(dir, BACKUP_MAIN))) {
             new Gson().toJson(main.getAll(), writer);
