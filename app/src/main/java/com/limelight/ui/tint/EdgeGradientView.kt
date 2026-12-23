@@ -44,10 +44,11 @@ class EdgeGradientView @JvmOverloads constructor(
     private fun build(): Shader {
         val w = width.toFloat()
         val h = height.toFloat()
-        // Stops from the edge inwards, as in the prototype.
+        // Stops from the edge inwards. The sides stay dark further in than the prototype's: its words start
+        // where the gradient had already thinned out, and a bright game swallowed them.
         val (alphas, positions) = when (edge) {
             Edge.BOTTOM -> floatArrayOf(0.78f, 0.5f, 0f) to floatArrayOf(0f, 0.45f, 1f)
-            else -> floatArrayOf(0.86f, 0.74f, 0.35f, 0f) to floatArrayOf(0f, 0.5f, 0.78f, 1f)
+            else -> floatArrayOf(0.86f, 0.74f, 0.35f, 0f) to floatArrayOf(0f, 0.66f, 0.86f, 1f)
         }
         val colors = IntArray(alphas.size) { i ->
             val a = (alphas[i] * strength).coerceIn(0f, 1f)

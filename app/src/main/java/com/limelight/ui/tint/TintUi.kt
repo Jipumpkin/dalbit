@@ -45,6 +45,9 @@ object Tint {
 /** One line of a list on a tint page. Everything but the label is optional. */
 class TintRow(val label: CharSequence) {
     var icon = 0
+    /** Something in the icon's place, with its own size. */
+    var lead: View? = null
+    var ink = Tint.TEXT
     /** A line under the label. */
     var caption: CharSequence? = null
     /** The long text; an ⓘ at the end shows it in place of [caption]. */
@@ -251,16 +254,26 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
         row.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
         r.radio?.let { row.addView(TintRadio(context, it)) }
-        if (r.icon != 0) row.addView(icon(r.icon, 18))
+        if (r.icon != 0) row.addView(icon(r.icon, 18, r.ink))
+        r.lead?.let { row.addView(it) }
 
         val texts = column(1)
-        texts.addView(text(r.label, 16f))
+        texts.addView(text(r.label, 16f, r.ink))
         val caption = text(r.caption, 12f, Tint.TEXT3)
         caption.visibility = if (r.caption.isNullOrEmpty()) View.GONE else View.VISIBLE
         texts.addView(caption)
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        r.end?.let { row.addView(it) }
+        // A round button is taller than a line of text, but the row stays as high as the others
+        fun round(button: View) {
+            link(row, button)
+            (button.layoutParams as LinearLayout.LayoutParams).apply { topMargin = -dp(6); bottomMargin = -dp(6) }
+            row.clipToPadding = false
+            row.addView(button)
+            // Its mark, not its round, lines up with what ends the other rows
+            if (r.switchOn == null && !r.chevron) row.setPadding(row.paddingLeft, row.paddingTop, dp(2), row.paddingBottom)
+        }
+        r.end?.let { if (it.isClickable) round(it) else row.addView(it) }
         r.value?.let {
             row.addView(text(it, 13f, Tint.TEXT3).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         }
@@ -272,17 +285,7 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
                 caption.visibility = if (open || !r.caption.isNullOrEmpty()) View.VISIBLE else View.GONE
             }
             (info as ImageView).imageTintList = ColorStateList.valueOf(Tint.TEXT3)
-            // The arrow keys don't find a button inside the row they are on by themselves
-            row.id = View.generateViewId()
-            info.id = View.generateViewId()
-            row.nextFocusRightId = info.id
-            info.nextFocusLeftId = row.id
-            // Taller than a line of text, but the row stays as high as the others
-            (info.layoutParams as LinearLayout.LayoutParams).apply { topMargin = -dp(6); bottomMargin = -dp(6) }
-            row.clipToPadding = false
-            row.addView(info)
-            // Its mark, not its round, lines up with what ends the other rows
-            if (r.switchOn == null && !r.chevron) row.setPadding(row.paddingLeft, row.paddingTop, dp(2), row.paddingBottom)
+            round(info)
         }
         val toggle = r.switchOn?.let { on -> TintToggle(context).apply { set(on, false) }.also { row.addView(it) } }
         if (r.chevron) row.addView(icon(R.drawable.gl_ic_chev, 16, Tint.TEXT3).apply {
@@ -327,6 +330,35 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
         }
         if (firstFocus == null || r.radio == true) firstFocus = row
         return row
+    }
+
+    /**
+     * A button inside a row: the right arrow key reaches it from the row, and only from there, so going up
+     * and down stays on the rows.
+     */
+    private fun link(row: View, inside: View) {
+        row.id = View.generateViewId()
+        inside.id = View.generateViewId()
+        row.nextFocusRightId = inside.id
+        inside.nextFocusLeftId = row.id
+        inside.nextFocusRightId = inside.id
+        inside.isFocusable = false
+        val moved = View.OnFocusChangeListener { _, _ ->
+            row.post { inside.isFocusable = row.isFocused || inside.isFocused }
+        }
+        row.onFocusChangeListener = moved
+        inside.onFocusChangeListener = moved
+    }
+
+    /** Dims [view] and everything in it and stops it from being used, or the other way round. */
+    fun usable(view: View?, on: Boolean) {
+        if (view == null) return
+        fun each(v: View) {
+            v.isEnabled = on
+            if (v is ViewGroup) for (i in 0 until v.childCount) each(v.getChildAt(i))
+        }
+        each(view)
+        view.alpha = if (on) 1f else 0.38f
     }
 
     /** A long press, held gamepad A, or a right click. */

@@ -23,7 +23,8 @@ class SuperPagesController(
         Left
     }
 
-    private var boxPosition = BoxPosition.Right
+    var boxPosition = BoxPosition.Right
+        private set
     private val rightListener: SuperPageLayout.DoubleFingerSwipeListener
     private val leftListener: SuperPageLayout.DoubleFingerSwipeListener
     val pageNull: SuperPageLayout

@@ -720,7 +720,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         changeMode(Mode.Normal)
         val activeGame = game
         if (activeGame != null) {
-            controllerManager.pageSuperMenuController!!.open()
+            controllerManager.deckPanel.waitForBack()
         }
         val pages = controllerManager.superPagesController!!
         if (closePanel) {
@@ -740,7 +740,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             Game.BackKeyMenuMode.GAME_MENU else Game.BackKeyMenuMode.CROWN_MODE
         activeGame.setcurrentBackKeyMenu(returnMode)
         // Back arrow: the main panel comes back whatever "Back opens this panel" is set to
-        controllerManager.pageSuperMenuController!!.showPanel()
+        controllerManager.deckPanel.show()
     }
 
     fun dispose() {
@@ -2178,7 +2178,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             "weak" -> 0.18f
             else -> 0f
         }
-        val panelOpen = controllerManager.superPagesController?.visiblePanelSpan() != null
+        val panelOpen = controllerManager.superPagesController?.visiblePanelSpan() != null || controllerManager.deckPanel.isOpen
         val show = strength > 0f && (panelOpen || mode !== Mode.Normal)
         // A white veil lifts the picture under dark panels; a black one sinks it under light panels
         veil.setBackgroundColor(context.getColor(R.color.ui_deck_veil))

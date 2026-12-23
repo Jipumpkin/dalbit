@@ -189,8 +189,8 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
     }
 }
 
-/** `.slider` in the kit, on the platform's [SeekBar], which brings the keys and the accessibility. */
-fun tintSlider(context: Context, max: Int, progress: Int, onMove: (Int) -> Unit): SeekBar {
+/** [onRest] gets the value once a drag ends, and after each step made with the keys. `.slider` in the kit, on the platform's [SeekBar], which brings the keys and the accessibility. */
+fun tintSlider(context: Context, max: Int, progress: Int, onRest: ((Int) -> Unit)? = null, onMove: (Int) -> Unit): SeekBar {
     val d = context.resources.displayMetrics.density
     return SeekBar(context).apply {
         this.max = max
@@ -201,15 +201,22 @@ fun tintSlider(context: Context, max: Int, progress: Int, onMove: (Int) -> Unit)
         val side = (6 * d).roundToInt()
         setPadding(side, 0, side, 0)
         background = TintPressDrawable(0, 0, 14 * d, d)
-        minimumHeight = (48 * d).roundToInt()
+        // The bar has a least height of its own, which it measures itself by
+        if (android.os.Build.VERSION.SDK_INT >= 29) minHeight = (48 * d).roundToInt()
         if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
         this.progress = progress
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            private var dragging = false
             override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                if (fromUser) onMove(value)
+                if (!fromUser) return
+                onMove(value)
+                if (!dragging) onRest?.invoke(value)
             }
-            override fun onStartTrackingTouch(bar: SeekBar) {}
-            override fun onStopTrackingTouch(bar: SeekBar) {}
+            override fun onStartTrackingTouch(bar: SeekBar) { dragging = true }
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                dragging = false
+                onRest?.invoke(bar.progress)
+            }
         })
     }
 }

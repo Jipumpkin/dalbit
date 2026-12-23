@@ -1179,4 +1179,9 @@
     <string name="perf_variance">Latency variance</string>
     <string name="perf_host">Host least / most / average</string>
     <string name="perf_ai">AI 3D</string>
+    <string name="deck_back_off_hint">When off, Back opens the quick menu</string>
+    <string name="deck_turn_off">Turn Control Deck off</string>
+    <string name="deck_parameter_hint">On: this profile brings its own value</string>
+    <string name="deck_less">%1$s, less</string>
+    <string name="deck_more">%1$s, more</string>
 </resources>

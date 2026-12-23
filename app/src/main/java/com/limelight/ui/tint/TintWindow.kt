@@ -25,7 +25,7 @@ import com.limelight.ui.UiDismissKeyHandler
 import kotlin.math.abs
 
 /** What lies between the stream and a page. */
-enum class TintGround { SCRIM, DARK, DOCK }
+enum class TintGround { SCRIM, DARK, DOCK, RIGHT, LEFT }
 
 /**
  * One page of a [TintWindow]. [build] makes its view for the window's size, and makes it again when
@@ -55,6 +55,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     private val scrim = View(context).apply { setBackgroundColor(0x47000000) }
     private val dark = View(context).apply { setBackgroundColor(0x8C000000.toInt()) }
     private val dock = EdgeGradientView(context).apply { edge = EdgeGradientView.Edge.BOTTOM }
+    private val side = EdgeGradientView(context)
     private val holder = FrameLayout(context)
     private val root = Root(context)
 
@@ -69,7 +70,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
     init {
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        for (v in listOf(scrim, dark, dock)) {
+        for (v in listOf(scrim, dark, dock, side)) {
             v.alpha = 0f
             v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             root.addView(v, fill)
@@ -111,6 +112,18 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         ground(scrim, next.ground == TintGround.SCRIM)
         ground(dark, next.ground == TintGround.DARK)
         ground(dock, next.ground == TintGround.DOCK)
+        val edge = when (next.ground) {
+            TintGround.RIGHT -> EdgeGradientView.Edge.RIGHT
+            TintGround.LEFT -> EdgeGradientView.Edge.LEFT
+            else -> null
+        }
+        if (edge != null && edge != side.edge) {
+            side.animate().cancel()
+            side.alpha = 0f
+            side.edge = edge
+            side.requestLayout()
+        }
+        ground(side, edge != null)
     }
 
     private fun open() {
@@ -161,12 +174,16 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         shown = view
         if (animate) {
             view.alpha = 0f
-            view.translationY = (if (p.ground == TintGround.DOCK) 48 else 24) * d
-            if (p.ground != TintGround.DOCK) {
+            if (p.ground.away != 0) {
+                view.translationX = p.ground.away * 48 * d
+            } else {
+                view.translationY = (if (p.ground == TintGround.DOCK) 48 else 24) * d
+            }
+            if (p.ground == TintGround.SCRIM || p.ground == TintGround.DARK) {
                 view.scaleX = 0.97f
                 view.scaleY = 0.97f
             }
-            view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            view.animate().alpha(1f).translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
                 .setDuration(ENTER_MS).setInterpolator(UP).start()
         }
         val first = p.name?.let { lastFocus[it] }?.let { focusables(view).getOrNull(it) } ?: ui.firstFocus
@@ -205,7 +222,10 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         closing = true
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         shown?.animate()?.cancel()
-        shown?.animate()?.translationY(slideTo)?.setInterpolator(null)?.setDuration(CLOSE_MS)?.start()
+        val away = page?.ground?.away ?: 0
+        shown?.animate()?.apply {
+            if (away != 0) translationX(away * 48 * context.resources.displayMetrics.density) else translationY(slideTo)
+        }?.setInterpolator(null)?.setDuration(CLOSE_MS)?.start()
         root.animate().alpha(0f).setDuration(CLOSE_MS).withEndAction { finishClosing() }.start()
         then?.run()
     }
@@ -229,7 +249,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         shown = null
         lastFocus.clear()
         holder.removeAllViews()
-        for (v in listOf(scrim, dark, dock)) { v.animate().cancel(); v.alpha = 0f }
+        for (v in listOf(scrim, dark, dock, side)) { v.animate().cancel(); v.alpha = 0f }
     }
 
     /** Closes without a choice: a tap outside, or Back on a page that has nothing before it. */
@@ -363,8 +383,11 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         }
 
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-            // The gradient covers the lower part only, as far up as the dock reaches
             super.onLayout(changed, left, top, right, bottom)
+            val wide = (SIDE_WIDTH * resources.displayMetrics.density).toInt() + maxOf(holder.paddingLeft, holder.paddingRight)
+            if (side.edge == EdgeGradientView.Edge.LEFT) side.layout(0, 0, wide.coerceAtMost(right - left), bottom - top)
+            else side.layout((right - left - wide).coerceAtLeast(0), 0, right - left, bottom - top)
+            // The gradient covers the lower part only, as far up as the dock reaches
             val dockH = shown?.height ?: 0
             if (page?.ground == TintGround.DOCK && dockH > 0) {
                 val reach = (dockH + 150 * resources.displayMetrics.density).toInt().coerceAtMost(bottom - top)
@@ -375,6 +398,9 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
     companion object {
         const val ENTER_MS = 340L
+        private const val SIDE_WIDTH = 600
+        /** Which way a page at a side of the screen leaves; 0 for the others. */
+        private val TintGround.away get() = when (this) { TintGround.RIGHT -> 1; TintGround.LEFT -> -1; else -> 0 }
         private const val LEAVE_MS = 130L
         private const val CLOSE_MS = 160L
         private val UP = PathInterpolator(0.3f, 1.3f, 0.5f, 1f)

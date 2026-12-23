@@ -1061,7 +1061,7 @@
     <string name="settings_group_advanced">고급</string>
 
     <!-- Menus over the stream -->
-    <string name="tint_back_to">%1$s로 돌아가기</string>
+    <string name="tint_back_to">뒤로: %1$s</string>
     <string name="tint_more_about">%1$s 설명</string>
     <string name="dock_zoom">확대/이동</string>
     <string name="mouse_page_title">마우스 모드</string>
@@ -1124,4 +1124,9 @@
     <string name="perf_variance">지연 편차</string>
     <string name="perf_host">호스트 처리 최소 / 최대 / 평균</string>
     <string name="perf_ai">AI 3D</string>
+    <string name="deck_back_off_hint">끄면 빠른 메뉴가 열립니다</string>
+    <string name="deck_turn_off">Control Deck 끄기</string>
+    <string name="deck_parameter_hint">켜면 이 프로필에서 아래 값을 씁니다</string>
+    <string name="deck_less">%1$s 줄이기</string>
+    <string name="deck_more">%1$s 늘리기</string>
 </resources>

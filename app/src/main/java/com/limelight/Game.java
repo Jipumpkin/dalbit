@@ -4743,6 +4743,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (gameMenuCallbacks != null) {
             gameMenuCallbacks.hideMenu();
         }
+        if (controllerManager != null) {
+            controllerManager.getDeckPanel().dismiss();
+        }
     }
 
     private void updateFloatingButtonVisibility(boolean show) {
@@ -5031,6 +5034,20 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private final com.limelight.ui.StreamMenuSwipeGesture menuSwipe = new com.limelight.ui.StreamMenuSwipeGesture();
     /** The current touch began on the picture, not on a button, the full keyboard or Control Deck. */
     private boolean touchOnStream;
+
+    /** The buttons over the stream step aside for a panel that opens where they are. */
+    public void hideStreamButtons(boolean hide) {
+        for (View button : new View[]{floatingMenuButton, overlayToggleButton}) {
+            if (button != null) {
+                // Their alpha says whether they are in use
+                button.animate().scaleX(hide ? 0f : 1f).scaleY(hide ? 0f : 1f).setDuration(180).start();
+            }
+        }
+    }
+
+    public void markTouchOnStream() {
+        touchOnStream = true;
+    }
 
     private boolean canSwipeToMenu(MotionEvent event) {
         return prefConfig.enableBackMenu && prefConfig.swipeOpensMenu && !isPanZoomMode && !isOnExternalDisplay()

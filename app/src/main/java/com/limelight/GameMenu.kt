@@ -299,16 +299,6 @@ class GameMenu @JvmOverloads constructor(
         return line
     }
 
-    private fun setUsable(view: View?, on: Boolean) {
-        if (view == null) return
-        fun each(v: View) {
-            v.isEnabled = on
-            if (v is ViewGroup) for (i in 0 until v.childCount) each(v.getChildAt(i))
-        }
-        each(view)
-        view.alpha = if (on) 1f else 0.38f
-    }
-
     private fun slider(ui: TintUi, into: LinearLayout, label: String, max: Int, start: Int, value: (Int) -> String, onMove: (Int) -> Unit) {
         val at = ui.text(value(start), 16f, bold = true)
         into.addView(ui.line().apply {
@@ -451,7 +441,7 @@ class GameMenu @JvmOverloads constructor(
             val whens = listOf(GyroAssistant.Activation.ALWAYS, GyroAssistant.Activation.LEFT_TRIGGER, GyroAssistant.Activation.RIGHT_TRIGGER)
             var press: View? = null
             // How it is pressed means nothing while no trigger is asked for
-            fun usable() = setUsable(press, gyro.activation != GyroAssistant.Activation.ALWAYS)
+            fun usable() = ui.usable(press, gyro.activation != GyroAssistant.Activation.ALWAYS)
             segments(ui, box, str(R.string.gyro_activation_method),
                 listOf(R.string.gyro_activation_always, R.string.gyro_activation_left_trigger, R.string.gyro_activation_right_trigger).map { str(it) },
                 whens.indexOf(gyro.activation)) { gyro.setActivation(whens[it]); usable() }

@@ -21,7 +21,9 @@ class TouchController(
     private var yFactor = 0.0
 
     // --- 新增：一个可复用的、用于屏蔽所有触摸的监听器 ---
-    private val blockingListener = View.OnTouchListener { _, _ ->
+    private val blockingListener = View.OnTouchListener { _, event ->
+        // The swipe that opens the quick menu works here too
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) game?.markTouchOnStream()
         // 消费掉事件，什么也不做。这就像一个"触摸护盾"。
         true
     }

@@ -78,8 +78,7 @@ class ControllerManager(layout: FrameLayout, context: Context) {
             return field
         }
         private set
-    @JvmField
-    val pageSuperMenuController: PageSuperMenuController?
+    val deckPanel: DeckPanel
     private var keyboardUIControllerInstance: KeyboardUIController? = null
     var keyboardUIController: KeyboardUIController?
         get() {
@@ -116,7 +115,7 @@ class ControllerManager(layout: FrameLayout, context: Context) {
         virtualElementsLayer = advanceSettingView?.findViewById(R.id.layer_2_element)
         this.fatherLayout = layout
         this.context = context
-        pageSuperMenuController = PageSuperMenuController(context, this)
+        deckPanel = DeckPanel(context, this)
     }
 
 
