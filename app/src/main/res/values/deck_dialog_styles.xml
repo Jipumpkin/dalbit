@@ -121,23 +121,6 @@
     </style>
 
     <!-- A footer button laid out in XML; DialogButtonStyle does the same in code -->
-    <style name="DeckFooterButton" parent="android:Widget.Material.Button.Borderless">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">44dp</item>
-        <item name="android:minWidth">80dp</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
-        <item name="android:paddingTop">0dp</item>
-        <item name="android:paddingBottom">0dp</item>
-        <item name="android:textSize">13sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:stateListAnimator">@null</item>
-        <item name="android:gravity">center</item>
-        <item name="android:clickable">true</item>
-        <item name="android:focusable">true</item>
-    </style>
 
     <style name="DeckPopupMenu" parent="Widget.Material3.PopupMenu">
         <item name="android:popupBackground">@drawable/deck_popup_menu_bg</item>

@@ -20,10 +20,8 @@
     <string name="pcview_menu_header_online">En ligne</string>
     <string name="pcview_menu_header_offline">Hors ligne</string>
     <string name="pcview_menu_header_unknown">Actualisation</string>
-    <string name="pcview_menu_app_list">Afficher toutes les applis</string>
     <string name="pcview_menu_pair_pc">Appairer avec ce PC</string>
     <string name="pcview_menu_pair_pc_otp">Appairage OTP</string>
-    <string name="pcview_menu_unpair_pc">Désappairer</string>
     <string name="pcview_menu_send_wol">Envoyer une requête Wake-On-LAN</string>
     <string name="pcview_menu_delete_pc">Supprimer le PC</string>
     <string name="pcview_menu_test_network">Tester la connection réseau</string>
@@ -47,11 +45,6 @@
     <string name="pair_pc_confirm_message">Voulez-vous vraiment vous appairer avec %s ? Veuillez ne pas vous appairer avec des ordinateurs inconnus.</string>
     <string name="pair_pc_offline">L\'ordinateur est hors ligne</string>
     <string name="pair_pc_ingame">L\'ordinateur est actuellement dans un jeu. Vous devez fermer le jeu avant l\'appairage.</string>
-    <string name="pair_pairing_title">Appariement</string>
-    <string name="pair_pairing_msg">Veuillez entrer le code PIN suivant sur le PC cible :</string>
-    <string name="pair_pairing_help">Si votre PC hôte utilise Sunshine, accédez à l\'interface web de Sunshine pour saisir le code PIN.</string>
-    <string name="pair_otp_pairing_msg">Appariement, veuillez patienter…</string>
-    <string name="pair_otp_pairing_help">L\'appariement OTP n\'est disponible qu\'avec Apollo, entrez manuellement le code PIN que vous venez de fournir sur l\'interface web si vous utilisez un autre logiciel hôte.</string>
     <string name="pair_incorrect_pin">Code PIN ou phrase secrète incorrect</string>
     <string name="pair_fail">Échec de l\'appariement</string>
     <string name="pair_already_in_progress">Appariement déjà en cours</string>
@@ -60,9 +53,7 @@
     <string name="pair_passphrase_length_msg">La phrase secrète doit comporter au moins 4 caractères</string>
 
     <!-- WOL messages -->
-    <string name="wol_pc_online">L\'ordinateur est en ligne</string>
     <string name="wol_no_mac">Impossible de réveiller le PC car il n\'y a pas d\'adresse MAC enregistrée pour ce PC</string>
-    <string name="wol_waking_pc">Réveil PC…</string>
     <string name="wol_waking_msg">Votre PC peut prendre quelques secondes pour démarrer. S\'il ne démarre toujours pas, assurez-vous qu\'il est correctement configuré pour le Wake-On-LAN.</string>
     <string name="wol_fail">Échec de l\'envoi des paquets Wake-On-LAN</string>
 
@@ -100,13 +91,9 @@
     <string name="conn_starting">Démarrage</string>
     <string name="conn_error_title">Erreur de connexion</string>
     <string name="conn_error_msg">Impossible de démarrer</string>
-    <string name="conn_terminated_title">Connexion interrompue</string>
     <string name="conn_terminated_msg">La connexion a été interrompue.</string>
 
     <!-- General strings -->
-    <string name="ip_hint">Adresse IP du PC hôte</string>
-    <string name="searching_pc">Recherche de PC hôtes sur votre réseau local…\n\nAssurez-vous que Sunshine est en cours d\'exécution ou que GameStream est activé dans les paramètres GeForce Experience SHIELD.</string>
-    <string name="yes">Oui</string>
     <string name="no">Non</string>
     <string name="lost_connection">Connexion perdue avec le PC</string>
     <string name="title_details">Détails</string>
@@ -132,24 +119,16 @@
     <string name="applist_menu_quit_and_start">Quitter le jeu actuel et démarrer</string>
     <string name="applist_menu_quit_and_start_vdisplay">Quitter le jeu actuel et démarrer en affichage virtuel</string>
     <string name="applist_menu_quit_and_start_primarydisplay">Quitter le jeu actuel et démarrer en affichage principal</string>
-    <string name="applist_menu_cancel">Annuler</string>
     <string name="applist_menu_details">Voir les détails</string>
     <string name="applist_menu_scut">Créer un raccourci</string>
-    <string name="applist_menu_tv_channel">Ajouter à la liste de chaînes</string>
-    <string name="applist_menu_hide_app">Cacher l\'application</string>
     <string name="applist_refresh_title">Liste des applications</string>
     <string name="applist_refresh_msg">Actualisation des applications…</string>
-    <string name="applist_refresh_error_title">Erreur</string>
-    <string name="applist_refresh_error_msg">Impossible d\'obtenir la liste des applications</string>
     <string name="applist_quit_app">Fermeture de</string>
     <string name="applist_quit_success">Application fermée avec succès</string>
     <string name="applist_quit_fail">Échec de la fermeture</string>
     <string name="applist_quit_confirmation">Voulez-vous vraiment quitter l\'application en cours d\'exécution ? Toutes les données non enregistrées seront perdues.</string>
-    <string name="applist_details_id">ID de l\'appli :</string>
 
     <!-- Add computer manually activity -->
-    <string name="title_add_pc">Ajouter un PC manuellement</string>
-    <string name="msg_add_pc">Connexion au PC…</string>
     <string name="addpc_fail">Impossible de se connecter à l\'ordinateur spécifié. Assurez-vous que les ports requis sont autorisés via le pare-feu.</string>
     <string name="addpc_success">Ordinateur ajouté avec succès</string>
     <string name="addpc_unknown_host">Impossible de résoudre l\'adresse du PC. Assurez-vous que vous n\'avez pas fait de faute de frappe dans l\'adresse.</string>
@@ -196,8 +175,6 @@
     <string name="category_gamepad_settings">Paramètres manette</string>
     <string name="title_checkbox_multi_controller">Détection automatique de la présence de la manette</string>
     <string name="summary_checkbox_multi_controller">Décocher cette option force une manette à toujours être présente</string>
-    <string name="title_checkbox_vibrate_fallback">Émuler les vibrations de la manette avec l\'appareil</string>
-    <string name="summary_checkbox_vibrate_fallback">Fait vibrer votre appareil pour émuler les vibrations de la manette si elle ne le supporte pas</string>
     <string name="title_seekbar_vibrate_fallback_strength">Ajuster l\'intensité de la vibration émulée</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplifie ou réduit l\'intensité de la vibration sur votre appareil</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -216,39 +193,14 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Force le pavé tactile de la manette à contrôler la souris de l\'hôte, même lors de l\'émulation d\'une manette avec un pavé tactile.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Autoriser l\'utilisation des capteurs de mouvement de la manette</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Permet aux hôtes pris en charge de demander des données de capteur de mouvement lors de l\'émulation d\'une manette avec des capteurs de mouvement. La désactivation de cette option peut légèrement réduire la consommation d\'énergie et l\'utilisation du réseau si les capteurs de mouvement ne sont pas utilisés dans le jeu.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Émuler les capteurs de mouvement de la manette</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Utilise les capteurs de mouvement de votre appareil si la manette connectée n\'en a pas ou si ils ne sont pas pris en charge par votre version d\'Android.\nRemarque : l\'activation de cette option peut faire apparaître votre manette côté hôte comme une manette PlayStation.</string>
-    <string name="title_checkbox_force_device_motion">Toujours utiliser les capteurs de mouvement de l\'appareil</string>
-    <string name="summary_checkbox_force_device_motion">Force l\'utilisation des capteurs de mouvement intégrés de l\'appareil même lorsque la manette signale que les capteurs de mouvement sont pris en charge.</string>
 
     <string name="category_input_settings">Paramètres d\'entrée</string>
-    <string name="title_checkbox_touchscreen_trackpad">Utiliser l\'écran tactile comme trackpad</string>
-    <string name="summary_checkbox_touchscreen_trackpad">Si activé, l\'écran tactile agit comme un trackpad. Si désactivé, l\'écran tactile contrôle directement le curseur de la souris.</string>
     <string name="title_checkbox_absolute_mouse_mode">Mode souris pour bureau à distance</string>
     <string name="summary_checkbox_absolute_mouse_mode">Cela peut rendre l\'accélération de la souris plus naturelle pour l\'utilisation du bureau à distance, mais il est incompatible avec de nombreux jeux.</string>
     <string name="title_checkbox_mouse_nav_buttons">Activer les boutons de navigation arrière et avant de la souris</string>
     <string name="summary_checkbox_mouse_nav_buttons">L\'activation de cette option peut casser le clic droit sur certains appareils bogués</string>
 
-    <string name="category_on_screen_controls_settings">Paramètres des commandes à l\'écran</string>
-    <string name="title_checkbox_show_onscreen_controls">Afficher les commandes à l\'écran</string>
-    <string name="summary_checkbox_show_onscreen_controls">Affiche une manette virtuelle sur l\'écran tactile</string>
-    <string name="title_hide_osc_when_has_gamepad">Masquer les commandes à l\'écran lors de l\'utilisation d\'une manette</string>
-    <string name="summary_hide_osc_when_has_gamepad">Masque les commandes à l\'écran lorsqu\'une manette physique est connectée</string>
-    <string name="title_checkbox_vibrate_osc">Activer les vibrations</string>
-    <string name="summary_checkbox_vibrate_osc">Fait vibrer votre appareil pour émuler les vibrations des commandes à l\'écran</string>
-    <string name="title_only_l3r3">Montrer seulement L3 et R3</string>
-    <string name="summary_only_l3r3">Masque tous les boutons virtuels sauf L3 et R3</string>
-    <string name="title_show_guide_button">Afficher le bouton Guide</string>
-    <string name="summary_show_guide_button">Affiche le bouton guide à l\'écran</string>
-    <string name="title_reset_osc">Réinitialiser la disposition des commandes à l\'écran</string>
-    <string name="summary_reset_osc">Réinitialise la taille et la position par défaut de tous les contrôles à l\'écran</string>
-    <string name="dialog_title_reset_osc">Réinitialiser la disposition</string>
-    <string name="dialog_text_reset_osc">Êtes-vous sûr de vouloir supprimer votre disposition de commandes à l\'écran ?</string>
-    <string name="toast_reset_osc_success">Les commandes à l\'écran ont été réinitialisées</string>
-    <string name="title_osc_opacity">Modifier l\'opacité des commandes à l\'écran</string>
     <string name="summary_osc_opacity">Rendez les commandes à l\'écran plus ou moins transparentes</string>
-    <string name="dialog_title_osc_opacity">Modifier l\'opacité</string>
-    <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Paramètres de l\'interface utilisateur</string>
     <string name="title_checkbox_enable_pip">Activer le mode observateur Picture-in-Picture</string>
@@ -271,8 +223,6 @@
     <string name="summary_checkbox_reduce_refresh_rate">Des taux de rafraîchissement d\'affichage plus bas peuvent économiser de l\'énergie au détriment d\'une latence vidéo plus importante</string>
     <string name="title_checkbox_disable_warnings">Désactiver les messages d\'avertissement</string>
     <string name="summary_checkbox_disable_warnings">Désactive les messages d\'avertissement sur la connexion pendant le stream</string>
-    <string name="title_disable_frame_drop">Ne jamais perdre d\'images</string>
-    <string name="summary_disable_frame_drop">Peut réduire les micro-saccades sur certains appareils, mais peut augmenter la latence</string>
     <string name="title_video_format">Modifier les paramètres de codec</string>
     <string name="summary_video_format">Les nouveaux codecs peuvent réduire la bande passante vidéo requise si votre appareil les prend en charge. Les codecs sélectionnés peuvent être ignorés si ils ne sont pas pris en charge par le logiciel hôte ou le GPU.</string>
     <string name="title_enable_hdr">Activer le HDR (expérimental)</string>
@@ -284,13 +234,6 @@
     <string name="title_enable_post_stream_toast">Afficher la latence moyenne après un stream</string>
     <string name="summary_enable_post_stream_toast">Affiche un message d\'information sur la latence après la fin du stream</string>
 
-    <string name="category_help">Aide</string>
-    <string name="title_setup_guide">Guide de configuration</string>
-    <string name="summary_setup_guide">Voir les instructions sur la façon de configurer votre PC de jeu pour le streaming</string>
-    <string name="title_troubleshooting">Guide de dépannage</string>
-    <string name="summary_troubleshooting">Voir des conseils pour diagnostiquer et résoudre les problèmes de streaming courants</string>
-    <string name="title_privacy_policy">Politique de confidentialité</string>
-    <string name="summary_privacy_policy">Voir la politique de confidentialité d\'Artemis</string>
     <string name="title_special_key_help">Aide sur les touches spéciales personnalisées</string>
     <string name="summary_special_key_help">Instructions sur la configuration des touches spéciales personnalisées</string>
 
@@ -323,45 +266,20 @@
     <string name="summary_frame_pacing">Spécifiez comment équilibrer latence et fluidité de la vidéo</string>
     <string name="pacing_warp">Warp Drive (expérimental)</string>
     <string name="pacing_warp2">Warp 2 (expérimental)</string>
-    <string name="pacing_latency">Préférer une latence plus faible</string>
     <string name="pacing_balanced">Équilibré</string>
-    <string name="pacing_balanced_alt">Équilibré avec limite FPS</string>
-    <string name="pacing_smoothness">Préférer la qualité vidéo (risque d\'augmenter la latence)</string>
 
     <string name="keyboard_service_label">Clavier physique Artemis</string>
     <string name="accessibility_description_text">Utilisé uniquement lorsque les raccourcis clavier physiques sont interceptés par le système. Dans certains systèmes, plusieurs raccourcis clavier sont définis et utilisés par le système Android, empêchant leur transmission au PC hôte. Artemis ne regardera pas votre saisie, ni ne collectera votre mot de passe, votre numéro de carte de crédit ou toute autre information personnelle.</string>
 
     <!-- In Game menu -->
     <string name="game_menu_toggle_keyboard">Afficher le clavier logiciel</string>
-    <string name="game_menu_toggle_hud">Basculer l\'affichage des performances</string>
-    <string name="game_menu_select_mouse_mode">Sélectionner le mode de la souris</string>
     <string name="game_menu_enable_zoom_mode">Activer le mode Zoom/Panoramique</string>
     <string name="game_menu_disable_zoom_mode">Désactiver le mode Zoom/Panoramique</string>
     <string name="game_menu_rotate_screen">Pivoter l\'écran</string>
-    <string name="game_menu_toggle_keyboard_model">Basculer les touches spéciales</string>
-    <string name="game_menu_toggle_virtual_model">Basculer le contrôleur à l\'écran</string>
     <string name="game_menu_toggle_virtual_keyboard_model">Basculer le clavier virtuel complet</string>
-    <string name="game_menu_switch_touch_sensitivity_model">Changer la sensibilité tactile</string>
-    <string name="game_menu_toggle_mouse_on">Activer l\'émulation de la souris par la manette</string>
-    <string name="game_menu_toggle_mouse_off">Désactiver l\'émulation de la souris par la manette</string>
     <string name="game_menu_disconnect">Déconnecter</string>
     <string name="game_menu_task_manager">Ouvrir le gestionnaire des tâches</string>
     <string name="game_menu_send_keys">Envoyer des touches spéciales</string>
-    <string name="game_menu_send_keys_esc">ÉCHAP</string>
-    <string name="game_menu_send_keys_f11">F11</string>
-    <string name="game_menu_send_keys_alt_f4">Alt + F4</string>
-    <string name="game_menu_send_keys_ctrl_v">Ctrl + V</string>
-    <string name="game_menu_send_keys_win">Win (Meta)</string>
-    <string name="game_menu_send_keys_win_d">Win + D</string>
-    <string name="game_menu_send_keys_alt_b">ALT + B</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Barre de jeu Xbox)</string>
-    <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
-    <string name="game_menu_send_keys_shift_tab">Shift + Tab (Overlay Steam)</string>
-    <string name="game_menu_send_keys_alt_enter">Alt + Entrée</string>
-    <string name="game_menu_send_keys_win_shift_left">Win + Maj + Gauche (Déplacer l\'application entre les bureaux)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_q">Ctrl+Alt+Shift+Q (PC Quitter le streaming)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_f1">Ctrl+Alt+Shift+F1 (Changer de moniteur)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_f12">Ctrl+Alt+Shift+F12 (Changer de moniteur)</string>
 
     <string name="title_analog_scrolling">Utiliser un stick analogique pour faire défiler</string>
     <string name="summary_analog_scrolling">Sélectionnez un stick analogique à utiliser pour faire défiler lors de l\'émulation de la souris</string>
@@ -372,16 +290,7 @@
     <string name="perf_overlay_lite_net">%1$dms</string>
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
-    <string name="perf_overlay_lite_streamdetails">%1$s</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="perf_overlay_lite_decoder">Décodeur : %1$s</string>
-    <string name="title_import_keyboard_layout">Importer la disposition du clavier</string>
-    <string name="title_export_keyboard_layout">Exporter la disposition du clavier</string>
-    <string name="summary_import_keyboard_layout">Cela écrasera la disposition actuelle.</string>
-    <string name="summary_export_keyboard_layout">Exporter la disposition actuelle du clavier</string>
-    <string name="title_manual_enter_bitrate">Débit personnalisé</string>
-    <string name="summary_manual_enter_bitrate">Entrez le débit manuellement.\nPeut dépasser la plage maximale de la barre de défilement.</string>
-    <string name="dialog_manual_enter_bitrate">Entrez le débit en Mbps. Arrondir à 0,5.</string>
     <string name="title_custom_refresh_rate">Taux de rafraîchissement personnalisé</string>
     <string name="summary_custom_refresh_rate">Entrez le taux de rafraîchissement manuellement. Seulement pris en charge par Apollo.</string>
     <string name="dialog_custom_refresh_rate">Entrez le taux de rafraîchissement en Hz. Peut être fractionnaire.</string>
@@ -391,8 +300,6 @@
     <!-- New Strings -->
     <string name="title_checkbox_mouse_local_cursor">Utiliser le curseur local de la souris</string>
     <string name="summary_checkbox_mouse_local_cursor">Le curseur physique de la souris par défaut sera capturé, cette option peut afficher le curseur du système Android</string>
-    <string name="title_checkbox_onscreen_style_official">Skin officielle de la manette virtuelle</string>
-    <string name="summary_checkbox_onscreen_style_official">Si vous aimez toujours l\'ancien style des boutons officiels de la manette virtuelle, vous pouvez sélectionner cette option.\nLes formes des boutons peuvent être carrées si vous avez sélectionné le bouton virtuel inférieur [Les boutons carrés sont des boutons carrés]</string>
     <string name="title_checkbox_enable_perf_overlay_lite">Activer le mode Lite</string>
     <string name="summary_checkbox_enable_perf_overlay_lite">Affiche des informations de performance simplifiées : Vitesse du réseau / Latence / Temps de décodage / Taux de perte de paquets / FPS</string>
     <string name="title_checkbox_enable_perf_overlay_lite_dialog">Mode Lite cliquer pour afficher les options rapides</string>
@@ -410,16 +317,6 @@
     <string name="summary_software_update">Version Artemis Nior par ClassicOldSong - Visitez la page des versions GitHub pour obtenir la dernière version</string>
     <string name="title_follow_update">Suivre les mises à jour</string>
     <string name="summary_follow_update">Suivre les mises à jour d\'Artemis avec Obtainium</string>
-    <string name="title_special_key_layout">Disposition des touches spéciales</string>
-    <string name="title_show_virtual_key">Afficher les touches virtuelles à l\'écran</string>
-    <string name="summary_show_virtual_key">Affiche une couche de touches spéciales virtuelles sur l\'écran tactile.\nL\'opacité des touches est partagée avec la manette virtuelle ci-dessus.</string>
-    <string name="title_default_layout_scheme">Profil de disposition par défaut</string>
-    <string name="summary_default_layout_scheme">Chaque profil de disposition est initialement identique (généré à partir du fichier keyboards.json), vous pouvez le supprimer et l\'ajuster vous-même</string>
-    <string name="summary_vibrate_keyboard">Lorsque vous cliquez sur le bouton de l\'écran, il déclenchera la vibration du moteur du téléphone. Cette option peut également être utilisée pour les boutons de la manette virtuelle.</string>
-    <string name="title_square_buttons">Les boutons normaux sont des boutons carrés</string>
-    <string name="summary_square_buttons">Les formes des boutons virtuels sont des boutons carrés, par défaut ils sont ronds.</string>
-    <string name="title_reset_keyboard_layout">Réinitialiser la disposition du clavier virtuel</string>
-    <string name="summary_reset_keyboard_layout">Initialise la disposition des touches spéciales (réinitialise le schéma de disposition sélectionné par défaut)</string>
     <string name="title_joyconfix">Compatible avec les JoyCon de la Switch</string>
     <string name="summary_joyconfix">Si votre JoyCon ne fonctionne pas ou a des problèmes de reconnaissance des touches, vous pouvez essayer d\'activer cette fonctionnalité. Adapté pour Android 10 et versions ultérieures</string>
     <string name="title_keyboard_opacity">Opacité du clavier virtuel complet</string>
@@ -429,12 +326,6 @@
     <string name="summary_onscreen_keyboard_width">Ajustez la largeur du clavier virtuel complet</string>
     <string name="title_onscreen_keyboard_align_mode">Mode d\'alignement du clavier virtuel complet</string>
     <string name="summary_onscreen_keyboard_align_mode">Comment le clavier virtuel complet s\'aligne sur la vue</string>
-    <string name="title_free_analog_stick">Stick analogique libre</string>
-    <string name="summary_free_analog_stick">Les points centraux des sticks gauche et droit de la manette virtuelle ne sont pas fixes, ils peuvent être ajustés librement dans une certaine plage de mouvement.</string>
-    <string name="summary_free_analog_stick_opacity">Par défaut, seul le fond est affiché lorsque le stick bouge. Si vous n\'aimez pas cela, vous pouvez ajuster l\'effet d\'opacité.</string>
-    <string name="title_free_analog_stick_opacity">Opacité du fond du stick analogique libre</string>
-    <string name="title_exdisplay_mode">Mode d\'affichage externe (Beta)</string>
-    <string name="summary_exdisplay_mode">Affichage du flux sur le moniteur, boutons virtuels et informations de performance et autres contrôles sur l\'écran du téléphone.</string>
     <string name="title_top_center_display">Affichage en haut au centre</string>
     <string name="summary_top_center_display">L\'image de streaming sera alignée en haut de l\'écran au lieu d\'être centrée lorsque la résolution n\'est pas native.</string>
     <string name="title_touch_sensitivity">Sensibilité de l\'écran tactile</string>
@@ -453,8 +344,6 @@
     <string name="summary_touchpad_sensitivity_x">Pour le mode souris trackpad et le contrôle du bouton tactile spécial du trackpad ;\nLes deux partagent une valeur de sensibilité, mais les performances de sensibilité peuvent être différentes.\nQuelqu\'un utilise-t-il les deux ensemble ?</string>
     <string name="title_touchpad_sensitivity_y">Sensibilité du trackpad Y</string>
     <string name="summary_touchpad_sensitivity_y">Pour le mode souris trackpad et le contrôle du bouton tactile spécial du trackpad ;\nLes deux partagent une valeur de sensibilité, mais les performances de sensibilité peuvent être différentes.\nQuelqu\'un utilise-t-il les deux ensemble ?</string>
-    <string name="title_device_rumble">Forcer les vibrations sur l\'appareil</string>
-    <string name="summary_device_rumble">Si vous n\'êtes pas satisfait des vibrations de la manette connectée, vous pouvez activer cette option.\nNon valide pour l\'utilisation forcée du pilote USB intégré d\'Artemis</string>
     <string name="title_clear_default_special_button">Désactiver les touches spéciales par défaut</string>
     <string name="summary_clear_default_special_button">Si vous trouvez que les commandes intégrées dans le menu Retour sont inutiles, vous pouvez les désactiver et utiliser celles que vous avez importées.</string>
     <string name="title_trackpad_sensitivity_x">Sensibilité du trackpad X</string>
@@ -506,12 +395,6 @@
     <string name="mouse_mode_track_pad_gaming">Trackpad (Gaming/Appui long pour faire glisser)</string>
     <string name="mouse_mode_disabled">Désactivé</string>
     <string name="mouse_mode_absolute_touch_swapped">Toucher absolu (clic gauche/droit inversé)</string>
-    <string name="keyboard_layout_set_1">Profil 1</string>
-    <string name="keyboard_layout_set_2">Profil 2</string>
-    <string name="keyboard_layout_set_3">Profil 3</string>
-    <string name="keyboard_layout_set_4">Profil 4</string>
-    <string name="keyboard_layout_set_5">Profil 5</string>
-    <string name="toggle_local_mouse_cursor">Basculer le curseur local de la souris (souris physique requise)</string>
     <string name="debug_info_android_version">Version Android :</string>
     <string name="debug_info_api_version">Version API :</string>
     <string name="debug_info_kernel_version">Version du noyau :</string>
@@ -543,20 +426,15 @@
     <string name="debug_info_refresh_gamepad_list">Actualiser la liste des manettes</string>
     <string name="debug_info_test_gamepad_rumble">Tester la vibration de la manette</string>
     <string name="pref_enter_value_0_9999">Veuillez entrer une valeur entre 0 et 9999.</string>
-    <string name="pref_set_success">Paramètres sauvegardés avec succès !</string>
     <string name="pref_empty_file">Fichier vide !</string>
     <string name="pref_import_success">Importation réussie !</string>
     <string name="pref_error_occurred">Une erreur s\'est produite : </string>
-    <string name="pref_save_keyboard_profile">Enregistrer le profil OSK</string>
     <string name="game_menu_advanced">Menu avancé</string>
     <string name="game_dialog_title_quit_confirm">Voulez-vous vraiment quitter ?</string>
-    <string name="game_dialog_message_quit_confirm">Veuillez vous assurer que vous n\'avez aucune progression non enregistrée. La quittance de la session mettra fin à l\'application en cours d\'exécution.</string>
     <string name="game_menu_quit_session">Quitter la session</string>
     <string name="game_menu_server_cmd">Commandes du serveur</string>
     <string name="game_menu_fetch_clipboard">Récupérer le presse-papiers</string>
     <string name="game_menu_upload_clipboard">Télécharger le presse-papiers</string>
-    <string name="game_dialog_title_server_cmd_empty">Aucune commande de serveur</string>
-    <string name="game_dialog_message_server_cmd_empty">Veuillez vous assurer que vous utilisez Apollo comme logiciel serveur et que vous avez accordé à ce client l\'autorisation "Commande de serveur".</string>
     <string name="vdisplay_not_ready">Le pilote d\'affichage virtuel n\'est pas prêt sur le serveur. Veuillez vous assurer que le pilote SudoVDA est installé et activé.</string>
     <string name="vdisplay_not_supported"><![CDATA[L\'affichage virtuel n\'est pas pris en charge sur ce serveur. Veuillez utiliser <a href=\"https://github.com/ClassicOldSong/Apollo\">Apollo</a> comme logiciel de streaming hôte.]]></string>
     <string name="clipboard_sync_unsupported">Ce serveur ne prend pas en charge la synchronisation du presse-papiers. Veuillez installer ou mettre à jour votre serveur vers la dernière version d\'Apollo.</string>
@@ -566,21 +444,10 @@
     <string name="get_clipboard_success">Presse-papiers récupéré avec succès</string>
     <string name="proceed">Continuer</string>
     <string name="cancel">Annuler</string>
-    <string name="configuration_mode_disable_enable_buttons">Mode de configuration (Désactiver/Activer les boutons)</string>
-    <string name="configuration_mode_move_buttons">Mode de configuration (Déplacer les boutons)</string>
-    <string name="configuration_mode_resize_buttons">Mode de configuration (Redimensionner les boutons)</string>
-    <string name="configuration_mode_exiting">Sortie du mode de configuration</string>
     <string name="unlocking_or_starting">Le serveur démarre ou l\'ordinateur se déverrouille, veuillez patienter…</string>
     <string name="error_msg_permission_denied">Autorisation refusée</string>
     <string name="error_msg_timeout">Délai de connexion dépassé</string>
     <string name="permission_launch_app">Lancer les applications</string>
-    <string name="permission_sync_clipboard">Synchroniser le presse-papiers</string>
-    <string name="searchpreference_search">Rechercher…</string>
-    <string name="searchpreference_clear">Effacer</string>
-    <string name="searchpreference_history_entry">Entrée de l\'historique</string>
-    <string name="searchpreference_more">Plus</string>
-    <string name="searchpreference_clear_history">Effacer l\'historique</string>
-    <string name="searchpreference_no_results">Aucun résultat</string>
     <string name="title_enable_commit_text">Activer la saisie commit-text (gestes/voix)</string>
     <string name="summary_enable_commit_text">Transfère le texte multi-caractères des claviers virtuels (saisie gestuelle, suggestions, dictée vocale). Peut perturber les jeux qui attendent des frappes une par une.</string>
     <string name="title_show_overlay_zoom_toggle_button">Afficher le bouton de bascule du zoom de superposition</string>

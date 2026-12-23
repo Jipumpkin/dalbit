@@ -26,7 +26,6 @@
     <string name="toast_back_key_menu_switch_1">Back now opens the quick menu</string>
     <string name="crown_menu_profile_summary">%1$s · %2$d controls</string>
     <string name="layout_page_super_menu_text_899a4">Profile settings</string>
-    <string name="crown_delete_prefix">"Delete: "</string>
     <string name="crown_profile_name_error">Profile name must be 1-10 characters</string>
     <string name="config_save_failed">Could not save the profile</string>
     <string name="crown_multi_count">%1$d selected</string>
@@ -240,7 +239,6 @@
     <string name="crown_bundle_moba">MOBA / ARPG Skill Bundle</string>
     <string name="crown_bundle_desktop">Desktop Shortcut Bundle</string>
     <string name="crown_combo_default">Combo</string>
-    <string name="layout_page_digital_movable_button_text_e279e">Type: Aim Button</string>
     <string name="game_menu_edit_mode">Edit layout</string>
     <string name="crown_bundle_canvas_too_small">The canvas is too small for a template</string>
     <string name="crown_bundle_added">Added %1$s</string>
@@ -260,7 +258,6 @@
     <string name="touch_mode_multitouch">Multi-touch</string>
     <string name="touch_mode_trackpad">Trackpad</string>
     <string name="touch_mode_classic_mouse">Classic Mouse</string>
-    <string name="toast_ds5_touchpad_on">DS5 touchpad on</string>
     <string name="toast_ds5_touchpad_off">DS5 touchpad off</string>
     <string name="toast_switched_to_config">Switched to: %1$s</string>
     <string name="toast_pan_zoom_disabled_short">Pan/Zoom off</string>
@@ -286,7 +283,6 @@
     <string name="crown_device_keyboard">Keyboard</string>
     <string name="crown_device_mouse">Mouse</string>
     <string name="crown_device_gamepad">Gamepad</string>
-    <string name="layout_page_device_text_5f411">Back</string>
     <string name="layout_page_device_text_01e77">Touch Mode</string>
     <string name="layout_page_device_text_03cbf">Classic Mouse</string>
     <string name="layout_page_device_text_dd502">Touchpad</string>
@@ -318,7 +314,6 @@
     <string name="crown_menu_vibration">Vibration feedback</string>
     <string name="crown_menu_vibration_summary">Device and button vibration</string>
     <string name="crown_menu_settings_summary">Touch sensitivity, wheel speed, and feedback</string>
-    <string name="layout_page_super_menu_text_e2f14">Exit Stream</string>
     <string name="crown_menu_exit_crown">Back opens this panel</string>
     <string name="crown_menu_edit_layout">Edit layout</string>
     <string name="crown_config_segment_touch">Touch</string>
@@ -331,8 +326,6 @@
     <string name="apptext_pg_config_3f729">Scroll Speed</string>
     <string name="layout_page_config_text_cd2c1">Device-synced vibration</string>
     <string name="layout_page_config_text_f4651">Virtual button vibration</string>
-    <string name="editor_title">Title:</string>
-    <string name="layout_page_window_text_625fb">Cancel</string>
     <string name="layout_page_analog_stick_text_4e6d6">Left Stick</string>
     <string name="layout_page_analog_stick_text_faf56">Right Stick</string>
     <string name="layout_page_digital_combine_button_text_0c4af">Key 1</string>
@@ -340,7 +333,6 @@
     <string name="layout_page_digital_combine_button_text_001d1">Key 3</string>
     <string name="layout_page_digital_combine_button_text_2c072">Key 4</string>
     <string name="layout_page_digital_combine_button_text_a388b">Key 5</string>
-    <string name="layout_page_digital_movable_button_text_3d9c9">Send touch events from screen center\notherwise send mouse move events</string>
     <string name="crown_edit_section_canvas">Canvas</string>
     <string name="layout_page_edit_text_e8341">Long press to move button</string>
     <string name="crown_alignment_snap_switch">Alignment snapping</string>
@@ -377,38 +369,11 @@
     <string name="keyboard_key_right_win" translatable="false">R-Win</string>
     <string name="keyboard_key_menu" translatable="false">Menu</string>
     <string name="game_menu_crown_function_title">Control Deck</string>
-    <string name="game_menu_toggle_elements_visibility">Button Visibility</string>
-    <string name="game_menu_toggle_touch">Touch Input</string>
-    <string name="game_menu_configure_settings">Switch profile</string>
-    <string name="game_menu_configure_crown_function">Back opens the panel</string>
-    <string name="crown_switch_to_normal">Turn off Control Deck</string>
-    <string name="crown_switch_to_crown">Turn on Control Deck</string>
-    <string name="crown_mode_crown">Control Deck on</string>
-    <string name="crown_mode_normal">Control Deck off</string>
     <string name="toast_elements_visible">Buttons shown</string>
     <string name="toast_elements_hidden">Buttons hidden</string>
     <string name="toast_back_key_menu_switch_2">Back now opens the Control Deck panel</string>
-    <string name="toast_touch_enabled">Touch input on</string>
-    <string name="toast_touch_disabled">Touch input off</string>
-    <string name="title_crown_super_features">Control Deck profiles enabled</string>
     <string name="summary_crown_super_features">Place gamepad, keyboard and mouse buttons anywhere on the screen. Layouts are saved as profiles you can switch while streaming. Based on Crown from Moonlight V+.</string>
-    <string name="category_crown_features">Control Deck</string>
-    <string name="crown_control_visibility_subtitle">Keep the on-screen buttons out of the way</string>
-    <string name="crown_control_touch_subtitle">Pause or resume touch input</string>
-    <string name="crown_control_profiles_subtitle">Switch the current button, touch, and vibration feedback profile</string>
-    <string name="crown_control_layout_subtitle">Move and resize the on-screen buttons</string>
-    <string name="crown_control_back_key_subtitle">Use Back to reopen this Control Deck panel</string>
     <string name="title_crown_enable">Use Control Deck</string>
-    <string name="deck_menu_enable">Turn on Control Deck</string>
-    <string name="deck_menu_disable">Turn off Control Deck</string>
-    <string name="deck_menu_hide_buttons">Hide buttons</string>
-    <string name="deck_menu_show_buttons">Show buttons</string>
-    <string name="deck_menu_touch">Touch input</string>
-    <string name="deck_menu_touch_on">Touch input: on</string>
-    <string name="deck_menu_touch_off">Touch input: off</string>
-    <string name="deck_menu_back_panel">Back opens the panel</string>
-    <string name="deck_menu_back_panel_on">Back opens the panel: on</string>
-    <string name="deck_menu_back_panel_off">Back opens the panel: off</string>
     <string name="category_control_deck">Control Deck</string>
     <string name="deck_profiles_title">Control Deck profiles</string>
     <string name="deck_profiles_summary">Choose the profile to use, edit layouts without a PC, import and export</string>
@@ -447,18 +412,15 @@
     <string name="deck_profile_start_set">A quick set</string>
     <string name="deck_profile_make">Create and edit</string>
     <string name="gyro_menu_title">Gyro aiming</string>
-    <string name="gyro_menu_mode">Mode: %1$s</string>
     <string name="gyro_menu_mode_title">Mode</string>
     <string name="gyro_mode_off">Off</string>
     <string name="gyro_mode_right_stick">Right stick</string>
     <string name="gyro_mode_mouse">Mouse</string>
-    <string name="gyro_menu_activation">Active: %1$s</string>
     <string name="gyro_activation_method">Activation</string>
     <string name="gyro_activation_always">Always</string>
     <string name="gyro_activation_left_trigger">LT (L2)</string>
     <string name="gyro_activation_right_trigger">RT (R2)</string>
     <string name="gyro_sensitivity">Sensitivity</string>
-    <string name="gyro_sensitivity_format">Sensitivity %.1fx</string>
     <string name="gyro_sensitivity_value">%.1fx</string>
     <string name="gyro_invert_x">Invert X</string>
     <string name="gyro_invert_y">Invert Y</string>
@@ -488,26 +450,16 @@
         <item>Display presets pick bitrate and frame rate for home, remote or mobile data.</item>
         <item>The performance overlay shows latency and frame drops while you play.</item>
     </string-array>
-    <string name="deck_menu_more">All Control Deck options…</string>
     <string name="deck_menu_open_panel">Open Control Deck panel</string>
-    <string name="deck_back_mode_on">On</string>
-    <string name="deck_back_mode_off">Off</string>
     <string name="deck_close_panel">Close Control Deck panel</string>
     <string name="crown_auto_color_all_summary">Picks the main colours of the game screen right now and sets every button\'s fill, pressed and text colours to match.</string>
     <string name="crown_auto_color_apply">Apply</string>
-    <string name="deck_menu_status_on">On</string>
-    <string name="deck_menu_status_on_profile">On · %1$s</string>
-    <string name="deck_menu_status_off">Off</string>
     <string name="crown_cfg_touch_summary">Touch outside the buttons controls the PC</string>
     <string name="crown_cfg_trackpad_summary">Use the screen as a trackpad that moves the cursor</string>
     <string name="crown_cfg_multitouch_summary">On: touches go to the PC as is. Off: as mouse clicks</string>
     <string name="crown_cfg_game_vibration_summary">Plays the game\'s controller rumble on this device</string>
     <string name="crown_cfg_button_vibration_summary">A short vibration when an on-screen button is pressed</string>
-    <string name="home_title">Dalbit</string>
-    <string name="home_add_pc">Add PC</string>
-    <string name="home_settings">Settings</string>
     <string name="home_more">More</string>
-    <string name="home_network">Network</string>
     <string name="report_bug">Report a bug</string>
     <string name="update_check">Check for updates</string>
     <string name="update_title">Updates</string>
@@ -517,7 +469,6 @@
     <string name="update_failed">Could not reach GitHub. Check your connection, or open the releases page.</string>
     <string name="update_open_page">Open release page</string>
     <string name="update_later">Later</string>
-    <string name="app_list_back">Back to PC list</string>
     <string-array name="profile_pill_network_names">
         <item>LAN</item>
         <item>Remote network</item>
@@ -563,25 +514,6 @@
         <item>light</item>
         <item>system</item>
     </string-array>
-    <string name="profile_split_title">Display presets tidied up</string>
-    <string name="profiles_screen_title">Presets</string>
-    <string name="presets_status_default">Default preset: %1$s</string>
-    <string name="presets_status_none">No default preset: the main settings apply</string>
-    <string name="presets_menu_default">Make default</string>
-    <string name="presets_menu_default_off">Clear default</string>
-    <string name="presets_default_set">Default preset: %1$s</string>
-    <string name="presets_default_cleared">Default preset cleared</string>
-    <string name="applist_menu_settings_preset">Settings preset: %1$s</string>
-    <string name="applist_menu_settings_preset_title">Settings preset</string>
-    <string name="app_preset_default_named">default (%1$s)</string>
-    <string name="app_preset_none">none</string>
-    <string name="app_preset_follow_default">Follow the default preset (%1$s)</string>
-    <string name="app_preset_follow_none">No preset (global settings)</string>
-    <string name="app_preset_save">Save</string>
-    <string name="app_preset_linked">%1$s starts with %2$s</string>
-    <string name="app_preset_unlinked">%1$s: uses the global settings</string>
-    <string name="profiles_overview_default">default preset: %1$s</string>
-    <string name="preference_value_preset_holds">Streams use the default preset (%1$s) value</string>
     <string name="gyro_press">Trigger</string>
     <string name="gyro_while_held">While held</string>
     <string name="gyro_each_press">Each press switches</string>

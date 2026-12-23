@@ -9,10 +9,6 @@
 
 	<string name="menu_button">選單</string>
 	<string name="quick_menu_title">快速選單</string>
-	<string name="configuration_mode_move_buttons">移動按鈕模式</string>
-	<string name="configuration_mode_resize_buttons">調整按鈕大小模式</string>
-	<string name="configuration_mode_disable_enable_buttons">啟用/停用按鈕模式</string>
-	<string name="configuration_mode_exiting">正在退出配置模式</string>
 	<string name="help_loading_title">說明檢視器</string>
 	<string name="help_loading_msg">正在載入說明頁面…</string>
 
@@ -25,10 +21,8 @@
 	<string name="pcview_menu_header_online">線上</string>
 	<string name="pcview_menu_header_offline">離線</string>
 	<string name="pcview_menu_header_unknown">正在重新整理</string>
-	<string name="pcview_menu_app_list">檢視所有應用程式</string>
 	<string name="pcview_menu_pair_pc">傳統配對</string>
 	<string name="pcview_menu_pair_pc_otp">OTP 配對</string>
-	<string name="pcview_menu_unpair_pc">取消配對</string>
 	<string name="pcview_menu_send_wol">發送 Wake-On-LAN 請求</string>
 	<string name="pcview_menu_delete_pc">刪除電腦</string>
 	<string name="pcview_menu_test_network">測試網路連線</string>
@@ -52,11 +46,6 @@
 	<string name="pair_pc_confirm_message">您確定要與 %s 配對嗎？請不要與不熟悉的電腦配對。</string>
 	<string name="pair_pc_offline">電腦已離線</string>
 	<string name="pair_pc_ingame">電腦目前正在執行遊戲，必須先關閉遊戲才能配對。</string>
-	<string name="pair_pairing_title">正在配對</string>
-	<string name="pair_pairing_msg">請在目標電腦上輸入以下 PIN：</string>
-	<string name="pair_pairing_help">如果您的主機電腦正在執行 Sunshine，請進入 Sunshine 的網頁介面輸入 PIN。</string>
-	<string name="pair_otp_pairing_msg">正在進行配對，請稍候…</string>
-	<string name="pair_otp_pairing_help">OTP 配對僅適用於 Apollo，如果您使用其他主機軟體，請在網頁介面手動輸入剛剛提供的 PIN。</string>
 	<string name="pair_incorrect_pin">PIN 或密碼短語錯誤</string>
 	<string name="pair_fail">配對失敗</string>
 	<string name="pair_already_in_progress">配對已在進行中</string>
@@ -65,9 +54,7 @@
 	<string name="pair_passphrase_length_msg">密碼短語至少需 4 個字元</string>
 
 	<!-- WOL messages -->
-	<string name="wol_pc_online">電腦已上線</string>
 	<string name="wol_no_mac">無法喚醒電腦，因為未儲存 MAC 位址</string>
-	<string name="wol_waking_pc">正在喚醒電腦…</string>
 	<string name="wol_waking_msg">您的電腦可能需要幾秒鐘才能喚醒。
 		如果沒有反應，請確認是否已正確設定 Wake-On-LAN。
 	</string>
@@ -109,15 +96,10 @@
 	<string name="conn_starting">正在啟動</string>
 	<string name="conn_error_title">連線錯誤</string>
 	<string name="conn_error_msg">啟動失敗</string>
-	<string name="conn_terminated_title">連線已中斷</string>
 	<string name="conn_terminated_msg">連線已被中斷。</string>
 	<string name="error_code_prefix">錯誤代碼：</string>
 
 	<!-- General strings -->
-	<string name="ip_hint">主機電腦的 IP 位址</string>
-	<string name="searching_pc">正在搜尋您區域網路中的主機電腦…\n\n
-		請確認 Apollo 已在主機電腦上執行。</string>
-	<string name="yes">是</string>
 	<string name="no">否</string>
 	<string name="lost_connection">與電腦的連線中斷</string>
 	<string name="title_details">詳細資訊</string>
@@ -157,25 +139,17 @@
 	<string name="applist_menu_quit_and_start">結束目前遊戲並啟動</string>
 	<string name="applist_menu_quit_and_start_vdisplay">結束目前遊戲並在虛擬顯示器中啟動</string>
 	<string name="applist_menu_quit_and_start_primarydisplay">結束目前遊戲並在主要顯示器中啟動</string>
-	<string name="applist_menu_cancel">取消</string>
 	<string name="applist_menu_details">檢視詳細資訊</string>
 	<string name="applist_menu_scut">建立捷徑</string>
 	<string name="applist_menu_export_launcher">匯出啟動檔</string>
-	<string name="applist_menu_tv_channel">新增至頻道</string>
-	<string name="applist_menu_hide_app">隱藏應用程式</string>
 	<string name="applist_refresh_title">應用程式清單</string>
 	<string name="applist_refresh_msg">正在重新整理應用程式…</string>
-	<string name="applist_refresh_error_title">錯誤</string>
-	<string name="applist_refresh_error_msg">無法取得應用程式清單</string>
 	<string name="applist_quit_app">正在結束</string>
 	<string name="applist_quit_success">已成功結束</string>
 	<string name="applist_quit_fail">結束失敗</string>
 	<string name="applist_quit_confirmation">您確定要結束正在執行的應用程式嗎？所有未儲存的資料將會遺失。</string>
-	<string name="applist_details_id">應用程式 ID：</string>
 
 	<!-- Add computer manually activity -->
-	<string name="title_add_pc">手動新增電腦</string>
-	<string name="msg_add_pc">正在連線至電腦…</string>
 	<string name="addpc_fail">無法連線至指定的電腦。請確認防火牆允許所需的連接埠。</string>
 	<string name="addpc_success">已成功新增電腦</string>
 	<string name="addpc_unknown_host">無法解析電腦位址。請確認輸入的位址沒有拼寫錯誤。</string>
@@ -222,8 +196,6 @@
 	<string name="category_gamepad_settings">遊戲手把設定</string>
 	<string name="title_checkbox_multi_controller">自動偵測手把存在</string>
 	<string name="summary_checkbox_multi_controller">取消勾選此選項將強制手把始終存在</string>
-	<string name="title_checkbox_vibrate_fallback">以震動模擬震撼回饋</string>
-	<string name="summary_checkbox_vibrate_fallback">若您的手把不支援震撼回饋，將以裝置震動進行模擬</string>
 	<string name="title_seekbar_vibrate_fallback_strength">調整模擬震撼強度</string>
 	<string name="summary_seekbar_vibrate_fallback_strength">放大或降低裝置上的震動強度</string>
 	<string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -244,40 +216,15 @@
 	<string name="summary_checkbox_gamepad_touchpad_as_mouse">即使以觸控板模擬手把，仍強制以手把觸控板輸入控制主機滑鼠。</string>
 	<string name="title_checkbox_gamepad_motion_sensors">允許使用手把陀螺儀</string>
 	<string name="summary_checkbox_gamepad_motion_sensors">在以具陀螺儀的手把進行模擬時，允許支援的主機請求陀螺儀資料。若遊戲未使用陀螺儀，停用可略微降低耗電與網路用量。</string>
-	<string name="title_checkbox_gamepad_motion_fallback">模擬手把陀螺儀支援</string>
-	<string name="summary_checkbox_gamepad_motion_fallback">若連接的手把或 Android 版本不支援手把陀螺儀，則使用裝置內建的陀螺儀。\n注意：啟用後，您的手把在主機上可能會被辨識為 PlayStation 手把。</string>
-	<string name="title_checkbox_force_device_motion">一律使用裝置的陀螺儀</string>
-	<string name="summary_checkbox_force_device_motion">即使手把支援陀螺儀，仍強制使用裝置內建的陀螺儀。</string>
 	<string name="title_enable_rumble">啟用震動回饋</string>
 	<string name="summary_enable_rumble">在支援的手把上啟用震動回饋。</string>
 	<string name="category_input_settings">輸入設定</string>
-	<string name="title_checkbox_touchscreen_trackpad">將觸控螢幕當作觸控板</string>
-	<string name="summary_checkbox_touchscreen_trackpad">啟用時，觸控螢幕行為如同觸控板；停用時，觸控螢幕直接控制滑鼠游標。</string>
 	<string name="title_checkbox_absolute_mouse_mode">遠端桌面滑鼠模式</string>
 	<string name="summary_checkbox_absolute_mouse_mode">可讓滑鼠加速度在遠端桌面使用時更自然，但與許多遊戲不相容。</string>
 	<string name="title_checkbox_mouse_nav_buttons">啟用上一頁/下一頁滑鼠按鍵</string>
 	<string name="summary_checkbox_mouse_nav_buttons">啟用此選項可能導致部分裝置無法正常右鍵點擊</string>
 
-	<string name="category_on_screen_controls_settings">螢幕控制設定</string>
-	<string name="title_checkbox_show_onscreen_controls">顯示螢幕控制按鍵</string>
-	<string name="summary_checkbox_show_onscreen_controls">在觸控螢幕上顯示虛擬手把</string>
-	<string name="title_hide_osc_when_has_gamepad">使用手把時隱藏虛擬手把</string>
-	<string name="summary_hide_osc_when_has_gamepad">當連接實體手把時隱藏虛擬手把</string>
-	<string name="title_checkbox_vibrate_osc">啟用震動</string>
-	<string name="summary_checkbox_vibrate_osc">讓裝置震動以模擬螢幕控制的震撼回饋</string>
-	<string name="title_only_l3r3">僅顯示 L3 與 R3</string>
-	<string name="summary_only_l3r3">隱藏除 L3 與 R3 以外的所有虛擬按鍵</string>
-	<string name="title_show_guide_button">顯示 Guide 鍵</string>
-	<string name="summary_show_guide_button">在螢幕上顯示 Guide 鍵</string>
-	<string name="title_reset_osc">清除已儲存的螢幕控制版面</string>
-	<string name="summary_reset_osc">將所有螢幕控制重設為預設大小與位置</string>
-	<string name="dialog_title_reset_osc">重設版面</string>
-	<string name="dialog_text_reset_osc">確定要刪除已儲存的螢幕控制版面嗎？</string>
-	<string name="toast_reset_osc_success">螢幕控制已重設為預設值</string>
-	<string name="title_osc_opacity">調整螢幕控制不透明度</string>
 	<string name="summary_osc_opacity">使螢幕控制更透明或更不透明</string>
-	<string name="dialog_title_osc_opacity">調整不透明度</string>
-	<string name="suffix_osc_opacity">%</string>
 
 	<string name="category_ui_settings">介面設定</string>
 	<string name="title_checkbox_enable_pip">啟用子母畫面旁觀模式</string>
@@ -300,8 +247,6 @@
 	<string name="summary_checkbox_reduce_refresh_rate">較低的螢幕更新率可節省電力，但會增加部分影片延遲</string>
 	<string name="title_checkbox_disable_warnings">停用警告訊息</string>
 	<string name="summary_checkbox_disable_warnings">串流時停用螢幕上的連線警告訊息</string>
-	<string name="title_disable_frame_drop">永不丟幀</string>
-	<string name="summary_disable_frame_drop">可減少部分裝置的微卡頓，但可能增加延遲</string>
 	<string name="title_video_format">變更編碼器設定</string>
 	<string name="summary_video_format">若裝置支援，較新的編碼器可降低影片頻寬需求。若主機軟體或 GPU 不支援，編碼器選擇可能被忽略。</string>
 	<string name="title_enable_hdr">啟用 HDR（實驗性）</string>
@@ -315,13 +260,6 @@
 	<string name="title_enable_post_stream_toast">串流後顯示延遲訊息</string>
 	<string name="summary_enable_post_stream_toast">串流結束後顯示延遲資訊訊息</string>
 
-	<string name="category_help">說明</string>
-	<string name="title_setup_guide">安裝指南</string>
-	<string name="summary_setup_guide">檢視如何設定您的遊戲電腦以進行串流的指引</string>
-	<string name="title_troubleshooting">疑難排解指南</string>
-	<string name="summary_troubleshooting">檢視診斷與修復常見串流問題的提示</string>
-	<string name="title_privacy_policy">隱私權政策</string>
-	<string name="summary_privacy_policy">檢視 Artemis 的隱私權政策</string>
 	<string name="title_special_key_help">自訂按鍵說明</string>
 	<string name="summary_special_key_help">有關如何設定自訂特殊按鍵的指引</string>
 	<string name="summary_performance_link">查看其他裝置的效能。\n請注意，這些資料由社群管理，非由 Artemis 官方管理，也不代表 Artemis 的官方立場。</string>
@@ -356,10 +294,7 @@
 	<string name="summary_frame_pacing">指定如何在影片延遲與流暢度之間取得平衡</string>
 	<string name="pacing_warp">Warp Drive（實驗性）</string>
 	<string name="pacing_warp2">Warp 2（實驗性）</string>
-	<string name="pacing_latency">優先最低延遲</string>
 	<string name="pacing_balanced">平衡</string>
-	<string name="pacing_balanced_alt">有限制 FPS 的平衡模式</string>
-	<string name="pacing_smoothness">優先最流暢影片（可能大幅增加延遲）</string>
 
 
 	<string name="keyboard_service_label">Artemis 實體鍵盤</string>
@@ -368,39 +303,15 @@
 
 	<!-- In Game menu -->
 	<string name="game_menu_toggle_keyboard">顯示軟體鍵盤</string>
-	<string name="game_menu_toggle_hud">切換即時效能資訊</string>
-	<string name="game_menu_toggle_floating_button">切換浮動按鈕</string>
-	<string name="game_menu_select_mouse_mode">選擇滑鼠模式</string>
-	<string name="game_menu_select_steam_mode">選擇串流模式</string>
 	<string name="game_menu_enable_zoom_mode">啟用平移/縮放</string>
 	<string name="game_menu_disable_zoom_mode">停用平移/縮放</string>
 	<string name="game_menu_rotate_screen">旋轉螢幕</string>
-	<string name="game_menu_toggle_keyboard_model">切換特殊按鍵</string>
-	<string name="game_menu_toggle_virtual_model">切換虛擬手把</string>
 	<string name="game_menu_toggle_virtual_keyboard_model">切換螢幕完整鍵盤</string>
-	<string name="game_menu_switch_touch_sensitivity_model">切換觸控靈敏度</string>
 
 
-	<string name="game_menu_toggle_mouse_on">啟用手把滑鼠控制</string>
-	<string name="game_menu_toggle_mouse_off">停用手把滑鼠控制</string>
 	<string name="game_menu_disconnect">中斷連線</string>
 	<string name="game_menu_task_manager">開啟工作管理員</string>
 	<string name="game_menu_send_keys">傳送特殊按鍵</string>
-	<string name="game_menu_send_keys_esc">ESC</string>
-	<string name="game_menu_send_keys_f11">F11</string>
-	<string name="game_menu_send_keys_alt_f4">Alt + F4</string>
-	<string name="game_menu_send_keys_ctrl_v">Ctrl + V</string>
-	<string name="game_menu_send_keys_win">Win (Meta)</string>
-	<string name="game_menu_send_keys_win_d">Win + D</string>
-	<string name="game_menu_send_keys_alt_b">Alt + B</string>
-	<string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
-	<string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
-	<string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
-	<string name="game_menu_send_keys_alt_enter">Alt + Enter</string>
-	<string name="game_menu_send_keys_win_shift_left">Win + Shift + 左鍵（在顯示器間移動應用程式）</string>
-	<string name="game_menu_send_keys_ctrl_alt_shift_q">Ctrl + Alt + Shift + Q（電腦結束串流）</string>
-	<string name="game_menu_send_keys_ctrl_alt_shift_f1">Ctrl + Alt + Shift + F1（切換顯示器）</string>
-	<string name="game_menu_send_keys_ctrl_alt_shift_f12">Ctrl + Alt + Shift + F12（切換顯示器）</string>
 
 	<string name="toggle_pan_zoom_mode">切換平移/縮放模式</string>
 	<string name="pan_zoom_mode_enabled">已啟用平移/縮放模式</string>
@@ -415,21 +326,11 @@
 	<string name="perf_overlay_lite_net">%1$dms</string>
 	<string name="perf_overlay_lite_dectime">%1$.2fms</string>
 	<string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
-	<string name="perf_overlay_lite_streamdetails">%1$s</string>
 	<string name="perf_overlay_lite_fps">%1$.2f</string>
-	<string name="perf_overlay_drawn_fps">GPU FPS：</string>
 	<string name="perf_overlay_ai_fps">3D FPS：</string>
 	<string name="perf_overlay_ai_delegate">代理：</string>
-	<string name="perf_overlay_lite_decoder">解碼器：%1$s</string>
 
-	<string name="title_import_keyboard_layout">匯入鍵盤佈局</string>
-	<string name="title_export_keyboard_layout">匯出鍵盤佈局</string>
-	<string name="summary_import_keyboard_layout">這將覆寫目前的佈局。</string>
-	<string name="summary_export_keyboard_layout">匯出目前的鍵盤佈局</string>
 
-	<string name="title_manual_enter_bitrate">自訂位元率</string>
-	<string name="summary_manual_enter_bitrate">手動輸入位元率。\n可超過拉桿的最大範圍。</string>
-	<string name="dialog_manual_enter_bitrate">請以 Mbps 輸入位元率。四捨五入到 0.5。</string>
 
 	<string name="title_custom_refresh_rate">自訂更新率</string>
 	<string name="summary_custom_refresh_rate">手動輸入更新率。僅支援 Apollo。</string>
@@ -453,8 +354,6 @@
 	<string name="title_checkbox_multi_touch_gestures">啟用多點觸控手勢</string>
 	<string name="summary_checkbox_multi_touch_gestures">在多點觸控模式下：三指點擊開啟鍵盤、四指點擊開啟全鍵盤、五指點擊開啟快速選單。</string>
 
-	<string name="title_checkbox_onscreen_style_official">官方虛擬手把外觀</string>
-	<string name="summary_checkbox_onscreen_style_official">若偏好舊版官方虛擬手把按鈕樣式，可選擇此項。\n若選擇底部虛擬按鈕，按鍵外形可為方形【一般按鍵預設為方形】</string>
 
 	<string name="title_checkbox_enable_perf_overlay_lite">啟用精簡模式</string>
 	<string name="summary_checkbox_enable_perf_overlay_lite">顯示簡化的效能資訊：網路速度 / 延遲 / 解碼 / 封包遺失率 / FPS</string>
@@ -494,19 +393,9 @@
 	<string name="title_follow_update">追蹤更新</string>
 	<string name="summary_follow_update">使用 Obtainium 追蹤 Artemis 更新</string>
 
-	<string name="title_special_key_layout">特殊按鍵佈局</string>
-	<string name="title_show_virtual_key">在螢幕上顯示虛擬按鍵</string>
-	<string name="summary_show_virtual_key">在觸控螢幕上顯示一層虛擬特殊按鍵。\n其透明度與上方虛擬手把共享。</string>
 
-	<string name="title_default_layout_scheme">預設佈局設定檔</string>
-	<string name="summary_default_layout_scheme">每個佈局設定檔初始皆相同（依 keyboards.json 產生），可自行刪除與調整</string>
 
-	<string name="summary_vibrate_keyboard">點擊螢幕按鍵時觸發手機震動馬達。本選項也可套用於虛擬手把按鍵。</string>
-	<string name="title_square_buttons">一般按鍵為方形</string>
-	<string name="summary_square_buttons">虛擬按鍵形狀為方形，預設為圓形。</string>
 
-	<string name="title_reset_keyboard_layout">重設虛擬鍵盤佈局</string>
-	<string name="summary_reset_keyboard_layout">初始化特殊按鍵佈局（重設預設選取的佈局方案）</string>
 
 	<string name="title_joyconfix">相容 Switch JoyCon</string>
 	<string name="summary_joyconfix">若您的 JoyCon 無法使用或按鍵辨識有問題，可嘗試啟用此功能。適配 Android 10 以上。</string>
@@ -521,14 +410,8 @@
 	<string name="summary_onscreen_keyboard_width">調整虛擬全鍵盤寬度</string>
 	<string name="summary_onscreen_keyboard_align_mode">虛擬全鍵盤相對檢視區的對齊方式</string>
 
-	<string name="title_free_analog_stick">自由類比搖桿</string>
-	<string name="summary_free_analog_stick">虛擬手把的左右搖桿中心點不固定，可在一定範圍內自由移動。</string>
-	<string name="summary_free_analog_stick_opacity">預設僅在搖桿移動時顯示背景。若不喜歡，可調整其不透明度效果。</string>
-	<string name="title_free_analog_stick_opacity">自由類比搖桿背景不透明度</string>
 
-	<string name="title_exdisplay_mode">外接顯示模式（Beta）</string>
 	<string name="title_fullexdisplay_mode">全外接顯示模式（Beta）</string>
-	<string name="summary_exdisplay_mode">在外接顯示器上顯示串流畫面；虛擬按鍵、效能資訊與其他控制顯示於手機螢幕。</string>
 	<string name="summary_fullexdisplay_mode">允許沉浸式副螢幕模式並自動匹配更新率與解析度。此模式下手動設定不會生效。</string>
 
 	<string name="title_top_center_display">置頂置中顯示</string>
@@ -553,8 +436,6 @@
 	<string name="title_touchpad_sensitivity_y">觸控板靈敏度 Y 軸</string>
 	<string name="summary_touchpad_sensitivity_y">適用於滑鼠觸控板模式與虛擬特殊按鍵的觸控板控制；\n兩者共享一個靈敏度值，但實際表現可能不同。\n有人會同時用兩者嗎？</string>
 
-	<string name="title_device_rumble">強制使用裝置震動</string>
-	<string name="summary_device_rumble">若您對連接手把的震動不滿意，可啟用此選項。\n若強制使用 Artemis 內建 USB 驅動程式則無效</string>
 
 	<string name="title_clear_default_special_button">停用預設特殊按鍵</string>
 	<string name="summary_clear_default_special_button">若覺得返回選單中的內建指令無用，可停用並改用您匯入的指令。</string>
@@ -605,8 +486,6 @@
 	<string name="title_checkbox_ultra_low_latency">超低延遲（實驗性）</string>
 	<string name="summary_checkbox_ultra_low_latency">僅對 SD8Gen2/8(s)Gen3/8Elite 與 MTK 裝置有效。</string>
 
-	<string name="title_checkbox_forceTightThresholds">緊密 VSync（實驗性）</string>
-	<string name="summary_checkbox_forceTightThresholds">更緊的 VSync 門檻以降低延遲；可能增加掉幀。</string>
 
 	<string name="title_checkbox_use_virtual_display">使用虛擬顯示器</string>
 	<string name="summary_checkbox_use_virtual_display">預設使用虛擬顯示器。\n虛擬顯示器可自動匹配用戶端解析度與幀率設定，帶來無縫的串流體驗。\n需要 Apollo 作為主機串流軟體。</string>
@@ -629,13 +508,7 @@
 	<string name="mouse_mode_disabled">停用</string>
 	<string name="mouse_mode_absolute_touch_swapped">單點觸控（左右鍵對調）</string>
 
-	<string name="keyboard_layout_set_1">設定檔 1</string>
-	<string name="keyboard_layout_set_2">設定檔 2</string>
-	<string name="keyboard_layout_set_3">設定檔 3</string>
-	<string name="keyboard_layout_set_4">設定檔 4</string>
-	<string name="keyboard_layout_set_5">設定檔 5</string>
 
-	<string name="toggle_local_mouse_cursor">切換本機滑鼠游標（需實體滑鼠）</string>
 
 	<string name="debug_info_android_version">Android 版本：</string>
 	<string name="debug_info_api_version">API 版本：</string>
@@ -669,21 +542,16 @@
 	<string name="debug_info_test_gamepad_rumble">測試手把震動</string>
 
 	<string name="pref_enter_value_0_9999">請輸入 0 到 9999 之間的數值。</string>
-	<string name="pref_set_success">設定已成功儲存！</string>
 	<string name="pref_empty_file">空白檔案！</string>
 	<string name="pref_import_success">匯入成功！</string>
 	<string name="pref_error_occurred">發生錯誤： </string>
-	<string name="pref_save_keyboard_profile">儲存 OSK 設定檔</string>
 
 	<string name="game_menu_advanced">進階選單</string>
 	<string name="game_dialog_title_quit_confirm">確定要離開？</string>
-	<string name="game_dialog_message_quit_confirm">請確認沒有未儲存的進度。離開工作階段將終止您目前執行的應用程式。</string>
 	<string name="game_menu_quit_session">結束工作階段</string>
 	<string name="game_menu_server_cmd">伺服器指令</string>
 	<string name="game_menu_fetch_clipboard">取得剪貼簿</string>
 	<string name="game_menu_upload_clipboard">上傳剪貼簿</string>
-	<string name="game_dialog_title_server_cmd_empty">無伺服器指令</string>
-	<string name="game_dialog_message_server_cmd_empty">請確認您使用的是 Apollo 作為伺服器軟體，且已授予此客戶端「伺服器指令」權限。</string>
 
 	<string name="vdisplay_not_ready">伺服器上的虛擬顯示器驅動尚未就緒。請確認已安裝並啟用 SudoVDA 驅動程式。</string>
 	<string name="vdisplay_not_supported"><![CDATA[此伺服器不支援虛擬顯示器。請使用 <a href="https://github.com/ClassicOldSong/Apollo">Apollo</a> 作為主機串流軟體。]]></string>
@@ -708,31 +576,9 @@
 	<string name="error_msg_timeout">連線逾時</string>
 
 	<string name="permission_launch_app">啟動應用程式</string>
-	<string name="permission_sync_clipboard">同步剪貼簿</string>
 	
-	<string name="searchpreference_search">搜尋…</string>
-	<string name="searchpreference_clear">清除</string>
-	<string name="searchpreference_history_entry">歷史紀錄項目</string>
-	<string name="searchpreference_more">更多</string>
-	<string name="searchpreference_clear_history">清除歷史紀錄</string>
-	<string name="searchpreference_no_results">沒有結果</string>
 
-	<!-- Keyboard -->
-	<string name="keyboard_clear_all">全部清除</string>
-	<string name="keyboard_add_keys">新增按鍵</string>
-	<string name="keyboard_select_keys">選擇要新增的按鍵</string>
-	<string name="keyboard_clear_all_confirm_title">清除所有按鍵</string>
-	<string name="keyboard_clear_all_confirm_message">確定要隱藏所有螢幕控制嗎？之後可在配置模式中再行新增。</string>
-	<string name="keyboard_keys_added">成功新增 %d 個按鍵</string>
-	<string name="keyboard_duplicates_skipped">已略過 %d 個重複項目</string>
-	<string name="keyboard_configure_movable">您現在可以移動設定按鈕。</string>
-	<string name="keyboard_load_error">載入鍵盤設定時發生錯誤：%s</string>
-	<string name="keyboard_add">新增</string>
-	<string name="keyboard_key_custom">%s（自訂）</string>
 
-	<!-- Compliance -->
-	<string name="category_basic_settings" />
-	<string name="title_checkbox_stretch_video" />
 
 	<!-- ShortcutHelper Toast Messages -->
 	<string name="export_launcher_computer_details_incomplete">無法匯出：電腦資訊不完整。</string>
@@ -758,13 +604,7 @@
 	<string name="title_checkbox_enable_perf_overlay_bottom">將效能資訊移至底部</string>
 	<string name="summary_checkbox_enable_perf_overlay_bottom">在非原生解析度串流、同時啟用「置頂置中顯示」與精簡模式時特別有用。</string>
 
-	<string name="profile_manager_edit_profile_with">編輯設定檔：%s</string>
-	<string name="profile_manager_choose_profile">選擇設定檔</string>
-	<string name="profile_manager_deactivated_profile">已停用的設定檔</string>
-	<string name="profile_manager_activated_profile">已啟用設定檔『%s』</string>
 	<string name="profile_manager_failed_to_load">無法載入設定檔。請查看 logcat 以取得詳細資訊。</string>
-	<string name="profile_manager_active_profile">使用中的設定檔：%s</string>
-	<string name="rename">重新命名</string>
 	<string name="save">儲存</string>
 
 	<string name="title_low_latency_frame_balance">低延遲隊列（實驗性）</string>

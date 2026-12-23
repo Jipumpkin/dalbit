@@ -9,10 +9,6 @@
 
     <string name="menu_button">Menu</string>
     <string name="quick_menu_title">Quick Menu</string>
-    <string name="configuration_mode_move_buttons">Move buttons mode</string>
-    <string name="configuration_mode_resize_buttons">Resize buttons mode</string>
-    <string name="configuration_mode_disable_enable_buttons">Enable/Disable buttons mode</string>
-    <string name="configuration_mode_exiting">Exiting configuration mode</string>
     <string name="help_loading_title">Help Viewer</string>
     <string name="help_loading_msg">Loading help page…</string>
 
@@ -25,10 +21,8 @@
     <string name="pcview_menu_header_online">Online</string>
     <string name="pcview_menu_header_offline">Offline</string>
     <string name="pcview_menu_header_unknown">Refreshing</string>
-    <string name="pcview_menu_app_list">View All Apps</string>
     <string name="pcview_menu_pair_pc">Legacy Pair</string>
     <string name="pcview_menu_pair_pc_otp">OTP Pair</string>
-    <string name="pcview_menu_unpair_pc">Unpair</string>
     <string name="pcview_menu_send_wol">Send Wake-On-LAN request</string>
     <string name="pcview_menu_delete_pc">Delete PC</string>
     <string name="pcview_menu_test_network">Test Network Connection</string>
@@ -48,7 +42,6 @@
     <string name="pc_details_pair">Pairing</string>
     <string name="pc_details_mac">MAC address</string>
     <string name="pc_details_https_port">HTTPS port</string>
-    <string name="pc_details_edit">Edit</string>
     <string name="pc_details_remove">Remove</string>
     <string name="pc_details_removed">%1$s address removed</string>
     <string name="pc_details_saved">%1$s address saved</string>
@@ -68,9 +61,6 @@
     <string name="toast_language_reset_restart">Language has been reset to default. Please restart the app.</string>
     <string name="art_file_read_error">Error reading .art file: %1$s</string>
     <string name="applist_hide_hidden">Hide hidden apps</string>
-    <string name="applist_hidden_shown">Showing hidden apps. Open the menu of a dimmed app to unhide it.</string>
-    <string name="applist_hidden_hidden">Hidden apps are hidden again</string>
-    <string name="pc_power_button">Power</string>
     <string name="app_running_chip">Running</string>
     <string name="title_confirm_pc_power">Confirm the PC power button</string>
     <string name="summary_confirm_pc_power">Ask before the power button of a PC card wakes the PC or puts it to sleep.</string>
@@ -97,11 +87,6 @@
     <string name="pair_pc_confirm_message">Do you really want to pair with %s? Please do not pair with any unfamiliar computers.</string>
     <string name="pair_pc_offline">Computer is offline</string>
     <string name="pair_pc_ingame">Computer is currently in a game.\nYou must close the game before pairing.</string>
-    <string name="pair_pairing_title">Pairing</string>
-    <string name="pair_pairing_msg">Please enter the following PIN on the target PC:</string>
-    <string name="pair_pairing_help">If your host PC is running Sunshine, navigate to the Sunshine web UI to enter the PIN.</string>
-    <string name="pair_otp_pairing_msg">Pairing, please wait…</string>
-    <string name="pair_otp_pairing_help">OTP pairing is only available with Apollo, enter the PIN you just provided on the web UI manually if you\'re using other host software.</string>
     <string name="pair_incorrect_pin">Incorrect PIN or Passphrase</string>
     <string name="pair_fail">Pairing failed</string>
     <string name="pair_already_in_progress">Pairing already in progress</string>
@@ -110,9 +95,7 @@
     <string name="pair_passphrase_length_msg">Passphrase must be at least 4 characters long</string>
 
     <!-- WOL messages -->
-    <string name="wol_pc_online">Computer is online</string>
     <string name="wol_no_mac">Unable to wake PC because there is no stored MAC address</string>
-    <string name="wol_waking_pc">Waking PC…</string>
     <string name="wol_waking_msg">It may take a few seconds for your PC to wake up.
 	    If it doesn\'t, make sure it\'s configured properly for Wake-On-LAN.
     </string>
@@ -154,15 +137,10 @@
     <string name="conn_starting">Starting</string>
     <string name="conn_error_title">Connection Error</string>
     <string name="conn_error_msg">Failed to start</string>
-    <string name="conn_terminated_title">Connection Terminated</string>
     <string name="conn_terminated_msg">The connection was terminated.</string>
     <string name="error_code_prefix">Error code:</string>
 
     <!-- General strings -->
-    <string name="ip_hint">IP address of host PC</string>
-    <string name="searching_pc">Searching for host PCs on your local network…\n\n
-        Ensure Apollo is running on your host PC.</string>
-    <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="lost_connection">Lost connection to PC</string>
     <string name="title_details">Details</string>
@@ -202,25 +180,17 @@
     <string name="applist_menu_quit_and_start">Quit Current Game and Start</string>
     <string name="applist_menu_quit_and_start_vdisplay">Quit Current Game and Start in Virtual Display</string>
     <string name="applist_menu_quit_and_start_primarydisplay">Quit Current Game and Start in Primary Display</string>
-    <string name="applist_menu_cancel">Cancel</string>
     <string name="applist_menu_details">View Details</string>
     <string name="applist_menu_scut">Create Shortcut</string>
     <string name="applist_menu_export_launcher">Export Launcher File</string>
-    <string name="applist_menu_tv_channel">Add to Channel</string>
-    <string name="applist_menu_hide_app">Hide App</string>
     <string name="applist_refresh_title">App List</string>
     <string name="applist_refresh_msg">Refreshing apps…</string>
-    <string name="applist_refresh_error_title">Error</string>
-    <string name="applist_refresh_error_msg">Failed to get app list</string>
     <string name="applist_quit_app">Quitting</string>
     <string name="applist_quit_success">Successfully quit</string>
     <string name="applist_quit_fail">Failed to quit</string>
     <string name="applist_quit_confirmation">Quit the running app\?\nUnsaved progress will be lost.</string>
-    <string name="applist_details_id">App ID:</string>
 
     <!-- Add computer manually activity -->
-    <string name="title_add_pc">Add PC Manually</string>
-    <string name="msg_add_pc">Connecting to the PC…</string>
     <string name="addpc_fail">Unable to connect to the specified computer.\nMake sure the required ports are allowed through the firewall.</string>
     <string name="addpc_success">Successfully added computer</string>
     <string name="addpc_unknown_host">Unable to resolve PC address.\nMake sure you didn\'t make a typo in the address.</string>
@@ -267,8 +237,6 @@
     <string name="category_gamepad_settings">Gamepad Settings</string>
     <string name="title_checkbox_multi_controller">Automatic gamepad presence detection</string>
     <string name="summary_checkbox_multi_controller">Unchecking this option forces a gamepad to always be present</string>
-    <string name="title_checkbox_vibrate_fallback">Emulate rumble support with vibration</string>
-    <string name="summary_checkbox_vibrate_fallback">Vibrates your device to emulate rumble if your gamepad does not support it</string>
     <string name="title_seekbar_vibrate_fallback_strength">Adjust emulated rumble intensity</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplify or reduce the vibration intensity when using device vibration</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -289,40 +257,15 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Forces gamepad touchpad input to control the host mouse, even when emulating a gamepad with a touchpad.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Allow use of gamepad motion sensors</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Enables supported hosts to request motion sensor data when emulating a gamepad with motion sensors.\nDisabling may slightly reduce power and network usage if motion sensors are not being used in game.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Emulate gamepad motion sensor support</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Uses your device\'s built-in motion sensors if gamepad sensors are not supported by your connected gamepad or your Android version.\nNote: Enabling this option may cause your gamepad to appear as a PlayStation controller on the host.</string>
-    <string name="title_checkbox_force_device_motion">Always use device\'s motion sensors</string>
-    <string name="summary_checkbox_force_device_motion">Enforce using devices\'s built-in motion sensor even when the controller reported motion sensors are supported.</string>
     <string name="title_enable_rumble">Enable Rumble</string>
     <string name="summary_enable_rumble">Enable rumble feedback on supported gamepads.</string>
     <string name="category_input_settings">Input Settings</string>
-    <string name="title_checkbox_touchscreen_trackpad">Use the touchscreen as a trackpad</string>
-    <string name="summary_checkbox_touchscreen_trackpad">If enabled, the touchscreen acts like a trackpad.\nIf disabled, the touchscreen directly controls the mouse cursor.</string>
     <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>
     <string name="summary_checkbox_absolute_mouse_mode">This can make mouse acceleration behave more naturally for remote desktop usage, but it is incompatible with many games.</string>
     <string name="title_checkbox_mouse_nav_buttons">Enable forward/back mouse buttons</string>
     <string name="summary_checkbox_mouse_nav_buttons">Enabling this option may break right clicking on some buggy devices</string>
 
-    <string name="category_on_screen_controls_settings">On-screen Controls Settings</string>
-    <string name="title_checkbox_show_onscreen_controls">Show on-screen controls</string>
-    <string name="summary_checkbox_show_onscreen_controls">Show virtual controller overlay on touchscreen</string>
-    <string name="title_hide_osc_when_has_gamepad">Hide OSC when using Controller</string>
-    <string name="summary_hide_osc_when_has_gamepad">Hide OSC when a physical controller is connected</string>
-    <string name="title_checkbox_vibrate_osc">Enable vibration</string>
-    <string name="summary_checkbox_vibrate_osc">Vibrates your device to emulate rumble for the on-screen controls</string>
-    <string name="title_only_l3r3">Only show L3 and R3</string>
-    <string name="summary_only_l3r3">Hide all virtual buttons except L3 and R3</string>
-    <string name="title_show_guide_button">Show Guide Button</string>
-    <string name="summary_show_guide_button">Show the guide button on screen</string>
-    <string name="title_reset_osc">Clear saved on-screen controls layout</string>
-    <string name="summary_reset_osc">Resets all on-screen controls to their default size and position</string>
-    <string name="dialog_title_reset_osc">Reset Layout</string>
-    <string name="dialog_text_reset_osc">Are you sure you want to delete your saved on-screen controls layout?</string>
-    <string name="toast_reset_osc_success">On-screen controls reset to default</string>
-    <string name="title_osc_opacity">Change opacity of on-screen controls</string>
     <string name="summary_osc_opacity">Make the on-screen controls more/less transparent</string>
-    <string name="dialog_title_osc_opacity">Change opacity</string>
-    <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">UI Settings</string>
     <string name="title_checkbox_enable_pip">Enable Picture-in-Picture observer mode</string>
@@ -345,8 +288,6 @@
     <string name="summary_checkbox_reduce_refresh_rate">Lower display refresh rates can save power at the expense of some additional video latency</string>
     <string name="title_checkbox_disable_warnings">Disable warning messages</string>
     <string name="summary_checkbox_disable_warnings">Disable on-screen connection warning messages while streaming</string>
-    <string name="title_disable_frame_drop">Never drop frames</string>
-    <string name="summary_disable_frame_drop">May reduce micro-stuttering on some devices, but can increase latency</string>
     <string name="title_video_format">Change codec settings</string>
     <string name="summary_video_format">Newer codecs can lower video bandwidth requirements if your device supports them.\nCodec selections may be ignored if not supported by the host software or GPU.</string>
     <string name="title_enable_hdr">Enable HDR (Experimental)</string>
@@ -360,13 +301,6 @@
     <string name="title_enable_post_stream_toast">Show latency message after streaming</string>
     <string name="summary_enable_post_stream_toast">Display a latency information message after the stream ends</string>
 
-    <string name="category_help">Help</string>
-    <string name="title_setup_guide">Setup guide</string>
-    <string name="summary_setup_guide">View instructions on how to set up your gaming PC for streaming</string>
-    <string name="title_troubleshooting">Troubleshooting guide</string>
-    <string name="summary_troubleshooting">View tips for diagnosing and fixing common streaming issues</string>
-    <string name="title_privacy_policy">Privacy policy</string>
-    <string name="summary_privacy_policy">View Artemis\'s privacy policy</string>
     <string name="title_special_key_help">Custom Keys help</string>
     <string name="summary_special_key_help">Instructions about how to setup custom special keys</string>
     <string name="summary_performance_link">See performance of other devices.\nPlease note, these data are managed by the community, it is not managed by Artemis and does not represent Artemis officially.</string>
@@ -401,10 +335,7 @@
     <string name="summary_frame_pacing">How video frames are shown.\nWarp modes request a higher frame rate from the host to lower latency (experimental)</string>
     <string name="pacing_warp">Warp Drive (Experimental)</string>
     <string name="pacing_warp2">Warp 2 (Experimental)</string>
-    <string name="pacing_latency">Prefer lowest latency</string>
     <string name="pacing_balanced">Balanced</string>
-    <string name="pacing_balanced_alt">Balanced with FPS limit</string>
-    <string name="pacing_smoothness">Prefer smoothest video (may significantly increase latency)</string>
 
 
     <string name="keyboard_service_label">Dalbit physical keyboard</string>
@@ -413,39 +344,15 @@
 
     <!-- In Game menu -->
     <string name="game_menu_toggle_keyboard">Show soft keyboard</string>
-    <string name="game_menu_toggle_hud">Toggle Performance Overlay</string>
-    <string name="game_menu_toggle_floating_button">Toggle Floating Button</string>
-    <string name="game_menu_select_mouse_mode">Select Mouse mode</string>
-    <string name="game_menu_select_steam_mode">Select Stream mode</string>
     <string name="game_menu_enable_zoom_mode">Enable Pan/Zoom</string>
     <string name="game_menu_disable_zoom_mode">Disable Pan/Zoom</string>
     <string name="game_menu_rotate_screen">Rotate Screen</string>
-    <string name="game_menu_toggle_keyboard_model">Toggle Special keys</string>s
-    <string name="game_menu_toggle_virtual_model">Toggle On-screen controller</string>
     <string name="game_menu_toggle_virtual_keyboard_model">Toggle On-screen full keyboard</string>
-    <string name="game_menu_switch_touch_sensitivity_model">Switch touch sensitivity</string>
 
 
-    <string name="game_menu_toggle_mouse_on">Enable Controller Mouse Emulation</string>
-    <string name="game_menu_toggle_mouse_off">Disable Controller Mouse Emulation</string>
     <string name="game_menu_disconnect">Disconnect</string>
     <string name="game_menu_task_manager">Open Task Manager</string>
     <string name="game_menu_send_keys">Send special keys</string>
-    <string name="game_menu_send_keys_esc">ESC</string>
-    <string name="game_menu_send_keys_f11">F11</string>
-    <string name="game_menu_send_keys_alt_f4">Alt + F4</string>
-    <string name="game_menu_send_keys_ctrl_v">Ctrl + V</string>
-    <string name="game_menu_send_keys_win">Win (Meta)</string>
-    <string name="game_menu_send_keys_win_d">Win + D</string>
-    <string name="game_menu_send_keys_alt_b">ALT + B</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
-    <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
-    <string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
-    <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>
-    <string name="game_menu_send_keys_win_shift_left">Win + shift + left (Move app between Desktops)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_q">Ctrl+Alt+Shift+Q (PC Exit Streaming)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_f1">Ctrl+Alt+Shift+F1 (Switch Monitor)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_f12">Ctrl+Alt+Shift+F12 (Switch Monitor)</string>
 
     <string name="toggle_pan_zoom_mode">Toggle Pan/Zoom Mode</string>
     <string name="pan_zoom_mode_enabled">Pan/Zoom Mode Enabled</string>
@@ -460,19 +367,9 @@
     <string name="perf_overlay_lite_net">%1$dms</string>
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
-    <string name="perf_overlay_lite_streamdetails">%1$s</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="perf_overlay_drawn_fps">GpuFPS:</string>
     <string name="perf_overlay_ai_fps">3DFPS:</string>
     <string name="perf_overlay_ai_delegate">Delegate:</string>
-    <string name="perf_overlay_lite_decoder">Decoder: %1$s</string>
-    <string name="title_import_keyboard_layout">Import keyboard layout</string>
-    <string name="title_export_keyboard_layout">Export keyboard layout</string>
-    <string name="summary_import_keyboard_layout">This will overwrite the current layout.</string>
-    <string name="summary_export_keyboard_layout">Export the current keyboard layout</string>
-    <string name="title_manual_enter_bitrate">Custom bitrate</string>
-    <string name="summary_manual_enter_bitrate">Enter bitrate manually.\nCan exceed the maximum range of the seekbar.</string>
-    <string name="dialog_manual_enter_bitrate">Enter bitrate in Mbps.\nRound to 0.5.</string>
     <string name="title_custom_refresh_rate">Custom refresh rate</string>
     <string name="summary_custom_refresh_rate">Adds an FPS value that isn\'t listed, such as 59.94, to the FPS list.\nFractional values need an Apollo-based host.</string>
     <string name="dialog_custom_refresh_rate">Enter refresh rate in Hz.\nCan be fractional.</string>
@@ -490,8 +387,6 @@
     <string name="summary_checkbox_mouse_local_cursor">Default external physical mouse cursor will be captured, this option can display Android system cursor</string>
     <string name="title_checkbox_multi_touch_gestures">Enable multi-touch gestures</string>
     <string name="summary_checkbox_multi_touch_gestures">In multi-touch mode:\n3 finger tap: keyboard\n4 finger tap: full keyboard\n5 finger tap: quick menu</string>
-    <string name="title_checkbox_onscreen_style_official">Official Virtual Gamepad Skin</string>
-    <string name="summary_checkbox_onscreen_style_official">If you still like the old style of official virtual gamepad buttons, you can select this option.\nButton shapes can be square if you selected the bottom virtual button [Normal buttons are square buttons]</string>
     <string name="title_checkbox_enable_perf_overlay_lite">Enable Lite mode</string>
     <string name="summary_checkbox_enable_perf_overlay_lite">Display simplified performance information: Network Speed / Latency / Decode / Packet Loss Rate / FPS</string>
     <string name="title_checkbox_enable_perf_logging">Enable Performance Logging</string>
@@ -517,16 +412,6 @@
     <string name="summary_software_update">Dalbit - Visit GitHub Releases to get the latest version</string>
     <string name="title_follow_update">Follow Update</string>
     <string name="summary_follow_update">Follow updates of Dalbit with Obtainium</string>
-    <string name="title_special_key_layout">Special Key Layout</string>
-    <string name="title_show_virtual_key">Display virtual keys on screen</string>
-    <string name="summary_show_virtual_key">Display a layer of virtual special keys on the touchscreen.\nKey opacity is shared with the virtual gamepad above.</string>
-    <string name="title_default_layout_scheme">Default layout profile</string>
-    <string name="summary_default_layout_scheme">Each layout profile is initially the same (generated based on the keyboards.json file), you can delete and adjust it yourself</string>
-    <string name="summary_vibrate_keyboard">When you click the screen button, it will trigger the phone motor vibration.\nThis option can also be used for virtual gamepad buttons.</string>
-    <string name="title_square_buttons">Normal buttons are square buttons</string>
-    <string name="summary_square_buttons">Virtual button shapes are square buttons, by default they are round.</string>
-    <string name="title_reset_keyboard_layout">Reset virtual keyboard layout</string>
-    <string name="summary_reset_keyboard_layout">Initialize the special key layout (reset the default selected layout scheme)</string>
     <string name="title_joyconfix">Compatible with Switch JoyCon</string>
     <string name="summary_joyconfix">If your JoyCon cannot be used or has key recognition issues, you can try to enable this feature.\nAdapted for Android 10 and above</string>
     <string name="title_keyboard_opacity">Virtual Full Keyboard Opacity</string>
@@ -538,13 +423,7 @@
     <string name="summary_onscreen_keyboard_autofit">Dont adjust the size and position of the keyboard automatically and allows custom size </string>
     <string name="summary_onscreen_keyboard_width">Adjust the width of the virtual full keyboard</string>
     <string name="summary_onscreen_keyboard_align_mode">How the virtual full keyboard aligns to the view port</string>
-    <string name="title_free_analog_stick">Free Analog Stick</string>
-    <string name="summary_free_analog_stick">Virtual gamepad left and right stick center point positions are not fixed, can be freely adjusted within a certain range of movement.</string>
-    <string name="summary_free_analog_stick_opacity">By default, only when the stick moves, the background is displayed.\nIf you don\'t like it, you can adjust the opacity effect.</string>
-    <string name="title_free_analog_stick_opacity">Free Analog Stick Background Opacity</string>
-    <string name="title_exdisplay_mode">External Display Mode (Beta)</string>
     <string name="title_fullexdisplay_mode">Fully External Display Mode (Beta)</string>
-    <string name="summary_exdisplay_mode">Stream display on the monitor, virtual buttons and performance information and other controls on the phone screen.</string>
     <string name="summary_fullexdisplay_mode">With an external display connected, shows the game there and uses this device as a control screen.\nResolution and FPS follow the external display.</string>
     <string name="title_top_center_display">Display in Top Center</string>
     <string name="summary_top_center_display">Streaming picture will be aligned to the top of the screen instead of centered when resolution is not native.</string>
@@ -566,8 +445,6 @@
     <string name="summary_touchpad_sensitivity_x">Applies to the trackpad mouse modes and the virtual keyboard\'s touchpad button</string>
     <string name="title_touchpad_sensitivity_y">Trackpad cursor speed Y</string>
     <string name="summary_touchpad_sensitivity_y">Applies to the trackpad mouse modes and the virtual keyboard\'s touchpad button</string>
-    <string name="title_device_rumble">Force vibration on device</string>
-    <string name="summary_device_rumble">If you are not satisfied with the vibration of the connected gamepad, you can enable this option.\nInvalid for forced use of the app\'s built-in USB driver</string>
     <string name="title_clear_default_special_button">Disable default Special Keys</string>
     <string name="summary_clear_default_special_button">If you feel the built-in commands in the Back Menu are useless, you can disable them and use your imported ones.</string>
     <string name="title_trackpad_sensitivity_x">Gamepad Touchpad Sensitivity X</string>
@@ -607,8 +484,6 @@
     <string name="summary_checkbox_enforce_display_mode">Forces refresh rate changes instead of leaving them to the system.\nNeeded on some systems (e.g. ColorOS); don\'t enable on Chromecast 4K.</string>
     <string name="title_checkbox_ultra_low_latency">Ultra Low Latency (experimental)</string>
     <string name="summary_checkbox_ultra_low_latency">Also applies vendor-specific low-latency decoder options.\nHelps on Snapdragon 8 Gen 2+ and MediaTek devices.</string>
-   	<string name="title_checkbox_forceTightThresholds">Tight Vsync (Experimental)</string>
-    <string name="summary_checkbox_forceTightThresholds">Tighter VSYNC thresholds for lower latency; may increase drops.</string>
     <string name="title_checkbox_use_virtual_display">Use Virtual Display</string>
     <string name="summary_checkbox_use_virtual_display">Use Virtual Display by default.\nVirtual Display can automatically match your client side resolution and frame rate settings, giving you a seamless streaming experience.\nRequires Apollo as host streaming software.</string>
     <string name="title_checkbox_resume_without_confirm">Quick Resume</string>
@@ -625,12 +500,6 @@
     <string name="mouse_mode_track_pad_gaming">Track pad(Gaming/Long press to drag)</string>
     <string name="mouse_mode_disabled">Disabled</string>
     <string name="mouse_mode_absolute_touch_swapped">Absolute touch (left/right click swapped)</string>
-    <string name="keyboard_layout_set_1">Profile 1</string>
-    <string name="keyboard_layout_set_2">Profile 2</string>
-    <string name="keyboard_layout_set_3">Profile 3</string>
-    <string name="keyboard_layout_set_4">Profile 4</string>
-    <string name="keyboard_layout_set_5">Profile 5</string>
-    <string name="toggle_local_mouse_cursor">Toggle local mouse cursor(physical mouse needed)</string>
     <string name="debug_info_android_version">Android Version:</string>
     <string name="debug_info_api_version">API Version:</string>
     <string name="debug_info_kernel_version">Kernel Version:</string>
@@ -667,20 +536,15 @@
     <string name="debug_info_group_vibration">Vibration test</string>
     <string name="debug_info_group_gamepads">Gamepads</string>
     <string name="pref_enter_value_0_9999">Please enter a value between 0 and 9999.</string>
-    <string name="pref_set_success">Settings saved successfully!</string>
     <string name="pref_empty_file">Empty file!</string>
     <string name="pref_import_success">Import success!</string>
     <string name="pref_error_occurred">An error occurred: </string>
-    <string name="pref_save_keyboard_profile">Save OSK profile</string>
     <string name="game_menu_advanced">Advanced Menu</string>
     <string name="game_dialog_title_quit_confirm">Quit the session?</string>
-    <string name="game_dialog_message_quit_confirm">The app running on the PC quits too.\nUnsaved progress will be lost.</string>
     <string name="game_menu_quit_session">Quit Session</string>
     <string name="game_menu_server_cmd">Server Commands</string>
     <string name="game_menu_fetch_clipboard">Fetch Clipboard</string>
     <string name="game_menu_upload_clipboard">Upload Clipboard</string>
-    <string name="game_dialog_title_server_cmd_empty">No Server Commands</string>
-    <string name="game_dialog_message_server_cmd_empty">Please make sure you\'re using Apollo as server software and has been granted this client with "Server Command" permission.</string>
     <string name="vdisplay_not_ready">Virtual display driver isn\'t ready on the server.\nPlease make sure the SudoVDA driver is installed and enabled.</string>
     <string name="vdisplay_not_supported"><![CDATA[Virtual display isn\'t supported on this server.\nPlease use <a href=\"https://github.com/ClassicOldSong/Apollo\">Apollo</a> as the host streaming software.]]></string>
     <string name="clipboard_sync_unsupported">This server does not support clipboard sync.\nPlease install or upgrade your server to the latest version of Apollo.</string>
@@ -709,31 +573,9 @@
     <string name="error_msg_permission_denied">Permission Denied</string>
     <string name="error_msg_timeout">Connection Timeout</string>
     <string name="permission_launch_app">Launch Apps</string>
-    <string name="permission_sync_clipboard">Sync Clipboard</string>
 
-    <string name="searchpreference_search">Search…</string>
-    <string name="searchpreference_clear">Clear</string>
-    <string name="searchpreference_history_entry">History entry</string>
-    <string name="searchpreference_more">More</string>
-    <string name="searchpreference_clear_history">Clear history</string>
-    <string name="searchpreference_no_results">No results</string>
 
-    <!-- Keyboard -->
-    <string name="keyboard_clear_all">Clear All</string>
-    <string name="keyboard_add_keys">Add Keys</string>
-    <string name="keyboard_select_keys">Select Keys to Add</string>
-    <string name="keyboard_clear_all_confirm_title">Clear All Keys</string>
-    <string name="keyboard_clear_all_confirm_message">Are you sure you want to hide all on-screen controls? You can add them back later in configuration mode.</string>
-    <string name="keyboard_keys_added">%d keys added successfully</string>
-    <string name="keyboard_duplicates_skipped">%d duplicates were skipped</string>
-    <string name="keyboard_configure_movable">You can now move the settings button.</string>
-    <string name="keyboard_load_error">Error loading keyboard configuration: %s</string>
-    <string name="keyboard_add">Add</string>
-    <string name="keyboard_key_custom">%s (Custom)</string>
 
-    <!-- Compliance -->
-    <string name="category_basic_settings" />
-    <string name="title_checkbox_stretch_video" />
 
     <!-- ShortcutHelper Toast Messages -->
     <string name="export_launcher_computer_details_incomplete">Cannot export: Computer details are incomplete.</string>
@@ -758,29 +600,11 @@
     <string name="summary_checkbox_remember_zoom_pan">Save changes to zoom and pan position between sessions</string>
     <string name="title_checkbox_enable_perf_overlay_bottom">Move overlay to bottom</string>
     <string name="summary_checkbox_enable_perf_overlay_bottom">Useful when Display in Top Center and Lite mode are enabled during non-native resolution streaming.</string>
-    <string name="profile_manager_edit_profile_with">Edit Preset: %s</string>
-    <string name="profile_manager_choose_profile">Choose Preset</string>
-    <string name="profile_manager_deactivated_profile">Deactivated preset</string>
-    <string name="profile_manager_activated_profile">Activated preset \'%s\'</string>
     <string name="profile_manager_failed_to_load">Failed to load presets.\nPlease check logcat for details.</string>
-    <string name="profile_manager_active_profile">Active preset: %s</string>
-    <string name="rename">Rename</string>
     <string name="save">Save</string>
     <string name="title_low_latency_frame_balance">LFR (Experimental)</string>
     <string name="summary_low_latency_frame_balance">Presents frames sooner and drops late ones earlier to reduce latency.\nMay look less smooth.</string>
     <string name="category_perf_monitor_settings">Performance Monitor</string>
-    <string name="category_perf_charts">Performance Charts</string>
-    <string name="desc_chart_latency">Network latency chart</string>
-    <string name="desc_chart_decode">Decode time chart</string>
-    <string name="desc_chart_fps">FPS chart</string>
-    <string name="title_enable_perf_charts">Enable Performance Charts</string>
-    <string name="summary_enable_perf_charts">Display performance charts in the game overlay</string>
-    <string name="title_perf_chart_latency">Chart: Network Latency</string>
-    <string name="summary_perf_chart_latency">Chart of average network latency (ms)</string>
-    <string name="title_perf_chart_decode">Chart: Decode Time</string>
-    <string name="summary_perf_chart_decode">Chart of frame decode time (ms)</string>
-    <string name="title_perf_chart_fps">Chart: FPS</string>
-    <string name="summary_perf_chart_fps">Chart of incoming/rendered frames per second</string>
 
     <string name="title_checkbox_full_screen">Enable Full Screen</string>
     <string name="summary_checkbox_full_screen">Hide system bars with immersive mode</string>
@@ -800,11 +624,6 @@
     <string name="network_preset_connect">Connect</string>
     <string name="network_preset_connect_in">Connect in %1$d</string>
     <string name="network_preset_resume_warning">This app is still running.\nChoosing a preset with a different resolution may not change the host display as expected.</string>
-    <string name="network_tags_menu">Assign networks</string>
-    <string name="network_tags_default_local">Default preset on LAN</string>
-    <string name="network_tags_default_remote">Default preset on WAN</string>
-    <string name="network_tags_default_metered">Default preset on mobile data</string>
-    <string name="network_tags_save_hint">Save the preset to apply</string>
     <string name="category_network_presets">Network &amp; data</string>
     <string name="category_display_settings">Display</string>
     <string name="category_3d_settings">3D</string>
@@ -855,10 +674,7 @@
     <string name="network_preset_description">%1$.1f Mbps · %2$dp · %3$d FPS</string>
     <string name="network_preset_recommended">Recommended</string>
     <string name="network_preset_rtt">Response %1$d ms</string>
-    <string name="network_preset_no_other">No other presets for this network</string>
     <string name="network_preset_keep">Keep current</string>
-    <string name="network_preset_switching">Reconnecting with preset \'%1$s\'</string>
-    <string name="game_menu_switch_preset">Change display preset</string>
     <string name="poor_connection_suggest">The connection has been poor for a while.\nReconnect with a lower-quality preset?</string>
     <string name="data_usage_warning">%1$s of mobile data used</string>
     <string name="data_usage_session">Data used by this stream: %1$s</string>
@@ -873,16 +689,10 @@
     <string name="title_data_warning">Mobile data usage warning</string>
     <string name="summary_data_warning">When streaming over mobile data, warn past this amount and suggest a lower-quality preset</string>
     <string name="data_warning_off">Off</string>
-    <string name="runtime_bitrate_applied">Preset \'%1$s\' applied: %2$.1f Mbps (no reconnect)</string>
     <string name="runtime_bitrate_lower_now">Lower bitrate now (%1$.1f → %2$.1f Mbps)</string>
     <string name="runtime_bitrate_lowered">Bitrate lowered to %1$.1f Mbps</string>
     <string name="title_auto_bitrate">Automatic bitrate adjustment</string>
     <string name="summary_auto_bitrate">While streaming, lower the bitrate when the connection is poor and raise it back once it is stable.\nRequires a host that can change the bitrate during a stream (e.g. Vibepollo).</string>
-    <string name="title_remote_fps">FPS on WAN</string>
-    <string name="summary_remote_fps">Frame rate used when connecting from outside your home network over Wi-Fi or a VPN</string>
-    <string name="title_metered_fps">FPS on mobile data</string>
-    <string name="summary_metered_fps">Frame rate used on mobile data (metered networks)</string>
-    <string name="network_fps_same">Same as main FPS</string>
     <string name="custom_resolution_add">Add</string>
     <string name="custom_resolution_done">Done</string>
     <string name="custom_resolution_empty">No resolutions added</string>
@@ -899,19 +709,6 @@
     <string name="summary_network_preset_metered">Presets used on mobile data or metered Wi-Fi.</string>
     <string name="network_preset_assign_default_name">%1$s (default)</string>
     <string name="metered_bitrate_quarter">¼ of the bitrate above (%1$s)</string>
-    <string name="network_preset_assign_forced">Not used: %1$s is used as the override</string>
-    <string name="preference_value_metered_forced">The override preset %1$s is used · without it: %2$s</string>
-    <string name="profiles_section_network_hint">Used when connecting over this network.\nThe selected preset is the default; with several, you can choose when connecting.</string>
-    <string name="profiles_section_presets_off">Used once display presets are turned on in the settings.</string>
-    <string name="profiles_section_forced">Not used while a forced preset is selected.</string>
-    <string name="profiles_section_unassigned_hint">The selected preset is always used, whatever the network.\nWithout one, the display presets or the default settings are used.</string>
-    <string name="profiles_forced_set">%1$s is now used on every network</string>
-    <string name="profiles_forced_cleared">Override cleared</string>
-    <string name="profiles_status_override">Override on: %1$s is used on every network.\nThe network groups are not used.</string>
-    <string name="profiles_menu_override">Use as override</string>
-    <string name="profiles_menu_override_off">Stop overriding</string>
-    <string name="network_tags_use_override">Override</string>
-    <string name="game_menu_quit_and_sleep">Sleep</string>
     <string name="pcview_menu_sleep_pc">Sleep PC</string>
     <string name="pc_sleep_confirm_title">Sleep PC</string>
     <string name="pc_sleep_confirm_button">Sleep</string>
@@ -935,9 +732,6 @@
     <string name="host_setting_codec">• Encoder settings: HEVC and AV1 support\n• Per-app and per-client overrides</string>
     <string name="host_setting_clipboard">• Per-client permissions (clipboard read and write)</string>
     <string name="host_setting_gamepad">• Input settings: gamepad emulation type (DS4, DS5, etc.) and motion and touchpad options</string>
-    <string name="profile_more_title">Other settings</string>
-    <string name="profile_show_other_settings">Show all settings</string>
-    <string name="profile_hide_other_settings">Hide other settings</string>
     <string name="game_menu_close">Close</string>
     <string name="action_quit">Quit</string>
     <string name="action_delete">Delete</string>
@@ -964,18 +758,11 @@
     <string name="trackpad_speed_fast">Fast</string>
     <string name="trackpad_speed_value">Step %1$d · %2$d</string>
     <string name="touch_sens_menu_multitouch">Touch scale</string>
-    <string name="touch_sens_menu_multitouch_on">Touch scale: on</string>
-    <string name="touch_sens_menu_multitouch_off">Touch scale: off</string>
     <string name="touch_sens_menu_trackpad">Trackpad speed</string>
     <string name="touch_sens_menu_unavailable">Touch sensitivity</string>
     <string name="touch_sens_toast_on">Touch scale on (X %1$d · Y %2$d)</string>
     <string name="touch_sens_toast_off">Touch scale off</string>
     <string name="touch_sens_toast_no_effect">On, but the touch scale in the settings is 100, so nothing changes</string>
-    <string name="mouse_mode_menu_label">Mouse: %1$s</string>
-    <string name="mouse_mode_menu_title">Mouse</string>
-    <string name="menu_section_input">Input</string>
-    <string name="menu_section_display">Display</string>
-    <string name="menu_section_pc">PC</string>
     <string-array name="mouse_mode_short_names">
         <item>Multi-touch</item>
         <item>Absolute</item>
@@ -1040,7 +827,6 @@
     <string name="applist_back">Back</string>
     <string name="applist_settings">Settings</string>
     <string name="applist_more">More</string>
-    <string name="applist_next_preset_set">The next connection uses %1$s</string>
     <!-- Dalbit top bar (status line, status panel) -->
     <string name="topbar_status_desc">Status details</string>
     <string name="topbar_transport_wifi">Wi-Fi</string>

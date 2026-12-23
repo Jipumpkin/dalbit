@@ -1,30 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Dalbit sizes for tablets (smallest width 600dp and up). -->
 <resources>
-    <dimen name="home_header_height">64dp</dimen>
-    <dimen name="home_header_pad_start">24dp</dimen>
-    <dimen name="home_header_pad_end">12dp</dimen>
-    <dimen name="home_title_size">20sp</dimen>
-    <dimen name="home_version_size">12sp</dimen>
-    <dimen name="home_chip_height">40dp</dimen>
-    <dimen name="home_chip_text">13sp</dimen>
-    <dimen name="home_chip_pad_start">14dp</dimen>
-    <dimen name="home_chip_pad_end">16dp</dimen>
-    <dimen name="home_chip_gap">10dp</dimen>
     <dimen name="home_chip_icon">18dp</dimen>
-    <dimen name="home_icon_button">44dp</dimen>
-    <dimen name="home_icon_button_pad">10dp</dimen>
-    <dimen name="pc_card_width">190dp</dimen>
-    <dimen name="pc_card_image">108dp</dimen>
-    <dimen name="pc_card_image_top">26dp</dimen>
-    <dimen name="pc_card_overlay">46dp</dimen>
-    <dimen name="pc_card_overlay_top">23dp</dimen>
-    <dimen name="pc_card_name_size">17sp</dimen>
-    <dimen name="pc_card_band_height">52dp</dimen>
-    <dimen name="pc_card_band_button">38dp</dimen>
-    <dimen name="pc_grid_spacing">14dp</dimen>
-    <dimen name="app_header_pad_start">8dp</dimen>
-    <dimen name="app_header_pc_icon">22dp</dimen>
     <dimen name="app_card_width">150dp</dimen>
     <dimen name="app_card_height">200dp</dimen>
     <dimen name="app_card_margin">0dp</dimen>
@@ -49,9 +26,4 @@
     <dimen name="loading_text_size">13sp</dimen>
     <dimen name="loading_note_top">12dp</dimen>
     <dimen name="loading_tip_size">12sp</dimen>
-    <dimen name="app_grid_padding">7dp</dimen>
-    <dimen name="pc_grid_padding">14dp</dimen>
-    <dimen name="home_grid_pad_start">24dp</dimen>
-    <dimen name="home_grid_pad_top">16dp</dimen>
-    <dimen name="home_grid_spacing">14dp</dimen>
 </resources>

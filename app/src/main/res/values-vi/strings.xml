@@ -20,10 +20,8 @@
     <string name="pcview_menu_header_online">Trực tuyến</string>
     <string name="pcview_menu_header_offline">Ngoại tuyến</string>
     <string name="pcview_menu_header_unknown">Đang làm mới</string>
-    <string name="pcview_menu_app_list">Xem tất cả ứng dụng</string>
     <string name="pcview_menu_pair_pc">Ghép nối cũ</string>
     <string name="pcview_menu_pair_pc_otp">Ghép nối OTP</string>
-    <string name="pcview_menu_unpair_pc">Hủy ghép nối</string>
     <string name="pcview_menu_send_wol">Gửi yêu cầu Wake-On-LAN</string>
     <string name="pcview_menu_delete_pc">Xóa PC</string>
     <string name="pcview_menu_test_network">Kiểm tra kết nối mạng</string>
@@ -47,11 +45,6 @@
     <string name="pair_pc_confirm_message">Bạn có thực sự muốn ghép nối với %s không? Vui lòng không ghép nối với bất kỳ máy tính nào không quen thuộc.</string>
     <string name="pair_pc_offline">Máy tính đang ngoại tuyến</string>
     <string name="pair_pc_ingame">Máy tính hiện đang trong trò chơi. Bạn phải đóng trò chơi trước khi ghép nối.</string>
-    <string name="pair_pairing_title">Đang ghép nối</string>
-    <string name="pair_pairing_msg">Vui lòng nhập mã PIN sau trên PC mục tiêu:</string>
-    <string name="pair_pairing_help">Nếu PC chủ của bạn đang chạy Sunshine, hãy điều hướng đến giao diện web của Sunshine để nhập mã PIN.</string>
-    <string name="pair_otp_pairing_msg">Đang ghép nối, vui lòng đợi…</string>
-    <string name="pair_otp_pairing_help">Ghép nối OTP chỉ khả dụng với Apollo, nhập mã PIN bạn vừa cung cấp trên giao diện web theo cách thủ công nếu bạn đang sử dụng phần mềm máy chủ khác.</string>
     <string name="pair_incorrect_pin">Mã PIN hoặc mật khẩu không chính xác</string>
     <string name="pair_fail">Ghép nối thất bại</string>
     <string name="pair_already_in_progress">Ghép nối đã đang diễn ra</string>
@@ -60,9 +53,7 @@
     <string name="pair_passphrase_length_msg">Mật khẩu phải dài ít nhất 4 ký tự</string>
 
     <!-- WOL messages -->
-    <string name="wol_pc_online">Máy tính đang trực tuyến</string>
     <string name="wol_no_mac">Không thể đánh thức PC vì không có địa chỉ MAC được lưu trữ</string>
-    <string name="wol_waking_pc">Đang đánh thức PC…</string>
     <string name="wol_waking_msg">Có thể mất vài giây để PC của bạn thức dậy.
 	    Nếu không, hãy đảm bảo rằng nó được cấu hình đúng cách cho Wake-On-LAN.
     </string>
@@ -104,15 +95,10 @@
     <string name="conn_starting">Đang bắt đầu</string>
     <string name="conn_error_title">Lỗi kết nối</string>
     <string name="conn_error_msg">Không thể bắt đầu</string>
-    <string name="conn_terminated_title">Kết nối bị chấm dứt</string>
     <string name="conn_terminated_msg">Kết nối đã bị chấm dứt.</string>
     <string name="error_code_prefix">Mã lỗi:</string>
 
     <!-- General strings -->
-    <string name="ip_hint">Địa chỉ IP của PC máy chủ</string>
-    <string name="searching_pc">Đang tìm kiếm PC máy chủ trên mạng cục bộ của bạn…\n\n
-        Đảm bảo Sunshine đang chạy trên PC máy chủ của bạn hoặc GameStream được bật trong cài đặt SHIELD của GeForce Experience.</string>
-    <string name="yes">Có</string>
     <string name="no">Không</string>
     <string name="lost_connection">Mất kết nối với PC</string>
     <string name="title_details">Chi tiết</string>
@@ -138,24 +124,16 @@
     <string name="applist_menu_quit_and_start">Thoát trò chơi hiện tại và bắt đầu</string>
     <string name="applist_menu_quit_and_start_vdisplay">Thoát trò chơi hiện tại và bắt đầu trong Màn hình ảo</string>
     <string name="applist_menu_quit_and_start_primarydisplay">Thoát trò chơi hiện tại và bắt đầu trong Màn hình chính</string>
-    <string name="applist_menu_cancel">Hủy</string>
     <string name="applist_menu_details">Xem chi tiết</string>
     <string name="applist_menu_scut">Tạo phím tắt</string>
-    <string name="applist_menu_tv_channel">Thêm vào Kênh</string>
-    <string name="applist_menu_hide_app">Ẩn ứng dụng</string>
     <string name="applist_refresh_title">Danh sách ứng dụng</string>
     <string name="applist_refresh_msg">Đang làm mới ứng dụng…</string>
-    <string name="applist_refresh_error_title">Lỗi</string>
-    <string name="applist_refresh_error_msg">Không thể lấy danh sách ứng dụng</string>
     <string name="applist_quit_app">Đang thoát</string>
     <string name="applist_quit_success">Thoát thành công</string>
     <string name="applist_quit_fail">Thoát thất bại</string>
     <string name="applist_quit_confirmation">Bạn có chắc chắn muốn thoát ứng dụng đang chạy không? Tất cả dữ liệu chưa lưu sẽ bị mất.</string>
-    <string name="applist_details_id">ID ứng dụng:</string>
 
     <!-- Add computer manually activity -->
-    <string name="title_add_pc">Thêm PC thủ công</string>
-    <string name="msg_add_pc">Đang kết nối với PC…</string>
     <string name="addpc_fail">Không thể kết nối với máy tính được chỉ định. Đảm bảo rằng các cổng cần thiết được phép thông qua tường lửa.</string>
     <string name="addpc_success">Thêm máy tính thành công</string>
     <string name="addpc_unknown_host">Không thể giải quyết địa chỉ PC. Đảm bảo rằng bạn không mắc lỗi chính tả trong địa chỉ.</string>
@@ -202,8 +180,6 @@
     <string name="category_gamepad_settings">Cài đặt gamepad</string>
     <string name="title_checkbox_multi_controller">Phát hiện tự động sự hiện diện của gamepad</string>
     <string name="summary_checkbox_multi_controller">Bỏ chọn tùy chọn này buộc một gamepad luôn có mặt</string>
-    <string name="title_checkbox_vibrate_fallback">Mô phỏng hỗ trợ rung</string>
-    <string name="summary_checkbox_vibrate_fallback">Rung thiết bị của bạn để mô phỏng rung nếu gamepad của bạn không hỗ trợ</string>
     <string name="title_seekbar_vibrate_fallback_strength">Điều chỉnh cường độ rung mô phỏng</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Khuếch đại hoặc giảm cường độ rung trên thiết bị của bạn</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -222,39 +198,14 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Buộc đầu vào bàn di chuột của gamepad để điều khiển chuột máy chủ, ngay cả khi mô phỏng gamepad với bàn di chuột.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Cho phép sử dụng cảm biến chuyển động của gamepad</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Cho phép các máy chủ được hỗ trợ yêu cầu dữ liệu cảm biến chuyển động khi mô phỏng gamepad với cảm biến chuyển động. Tắt có thể giảm nhẹ việc sử dụng năng lượng và mạng nếu cảm biến chuyển động không được sử dụng trong trò chơi.</string>
-    <string name="title_checkbox_gamepad_motion_fallback">Mô phỏng hỗ trợ cảm biến chuyển động của gamepad</string>
-    <string name="summary_checkbox_gamepad_motion_fallback">Sử dụng cảm biến chuyển động tích hợp của thiết bị của bạn nếu cảm biến chuyển động của gamepad không được hỗ trợ bởi gamepad được kết nối hoặc phiên bản Android của bạn.\nLưu ý: Bật tùy chọn này có thể khiến gamepad của bạn xuất hiện dưới dạng bộ điều khiển PlayStation trên máy chủ.</string>
-    <string name="title_checkbox_force_device_motion">Luôn sử dụng cảm biến chuyển động của thiết bị</string>
-    <string name="summary_checkbox_force_device_motion">Buộc sử dụng cảm biến chuyển động tích hợp của thiết bị ngay cả khi gamepad báo cáo cảm biến chuyển động được hỗ trợ.</string>
 
     <string name="category_input_settings">Cài đặt đầu vào</string>
-    <string name="title_checkbox_touchscreen_trackpad">Sử dụng màn hình cảm ứng như bàn di chuột</string>
-    <string name="summary_checkbox_touchscreen_trackpad">Nếu bật, màn hình cảm ứng hoạt động như bàn di chuột. Nếu tắt, màn hình cảm ứng trực tiếp điều khiển con trỏ chuột.</string>
     <string name="title_checkbox_absolute_mouse_mode">Chế độ chuột máy tính từ xa</string>
     <string name="summary_checkbox_absolute_mouse_mode">Điều này có thể làm cho gia tốc chuột hoạt động tự nhiên hơn cho việc sử dụng máy tính từ xa, nhưng không tương thích với nhiều trò chơi.</string>
     <string name="title_checkbox_mouse_nav_buttons">Bật nút chuột quay lại và tiến</string>
     <string name="summary_checkbox_mouse_nav_buttons">Bật tùy chọn này có thể làm hỏng việc nhấp chuột phải trên một số thiết bị bị lỗi</string>
 
-    <string name="category_on_screen_controls_settings">Cài đặt điều khiển trên màn hình</string>
-    <string name="title_checkbox_show_onscreen_controls">Hiển thị điều khiển trên màn hình</string>
-    <string name="summary_checkbox_show_onscreen_controls">Hiển thị lớp phủ bộ điều khiển ảo trên màn hình cảm ứng</string>
-    <string name="title_hide_osc_when_has_gamepad">Ẩn OSC khi sử dụng Bộ điều khiển</string>
-    <string name="summary_hide_osc_when_has_gamepad">Ẩn gamepad ảo khi gamepad vật lý được kết nối</string>
-    <string name="title_checkbox_vibrate_osc">Bật rung</string>
-    <string name="summary_checkbox_vibrate_osc">Rung thiết bị của bạn để mô phỏng rung cho các điều khiển trên màn hình</string>
-    <string name="title_only_l3r3">Chỉ hiển thị L3 và R3</string>
-    <string name="summary_only_l3r3">Ẩn tất cả các nút ảo ngoại trừ L3 và R3</string>
-    <string name="title_show_guide_button">Hiển thị nút hướng dẫn</string>
-    <string name="summary_show_guide_button">Hiển thị nút hướng dẫn trên màn hình</string>
-    <string name="title_reset_osc">Xóa bố cục điều khiển trên màn hình đã lưu</string>
-    <string name="summary_reset_osc">Đặt lại tất cả các điều khiển trên màn hình về kích thước và vị trí mặc định của chúng</string>
-    <string name="dialog_title_reset_osc">Đặt lại bố cục</string>
-    <string name="dialog_text_reset_osc">Bạn có chắc chắn muốn xóa bố cục điều khiển trên màn hình đã lưu của mình không?</string>
-    <string name="toast_reset_osc_success">Điều khiển trên màn hình đã được đặt lại về mặc định</string>
-    <string name="title_osc_opacity">Thay đổi độ mờ của điều khiển trên màn hình</string>
     <string name="summary_osc_opacity">Làm cho các điều khiển trên màn hình trong suốt hơn/ít hơn</string>
-    <string name="dialog_title_osc_opacity">Thay đổi độ mờ</string>
-    <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Cài đặt giao diện người dùng</string>
     <string name="title_checkbox_enable_pip">Bật chế độ Picture-in-Picture</string>
@@ -277,8 +228,6 @@
     <string name="summary_checkbox_reduce_refresh_rate">Tốc độ làm mới màn hình thấp hơn có thể tiết kiệm năng lượng với chi phí tăng thêm một số độ trễ video</string>
     <string name="title_checkbox_disable_warnings">Tắt thông báo cảnh báo</string>
     <string name="summary_checkbox_disable_warnings">Tắt thông báo cảnh báo kết nối trên màn hình trong khi phát trực tuyến</string>
-    <string name="title_disable_frame_drop">Không bao giờ bỏ khung hình</string>
-    <string name="summary_disable_frame_drop">Có thể giảm hiện tượng giật nhẹ trên một số thiết bị, nhưng có thể tăng độ trễ</string>
     <string name="title_video_format">Thay đổi cài đặt codec</string>
     <string name="summary_video_format">Các codec mới hơn có thể giảm yêu cầu băng thông video nếu thiết bị của bạn hỗ trợ chúng. Các lựa chọn codec có thể bị bỏ qua nếu không được phần mềm máy chủ hoặc GPU hỗ trợ.</string>
     <string name="title_enable_hdr">Bật HDR (Thử nghiệm)</string>
@@ -290,13 +239,6 @@
     <string name="title_enable_post_stream_toast">Hiển thị thông báo độ trễ sau khi phát trực tuyến</string>
     <string name="summary_enable_post_stream_toast">Hiển thị thông báo thông tin độ trễ sau khi luồng kết thúc</string>
 
-    <string name="category_help">Trợ giúp</string>
-    <string name="title_setup_guide">Hướng dẫn thiết lập</string>
-    <string name="summary_setup_guide">Xem hướng dẫn về cách thiết lập PC chơi game của bạn để phát trực tuyến</string>
-    <string name="title_troubleshooting">Hướng dẫn khắc phục sự cố</string>
-    <string name="summary_troubleshooting">Xem các mẹo để chẩn đoán và khắc phục các sự cố phát trực tuyến phổ biến</string>
-    <string name="title_privacy_policy">Chính sách quyền riêng tư</string>
-    <string name="summary_privacy_policy">Xem chính sách quyền riêng tư của Artemis</string>
     <string name="title_special_key_help">Trợ giúp phím đặc biệt</string>
     <string name="summary_special_key_help">Hướng dẫn về cách thiết lập các phím đặc biệt tùy chỉnh</string>
 
@@ -329,10 +271,7 @@
     <string name="summary_frame_pacing">Chỉ định cách cân bằng độ trễ video và độ mượt</string>
     <string name="pacing_warp">Warp Drive (Thử nghiệm)</string>
     <string name="pacing_warp2">Warp 2 (Thử nghiệm)</string>
-    <string name="pacing_latency">Ưu tiên độ trễ thấp nhất</string>
     <string name="pacing_balanced">Cân bằng</string>
-    <string name="pacing_balanced_alt">Cân bằng với giới hạn FPS</string>
-    <string name="pacing_smoothness">Ưu tiên video mượt nhất (có thể tăng đáng kể độ trễ)</string>
 
 
     <string name="keyboard_service_label">Bàn phím vật lý Artemis</string>
@@ -341,37 +280,15 @@
 
     <!-- In Game menu -->
     <string name="game_menu_toggle_keyboard">Hiển thị bàn phím mềm</string>
-    <string name="game_menu_toggle_hud">Hiển thị lớp phủ hiệu suất</string>
-    <string name="game_menu_select_mouse_mode">Chọn chế độ chuột</string>
     <string name="game_menu_enable_zoom_mode">Bật Pan/Zoom</string>
     <string name="game_menu_disable_zoom_mode">Tắt Pan/Zoom</string>
     <string name="game_menu_rotate_screen">Xoay màn hình</string>
-    <string name="game_menu_toggle_keyboard_model">Hiển thị phím đặc biệt</string>s
-    <string name="game_menu_toggle_virtual_model">Hiển thị gamepad</string>
     <string name="game_menu_toggle_virtual_keyboard_model">Hiển thị bàn phím đầy đủ</string>
-    <string name="game_menu_switch_touch_sensitivity_model">Thay đổi độ nhạy cảm ứng</string>
 
 
-    <string name="game_menu_toggle_mouse_on">Bật mô phỏng chuột bằng bộ điều khiển</string>
-    <string name="game_menu_toggle_mouse_off">Tắt mô phỏng chuột bằng bộ điều khiển</string>
     <string name="game_menu_disconnect">Ngắt kết nối</string>
     <string name="game_menu_task_manager">Mở Trình quản lý tác vụ</string>
     <string name="game_menu_send_keys">Gửi phím đặc biệt</string>
-    <string name="game_menu_send_keys_esc">ESC</string>
-    <string name="game_menu_send_keys_f11">F11</string>
-    <string name="game_menu_send_keys_alt_f4">Alt + F4</string>
-    <string name="game_menu_send_keys_ctrl_v">Ctrl + V</string>
-    <string name="game_menu_send_keys_win">Win (Meta)</string>
-    <string name="game_menu_send_keys_win_d">Win + D</string>
-    <string name="game_menu_send_keys_alt_b">ALT + B</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
-    <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
-    <string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
-    <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>
-    <string name="game_menu_send_keys_win_shift_left">Win + shift + left (Di chuyển ứng dụng giữa các Màn hình)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_q">Ctrl+Alt+Shift+Q (PC Thoát Phát trực tuyến)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_f1">Ctrl+Alt+Shift+F1 (Chuyển Màn hình)</string>
-    <string name="game_menu_send_keys_ctrl_alt_shift_f12">Ctrl+Alt+Shift+F12 (Chuyển Màn hình)</string>
 
     <string name="title_analog_scrolling">Sử dụng cần analog để cuộn</string>
     <string name="summary_analog_scrolling">Chọn một cần analog để cuộn khi ở chế độ mô phỏng chuột</string>
@@ -383,17 +300,8 @@
     <string name="perf_overlay_lite_net">%1$dms</string>
     <string name="perf_overlay_lite_dectime">%1$.2fms</string>
     <string name="perf_overlay_lite_netdrops">%1$.2f%%</string>
-    <string name="perf_overlay_lite_streamdetails">%1$s</string>
     <string name="perf_overlay_lite_fps">%1$.2f</string>
-    <string name="perf_overlay_lite_decoder">Bộ giải mã: %1$s</string>
-    <string name="title_import_keyboard_layout">Nhập bố cục bàn phím</string>
-    <string name="title_export_keyboard_layout">Xuất bố cục bàn phím</string>
-    <string name="summary_import_keyboard_layout">Thao tác này sẽ ghi đè bố cục hiện tại.</string>
-    <string name="summary_export_keyboard_layout">Xuất bố cục bàn phím hiện tại</string>
 
-    <string name="title_manual_enter_bitrate">Tùy chỉnh bitrate</string>
-    <string name="summary_manual_enter_bitrate">Tự nhập tốc độ truyền tải.\nCó thể vượt quá giới hạn tối đa của thanh trượt.</string>
-    <string name="dialog_manual_enter_bitrate">Nhập bitrate tính bằng Mbps. Làm tròn đến 0.5.</string>
 
     <string name="title_custom_refresh_rate">Tùy chỉnh tần số quét</string>
     <string name="summary_custom_refresh_rate">Nhập tần số quét thủ công. Chỉ hỗ trợ Apollo.</string>
@@ -407,8 +315,6 @@
     <string name="title_checkbox_mouse_local_cursor">Sử dụng con trỏ chuột nội bộ</string>
     <string name="summary_checkbox_mouse_local_cursor">Con trỏ chuột vật lý ngoài sẽ bị bắt, tùy chọn này sẽ hiển thị con trỏ chuột của hệ thống Android</string>
 
-    <string name="title_checkbox_onscreen_style_official">Giao diện tay cầm ảo chính thức</string>
-    <string name="summary_checkbox_onscreen_style_official">Nếu bạn vẫn thích kiểu giao diện tay cầm ảo cũ, bạn có thể chọn tùy chọn này.\nNút có thể là hình vuông nếu bạn chọn nút ảo phía dưới [Nút bình thường là nút vuông]</string>
 
     <string name="title_checkbox_enable_perf_overlay_lite">Bật chế độ đơn giản</string>
     <string name="summary_checkbox_enable_perf_overlay_lite">Hiển thị thông tin hiệu suất đơn giản: Tốc độ mạng / Độ trễ / Giải mã / Tỷ lệ mất gói / FPS</string>
@@ -433,21 +339,11 @@
     <string name="title_software_update">Cập nhật phần mềm</string>
     <string name="summary_software_update">Phiên bản Artemis Việt Hóa bởi ZeronX - Truy cập GitHub Release để nhận phiên bản mới nhất</string>
 
-    <string name="title_special_key_layout">Bố cục phím đặc biệt</string>
 
-    <string name="title_show_virtual_key">Hiển thị phím ảo trên màn hình</string>
-    <string name="summary_show_virtual_key">Hiển thị một lớp phím đặc biệt ảo trên màn hình cảm ứng.\nĐộ mờ của phím chia sẻ với tay cầm ảo phía trên.</string>
 
-    <string name="title_default_layout_scheme">Cấu hình bố cục mặc định</string>
-    <string name="summary_default_layout_scheme">Mỗi bố cục ban đầu giống nhau (được tạo từ file keyboards.json), bạn có thể xóa và chỉnh sửa theo ý</string>
 
-    <string name="summary_vibrate_keyboard">Khi bạn nhấn nút trên màn hình, thiết bị sẽ rung. Áp dụng cả với nút tay cầm ảo.</string>
 
-    <string name="title_square_buttons">Nút hình vuông bình thường</string>
-    <string name="summary_square_buttons">Hình dạng nút ảo là nút vuông, mặc định là tròn.</string>
 
-    <string name="title_reset_keyboard_layout">Đặt lại bố cục bàn phím ảo</string>
-    <string name="summary_reset_keyboard_layout">Khởi tạo lại bố cục phím đặc biệt (đặt lại bố cục được chọn mặc định)</string>
 
     <string name="title_joyconfix">Tương thích JoyCon của Switch</string>
     <string name="summary_joyconfix">Nếu JoyCon của bạn không hoạt động hoặc nhận phím sai, bạn có thể bật tính năng này. Hỗ trợ Android 10 trở lên</string>
@@ -460,13 +356,7 @@
     <string name="summary_onscreen_keyboard_width">Điều chỉnh chiều rộng bàn phím đầy đủ ảo</string>
     <string name="summary_onscreen_keyboard_align_mode">Cách căn bàn phím đầy đủ ảo với màn hình</string>
 
-    <string name="title_free_analog_stick">Joystick tự do</string>
-    <string name="summary_free_analog_stick">Vị trí tâm của joystick trái và phải không cố định, có thể điều chỉnh tự do trong phạm vi nhất định.</string>
-    <string name="summary_free_analog_stick_opacity">Mặc định chỉ hiển thị nền khi di chuyển cần gạt. Nếu bạn không thích, có thể điều chỉnh độ mờ.</string>
-    <string name="title_free_analog_stick_opacity">Độ mờ nền của joystick tự do</string>
 
-    <string name="title_exdisplay_mode">Chế độ màn hình ngoài (Beta)</string>
-    <string name="summary_exdisplay_mode">Hiển thị hình ảnh stream trên màn hình ngoài, nút ảo và các điều khiển khác trên điện thoại.</string>
 
     <string name="title_top_center_display">Hiển thị ở giữa trên</string>
     <string name="summary_top_center_display">Khi độ phân giải không phải gốc, hình ảnh stream sẽ căn lên trên thay vì ở giữa.</string>
@@ -493,8 +383,6 @@
     <string name="summary_touchpad_sensitivity_x">Áp dụng cho chế độ touchpad chuột và điều khiển touchpad bằng nút đặc biệt ảo;\nCả hai dùng chung giá trị độ nhạy, nhưng hiệu suất có thể khác nhau.\nKhông biết có ai dùng cả hai cùng lúc không?</string>
     <string name="title_touchpad_sensitivity_y">Độ nhạy touchpad - Trục Y</string>
     <string name="summary_touchpad_sensitivity_y">Áp dụng cho chế độ touchpad chuột và điều khiển touchpad bằng nút đặc biệt ảo;\nCả hai dùng chung giá trị độ nhạy, nhưng hiệu suất có thể khác nhau.\nKhông biết có ai dùng cả hai cùng lúc không?</string>
-    <string name="title_device_rumble">Bắt buộc rung trên thiết bị</string>
-    <string name="summary_device_rumble">Nếu bạn không hài lòng với rung của tay cầm chơi game đã kết nối, bạn có thể bật tùy chọn này.\nKhông có tác dụng nếu buộc sử dụng driver USB tích hợp của Artemis</string>
     <string name="title_clear_default_special_button">Tắt các phím đặc biệt mặc định</string>
     <string name="summary_clear_default_special_button">Nếu bạn thấy các lệnh tích hợp trong menu quay lại không hữu ích, bạn có thể tắt chúng và dùng các phím tự nhập.</string>
     <string name="title_trackpad_sensitivity_x">Độ nhạy trackpad trục X</string>
@@ -545,12 +433,6 @@
     <string name="mouse_mode_track_pad_gaming">Bàn di chuột (Game - Nhấn giữ để kéo)</string>
     <string name="mouse_mode_disabled">Tắt chuột</string>
     <string name="mouse_mode_absolute_touch_swapped">Chạm theo vị trí (Đổi trái/phải chuột)</string>
-    <string name="keyboard_layout_set_1">Cấu hình 1</string>
-    <string name="keyboard_layout_set_2">Cấu hình 2</string>
-    <string name="keyboard_layout_set_3">Cấu hình 3</string>
-    <string name="keyboard_layout_set_4">Cấu hình 4</string>
-    <string name="keyboard_layout_set_5">Cấu hình 5</string>
-    <string name="toggle_local_mouse_cursor">Bật/tắt con trỏ chuột trên thiết bị (cần chuột thật)</string>
     <string name="debug_info_android_version">Phiên bản Android:</string>
     <string name="debug_info_api_version">Phiên bản API:</string>
     <string name="debug_info_kernel_version">Phiên bản Kernel:</string>
@@ -582,22 +464,17 @@
     <string name="debug_info_refresh_gamepad_list">Làm mới danh sách tay cầm</string>
     <string name="debug_info_test_gamepad_rumble">Thử rung tay cầm</string>
     <string name="pref_enter_value_0_9999">Vui lòng nhập số từ 0 đến 9999.</string>
-    <string name="pref_set_success">Đã lưu cài đặt!</string>
     <string name="pref_empty_file">Tệp rỗng!</string>
     <string name="pref_import_success">Nhập thành công!</string>
     <string name="pref_error_occurred">Đã xảy ra lỗi: </string>
-    <string name="pref_save_keyboard_profile">Lưu cấu hình bàn phím</string>
     <string name="game_menu_advanced">Tùy chọn nâng cao</string>
     <string name="game_dialog_title_quit_confirm">Bạn có chắc muốn thoát không?</string>
-    <string name="game_dialog_message_quit_confirm">Hãy chắc rằng bạn đã lưu tiến trình. Thoát khỏi phiên sẽ đóng ứng dụng đang chạy.</string>
 
         <string name="game_menu_quit_session">Thoát phiên</string>
     <string name="game_menu_server_cmd">Lệnh máy chủ</string>
     <string name="game_menu_fetch_clipboard">Lấy nội dung clipboard</string>
     <string name="game_menu_upload_clipboard">Gửi nội dung clipboard</string>
 
-    <string name="game_dialog_title_server_cmd_empty">Không có lệnh máy chủ</string>
-    <string name="game_dialog_message_server_cmd_empty">Hãy đảm bảo bạn đang dùng phần mềm máy chủ Apollo và ứng dụng này đã được cấp quyền "Lệnh máy chủ".</string>
 
     <string name="vdisplay_not_ready">Driver hiển thị ảo trên máy chủ chưa sẵn sàng. Hãy kiểm tra xem bạn đã cài và bật driver SudoVDA chưa.</string>
     <string name="vdisplay_not_supported"><![CDATA[Máy chủ không hỗ trợ hiển thị ảo. Vui lòng dùng phần mềm Apollo: <a href="https://github.com/ClassicOldSong/Apollo">Apollo</a> để stream.]]></string>
@@ -610,26 +487,13 @@
 
     <string name="proceed">Tiếp tục</string>
     <string name="cancel">Hủy</string>
-    <string name="configuration_mode_disable_enable_buttons">Chế độ cấu hình (Tắt/Bật nút)</string>
-    <string name="configuration_mode_move_buttons">Chế độ cấu hình (Di chuyển nút)</string>
-    <string name="configuration_mode_resize_buttons">Chế độ cấu hình (Thay đổi kích thước nút)</string>
-    <string name="configuration_mode_exiting">Thoát chế độ cấu hình</string>
     <string name="unlocking_or_starting">Máy chủ đang khởi động hoặc máy tính đang mở khóa, vui lòng đợi…</string>
     <string name="error_msg_permission_denied">Quyền bị từ chối</string>
     <string name="error_msg_timeout">Hết thời gian kết nối</string>
     <string name="permission_launch_app">Khởi chạy ứng dụng</string>
-    <string name="permission_sync_clipboard">Đồng bộ bảng tạm</string>
 
-    <string name="searchpreference_search">Tìm kiếm…</string>
-    <string name="searchpreference_clear">Xóa</string>
-    <string name="searchpreference_history_entry">Mục lịch sử</string>
-    <string name="searchpreference_more">Thêm</string>
-    <string name="searchpreference_clear_history">Xóa lịch sử</string>
-    <string name="searchpreference_no_results">Không có kết quả</string>
 
     <!-- Compliance -->
-    <string name="category_basic_settings">Cài đặt cơ bản</string>
-    <string name="title_checkbox_stretch_video">Kéo giãn video</string>
 
     <string name="menu_button">Menu</string>
 

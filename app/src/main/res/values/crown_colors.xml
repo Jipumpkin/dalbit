@@ -32,9 +32,6 @@
     <color name="ui_shell_outline">#5C545458</color>
     <color name="crown_surface_raised">#FF3A3A3C</color>
     <color name="ui_control_thumb_outline">#26585B63</color>
-    <color name="app_dialog_surface_gradient_start">#F71C1C1E</color>
-    <color name="app_dialog_surface_gradient_center">#F71C1C1E</color>
-    <color name="app_dialog_surface_gradient_end">#F71C1C1E</color>
     <color name="app_dialog_text_disabled">#4DEBEBF5</color>
     <color name="app_dialog_accent_color">@color/ui_shell_accent</color>
     <color name="app_dialog_surface_elevated">#F71C1C1E</color>
@@ -366,29 +363,16 @@
     <color name="you_accent_80">#CC0A84FF</color>
     <color name="crown_keyboard_popup_background">@color/ui_shell_surface_elevated</color>
     <color name="crown_section_label">#FF8D8D93</color>
-    <color name="app_action_sheet_danger_soft">#1FFF453A</color>
-    <color name="app_action_sheet_danger_border">#4DFF453A</color>
     <!-- Artemis KR: dark tone for the whole app -->
     <color name="ui_shell_surface_pressed">#1FFFFFFF</color>
     <color name="appview_panel_surface">#F71C1C1E</color>
     <!-- Dalbit: page ground and plain control tint (white in dark; ink in light) -->
     <color name="ui_shell_ground">#FF000000</color>
-    <color name="ui_control_tint">#FF0A84FF</color>
     <color name="ui_card_fill">#FF1C1C1E</color>
-    <color name="ui_card_stroke">#00000000</color>
-    <color name="ui_card_band">#0DFFFFFF</color>
-    <color name="ui_ripple">#33FFFFFF</color>
-    <color name="ui_card_focus_fill">#1FFFFFFF</color>
-    <color name="deck_tone_warning_fill">#FF3D2C12</color>
-    <color name="deck_tone_warning_pressed">#FF51391A</color>
     <color name="deck_tone_warning_ink">#FFFF9F0A</color>
-    <color name="deck_tone_danger_fill">#FF3D1E1C</color>
-    <color name="deck_tone_danger_pressed">#FF522724</color>
     <color name="deck_tone_danger_ink">#FFFF453A</color>
     <color name="deck_tone_sleep_ink">#FF7D7AFF</color>
-    <color name="ui_switch_track_off">#FF39393D</color>
     <!-- Selected segment (iOS segmented control) -->
-    <color name="ui_segment_selected">#FF636366</color>
     <color name="ui_deck_veil">#FFFFFFFF</color>
     <color name="ui_card_divider">#66545458</color>
     <color name="loading_cover">#FF000000</color>

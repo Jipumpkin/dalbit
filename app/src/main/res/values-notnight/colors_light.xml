@@ -2,7 +2,6 @@
 <!-- Dalbit light theme, after the iOS Settings palette: overrides for the dark defaults in values/ (see DESIGN.md) -->
 <resources>
     <color name="ui_shell_ground">#FFF2F2F7</color>
-    <color name="ui_control_tint">#FF007AFF</color>
     <color name="crown_on_accent">#FFFFFFFF</color>
     <color name="ui_shell_accent">#FF007AFF</color>
     <color name="ui_shell_accent_pressed">#FF0062CC</color>
@@ -22,14 +21,9 @@
     <color name="app_dialog_text_secondary">#FF8A8A8E</color>
     <color name="app_dialog_outline">#2E3C3C43</color>
     <color name="app_dialog_text_disabled">#4D3C3C43</color>
-    <color name="app_dialog_surface_gradient_start">#F7F2F2F7</color>
-    <color name="app_dialog_surface_gradient_center">#F7F2F2F7</color>
-    <color name="app_dialog_surface_gradient_end">#F7F2F2F7</color>
     <color name="app_dialog_surface_elevated">#F7F2F2F7</color>
     <color name="app_dialog_surface">#FFFFFFFF</color>
     <color name="app_dialog_surface_pressed">#14000000</color>
-    <color name="app_action_sheet_danger_soft">#1AFF3B30</color>
-    <color name="app_action_sheet_danger_border">#4DFF3B30</color>
     <color name="you_accent_10">#1A007AFF</color>
     <color name="you_accent_20">#33007AFF</color>
     <color name="you_accent_27">#45007AFF</color>
@@ -41,23 +35,13 @@
     <color name="profileGroupRemote">#5856D6</color>
     <color name="profileGroupMetered">#FF9500</color>
     <color name="ui_card_fill">#FFFFFFFF</color>
-    <color name="ui_card_stroke">#00000000</color>
-    <color name="ui_card_band">#08000000</color>
-    <color name="ui_ripple">#1F000000</color>
-    <color name="ui_card_focus_fill">#14000000</color>
-    <color name="deck_tone_warning_fill">#FFFFF1E0</color>
-    <color name="deck_tone_warning_pressed">#FFFFE2C2</color>
     <color name="deck_tone_warning_ink">#FFE07800</color>
-    <color name="deck_tone_danger_fill">#FFFFE6E4</color>
-    <color name="deck_tone_danger_pressed">#FFFFD2CF</color>
     <color name="deck_tone_danger_ink">#FFFF3B30</color>
     <color name="deck_tone_sleep_ink">#FF5856D6</color>
     <color name="ui_switch_on">#FF34C759</color>
     <color name="ui_switch_off">#FFE9E9EA</color>
-    <color name="ui_switch_track_off">#FFE9E9EA</color>
     <color name="deck_danger">#FFFF3B30</color>
     <color name="deck_secondary_fill">#FFE9E9EB</color>
-    <color name="ui_segment_selected">#FFFFFFFF</color>
     <color name="ui_deck_veil">#FF000000</color>
     <color name="ui_card_divider">#4A3C3C43</color>
 </resources>

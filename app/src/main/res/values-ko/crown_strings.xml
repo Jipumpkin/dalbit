@@ -10,7 +10,6 @@
     <string name="crown_direct_config_self">현재 프로필이라 전환할 필요가 없습니다</string>
     <string name="crown_direct_config_target">%1$s(으)로 전환</string>
     <string name="crown_direct_config_no_other">다른 프로필이 없습니다</string>
-    <string name="crown_delete_prefix">"삭제: "</string>
     <string name="crown_combo_default">콤보</string>
     <string name="game_menu_edit_mode">배치 편집</string>
     <string name="crown_performance_default">대역폭: ##Bandwidth##    호스트/네트워크/디코딩: ##Host Latency## / ##Net Latency## / ##Decode Time##    FPS: ##FPS##    손실: ##Drop Rate##    시간: HH:MM:SS</string>
@@ -19,30 +18,14 @@
     <string name="layout_page_device_text_1a70f">터치 입력 전환</string>
     <string name="crown_config_segment_touch">터치</string>
     <string name="crown_config_segment_feedback">진동</string>
-    <string name="editor_title">제목:</string>
     <string name="direction_up">위</string>
     <string name="direction_left">왼쪽</string>
     <string name="direction_right">오른쪽</string>
     <string name="direction_down">아래</string>
-    <string name="game_menu_configure_settings">프로필 전환</string>
     <string name="title_crown_enable">Control Deck 사용</string>
     <string name="game_menu_crown_function_title">Control Deck</string>
-    <string name="deck_menu_enable">Control Deck 켜기</string>
-    <string name="deck_menu_disable">Control Deck 끄기</string>
-    <string name="deck_menu_hide_buttons">버튼 숨기기</string>
-    <string name="deck_menu_show_buttons">버튼 보이기</string>
-    <string name="deck_menu_touch">터치 입력</string>
-    <string name="deck_menu_touch_on">터치 입력: 켜짐</string>
-    <string name="deck_menu_touch_off">터치 입력: 꺼짐</string>
-    <string name="deck_menu_back_panel">뒤로가기로 패널 열기</string>
-    <string name="deck_menu_back_panel_on">뒤로가기로 패널 열기: 켜짐</string>
-    <string name="deck_menu_back_panel_off">뒤로가기로 패널 열기: 꺼짐</string>
-    <string name="crown_mode_crown">Control Deck 켜짐</string>
-    <string name="crown_mode_normal">Control Deck 꺼짐</string>
     <string name="toast_elements_visible">버튼을 표시합니다</string>
     <string name="toast_elements_hidden">버튼을 숨겼습니다</string>
-    <string name="toast_touch_enabled">터치 입력 켜짐</string>
-    <string name="toast_touch_disabled">터치 입력 꺼짐</string>
     <string name="toast_back_key_menu_switch_2">이제 뒤로가기로 Control Deck 패널을 엽니다</string>
     <string name="toast_back_key_menu_switch_1">이제 뒤로가기로 빠른 메뉴를 엽니다</string>
     <string name="crown_menu_exit_crown">뒤로가기로 패널 열기</string>
@@ -87,25 +70,16 @@
     <string name="config_save_failed">프로필을 저장하지 못했습니다</string>
     <string name="layout_page_device_text_34842">프로필 전환</string>
     <string name="game_menu_crown_function">Control Deck</string>
-    <string name="game_menu_configure_crown_function">뒤로가기로 패널 열기</string>
-    <string name="crown_switch_to_normal">Control Deck 끄기</string>
-    <string name="crown_switch_to_crown">Control Deck 켜기</string>
-    <string name="title_crown_super_features">Control Deck 프로필 사용</string>
-    <string name="category_crown_features">Control Deck</string>
-    <string name="crown_control_back_key_subtitle">뒤로가기로 이 Control Deck 패널을 다시 엽니다</string>
     <string name="gyro_menu_title">자이로 조준</string>
-    <string name="gyro_menu_mode">모드: %1$s</string>
     <string name="gyro_menu_mode_title">모드</string>
     <string name="gyro_mode_off">끄기</string>
     <string name="gyro_mode_right_stick">오른쪽 스틱</string>
     <string name="gyro_mode_mouse">마우스</string>
-    <string name="gyro_menu_activation">작동: %1$s</string>
     <string name="gyro_activation_method">작동 조건</string>
     <string name="gyro_activation_always">항상</string>
     <string name="gyro_activation_left_trigger">LT (L2)</string>
     <string name="gyro_activation_right_trigger">RT (R2)</string>
     <string name="gyro_sensitivity">감도</string>
-    <string name="gyro_sensitivity_format">감도 %.1f배</string>
     <string name="gyro_sensitivity_value">%.1f배</string>
     <string name="gyro_invert_x">좌우 반전</string>
     <string name="gyro_invert_y">상하 반전</string>
@@ -349,7 +323,6 @@
     <string name="crown_bundle_fps">FPS·TPS 마우스·키보드 세트</string>
     <string name="crown_bundle_moba">MOBA·ARPG 스킬 세트</string>
     <string name="crown_bundle_desktop">데스크톱 단축키 세트</string>
-    <string name="layout_page_digital_movable_button_text_e279e">종류: 조준 버튼</string>
     <string name="crown_bundle_canvas_too_small">화면이 너무 작아 세트를 넣을 수 없습니다</string>
     <string name="crown_bundle_added">%1$s 추가함</string>
     <string name="crown_edit_done">완료</string>
@@ -368,7 +341,6 @@
     <string name="touch_mode_multitouch">멀티터치</string>
     <string name="touch_mode_trackpad">트랙패드</string>
     <string name="touch_mode_classic_mouse">일반 마우스</string>
-    <string name="toast_ds5_touchpad_on">DS5 터치패드 켬</string>
     <string name="toast_ds5_touchpad_off">DS5 터치패드 끔</string>
     <string name="toast_switched_to_config">%1$s 프로필로 전환</string>
     <string name="toast_pan_zoom_disabled_short">확대/이동 끔</string>
@@ -392,7 +364,6 @@
     <string name="crown_device_mouse">마우스</string>
     <string name="crown_device_gamepad">게임패드</string>
     <string name="crown_device_title">키 지정</string>
-    <string name="layout_page_device_text_5f411">뒤로</string>
     <string name="layout_page_device_text_01e77">터치 방식</string>
     <string name="layout_page_device_text_03cbf">일반 마우스</string>
     <string name="layout_page_device_text_dd502">트랙패드</string>
@@ -422,7 +393,6 @@
     <string name="crown_menu_vibration">진동 피드백</string>
     <string name="crown_menu_vibration_summary">기기와 버튼 진동</string>
     <string name="crown_menu_settings_summary">터치 감도, 휠 속도, 피드백</string>
-    <string name="layout_page_super_menu_text_e2f14">스트리밍 종료</string>
     <string name="crown_menu_edit_layout">배치 편집</string>
     <string name="page_config_section_profile">프로필</string>
     <string name="layout_page_config_text_83a23">터치 입력</string>
@@ -432,7 +402,6 @@
     <string name="apptext_pg_config_3f729">스크롤 속도</string>
     <string name="layout_page_config_text_cd2c1">기기 진동 연동</string>
     <string name="layout_page_config_text_f4651">버튼 누를 때 진동</string>
-    <string name="layout_page_window_text_625fb">취소</string>
     <string name="layout_page_analog_stick_text_4e6d6">왼쪽 스틱</string>
     <string name="layout_page_analog_stick_text_faf56">오른쪽 스틱</string>
     <string name="layout_page_digital_combine_button_text_0c4af">키 1</string>
@@ -440,7 +409,6 @@
     <string name="layout_page_digital_combine_button_text_001d1">키 3</string>
     <string name="layout_page_digital_combine_button_text_2c072">키 4</string>
     <string name="layout_page_digital_combine_button_text_a388b">키 5</string>
-    <string name="layout_page_digital_movable_button_text_3d9c9">화면 가운데에서 터치 이벤트 보내기\n끄면 마우스 이동 이벤트를 보냄</string>
     <string name="crown_edit_section_canvas">화면</string>
     <string name="layout_page_edit_text_e8341">길게 눌러 버튼 이동</string>
     <string name="crown_alignment_snap_switch">정렬 맞춤</string>
@@ -469,12 +437,6 @@
     <string name="wheel_alignment_title">정렬</string>
     <string name="keyboard_key_right_win">오른쪽 Win</string>
     <string name="keyboard_key_menu">메뉴</string>
-    <string name="game_menu_toggle_elements_visibility">버튼 숨기기 / 보이기</string>
-    <string name="game_menu_toggle_touch">터치 입력</string>
-    <string name="crown_control_visibility_subtitle">화면 버튼을 잠시 치웁니다</string>
-    <string name="crown_control_touch_subtitle">터치 입력을 멈추거나 다시 켭니다</string>
-    <string name="crown_control_profiles_subtitle">버튼, 터치, 진동 피드백 프로필을 바꿉니다</string>
-    <string name="crown_control_layout_subtitle">화면 버튼을 옮기고 크기를 바꿉니다</string>
     <string name="title_floating_button_opacity">플로팅 버튼 투명도</string>
     <string name="summary_floating_button_opacity">손대지 않을 때 플로팅 메뉴 버튼이 보이는 정도</string>
     <string-array name="stream_loading_tips">
@@ -488,26 +450,16 @@
         <item>디스플레이 프리셋이 집, 원격, 모바일 데이터에 맞는 비트레이트와 FPS를 고릅니다.</item>
         <item>성능 오버레이로 플레이 중 지연과 프레임 손실을 볼 수 있습니다.</item>
     </string-array>
-    <string name="deck_menu_more">Control Deck 전체 메뉴…</string>
     <string name="deck_menu_open_panel">Control Deck 패널 열기</string>
-    <string name="deck_back_mode_on">켜짐</string>
-    <string name="deck_back_mode_off">꺼짐</string>
     <string name="deck_close_panel">Control Deck 패널 닫기</string>
     <string name="crown_auto_color_all_summary">지금 게임 화면의 대표 색을 뽑아 모든 버튼의 바탕·눌림·글자 색을 맞춥니다.</string>
     <string name="crown_auto_color_apply">적용</string>
-    <string name="deck_menu_status_on">켜짐</string>
-    <string name="deck_menu_status_on_profile">켜짐 · %1$s</string>
-    <string name="deck_menu_status_off">꺼짐</string>
     <string name="crown_cfg_touch_summary">버튼 밖 화면을 터치해 PC를 조작합니다</string>
     <string name="crown_cfg_trackpad_summary">화면을 트랙패드처럼 써서 커서를 움직입니다</string>
     <string name="crown_cfg_multitouch_summary">켜면 터치를 그대로, 끄면 마우스 클릭으로 보냅니다</string>
     <string name="crown_cfg_game_vibration_summary">게임의 컨트롤러 진동을 이 기기에서 울립니다</string>
     <string name="crown_cfg_button_vibration_summary">화면 버튼을 누를 때 짧게 진동합니다</string>
-    <string name="home_title">Dalbit</string>
-    <string name="home_add_pc">PC 추가</string>
-    <string name="home_settings">설정</string>
     <string name="home_more">더보기</string>
-    <string name="home_network">네트워크</string>
     <string name="report_bug">버그 신고</string>
     <string name="update_check">업데이트 확인</string>
     <string name="update_title">업데이트</string>
@@ -517,7 +469,6 @@
     <string name="update_failed">GitHub에 연결하지 못했습니다. 인터넷 연결을 확인하거나 릴리스 페이지를 열어 보세요.</string>
     <string name="update_open_page">릴리스 페이지 열기</string>
     <string name="update_later">나중에</string>
-    <string name="app_list_back">PC 목록으로</string>
     <string-array name="profile_pill_network_names">
         <item>내부망</item>
         <item>외부망</item>
@@ -553,25 +504,6 @@
         <item>라이트</item>
         <item>시스템 설정 따르기</item>
     </string-array>
-    <string name="profile_split_title">디스플레이 프리셋 정리</string>
-    <string name="profiles_screen_title">프리셋</string>
-    <string name="presets_status_default">기본 프리셋: %1$s</string>
-    <string name="presets_status_none">기본 프리셋이 없어 설정 화면의 값이 쓰입니다</string>
-    <string name="presets_menu_default">기본 프리셋으로 지정</string>
-    <string name="presets_menu_default_off">기본 프리셋 해제</string>
-    <string name="presets_default_set">기본 프리셋: %1$s</string>
-    <string name="presets_default_cleared">기본 프리셋을 해제했습니다</string>
-    <string name="applist_menu_settings_preset">설정 프리셋: %1$s</string>
-    <string name="applist_menu_settings_preset_title">설정 프리셋</string>
-    <string name="app_preset_default_named">기본(%1$s)</string>
-    <string name="app_preset_none">없음</string>
-    <string name="app_preset_follow_default">기본 프리셋 따르기 (%1$s)</string>
-    <string name="app_preset_follow_none">프리셋 없음 (전역 설정)</string>
-    <string name="app_preset_save">저장</string>
-    <string name="app_preset_linked">%1$s: %2$s 프리셋으로 시작합니다</string>
-    <string name="app_preset_unlinked">%1$s: 전역 설정을 따릅니다</string>
-    <string name="profiles_overview_default">기본 프리셋: %1$s</string>
-    <string name="preference_value_preset_holds">스트리밍에는 기본 프리셋(%1$s) 값이 우선합니다</string>
     <string name="gyro_press">트리거 방식</string>
     <string name="gyro_while_held">누르는 동안</string>
     <string name="gyro_each_press">누를 때마다 전환</string>
