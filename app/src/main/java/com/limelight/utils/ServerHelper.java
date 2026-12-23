@@ -217,28 +217,23 @@ public class ServerHelper {
     }
 
     public static void doNetworkTest(final Activity parent) {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                NetworkTestWindow window = NetworkTestWindow.open(parent);
+        NetworkTestWindow.open(parent, () -> {
+            int ret = MoonBridge.testClientConnectivity(CONNECTION_TEST_SERVER, 443, MoonBridge.ML_PORT_FLAG_ALL);
 
-                int ret = MoonBridge.testClientConnectivity(CONNECTION_TEST_SERVER, 443, MoonBridge.ML_PORT_FLAG_ALL);
-
-                String dialogSummary;
-                if (ret == MoonBridge.ML_TEST_RESULT_INCONCLUSIVE) {
-                    dialogSummary = parent.getResources().getString(R.string.nettest_text_inconclusive);
-                }
-                else if (ret == 0) {
-                    dialogSummary = parent.getResources().getString(R.string.nettest_text_success);
-                }
-                else {
-                    dialogSummary = parent.getResources().getString(R.string.nettest_text_failure);
-                    dialogSummary += MoonBridge.stringifyPortFlags(ret, "\n");
-                }
-
-                window.finish(dialogSummary, ret == 0);
+            String dialogSummary;
+            if (ret == MoonBridge.ML_TEST_RESULT_INCONCLUSIVE) {
+                dialogSummary = parent.getResources().getString(R.string.nettest_text_inconclusive);
             }
-        }).start();
+            else if (ret == 0) {
+                dialogSummary = parent.getResources().getString(R.string.nettest_text_success);
+            }
+            else {
+                dialogSummary = parent.getResources().getString(R.string.nettest_text_failure);
+                dialogSummary += MoonBridge.stringifyPortFlags(ret, "\n");
+            }
+
+            return new NetworkTestWindow.Result(dialogSummary, ret == 0);
+        });
     }
 
     public static void doQuit(final Activity parent,

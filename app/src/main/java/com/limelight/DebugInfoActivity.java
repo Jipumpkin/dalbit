@@ -1,5 +1,7 @@
 package com.limelight;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.hardware.Sensor;
 import android.media.AudioAttributes;
 import android.os.Build;
@@ -138,6 +140,17 @@ public class DebugInfoActivity extends AppCompatActivity implements DebugInfoAct
             }
         }
         model.setGamepads(gamepads);
+    }
+
+    @Override
+    public void copyAll() {
+        String text = DebugInfoScreenKt.debugInfoText(model.getDevice(), getString(R.string.debug_info_number_of_gamepads), model.getGamepads());
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.title_debug_info), text));
+        // From Android 13 on the system shows what was copied
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(this, getString(R.string.debug_info_copied), Toast.LENGTH_SHORT).show();
+        }
     }
 
     private GamepadInfo describe(InputDevice dev) {

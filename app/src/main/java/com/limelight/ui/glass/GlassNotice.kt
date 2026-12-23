@@ -16,8 +16,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -110,11 +110,11 @@ fun GlassDialogLayer(onDismiss: () -> Unit, first: FocusRequester? = null, step:
     }
 }
 
-/** A message in a dialog: an icon, the title, [end] at the title's right, the text and the buttons. */
+/** A message in a dialog: an icon, the title, [end] at the title's right, the text and the buttons, on two lines when they have to. */
 @Composable
 fun GlassNoticeCard(
     @DrawableRes icon: Int, title: String, text: String, width: Dp = 620.dp, tone: BadgeTone = BadgeTone.Neutral,
-    end: @Composable () -> Unit = {}, buttons: (@Composable RowScope.() -> Unit)? = null,
+    end: @Composable () -> Unit = {}, buttons: (@Composable () -> Unit)? = null,
 ) {
     GlassDialogCard(
         Modifier.padding(16.dp).widthIn(max = width).fillMaxWidth()
@@ -129,6 +129,9 @@ fun GlassNoticeCard(
             end()
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { GlassText(text, GlassType.Body) }
-        if (buttons != null) DialogActions(buttons)
+        if (buttons != null) FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) { buttons() }
     }
 }

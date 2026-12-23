@@ -1,5 +1,5 @@
 // 참고: 시안 ui-prototype/build/src/NetTest.html (모양), ui/settings/PresetPickDialog.kt (Activity 위에 띄우기).
-// 문구, 단추, 닫히는 때는 옛 utils/SpinnerDialog.java와 utils/Dialog.java.
+// 문구, 단추, 닫히는 때는 옛 utils/SpinnerDialog.java와 utils/Dialog.java. "다시 테스트"는 시안에서.
 package com.limelight.ui.pcs
 
 import android.app.Activity
@@ -27,17 +27,35 @@ import com.limelight.utils.HelpLauncher
  * The network connection test over the running activity: it waits, then shows the result. Back, Esc and a tap
  * beside it do nothing; the result goes with its buttons. The test itself is in ServerHelper.doNetworkTest.
  */
-class NetworkTestWindow private constructor(private val activity: Activity) {
-    private class Result(val text: String, val good: Boolean)
+class NetworkTestWindow private constructor(private val activity: Activity, private val test: Test) {
+    class Result(val text: String, val good: Boolean)
 
+    /** Takes seconds: it runs on a thread of its own. */
+    fun interface Test {
+        fun run(): Result
+    }
+
+    /** null while the test runs. */
     private var result by mutableStateOf<Result?>(null)
     private var view: ComposeView? = null
     private var behind = emptyList<Behind>()
     /** Had the focus before. */
     private var before: View? = null
 
-    /** From any thread. Nothing is shown when the activity went away meanwhile. */
-    fun finish(text: String, good: Boolean) = activity.runOnUiThread { result = Result(text, good) }
+    private fun start() = Thread {
+        val result = test.run()
+        activity.runOnUiThread { this.result = result }
+    }.start()
+
+    /** For the buttons, which stay until the next frame: only the first one hit counts, so no two tests run at once. */
+    private fun press(action: () -> Unit) {
+        if (result != null && view != null) action()
+    }
+
+    private fun again() {
+        result = null
+        start()
+    }
 
     private fun show() {
         if (activity.isFinishing || activity.isDestroyed) return
@@ -81,8 +99,11 @@ class NetworkTestWindow private constructor(private val activity: Activity) {
                     stringResource(R.string.nettest_title_done), result.text,
                     tone = if (result.good) BadgeTone.Ok else BadgeTone.Warn,
                 ) {
-                    GlassPill(stringResource(R.string.help), { close(); HelpLauncher.launchTroubleshooting(activity) }, icon = R.drawable.gl_ic_help)
-                    GlassPill(stringResource(android.R.string.ok), ::close, Modifier.focusRequester(ok), tone = ButtonTone.Accent)
+                    GlassPill(
+                        stringResource(R.string.help), { press { close(); HelpLauncher.launchTroubleshooting(activity) } }, icon = R.drawable.gl_ic_help,
+                    )
+                    GlassPill(stringResource(R.string.nettest_again), { press(::again) }, icon = R.drawable.gl_ic_refresh)
+                    GlassPill(stringResource(android.R.string.ok), { press(::close) }, Modifier.focusRequester(ok), tone = ButtonTone.Accent)
                 }
             }
         }
@@ -92,9 +113,13 @@ class NetworkTestWindow private constructor(private val activity: Activity) {
         /** Main thread only. */
         private val open = ArrayList<NetworkTestWindow>()
 
-        /** From any thread. */
+        /** Shows the window and starts [test]. From any thread; nothing is shown when the activity is going away. */
         @JvmStatic
-        fun open(activity: Activity) = NetworkTestWindow(activity).also { activity.runOnUiThread(it::show) }
+        fun open(activity: Activity, test: Test) {
+            val window = NetworkTestWindow(activity, test)
+            activity.runOnUiThread(window::show)
+            window.start()
+        }
 
         /** Closes the results left open; a test that is still running keeps its window. */
         @JvmStatic

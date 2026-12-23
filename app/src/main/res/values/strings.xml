@@ -84,6 +84,7 @@
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Testing Network Connection</string>
     <string name="nettest_text_waiting">Artemis is testing your network connection to determine if any required ports are blocked.\n\nThis may take a few seconds…</string>
+    <string name="nettest_again">Test again</string>
     <string name="nettest_title_done">Network Test Complete</string>
     <string name="nettest_text_success">Your network does not appear to be blocking Artemis.\nIf you still have trouble connecting, check your PC\'s firewall settings.\n\nIf you are trying to stream over the Internet, install the Artemis Internet Hosting Tool on your PC and run the included Internet Streaming Tester to check your PC\'s Internet connection.</string>
     <string name="nettest_text_inconclusive">The network test could not be performed because none of Artemis\'s connection testing servers were reachable.\nCheck your Internet connection or try again later.</string>
@@ -661,6 +662,8 @@
     <string name="debug_info_refresh_gamepad_info">Tap to refresh gamepad info</string>
     <string name="debug_info_refresh_gamepad_list">Refresh gamepad list</string>
     <string name="debug_info_test_gamepad_rumble">Test gamepad rumble</string>
+    <string name="debug_info_copy_all">Copy all</string>
+    <string name="debug_info_copied">Debug info copied</string>
     <string name="debug_info_group_device">This device</string>
     <string name="debug_info_group_vibration">Vibration test</string>
     <string name="debug_info_group_gamepads">Gamepads</string>

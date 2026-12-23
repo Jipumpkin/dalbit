@@ -170,6 +170,7 @@
     <string name="nettest_text_success">네트워크가 Moonlight를 차단하지 않는 것 같습니다.\n여전히 연결에 문제가 있으면 PC의 방화벽 설정을 확인하십시오
 \n
 \n인터넷을 통해 연결하려는 경우 PC에 Moonlight Internet Hosting Tool을 설치하고 Internet Streaming Tester를 실행하여 PC의 인터넷 연결을 확인하십시오.</string>
+    <string name="nettest_again">다시 테스트</string>
     <string name="nettest_title_done">네트워크 연결 테스트 완료</string>
     <string name="nettest_text_waiting">Moonlight는 필요한 포트가 차단되었는지 확인하기 위해 네트워크 연결을 테스트하고 있습니다.
 \n
@@ -623,6 +624,8 @@
     <string name="debug_info_refresh_gamepad_info">눌러서 게임패드 정보 새로고침</string>
     <string name="debug_info_refresh_gamepad_list">게임패드 목록 새로고침</string>
     <string name="debug_info_test_gamepad_rumble">게임패드 진동 테스트</string>
+    <string name="debug_info_copy_all">전체 복사</string>
+    <string name="debug_info_copied">디버그 정보를 복사했습니다</string>
     <string name="debug_info_group_device">이 기기</string>
     <string name="debug_info_group_vibration">진동 테스트</string>
     <string name="debug_info_group_gamepads">게임패드</string>

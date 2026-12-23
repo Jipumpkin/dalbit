@@ -65,6 +65,17 @@ class InfoRow(label: String, val value: String) {
 
 class GamepadInfo(val name: String, val rows: List<InfoRow>, val detailsLabel: String, val details: String)
 
+/** What the screen shows of the device, and of the gamepads once they were read, as "name: value" lines. */
+fun debugInfoText(device: List<InfoRow>, gamepadsLabel: String, gamepads: List<GamepadInfo>?): String {
+    fun lines(rows: List<InfoRow>) = rows.joinToString("\n") { "${it.label}: ${it.value}" }
+    val blocks = mutableListOf(lines(device))
+    if (gamepads != null) {
+        blocks += lines(listOf(InfoRow(gamepadsLabel, gamepads.size.toString())))
+        gamepads.forEach { blocks += "${lines(it.rows)}\n${it.detailsLabel}:\n${it.details}" }
+    }
+    return blocks.joinToString("\n\n")
+}
+
 @Stable
 class DebugInfoModel {
     var device by mutableStateOf<List<InfoRow>>(emptyList())
@@ -93,6 +104,8 @@ interface DebugInfoActions {
     fun hasMotor(gamepad: Int): Boolean
     fun stopVibration()
     fun refreshGamepads()
+    /** Puts [debugInfoText] on the clipboard. */
+    fun copyAll()
 }
 
 fun showDebugInfoScreen(activity: ComponentActivity, model: DebugInfoModel, actions: DebugInfoActions) {
@@ -119,6 +132,8 @@ private fun DebugInfoScreen(model: DebugInfoModel, actions: DebugInfoActions, cl
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
+            // In a third of the screen the button's text would leave no room for the title
+            val tiny = maxWidth < 480.dp
             CompositionLocalProvider(LocalFocusReturn provides focusReturn) {
                 Box(
                     Modifier
@@ -158,7 +173,11 @@ private fun DebugInfoScreen(model: DebugInfoModel, actions: DebugInfoActions, cl
                     DalbitTopBar(
                         status = status, title = stringResource(R.string.title_debug_info),
                         onBack = close, backLabel = stringResource(R.string.applist_back),
-                    )
+                    ) {
+                        val copy = stringResource(R.string.debug_info_copy_all)
+                        if (tiny) GlassIconButton(R.drawable.gl_ic_copy, copy, actions::copyAll, size = 52.dp)
+                        else GlassPill(copy, actions::copyAll, icon = R.drawable.gl_ic_copy, tone = ButtonTone.Glass, large = true)
+                    }
                 }
             }
             BackHandler(enabled = dialog != null) { show(null) }
