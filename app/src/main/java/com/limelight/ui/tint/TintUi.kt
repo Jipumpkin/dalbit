@@ -1,0 +1,368 @@
+package com.limelight.ui.tint
+
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
+import android.animation.StateListAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.os.Build
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import com.limelight.R
+import kotlin.math.roundToInt
+
+/** The kit's colours (`:root` in ui-prototype/build/base.css) for what lies over the stream. */
+object Tint {
+    const val ACCENT = 0xFF0A84FF.toInt()
+    const val OK = 0xFF30D158.toInt()
+    const val DANGER_TEXT = 0xFFFF8A84.toInt()
+    const val WARN_TEXT = 0xFFFFC46B.toInt()
+    const val TEXT = 0xFFFFFFFF.toInt()
+    const val TEXT2 = 0xBDFFFFFF.toInt()
+    const val TEXT3 = 0x99FFFFFF.toInt()
+    const val FILL = 0x12FFFFFF
+    const val FILL2 = 0x1FFFFFFF
+    const val PRESS = 0x1AFFFFFF
+    const val DANGER_FILL = 0x33FF453A
+    const val DANGER_MARK = 0x2EFF453A
+    const val WARN_MARK = 0x2EFF9F0A
+}
+
+/** One line of a list on a tint page. Everything but the label is optional. */
+class TintRow(val label: CharSequence) {
+    var icon = 0
+    /** A line under the label. */
+    var caption: CharSequence? = null
+    /** The long text; an ⓘ at the end shows it in place of [caption]. */
+    var detail: CharSequence? = null
+    /** The current value, at the end. */
+    var value: CharSequence? = null
+    /** Leads to another page. */
+    var chevron = false
+    /** Not null: an on/off switch. */
+    var switchOn: Boolean? = null
+    var onSwitch: ((Boolean) -> Unit)? = null
+    /** Not null: one of a pick-one list. */
+    var radio: Boolean? = null
+    var badge: CharSequence? = null
+    var enabled = true
+    var onClick: (() -> Unit)? = null
+    /** Also a right click. */
+    var onLongClick: (() -> Unit)? = null
+    /** What a long press does, for the screen reader. */
+    var longClickLabel: CharSequence? = null
+}
+
+/** A button of a confirmation. */
+class TintAction(val label: CharSequence, val style: Style = Style.PLAIN, val icon: Int = 0, val onClick: () -> Unit) {
+    enum class Style { ACCENT, DANGER, PLAIN, GHOST }
+}
+
+/**
+ * Makes the views of a page for a window of [widthDp] × [heightDp] (without the camera cutout). Sizes are
+ * the prototype's; a phone gets tighter spacing, never a target under 48dp.
+ */
+class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, val heightDp: Float) {
+    private val density = context.resources.displayMetrics.density
+
+    /** A phone, or a window about as small. */
+    val compact = minOf(widthDp, heightDp) < 600f
+    /** Little height but width to spare: lists go two to a line. */
+    val twoColumns = heightDp < 600f && widthDp >= 600f
+
+    /** Where a keyboard or gamepad starts on this page. */
+    var firstFocus: View? = null
+
+    fun dp(v: Float) = (v * density).roundToInt()
+    fun dp(v: Int) = (v * density).roundToInt()
+
+    fun text(label: CharSequence?, sizeSp: Float, color: Int = Tint.TEXT, bold: Boolean = false): TextView =
+        TextView(context).apply {
+            text = label
+            textSize = sizeSp
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            // Korean breaks between words, not inside them
+            if (Build.VERSION.SDK_INT >= 33) {
+                lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
+            }
+        }
+
+    fun icon(res: Int, sizeDp: Int, color: Int = Tint.TEXT): ImageView = ImageView(context).apply {
+        setImageResource(res)
+        imageTintList = ColorStateList.valueOf(color)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+    }
+
+    fun column(gapDp: Int = 0): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gap(gapDp)
+    }
+
+    fun line(gapDp: Int = 0): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        gap(gapDp)
+    }
+
+    private fun LinearLayout.gap(gapDp: Int) {
+        if (gapDp <= 0) return
+        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        dividerDrawable = android.graphics.drawable.GradientDrawable().apply {
+            setColor(0)
+            setSize(dp(gapDp), dp(gapDp))
+        }
+    }
+
+    /** Makes [view] something to press: its ground, the focus ring and, with [shrink], the kit's press. */
+    fun <T : View> pressable(view: T, fill: Int, radiusDp: Float, shrink: Boolean, onClick: (() -> Unit)?): T {
+        view.background = TintPressDrawable(fill, Tint.PRESS, if (radiusDp < 0f) -1f else radiusDp * density, density)
+        view.isFocusable = true
+        if (Build.VERSION.SDK_INT >= 26) view.defaultFocusHighlightEnabled = false
+        if (onClick != null) view.setOnClickListener { onClick() }
+        if (shrink) view.stateListAnimator = StateListAnimator().apply {
+            fun to(s: Float, ms: Long) = AnimatorSet().apply {
+                playTogether(ObjectAnimator.ofFloat(view, View.SCALE_X, s), ObjectAnimator.ofFloat(view, View.SCALE_Y, s))
+                duration = ms
+                interpolator = android.view.animation.PathInterpolator(0.3f, 1.4f, 0.5f, 1f)
+            }
+            addState(intArrayOf(android.R.attr.state_pressed), to(0.95f, 120))
+            addState(intArrayOf(), to(1f, 220))
+        }
+        return view
+    }
+
+    /** `.ib` in the kit: a round button with only a mark on it. */
+    fun roundButton(icon: Int, description: CharSequence, fill: Int = Tint.FILL2, sizeDp: Int = 48, onClick: () -> Unit): View {
+        val pad = dp((sizeDp - 18) / 2)
+        return pressable(ImageView(context).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(Tint.TEXT)
+            setPadding(pad, pad, pad, pad)
+            contentDescription = description
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        }, fill, -1f, true, onClick)
+    }
+
+    /** `.pill.lg` in the kit. */
+    fun button(action: TintAction): View {
+        val style = action.style
+        val ink = if (style == TintAction.Style.DANGER) Tint.DANGER_TEXT else Tint.TEXT
+        val fill = when (style) {
+            TintAction.Style.ACCENT -> Tint.ACCENT
+            TintAction.Style.DANGER -> Tint.DANGER_FILL
+            TintAction.Style.PLAIN -> 0x24FFFFFF
+            TintAction.Style.GHOST -> 0
+        }
+        val bold = style == TintAction.Style.ACCENT || style == TintAction.Style.DANGER
+        return pressable(line(8).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(if (compact) 48 else 52)
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            if (action.icon != 0) addView(icon(action.icon, 18, ink))
+            addView(text(action.label, 16f, ink, bold).apply { gravity = Gravity.CENTER })
+        }, fill, -1f, true, action.onClick)
+    }
+
+    /** `.dialog`: the panel in the middle of the screen, no wider than [maxWidthDp] and never past the edges. */
+    fun panel(maxWidthDp: Int, content: LinearLayout): View {
+        val pad = dp(if (compact) 16 else 22)
+        content.setPadding(pad, pad, pad, pad)
+        content.background = TintDrawable.create(context, if (compact) 34f else 44f)
+        // Swallows the taps that would otherwise count as outside
+        content.isClickable = true
+        content.isFocusable = false
+        content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        return FrameLayout(context).apply {
+            val margin = dp(if (compact) 12 else 24)
+            val room = dp(widthDp) - 2 * margin
+            addView(content, FrameLayout.LayoutParams(minOf(dp(maxWidthDp), room),
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            setPadding(0, margin, 0, margin)
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+    }
+
+    /** The first line of a panel. [backTo] names the page the arrow goes back to. */
+    fun header(title: CharSequence, backTo: CharSequence?, onBack: (() -> Unit)?): View = line(12).apply {
+        if (onBack != null) addView(roundButton(R.drawable.gl_ic_back,
+            context.getString(R.string.tint_back_to, backTo ?: ""), onClick = onBack))
+        addView(text(title, 20f, bold = true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            if (onBack == null) setPadding(dp(6), 0, 0, 0)
+            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(roundButton(R.drawable.gl_ic_x, context.getString(R.string.game_menu_close)) { window.close() })
+    }
+
+    /** A panel with a header, then [body], which scrolls when it is taller than the screen allows. */
+    fun page(title: CharSequence, maxWidthDp: Int, backTo: CharSequence?, onBack: (() -> Unit)?, body: View): View {
+        val content = column(if (compact) 10 else 14)
+        content.addView(header(title, backTo, onBack))
+        content.addView(scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        return panel(maxWidthDp, content)
+    }
+
+    fun scroll(body: View): View = BounceScrollView(context).apply {
+        addView(body, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** `.card` with [rows]; two to a line where the window is low and wide. */
+    fun card(rows: List<TintRow>, twoColumns: Boolean = this.twoColumns): View {
+        val card = column()
+        card.background = TintDrawable.card(context, 26f)
+        val pad = dp(6)
+        card.setPadding(pad, pad, pad, pad)
+        if (!twoColumns) {
+            for (r in rows) card.addView(row(r))
+            return card
+        }
+        rows.chunked(2).forEach { pair ->
+            card.addView(line(6).apply {
+                for (r in pair) addView(row(r), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                if (pair.size == 1) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            })
+        }
+        return card
+    }
+
+    /** `.mi` in the kit. */
+    @SuppressLint("ClickableViewAccessibility")
+    fun row(r: TintRow): View {
+        val row = line(if (r.radio != null) 14 else 12)
+        row.minimumHeight = dp(if (compact) 48 else 54)
+        row.setPadding(dp(if (compact) 12 else 18), dp(6), dp(if (compact) 10 else 14), dp(6))
+        row.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        r.radio?.let { row.addView(TintRadio(context, it)) }
+        if (r.icon != 0) row.addView(icon(r.icon, 18))
+
+        val texts = column(1)
+        texts.addView(text(r.label, 16f))
+        val caption = text(r.caption, 12f, Tint.TEXT3)
+        caption.visibility = if (r.caption.isNullOrEmpty()) View.GONE else View.VISIBLE
+        texts.addView(caption)
+        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        r.badge?.let { row.addView(badge(it)) }
+        r.value?.let {
+            row.addView(text(it, 13f, Tint.TEXT3).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        }
+        r.detail?.let { detail ->
+            var open = false
+            row.addView(roundButton(R.drawable.gl_ic_info, context.getString(R.string.tint_more_about, r.label), 0) {
+                open = !open
+                caption.text = if (open) detail else r.caption
+                caption.visibility = if (open || !r.caption.isNullOrEmpty()) View.VISIBLE else View.GONE
+            }.apply { (this as ImageView).imageTintList = ColorStateList.valueOf(Tint.TEXT3) })
+        }
+        val toggle = r.switchOn?.let { on -> TintToggle(context).apply { set(on, false) }.also { row.addView(it) } }
+        if (r.chevron) row.addView(icon(R.drawable.gl_ic_chev, 16, Tint.TEXT3))
+
+        val fill = if (r.radio == true) Tint.PRESS else 0
+        if (!r.enabled) {
+            row.alpha = 0.38f
+            ViewCompat.setAccessibilityDelegate(row, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.isEnabled = false
+                }
+            })
+            return row
+        }
+        pressable(row, fill, 18f, false) {
+            if (toggle != null) {
+                toggle.set(!toggle.isOn, true)
+                r.onSwitch?.invoke(toggle.isOn)
+            }
+            r.onClick?.invoke()
+        }
+        r.onLongClick?.let { onLong(row, it) }
+        if (r.radio != null || toggle != null || r.longClickLabel != null) {
+            ViewCompat.setAccessibilityDelegate(row, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    if (toggle != null) info.className = "android.widget.Switch"
+                    if (r.radio != null) info.className = "android.widget.RadioButton"
+                    if (toggle != null || r.radio != null) {
+                        info.isCheckable = true
+                        info.isChecked = toggle?.isOn ?: (r.radio == true)
+                    }
+                    r.longClickLabel?.let {
+                        info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, it))
+                    }
+                }
+            })
+        }
+        if (firstFocus == null || r.radio == true) firstFocus = row
+        return row
+    }
+
+    /** A long press, held gamepad A, or a right click. */
+    fun onLong(view: View, action: () -> Unit) {
+        view.setOnLongClickListener { action(); true }
+        if (Build.VERSION.SDK_INT >= 23) view.setOnContextClickListener { action(); true }
+    }
+
+    fun badge(label: CharSequence, ink: Int = Tint.WARN_TEXT, fill: Int = 0x38FF9F0A): View =
+        text(label, 12f, ink).apply {
+            background = TintDrawable.card(context, -1f, fill)
+            setPadding(dp(9), dp(3), dp(9), dp(3))
+            maxLines = 1
+        }
+
+    /** A small light line of help under or over a card. */
+    fun note(label: CharSequence, icon: Int = 0): View = line(8).apply {
+        setPadding(dp(6), 0, dp(6), 0)
+        if (icon != 0) addView(icon(icon, 16, Tint.TEXT3))
+        addView(text(label, 13f, Tint.TEXT3), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    /** The kit's question: a mark, a title, a line or two, and the answers under one another. */
+    fun question(icon: Int, ink: Int, markFill: Int, title: CharSequence, message: CharSequence?,
+                 actions: List<TintAction>, sideBySide: Boolean = twoColumns, maxWidthDp: Int = 500): View {
+        val content = column(if (compact) 10 else 16)
+        content.gravity = Gravity.CENTER_HORIZONTAL
+        if (!(compact && heightDp < 480f)) content.addView(FrameLayout(context).apply {
+            background = TintDrawable.card(context, 22f, markFill)
+            addView(icon(icon, 28, ink), FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(dp(60), dp(60)))
+        val body = column(8)
+        body.addView(text(title, 20f, bold = true).apply {
+            gravity = Gravity.CENTER
+            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+        })
+        if (!message.isNullOrEmpty()) body.addView(text(message, 15f, Tint.TEXT2).apply {
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.25f)
+        })
+        content.addView(scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val buttons = if (sideBySide) line(8) else column(8)
+        for (a in actions) {
+            val b = button(a)
+            buttons.addView(b, if (sideBySide) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            // Not on an answer that ends something
+            if (firstFocus == null && a.style != TintAction.Style.DANGER) firstFocus = b
+        }
+        content.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
+        return panel(maxWidthDp, content)
+    }
+}

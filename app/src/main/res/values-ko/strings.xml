@@ -1059,4 +1059,8 @@
     <string name="settings_group_controller">컨트롤러</string>
     <string name="settings_group_display">화면 표시</string>
     <string name="settings_group_advanced">고급</string>
+
+    <!-- Menus over the stream -->
+    <string name="tint_back_to">%1$s 메뉴로 돌아가기</string>
+    <string name="tint_more_about">%1$s 설명</string>
 </resources>

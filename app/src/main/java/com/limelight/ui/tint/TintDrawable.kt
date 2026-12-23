@@ -13,6 +13,27 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.toPath
 
+/** An iOS-like rounded rectangle; [radius] < 0 makes a capsule (fully round ends, as the kit's pills). */
+internal fun squircle(path: Path, left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
+    path.reset()
+    val w = right - left
+    val h = bottom - top
+    if (w <= 0f || h <= 0f) return
+    val r = if (radius < 0f) minOf(w, h) / 2f else minOf(radius, w / 2f, h / 2f)
+    if (radius < 0f || r <= 0f) {
+        path.addRoundRect(left, top, right, bottom, r, r, Path.Direction.CW)
+        return
+    }
+    // Smoothing 0.6 gives iOS-like continuous corners.
+    RoundedPolygon.rectangle(
+        width = w,
+        height = h,
+        rounding = CornerRounding(r, smoothing = 0.6f),
+        centerX = (left + right) / 2f,
+        centerY = (top + bottom) / 2f,
+    ).toPath(path)
+}
+
 /**
  * The in-stream tint surface of the liquid glass redesign (`.tint` in the prototype kit): a
  * translucent dark fill, a 0.5 px light rim and a 1 px sheen on the top edge, with squircle corners.
@@ -49,27 +70,8 @@ class TintDrawable(
         buildPath(bounds)
     }
 
-    private fun buildPath(b: Rect) {
-        path.reset()
-        if (b.isEmpty) return
-        val w = b.width().toFloat()
-        val h = b.height().toFloat()
-        if (radiusPx < 0f) {
-            val r = minOf(w, h) / 2f
-            path.addRoundRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), r, r, Path.Direction.CW)
-            return
-        }
-        val r = minOf(radiusPx, w / 2f, h / 2f)
-        // Smoothing 0.6 gives iOS-like continuous corners.
-        val shape = RoundedPolygon.rectangle(
-            width = w,
-            height = h,
-            rounding = CornerRounding(r, smoothing = 0.6f),
-            centerX = b.exactCenterX(),
-            centerY = b.exactCenterY(),
-        )
-        shape.toPath(path)
-    }
+    private fun buildPath(b: Rect) = squircle(path, b.left.toFloat(), b.top.toFloat(),
+        b.right.toFloat(), b.bottom.toFloat(), radiusPx)
 
     override fun draw(canvas: Canvas) {
         if (path.isEmpty) buildPath(bounds)
@@ -116,4 +118,75 @@ class TintDrawable(
             return TintDrawable(fillColor, if (radiusDp < 0f) -1f else radiusDp * d, 0, 0).apply { setDensity(d) }
         }
     }
+}
+
+/**
+ * The ground of something to press inside a tint surface: [fill] at rest, [pressed] added under a finger
+ * or a mouse pointer, and a white ring while the keyboard or a gamepad is on it (a view that is
+ * focusable, but not in touch mode, is only ever focused then).
+ */
+class TintPressDrawable(
+    fill: Int,
+    private val pressed: Int,
+    private val radiusPx: Float,
+    private val density: Float,
+) : Drawable() {
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
+    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pressed }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = -1
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f * density
+    }
+    private val path = Path()
+    private val ringPath = Path()
+    private var down = false
+    private var focused = false
+
+    var fill: Int
+        get() = fillPaint.color
+        set(value) { fillPaint.color = value; invalidateSelf() }
+
+    override fun isStateful() = true
+
+    override fun onStateChange(state: IntArray): Boolean {
+        var d = false
+        var f = false
+        for (s in state) when (s) {
+            android.R.attr.state_pressed, android.R.attr.state_hovered -> d = true
+            android.R.attr.state_focused -> f = true
+        }
+        if (d == down && f == focused) return false
+        down = d
+        focused = f
+        invalidateSelf()
+        return true
+    }
+
+    override fun onBoundsChange(bounds: Rect) {
+        val l = bounds.left.toFloat()
+        val t = bounds.top.toFloat()
+        val r = bounds.right.toFloat()
+        val b = bounds.bottom.toFloat()
+        squircle(path, l, t, r, b, radiusPx)
+        val i = ring.strokeWidth / 2f
+        squircle(ringPath, l + i, t + i, r - i, b - i, if (radiusPx < 0f) radiusPx else maxOf(0f, radiusPx - i))
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (fillPaint.alpha != 0) canvas.drawPath(path, fillPaint)
+        if (down) canvas.drawPath(path, pressPaint)
+        if (focused) canvas.drawPath(ringPath, ring)
+    }
+
+    override fun getOutline(outline: Outline) {
+        val b = bounds
+        outline.setRoundRect(b, if (radiusPx < 0f) minOf(b.width(), b.height()) / 2f else radiusPx)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
