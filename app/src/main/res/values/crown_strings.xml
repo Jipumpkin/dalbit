@@ -96,6 +96,11 @@
     <string name="crown_bind_hint">Tap a canvas button, then tap a key below</string>
     <string name="crown_bind_full_keyboard">All Keys…</string>
     <string name="crown_move_bar">Move the bar</string>
+    <string name="crown_theme_dark">Dark</string>
+    <string name="crown_theme_violet">Violet</string>
+    <string name="deck_size_title">Size and shape</string>
+    <string name="deck_theme_title">Button theme</string>
+    <string name="deck_theme_from_screen">Match the game screen now</string>
     <string name="deck_edit_back">Back to the Control Deck panel</string>
     <string name="deck_edit_close">Close the layout panel</string>
     <string name="deck_edit_hint">Drag to move · two fingers to resize</string>

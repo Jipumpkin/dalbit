@@ -86,6 +86,35 @@ enum class CrownMaterialTheme(
         innerRimAlpha = 0x42,
         pressFillAlpha = 0x58,
         glowAlpha = 0x22
+    ),
+    // The last two are Dalbit's, after ui-prototype/build/src/ThemePop.html
+    DARK(
+        id = "dark",
+        labelRes = R.string.crown_theme_dark,
+        defaultNormalColor = 0x4DFFFFFF,
+        defaultPressedColor = 0xE6FFFFFF.toInt(),
+        defaultBackgroundColor = 0x99000000.toInt(),
+        defaultNormalTextColor = 0xFFFFFFFF.toInt(),
+        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
+        glossStrength = 0.06f,
+        backdropFallbackAlpha = 0x86,
+        innerRimAlpha = 0x14,
+        pressFillAlpha = 0x4C,
+        glowAlpha = 0x18
+    ),
+    VIOLET(
+        id = "violet",
+        labelRes = R.string.crown_theme_violet,
+        defaultNormalColor = 0xFF9D86FF.toInt(),
+        defaultPressedColor = 0xFFD2C6FF.toInt(),
+        defaultBackgroundColor = 0x807C5CFF.toInt(),
+        defaultNormalTextColor = 0xFFFFFFFF.toInt(),
+        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
+        glossStrength = 0.10f,
+        backdropFallbackAlpha = 0x46,
+        innerRimAlpha = 0x30,
+        pressFillAlpha = 0x5C,
+        glowAlpha = 0x30
     );
 
     fun applyColorsToContentValues(values: ContentValues) {

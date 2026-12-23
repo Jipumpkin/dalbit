@@ -1075,7 +1075,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         val p = percent.coerceIn(10, 100)
         val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
         val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
-        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0x48 * p / 100f).toInt().coerceIn(8, 220)
+        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else groundAlpha(p, 0x48)
         val textAlpha = (p * 255f / 100f).toInt().coerceIn(50, 255)
         normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
         pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)

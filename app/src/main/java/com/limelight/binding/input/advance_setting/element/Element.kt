@@ -8,6 +8,7 @@ package com.limelight.binding.input.advance_setting.element
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
@@ -229,6 +230,17 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     fun markCrownMaterial(theme: CrownMaterialTheme) {
         setCrownExtra(CROWN_EXTRA_MATERIAL_PRESET, theme.id)
         persistCrownExtras()
+    }
+
+    /**
+     * How solid the ground is while the border is at [percent]: as far apart as the button's theme has the two.
+     * [plain]: of a button without a theme, at 100.
+     */
+    protected fun groundAlpha(percent: Int, plain: Int): Int {
+        val full = currentMaterialTheme?.let {
+            Color.alpha(it.defaultBackgroundColor) * 255f / Color.alpha(it.defaultNormalColor)
+        } ?: plain.toFloat()
+        return (full * percent / 100f).toInt().coerceIn(8, 235)
     }
 
     fun crownIconId(): String? = crownExtraString(CROWN_EXTRA_ICON)

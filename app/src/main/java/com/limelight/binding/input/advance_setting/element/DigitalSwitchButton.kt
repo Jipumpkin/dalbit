@@ -582,7 +582,7 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
         normalColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(normalColor, (0xFF * factor).roundToInt())
         pressedColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(pressedColor, (0xFF * factor).toInt())
         if (android.graphics.Color.alpha(backgroundColor) != 0) {
-            backgroundColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(backgroundColor, (0x48 * factor).toInt())
+            backgroundColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(backgroundColor, groundAlpha(percent.coerceIn(10, 100), 0x48))
         }
         normalTextColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(normalTextColor, (0xF2 * factor).toInt().coerceAtLeast(0x30))
         invalidate()

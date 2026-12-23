@@ -149,6 +149,10 @@ class TintPressDrawable(
     private var down = false
     private var focused = false
 
+    /** The one in use out of several: it gets a ring in the accent colour. */
+    var chosen = false
+        set(value) { field = value; invalidateSelf() }
+
     var fill: Int
         get() = fillPaint.color
         set(value) { fillPaint.color = value; invalidateSelf() }
@@ -182,7 +186,10 @@ class TintPressDrawable(
     override fun draw(canvas: Canvas) {
         if (fillPaint.alpha != 0) canvas.drawPath(path, fillPaint)
         if (down) canvas.drawPath(path, pressPaint)
-        if (focused) canvas.drawPath(ringPath, ring)
+        if (chosen || focused) {
+            ring.color = if (focused) -1 else Tint.ACCENT
+            canvas.drawPath(ringPath, ring)
+        }
     }
 
     override fun getOutline(outline: Outline) {

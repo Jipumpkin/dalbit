@@ -780,7 +780,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         val p = percent.coerceIn(10, 100)
         val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
         val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
-        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0x36 * p / 100f).toInt().coerceIn(6, 180)
+        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else groundAlpha(p, 0x36)
         normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
         pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
         backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)

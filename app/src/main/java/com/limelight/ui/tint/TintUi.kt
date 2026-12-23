@@ -289,6 +289,39 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }, 0x14FFFFFF, 24f, true, onClick)
 
+    /**
+     * A slider for the whole numbers from [min] to [max] with its name and value over it or, [inline], beside it.
+     * [onRest] comes once the finger is off, or after a step with the keys.
+     */
+    fun slider(label: CharSequence, min: Int, max: () -> Int, get: () -> Int, say: (Int) -> CharSequence, inline: Boolean = false,
+               onRest: (Int) -> Unit = {}, onMove: (Int) -> Unit): View {
+        val value = text("", 13f, if (inline) Tint.TEXT2 else Tint.TEXT, bold = !inline)
+        val bar = tintSlider(context, 1, 0, { onRest(min + it); value.text = say(get()) }) {
+            onMove(min + it)
+            value.text = say(get())
+        }
+        bar.contentDescription = label
+        keep {
+            if (!bar.isPressed) {
+                bar.max = maxOf(1, max() - min)
+                bar.progress = get() - min
+            }
+            value.text = say(get())
+        }
+        if (inline) return line(10).apply {
+            addView(text(label, 14f), LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(bar, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(value.apply { gravity = Gravity.END; minWidth = dp(40); maxLines = 1 })
+        }
+        return column().apply {
+            addView(line(12).apply {
+                addView(text(label, 13f, Tint.TEXT2), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(value)
+            })
+            addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        }
+    }
+
     /** A word that says what a tap on its row does; for [TintRow.end]. */
     fun pill(label: CharSequence): View = text(label, 13f, bold = true).apply {
         gravity = Gravity.CENTER

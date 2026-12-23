@@ -93,7 +93,7 @@ class TintRadio(context: Context, private val on: Boolean) : View(context) {
 
 /**
  * `.cap-bar` in the kit: a few choices side by side; a light capsule slides to the one in use.
- * With [fill] they share the width they are given.
+ * With [fill] they share the width they are given. An index of -1: none of them is.
  */
 class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, fill: Boolean, private val onPick: (Int) -> Unit) :
     FrameLayout(context) {
@@ -148,15 +148,26 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
         item.invalidate()
     }
 
+    /** Moves the capsule to what is in use now, without telling anyone. */
+    fun show(i: Int) {
+        if (i != index) go(i)
+    }
+
     private fun pick(i: Int) {
         if (i == index) return
+        go(i)
+        onPick(i)
+    }
+
+    private fun go(i: Int) {
+        val none = index < 0 || i < 0
         index = i
         mark()
         sliding?.cancel()
-        val l0 = left
-        val r0 = right
         val l1 = edge(i, false)
         val r1 = edge(i, true)
+        val l0 = if (none) l1 else left
+        val r0 = if (none) r1 else right
         sliding = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 260
             interpolator = PathInterpolator(0.3f, 1.1f, 0.4f, 1f)
@@ -168,7 +179,6 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
             }
             start()
         }
-        onPick(i)
     }
 
     private fun edge(i: Int, end: Boolean): Float =

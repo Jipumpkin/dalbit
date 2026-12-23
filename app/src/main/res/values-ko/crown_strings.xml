@@ -207,6 +207,11 @@
     <string name="crown_bind_hint">화면의 버튼을 누른 뒤 아래에서 키를 누르세요</string>
     <string name="crown_bind_full_keyboard">전체 키…</string>
     <string name="crown_move_bar">막대 옮기기</string>
+    <string name="crown_theme_dark">어둡게</string>
+    <string name="crown_theme_violet">보라</string>
+    <string name="deck_size_title">크기와 모양</string>
+    <string name="deck_theme_title">버튼 테마</string>
+    <string name="deck_theme_from_screen">지금 게임 화면 색으로 맞추기</string>
     <string name="deck_edit_back">Control Deck 패널로 돌아가기</string>
     <string name="deck_edit_close">배치 편집 패널 닫기</string>
     <string name="deck_edit_hint">끌어서 이동 · 두 손가락으로 크기 조절</string>

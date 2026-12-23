@@ -3096,10 +3096,32 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
     }
 
-    fun commitMultiBatch(before: List<ContentValues>?) {
+    fun hasElements(): Boolean = elementList.isNotEmpty()
+
+    /** How solid the buttons are, by the first that has a say in it. */
+    fun opacityOfAll(): Int = elementList.firstNotNullOfOrNull { it.getOverallOpacityPercent() } ?: 100
+
+    private var beforeOpacity: List<ContentValues>? = null
+
+    fun previewOpacityOfAll(percent: Int) {
+        if (beforeOpacity == null) beforeOpacity = beginMultiBatch()
+        for (el in elementList) {
+            el.setOverallOpacityPercent(percent.coerceIn(10, 100))
+            el.invalidate()
+        }
+    }
+
+    fun commitOpacityOfAll() {
+        commitBatch(beforeOpacity, elementList)
+        beforeOpacity = null
+    }
+
+    fun commitMultiBatch(before: List<ContentValues>?) = commitBatch(before, multiSelection)
+
+    private fun commitBatch(before: List<ContentValues>?, elements: Collection<Element>) {
         if (before == null) return
         val db = controllerManager.superConfigDatabaseHelper ?: return
-        for (el in multiSelection) {
+        for (el in elements) {
             el.updatePage()
             el.save()
             el.persistCrownLayoutExtras()
