@@ -2,10 +2,7 @@ package com.limelight.ui
 
 import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -14,12 +11,13 @@ import android.widget.ImageView
 import android.widget.TextView
 import com.limelight.R
 import com.limelight.grid.assets.DiskAssetLoader
+import com.limelight.ui.tint.TintDrawable
 import java.util.Locale
 import java.util.Random
 
 /**
- * Full-screen stream loading screen. The game's box art blurs behind it; a panel slides in from
- * the left with the pixel-D mark (filling as the connection stages pass), the connection info
+ * Full-screen stream loading screen. The game's box art, grey and blurred, fills it; a see-through
+ * panel slides in from the left with the pixel-D mark (filling as the connection stages pass), the connection info
  * and a tip. Near the end of the connection (its last stage) the D completes, the panel turns
  * black and widens over the whole screen behind a soft edge, so the screen is already black
  * when the stream is up ([dismissIntoStream]); then the black fades away to the stream.
@@ -33,7 +31,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private val tip: TextView = view.findViewById(R.id.loadingTip)
     private val posterBlur: ImageView = view.findViewById(R.id.loadingPosterBlur)
     private val note: TextView = view.findViewById(R.id.loadingNote)
-    private val panelBg: View = view.findViewById(R.id.loadingPanelBg)
+    private val panelBg: LoadingPanelGround = view.findViewById(R.id.loadingPanelBg)
     private val panelCover: SoftEdgeCover = view.findViewById(R.id.loadingPanelCover)
     private val dim: View = view.findViewById(R.id.loadingDim)
     private val panel: View = view.findViewById(R.id.loadingPanel)
@@ -47,8 +45,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
 
     /** Called once the screen is fully black (before the stream shows), e.g. to undo layout tricks. */
     var onScreenBlack: Runnable? = null
-    /** Dark theme: a charcoal panel that turns black. Light theme: a dark grey panel that turns white. */
-    private val panelColor get() = activity.getColor(R.color.loading_panel)
     private val coverColor get() = activity.getColor(R.color.loading_cover)
 
     private fun screenBlack() {
@@ -89,6 +85,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
             insets
         }
         view.requestApplyInsets()
+        info.background = TintDrawable.card(activity, 26f)
         view.alpha = 1f
         view.visibility = View.VISIBLE
         sizePanel()
@@ -180,10 +177,11 @@ class StreamLoadingOverlay(private val activity: Activity) {
             v.animate().cancel()
             v.animate().alpha(0f).setStartDelay(0).setDuration(220).start()
         }
-        val ground = android.animation.ValueAnimator.ofArgb(panelColor, coverColor).apply {
+        panelBg.coverColor = coverColor
+        val ground = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = BLACKEN_MS
             addUpdateListener {
-                panelBg.setBackgroundColor(it.animatedValue as Int)
+                panelBg.solid = it.animatedFraction
                 // The D goes into the cover colour with the panel
                 moon.setDarken(it.animatedFraction)
             }
@@ -235,10 +233,9 @@ class StreamLoadingOverlay(private val activity: Activity) {
             .coerceIn(res.getDimensionPixelSize(R.dimen.loading_panel_min),
                 res.getDimensionPixelSize(R.dimen.loading_panel_max)) + cutoutLeft)
             .coerceAtMost(screen)
-        for (v in listOf(panelBg, panel)) {
-            v.layoutParams = v.layoutParams.apply { width = panelWidth }
-        }
-        panelBg.setBackgroundColor(panelColor)
+        panel.layoutParams = panel.layoutParams.apply { width = panelWidth }
+        panelBg.layoutParams = panelBg.layoutParams.apply { width = panelWidth + panelBg.shadowWidth }
+        panelBg.solid = 0f
         panelBg.visibility = View.VISIBLE
         panelCover.visibility = View.GONE
     }
@@ -277,6 +274,9 @@ class StreamLoadingOverlay(private val activity: Activity) {
             }.start()
     }
 
+    /** Far enough left that the panel's shadow is off the screen too. */
+    private val hiddenX get() = -(panelWidth + panelBg.shadowWidth).toFloat()
+
     /** Set when the screen is really on show; until then the entrance waits, poster too. */
     private var entryStarted = false
     private var pendingPoster: Bitmap? = null
@@ -288,17 +288,17 @@ class StreamLoadingOverlay(private val activity: Activity) {
         pendingPoster = null
         for (v in listOf(panelBg, panel)) {
             v.animate().cancel()
-            v.translationX = -panelWidth.toFloat()
+            v.translationX = hiddenX
         }
         for (v in listOf(info, tip)) {
             v.animate().cancel()
             v.alpha = 0f
         }
         moon.alpha = 0f
-        // Start in the PC and app lists' grey, so the window's fade-in never shows a black screen
+        // Start in the PC and app lists' night grey, so the window's fade-in never shows a black screen
         dim.animate().cancel()
         dim.alpha = 0f
-        view.setBackgroundColor(activity.getColor(R.color.ui_shell_ground))
+        view.setBackgroundColor(LIST_GROUND)
         view.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 view.viewTreeObserver.removeOnPreDrawListener(this)
@@ -315,14 +315,14 @@ class StreamLoadingOverlay(private val activity: Activity) {
         // The panel slides in from the left, then its contents appear
         val slide = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
         // The grey ground darkens to the loading screen's as the panel comes in
-        android.animation.ValueAnimator.ofArgb(activity.getColor(R.color.ui_shell_ground), LOADING_GROUND).apply {
+        android.animation.ValueAnimator.ofArgb(LIST_GROUND, LOADING_GROUND).apply {
             duration = SLIDE_MS
             addUpdateListener { view.setBackgroundColor(it.animatedValue as Int) }
         }.start()
         dim.animate().alpha(1f).setDuration(SLIDE_MS).start()
         for (v in listOf(panelBg, panel)) {
             v.animate().cancel()
-            v.translationX = -panelWidth.toFloat()
+            v.translationX = hiddenX
             v.animate().translationX(0f).setStartDelay(0).setDuration(SLIDE_MS).setInterpolator(slide).start()
         }
         // The D draws itself in as the panel settles; the text fades up under it
@@ -345,7 +345,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
         if (!file.exists()) return
         Thread({
             val bitmap: Bitmap? = try {
-                BitmapFactory.decodeFile(file.absolutePath)
+                GreyBackdrop.load(file)
             } catch (t: Throwable) {
                 null
             }
@@ -359,23 +359,19 @@ class StreamLoadingOverlay(private val activity: Activity) {
     }
 
     private fun applyPoster(bitmap: Bitmap) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            posterBlur.setImageBitmap(bitmap)
-            posterBlur.setRenderEffect(RenderEffect.createBlurEffect(60f, 60f, Shader.TileMode.CLAMP))
-        } else {
-            // No blur API: a tiny copy scaled up reads as a soft backdrop
-            posterBlur.setImageBitmap(Bitmap.createScaledBitmap(bitmap, 24, 32, true))
-        }
+        posterBlur.setImageBitmap(bitmap)
         // Box art is portrait: only the blurred copy, cropped to the full landscape width.
         // A sharp copy in the middle drew a narrow column and its title text ran into ours.
         posterBlur.imageAlpha = 150
         posterBlur.alpha = 0f
-        posterBlur.animate().alpha(1f).setDuration(320).start()
+        // As long as the dimming over it, so the screen never brightens and sinks back
+        posterBlur.animate().alpha(1f).setDuration(SLIDE_MS).start()
     }
 
     companion object {
-        /** The PC and app lists' background, where the loading screen starts. */
-        private const val LOADING_GROUND = 0xFF0B0B10.toInt()
+        /** The PC and app lists' night wallpaper, where the loading screen starts. */
+        private val LIST_GROUND = Color.rgb(0x11, 0x11, 0x12)
+        private val LOADING_GROUND = Color.rgb(0x0E, 0x0E, 0x0E)
         private const val SLIDE_MS = 420L
         private const val ENTRY_DELAY_MS = 160L
         private const val BLACKEN_MS = 260L

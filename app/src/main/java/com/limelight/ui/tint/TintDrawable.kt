@@ -109,5 +109,11 @@ class TintDrawable(
             val d = context.resources.displayMetrics.density
             return TintDrawable(fillColor, if (radiusDp < 0f) -1f else radiusDp * d).apply { setDensity(d) }
         }
+
+        /** `.card` in the kit: a faint light squircle inside a tint surface, with no rim or sheen. */
+        fun card(context: android.content.Context, radiusDp: Float, fillColor: Int = 0x12FFFFFF): TintDrawable {
+            val d = context.resources.displayMetrics.density
+            return TintDrawable(fillColor, if (radiusDp < 0f) -1f else radiusDp * d, 0, 0).apply { setDensity(d) }
+        }
     }
 }

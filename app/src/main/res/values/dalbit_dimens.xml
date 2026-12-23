@@ -44,7 +44,8 @@
     <dimen name="loading_mark_max">56dp</dimen>
     <dimen name="loading_info_top">14dp</dimen>
     <dimen name="loading_info_pad">12dp</dimen>
-    <dimen name="loading_title_size">15sp</dimen>
+    <dimen name="loading_info_pad_side">14dp</dimen>
+    <dimen name="loading_title_size">16sp</dimen>
     <dimen name="loading_text_size">12sp</dimen>
     <dimen name="loading_note_top">8dp</dimen>
     <dimen name="loading_tip_size">11sp</dimen>
