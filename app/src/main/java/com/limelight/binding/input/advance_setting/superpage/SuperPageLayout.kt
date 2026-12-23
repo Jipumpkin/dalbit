@@ -8,29 +8,28 @@ package com.limelight.binding.input.advance_setting.superpage
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
-import android.annotation.TargetApi
 import android.content.Context
-import android.os.Build
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
+import kotlin.math.abs
 
-open class SuperPageLayout : FrameLayout {
-
-    interface DoubleFingerSwipeListener {
-        fun onRightSwipe()
-        fun onLeftSwipe()
-    }
+open class SuperPageLayout @JvmOverloads constructor(
+    context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
+) : FrameLayout(context, attrs, defStyleAttr) {
 
     interface ReturnListener {
         fun returnCallBack()
     }
 
     private var startX = 0f
+    private var startY = 0f
     private var isTwoFingerSwipe = false
     private var isSwipeActionDone = false
-    private var doubleFingerSwipeListener: DoubleFingerSwipeListener? = null
+    /** Two fingers swept over the page: to the left or, on a sheet, up. */
+    internal var onTwoFingerSwipe: ((toLeft: Boolean) -> Unit)? = null
     private var returnListener: ReturnListener? = null
     private var disableTouch = false
     private var animator: ObjectAnimator? = null
@@ -38,72 +37,46 @@ open class SuperPageLayout : FrameLayout {
     internal var fitToViewport = false
     /** As tall as its content (up to the screen) instead of the full screen height. */
     var wrapHeight = false
-
-    constructor(context: Context) : super(context)
-    constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)
-    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : super(context, attrs, defStyleAttr)
-
-    @TargetApi(Build.VERSION_CODES.LOLLIPOP)
-    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int, defStyleRes: Int) : super(context, attrs, defStyleAttr, defStyleRes)
+    /** Lies across the screen, at the bottom or the top, instead of at its side. */
+    open val sheet: Boolean get() = false
+    /** The side it was last opened on, where it also goes away. */
+    internal var side = SuperPagesController.BoxPosition.Right
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         if (disableTouch) return true
         when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                startX = ev.x
-                isTwoFingerSwipe = false
+            MotionEvent.ACTION_DOWN -> isTwoFingerSwipe = false
+            MotionEvent.ACTION_POINTER_DOWN -> if (ev.pointerCount == 2) {
+                isTwoFingerSwipe = true
+                isSwipeActionDone = false
+                startX = ev.getX(1)
+                startY = ev.getY(1)
             }
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                if (ev.pointerCount == 2) {
-                    isTwoFingerSwipe = true
-                    startX = ev.getX(1)
-                }
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (isTwoFingerSwipe && ev.pointerCount == 2) {
-                    val diffX = ev.getX(1) - startX
-                    if (Math.abs(diffX) > SWIPE_THRESHOLD) {
-                        return true
-                    }
-                }
-            }
-            MotionEvent.ACTION_POINTER_UP -> {
-                if (ev.pointerCount == 2) {
-                    isTwoFingerSwipe = false
-                }
-            }
+            MotionEvent.ACTION_MOVE -> if (abs(swept(ev)) > SWIPE_THRESHOLD) return true
+            MotionEvent.ACTION_POINTER_UP -> if (ev.pointerCount == 2) isTwoFingerSwipe = false
         }
         return super.onInterceptTouchEvent(ev)
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (isTwoFingerSwipe && doubleFingerSwipeListener != null) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    val diffX = event.getX(1) - startX
-                    if (Math.abs(diffX) > SWIPE_THRESHOLD && !isSwipeActionDone) {
-                        if (diffX > 0) {
-                            doubleFingerSwipeListener!!.onRightSwipe()
-                        } else {
-                            doubleFingerSwipeListener!!.onLeftSwipe()
-                        }
-                        isSwipeActionDone = true
-                    }
-                    return true
-                }
-                MotionEvent.ACTION_POINTER_UP -> {
-                    isTwoFingerSwipe = false
-                    isSwipeActionDone = false
-                }
-            }
-        } else {
-            return super.onTouchEvent(event)
-        }
-        return true
+    private fun swept(ev: MotionEvent): Float = when {
+        !isTwoFingerSwipe || ev.pointerCount != 2 -> 0f
+        sheet -> ev.getY(1) - startY
+        else -> ev.getX(1) - startX
     }
 
-    fun setDoubleFingerSwipeListener(listener: DoubleFingerSwipeListener?) {
-        this.doubleFingerSwipeListener = listener
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isTwoFingerSwipe || onTwoFingerSwipe == null) return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                val by = swept(event)
+                if (abs(by) > SWIPE_THRESHOLD && !isSwipeActionDone) {
+                    isSwipeActionDone = true
+                    onTwoFingerSwipe!!(by < 0)
+                }
+            }
+            MotionEvent.ACTION_POINTER_UP -> isTwoFingerSwipe = false
+        }
+        return true
     }
 
     fun pageReturn() {
@@ -114,27 +87,29 @@ open class SuperPageLayout : FrameLayout {
         this.returnListener = listener
     }
 
-    fun startAnimator(startX: Float, endX: Float, animatorListenerAdapter: AnimatorListenerAdapter) {
-        // Animate x, exactly the property SuperPagesController uses to position pages.
-        // Never "normalize" translationX here: View.x is defined as left + translationX,
-        // so resetting translationX would snap the page back to its layout slot and
-        // undo the final animated position.
-        val nextAnimator = ObjectAnimator.ofFloat(this, "x", startX, endX).apply {
+    /**
+     * Slides the page from so far off its place in the layout to so far off it. At rest that is 0, so a
+     * keyboard's focus, which goes by the layout alone, finds the page where it is seen.
+     */
+    fun slide(from: Float, to: Float, onEnd: () -> Unit) {
+        val property = if (sheet) View.TRANSLATION_Y else View.TRANSLATION_X
+        if (sheet) translationX = 0f else translationY = 0f
+        val next = ObjectAnimator.ofFloat(this, property, from, to).apply {
             duration = 300
             interpolator = AccelerateDecelerateInterpolator()
-            addListener(animatorListenerAdapter)
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    if (animator === animation) {
-                        animator = null
-                    }
+                    if (animator === animation) animator = null
                     disableTouch = false
+                    property.set(this@SuperPageLayout, to)
+                    onEnd()
                 }
             })
         }
-        animator = nextAnimator
+        property.set(this, from)
+        animator = next
         disableTouch = true
-        nextAnimator.start()
+        next.start()
     }
 
     /** Stops the running slide where it is, without its end actions. */

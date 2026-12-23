@@ -86,7 +86,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var elementsLayout: FrameLayout = layout
     private var mode: Mode = Mode.Normal
     private var returnToGameMenuAfterEdit: (() -> Unit)? = null
-    private var pageEdit: SuperPageLayout
+    private val editPanel = EditPanel(context, this)
+    private val pageEdit: SuperPageLayout get() = editPanel.page
     private val bottomViewAmount: Int
     private var editGridView: EditGridView
     private lateinit var resizeOverlay: CrownResizeOverlayView
@@ -134,16 +135,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     init {
-        this.pageEdit = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_edit, null) as SuperPageLayout
         controllerManager.superPagesController?.onPageChanged = {
             if (mode === Mode.Edit) floatingToolbarController.refresh()
             updateDeckVeil()
         }
-        (pageEdit.findViewById<View>(R.id.crown_page_title_text) as TextView)
-            .setText(R.string.game_menu_edit_mode)
-        (pageEdit.findViewById<View>(R.id.crown_page_subtitle) as TextView)
-            .setText(R.string.crown_edit_toolbar_hint)
-        pageEdit.findViewById<View>(R.id.crown_page_subtitle).setVisibility(View.VISIBLE)
         this.editGridView = EditGridView(context)
         this.resizeOverlay = CrownResizeOverlayView(context, this)
         this.editGridView.setMarqueeListener { left, top, right, bottom ->
@@ -153,7 +148,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         this.alignmentSnapEnabled = preferences.getBoolean(PREF_CROWN_ALIGNMENT_SNAP_ENABLED, true)
         this.gridSnapVisible = alignmentSnapEnabled
-        initEditPage()
     }
 
     interface SendEventHandler {
@@ -295,9 +289,20 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     // 设置拖动编辑开关的方法
+    /** A button moves only once it has been held, not as soon as it is dragged. */
+    fun isDragEditEnabled(): Boolean = dragEditEnabled
+
     fun setDragEditEnabled(enabled: Boolean) {
         this.dragEditEnabled = enabled
     }
+
+    /** A dragged button moves in steps of this many pixels. */
+    var gridSpacing: Int
+        get() = editGridWidth
+        set(value) {
+            editGridWidth = value.coerceAtLeast(1)
+            editGridView.setEditGridWidth(editGridWidth)
+        }
 
     fun setSelectedElement(element: Element?) {
         if (selectedElement === element) return
@@ -316,18 +321,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
         return selectedElement === element
     }
 
-    // 获取拖动编辑开关状态的方法
-    fun isDragEditEnabled(): Boolean {
-        return dragEditEnabled
-    }
+    fun isSafeAreaEnabled(): Boolean = safeAreaEnabled
+
+    fun isIdleFadeEnabled(): Boolean = idleFadeEnabled
 
     fun setSafeAreaEnabled(enabled: Boolean) {
         safeAreaEnabled = enabled
         CrownMaterialTheme.setSafeAreaEnabled(context, enabled)
         editGridView.setSafeAreaEnabled(enabled)
-        pageEdit.findViewById<SwitchCompat?>(R.id.page_edit_safe_area_switch)?.let { sw ->
-            if (sw.isChecked != enabled) sw.isChecked = enabled
-        }
+        editPanel.page.sync()
         if (mode === Mode.Edit) {
             floatingToolbarController.refresh()
         }
@@ -341,9 +343,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (enabled && mode === Mode.Normal) {
             scheduleIdleFade()
         }
-        pageEdit.findViewById<SwitchCompat?>(R.id.page_edit_idle_fade_switch)?.let { sw ->
-            if (sw.isChecked != enabled) sw.isChecked = enabled
-        }
+        editPanel.page.sync()
         if (mode === Mode.Edit) {
             floatingToolbarController.refresh()
         }
@@ -378,7 +378,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
     }
 
-    private fun setAlignmentSnapEnabled(enabled: Boolean) {
+    fun isAlignmentSnapEnabled(): Boolean = alignmentSnapEnabled
+
+    fun setAlignmentSnapEnabled(enabled: Boolean) {
         alignmentSnapEnabled = enabled
         PreferenceManager.getDefaultSharedPreferences(context)
             .edit()
@@ -387,6 +389,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (!enabled) {
             clearAlignmentGuides()
         }
+        editPanel.page.sync()
     }
 
     fun showToast(message: String) {
@@ -397,239 +400,44 @@ class ElementController(private val controllerManager: ControllerManager, layout
         currentToast!!.show()
     }
 
-    private fun initEditPage() {
-        pageEdit.findViewById<View>(R.id.page_edit_back_to_panel).setOnClickListener {
-            // Back arrow: leave the layout editor for the main panel
-            exitCrownEditMode()
-        }
-        pageEdit.findViewById<View>(R.id.page_edit_exit_edit_mode).setOnClickListener {
-            // Exit: leave the layout editor and close the Control Deck panel
-            exitCrownEditMode(closePanel = true)
-        }
-        pageEdit.findViewById<View>(R.id.page_edit_auto_color_all).setOnClickListener(object : View.OnClickListener {
-            override fun onClick(v: View) {
-                applyCrownAutoColorsToAll()
-            }
-        })
-        (pageEdit.findViewById<View>(R.id.page_edit_edit_grid_width) as NumberSeekbar).setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                editGridWidth = progress
-                editGridView.setEditGridWidth(editGridWidth)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-            }
-        })
-
-        bindAddElementButton(R.id.page_edit_bundle_gamepad, null, CrownTemplateBundles.BundleType.GAMEPAD)
-        bindAddElementButton(R.id.page_edit_bundle_fps, null, CrownTemplateBundles.BundleType.FPS)
-        bindAddElementButton(R.id.page_edit_bundle_moba, null, CrownTemplateBundles.BundleType.MOBA)
-        bindAddElementButton(R.id.page_edit_bundle_desktop, null, CrownTemplateBundles.BundleType.DESKTOP)
-
-        bindAddElementButton(R.id.page_edit_add_digital_common_button,
-            DigitalCommonButton.getInitialInfo())
-        bindAddElementButton(R.id.page_edit_add_digital_switch_button,
-            DigitalSwitchButton.getInitialInfo())
-        bindAddElementButton(R.id.page_edit_add_digital_movable_button,
-            DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_AIM))
-        bindAddElementButton(R.id.page_edit_add_virtual_trackpad,
-            DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TRACKPAD))
-        bindAddElementButton(R.id.page_edit_add_touch_view,
-            DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TOUCH_VIEW))
-        bindAddElementButton(R.id.page_edit_add_pad,
-            DigitalPad.getInitialInfo())
-        bindAddElementButton(R.id.page_edit_add_analog_stick,
-            AnalogStick.getInitialInfo())
-        bindAddElementButton(R.id.page_edit_add_digital_stick,
-            DigitalStick.getInitialInfo())
-        bindAddElementButton(R.id.page_edit_add_invisible_analog_stick,
-            InvisibleAnalogStick.getInitialInfo())
-        bindAddElementButton(R.id.page_edit_add_invisible_digital_stick,
-            InvisibleDigitalStick.getInitialInfo())
-        bindAddElementButton(R.id.page_edit_add_simplify_performance,
-            SimplifyPerformance.getInitialInfo(context))
-        bindAddElementButton(R.id.page_edit_add_digital_combine_button,
-            DigitalCombineButton.getInitialInfo(context))
-        bindAddElementButton(R.id.page_edit_add_wheel_pad,
-            WheelPad.getInitialInfo())
-        bindAddElementButton(R.id.page_edit_add_group_button,
-            GroupButton.getInitialInfo())
-        val dragEditSwitch = pageEdit.findViewById<SwitchCompat?>(R.id.page_edit_drag_edit_switch)
-        if (dragEditSwitch != null) {
-            AppSwitchStyle.apply(dragEditSwitch)
-            dragEditSwitch.isChecked = dragEditEnabled
-
-            dragEditSwitch.setOnCheckedChangeListener(object : CompoundButton.OnCheckedChangeListener {
-                override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
-                    setDragEditEnabled(isChecked)
-                    val message = if (isChecked) context.getString(R.string.crown_drag_hold) else context.getString(R.string.crown_drag_direct)
-                    showToast(message)
-                }
-            })
-        }
-        val alignmentSnapSwitch = pageEdit.findViewById<SwitchCompat?>(R.id.page_edit_alignment_snap_switch)
-        if (alignmentSnapSwitch != null) {
-            AppSwitchStyle.apply(alignmentSnapSwitch)
-            alignmentSnapSwitch.isChecked = alignmentSnapEnabled
-            alignmentSnapSwitch.setOnCheckedChangeListener(object : CompoundButton.OnCheckedChangeListener {
-                override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
-                    setAlignmentSnapEnabled(isChecked)
-                    val messageResId = if (isChecked)
-                        R.string.crown_alignment_snap_enabled
-                    else
-                        R.string.crown_alignment_snap_disabled
-                    showToast(context.getString(messageResId))
-                }
-            })
-        }
-        val safeAreaSwitch = pageEdit.findViewById<SwitchCompat?>(R.id.page_edit_safe_area_switch)
-        if (safeAreaSwitch != null) {
-            AppSwitchStyle.apply(safeAreaSwitch)
-            safeAreaSwitch.isChecked = safeAreaEnabled
-            safeAreaSwitch.setOnCheckedChangeListener { _, isChecked ->
-                setSafeAreaEnabled(isChecked)
+    /** Puts a new button of that kind where there is room for it, in the theme's look. */
+    fun addFromTemplate(template: ContentValues) {
+        val dbHelper = controllerManager.superConfigDatabaseHelper!!
+        val before = historyManager.captureConfigSnapshot(dbHelper, currentConfigId)
+        val cv = ContentValues(template)
+        val elType = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_TYPE)
+        if (elType != Element.ELEMENT_TYPE_SIMPLIFY_PERFORMANCE) {
+            materialTheme.applyColorsToContentValues(cv)
+            if (cv.getAsInteger(Element.COLUMN_INT_ELEMENT_RADIUS) == 24) {
+                cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, dp(14))
             }
         }
-        val idleFadeSwitch = pageEdit.findViewById<SwitchCompat?>(R.id.page_edit_idle_fade_switch)
-        if (idleFadeSwitch != null) {
-            AppSwitchStyle.apply(idleFadeSwitch)
-            idleFadeSwitch.isChecked = idleFadeEnabled
-            idleFadeSwitch.setOnCheckedChangeListener { _, isChecked ->
-                setIdleFadeEnabled(isChecked)
-            }
+        val mergedExtras = HashMap<String, Any>()
+        val rawExtras = cv.getAsString(Element.COLUMN_STRING_EXTRA_ATTRIBUTES)
+        if (!rawExtras.isNullOrBlank()) {
+            runCatching {
+                val type = object : TypeToken<Map<String, Any>>() {}.type
+                Gson().fromJson<Map<String, Any>>(rawExtras, type)
+            }.getOrNull()?.let { mergedExtras.putAll(it) }
         }
-        compactEditAddRows()
+        mergedExtras[Element.CROWN_EXTRA_MATERIAL_PRESET] = materialTheme.id
+        cv.put(Element.COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(mergedExtras))
+        val w = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_WIDTH) ?: dp(56)
+        val h = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_HEIGHT) ?: dp(56)
+        val (spawnX, spawnY) = findSmartSpawnCenter(w, h)
+        cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, spawnX)
+        cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, spawnY)
+        val created = addElement(cv)
+        val after = historyManager.captureConfigSnapshot(dbHelper, currentConfigId)
+        historyManager.commitFullConfig(before, after, created.elementId)
+        setSelectedElement(created)
+        controllerManager.superPagesController?.let { pages ->
+            pages.openNewPage(pages.pageNull)
+        }
+        floatingToolbarController.refresh()
     }
 
-    private fun compactEditAddRows() {
-        reflowActionRows(
-            intArrayOf(
-                R.id.page_edit_bundle_gamepad,
-                R.id.page_edit_bundle_fps,
-                R.id.page_edit_bundle_moba,
-                R.id.page_edit_bundle_desktop
-            )
-        )
-        reflowActionRows(
-            intArrayOf(
-                R.id.page_edit_add_digital_common_button,
-                R.id.page_edit_add_digital_switch_button,
-                R.id.page_edit_add_digital_movable_button,
-                R.id.page_edit_add_virtual_trackpad,
-                R.id.page_edit_add_touch_view,
-                R.id.page_edit_add_digital_combine_button,
-                R.id.page_edit_add_pad,
-                R.id.page_edit_add_digital_stick,
-                R.id.page_edit_add_analog_stick,
-                R.id.page_edit_add_invisible_analog_stick,
-                R.id.page_edit_add_invisible_digital_stick,
-                R.id.page_edit_add_group_button,
-                R.id.page_edit_add_wheel_pad,
-                R.id.page_edit_add_simplify_performance
-            )
-        )
-    }
-
-    private fun reflowActionRows(ids: IntArray) {
-        val idSet = ids.toSet()
-        val firstRow = ids.toList().firstNotNullOfOrNull { pageEdit.findViewById<View>(it) } ?: return
-        val parent = firstRow.parent as? ViewGroup ?: return
-
-        val runs = ArrayList<MutableList<View>>()
-        var currentRun: MutableList<View>? = null
-        for (i in 0 until parent.childCount) {
-            val child = parent.getChildAt(i)
-            if (child.id in idSet) {
-                if (currentRun == null) {
-                    currentRun = ArrayList()
-                    runs.add(currentRun)
-                }
-                currentRun.add(child)
-            } else {
-                currentRun = null
-            }
-        }
-
-        for (run in runs) {
-            if (run.size < 2) continue
-            val insertIndex = parent.indexOfChild(run.first())
-            for (row in run) parent.removeView(row)
-
-            val grid = LinearLayout(pageContext).apply { orientation = LinearLayout.VERTICAL }
-            var gridRow: LinearLayout? = null
-            for ((index, row) in run.withIndex()) {
-                if (index % 2 == 0) {
-                    gridRow = LinearLayout(pageContext).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                    }
-                    grid.addView(gridRow, LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = pageDp(4) })
-                }
-                val params = LinearLayout.LayoutParams(0, pageDp(46), 1f).apply {
-                    if (index % 2 == 0) marginEnd = pageDp(4) else marginStart = pageDp(4)
-                }
-                gridRow!!.addView(row, params)
-            }
-            parent.addView(grid, insertIndex, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
-        }
-    }
-
-    private fun bindAddElementButton(
-        viewId: Int,
-        template: ContentValues?,
-        bundleType: CrownTemplateBundles.BundleType? = null
-    ) {
-        val view = pageEdit.findViewById<View>(viewId) ?: return
-        view.setOnClickListener {
-            if (bundleType != null) {
-                applyTemplateBundle(bundleType)
-                return@setOnClickListener
-            }
-            if (template == null) return@setOnClickListener
-            val dbHelper = controllerManager.superConfigDatabaseHelper!!
-            val before = historyManager.captureConfigSnapshot(dbHelper, currentConfigId)
-            val cv = ContentValues(template)
-            val elType = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_TYPE)
-            if (elType != Element.ELEMENT_TYPE_SIMPLIFY_PERFORMANCE) {
-                materialTheme.applyColorsToContentValues(cv)
-                if (cv.getAsInteger(Element.COLUMN_INT_ELEMENT_RADIUS) == 24) {
-                    cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, dp(14))
-                }
-            }
-            val mergedExtras = HashMap<String, Any>()
-            val rawExtras = cv.getAsString(Element.COLUMN_STRING_EXTRA_ATTRIBUTES)
-            if (!rawExtras.isNullOrBlank()) {
-                runCatching {
-                    val type = object : TypeToken<Map<String, Any>>() {}.type
-                    Gson().fromJson<Map<String, Any>>(rawExtras, type)
-                }.getOrNull()?.let { mergedExtras.putAll(it) }
-            }
-            mergedExtras[Element.CROWN_EXTRA_MATERIAL_PRESET] = materialTheme.id
-            cv.put(Element.COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(mergedExtras))
-            val w = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_WIDTH) ?: dp(56)
-            val h = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_HEIGHT) ?: dp(56)
-            val (spawnX, spawnY) = findSmartSpawnCenter(w, h)
-            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, spawnX)
-            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, spawnY)
-            val created = addElement(cv)
-            val after = historyManager.captureConfigSnapshot(dbHelper, currentConfigId)
-            historyManager.commitFullConfig(before, after, created.elementId)
-            setSelectedElement(created)
-            controllerManager.superPagesController?.let { pages ->
-                pages.openNewPage(pages.pageNull)
-            }
-            floatingToolbarController.refresh()
-        }
-    }
-
-    private fun applyTemplateBundle(bundleType: CrownTemplateBundles.BundleType) {
+    fun applyTemplateBundle(bundleType: CrownTemplateBundles.BundleType) {
         val dbHelper = controllerManager.superConfigDatabaseHelper!!
         val before = historyManager.captureConfigSnapshot(dbHelper, currentConfigId)
         val canvasW = elementsLayout.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
@@ -1738,7 +1546,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             SuperPagesController.BoxPosition.Left
         else
             SuperPagesController.BoxPosition.Right
-        controllerManager.superPagesController!!.setPosition(targetPosition)
+        controllerManager.superPagesController!!.setNextPosition(targetPosition)
     }
 
     private fun promoteCrownDetailActions(page: SuperPageLayout) {
@@ -2168,10 +1976,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 superPagesController.openNewPage(pageNull)
             }
         })
-        pageEdit.post {
-            val scrollView = pageEdit.findViewById<View>(R.id.page_edit_scroll)
-            if (scrollView != null) scrollView.scrollTo(0, 0)
-        }
     }
 
     private var veilTarget = 0
@@ -2307,6 +2111,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 val host = elementsLayout.parent as? ViewGroup
                 if (host != null) {
                     floatingToolbarController.attachTo(host, host.indexOfChild(elementsLayout) + 1)
+                    controllerManager.superPagesController?.shadeOver(elementsLayout)
                 }
                 for (element in elementList) {
                     element.setEditColor(Element.EDIT_COLOR_EDIT)

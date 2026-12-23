@@ -58,6 +58,8 @@ class TintRow(val label: CharSequence) {
     var chevron = false
     /** Not null: an on/off switch. */
     var switchOn: Boolean? = null
+    /** Instead of [switchOn], where it can change from elsewhere while it is on show ([TintUi.sync]). */
+    var switchState: (() -> Boolean)? = null
     var onSwitch: ((Boolean) -> Unit)? = null
     /** Not null: one of a pick-one list. */
     var radio: Boolean? = null
@@ -91,6 +93,17 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
 
     /** Where a keyboard or gamepad starts on this page. */
     var firstFocus: View? = null
+
+    private val syncs = ArrayList<() -> Unit>()
+
+    /** Runs [update] now and at every [sync]. */
+    fun keep(update: () -> Unit) {
+        syncs.add(update)
+        update()
+    }
+
+    /** Shows everything on the page as it is now. */
+    fun sync() = syncs.forEach { it() }
 
     /** What the × of [header] does. */
     var onClose: () -> Unit = { window?.close() }
@@ -257,6 +270,41 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         return card
     }
 
+    /** `.sect` in the kit, straight on the picture. */
+    fun section(label: CharSequence): TextView = Dock.onPicture(text(label, 13f, Tint.TEXT2, bold = true), this).apply {
+        setPadding(dp(6), dp(2), dp(6), 0)
+        if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+    }
+
+    /** `.tile` in the kit, as a button: a mark and a word or two. */
+    fun tile(label: CharSequence, icon: Int, description: CharSequence = label, onClick: () -> Unit): View =
+        pressable(line(10).apply {
+            minimumHeight = dp(50)
+            setPadding(dp(14), dp(6), dp(10), dp(6))
+            contentDescription = description
+            if (icon != 0) addView(icon(icon, 16))
+            addView(text(label, 14f).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }, 0x14FFFFFF, 24f, true, onClick)
+
+    /** A word that says what a tap on its row does; for [TintRow.end]. */
+    fun pill(label: CharSequence): View = text(label, 13f, bold = true).apply {
+        gravity = Gravity.CENTER
+        minHeight = dp(32)
+        setPadding(dp(14), 0, dp(14), 0)
+        background = TintDrawable.create(context, -1f, 0x2EFFFFFF)
+    }
+
+    /** [views] side by side in equal shares, [columns] to a line. */
+    fun grid(views: List<View>, columns: Int, gapDp: Int = 8): LinearLayout = column(gapDp).apply {
+        for (some in views.chunked(columns)) addView(line(gapDp).apply {
+            for (i in 0 until columns) addView(some.getOrNull(i) ?: View(context),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        })
+    }
+
     /** `.mi` in the kit. */
     fun row(r: TintRow): View {
         val row = line(if (r.radio != null) 14 else 12)
@@ -282,7 +330,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             row.clipToPadding = false
             row.addView(button)
             // Its mark, not its round, lines up with what ends the other rows
-            if (r.switchOn == null && !r.chevron) row.setPadding(row.paddingLeft, row.paddingTop, dp(2), row.paddingBottom)
+            if (r.switchOn == null && r.switchState == null && !r.chevron) row.setPadding(row.paddingLeft, row.paddingTop, dp(2), row.paddingBottom)
         }
         r.end?.let { if (it.isClickable) round(it) else row.addView(it) }
         r.value?.let {
@@ -298,7 +346,8 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             (info as ImageView).imageTintList = ColorStateList.valueOf(Tint.TEXT3)
             round(info)
         }
-        val toggle = r.switchOn?.let { on -> TintToggle(context).apply { set(on, false) }.also { row.addView(it) } }
+        val toggle = (r.switchState?.invoke() ?: r.switchOn)?.let { on -> TintToggle(context).apply { set(on, false) }.also { row.addView(it) } }
+        r.switchState?.let { state -> syncs.add { if (toggle!!.isOn != state()) toggle.set(state(), row.isShown) } }
         if (r.chevron) row.addView(icon(R.drawable.gl_ic_chev, 16, Tint.TEXT3).apply {
             (layoutParams as LinearLayout.LayoutParams).rightMargin = -dp(4)
         })

@@ -11,16 +11,21 @@ import android.view.View
 /**
  * The black gradient that in-stream overlays sit on instead of a panel (liquid glass redesign):
  * from the bottom edge under the quick menu dock, from the right or left edge under the Control
- * Deck panel, the editor's layout panel and the inspector. It draws only; touches pass through.
+ * Deck panel, the editor's panel and the inspector (from the bottom or top edge where those are sheets).
+ * It draws only; touches pass through.
  */
 class EdgeGradientView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
 
-    enum class Edge { BOTTOM, RIGHT, LEFT }
+    enum class Edge { BOTTOM, TOP, RIGHT, LEFT }
 
     var edge: Edge = Edge.RIGHT
+        set(value) { field = value; shader = null; invalidate() }
+
+    /** Under a page of the layout editor rather than the dock or the Control Deck panel. */
+    var sheet = false
         set(value) { field = value; shader = null; invalidate() }
 
     /** Multiplies every stop's alpha (1 = the prototype's values). */
@@ -46,9 +51,11 @@ class EdgeGradientView @JvmOverloads constructor(
         val h = height.toFloat()
         // Stops from the edge inwards. The sides stay dark further in than the prototype's: its words start
         // where the gradient had already thinned out, and a bright game swallowed them.
-        val (alphas, positions) = when (edge) {
-            Edge.BOTTOM -> floatArrayOf(0.78f, 0.5f, 0f) to floatArrayOf(0f, 0.45f, 1f)
-            else -> floatArrayOf(0.86f, 0.74f, 0.35f, 0f) to floatArrayOf(0f, 0.66f, 0.86f, 1f)
+        val (alphas, positions) = when {
+            // The buttons being edited lie under it, bright and in the way of the words
+            sheet -> floatArrayOf(0.94f, 0.88f, 0.4f, 0f) to floatArrayOf(0f, SOLID, 0.86f, 1f)
+            edge == Edge.BOTTOM -> floatArrayOf(0.78f, 0.5f, 0f) to floatArrayOf(0f, 0.45f, 1f)
+            else -> floatArrayOf(0.86f, 0.74f, 0.35f, 0f) to floatArrayOf(0f, SOLID, 0.86f, 1f)
         }
         val colors = IntArray(alphas.size) { i ->
             val a = (alphas[i] * strength).coerceIn(0f, 1f)
@@ -56,6 +63,7 @@ class EdgeGradientView @JvmOverloads constructor(
         }
         val (x0, y0, x1, y1) = when (edge) {
             Edge.BOTTOM -> listOf(0f, h, 0f, 0f)
+            Edge.TOP -> listOf(0f, 0f, 0f, h)
             Edge.RIGHT -> listOf(w, 0f, 0f, 0f)
             Edge.LEFT -> listOf(0f, 0f, w, 0f)
         }
@@ -67,5 +75,10 @@ class EdgeGradientView @JvmOverloads constructor(
         val s = shader ?: build().also { shader = it }
         paint.shader = s
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+    }
+
+    companion object {
+        /** The share of the gradient, from its edge, that words can be read on. */
+        const val SOLID = 0.66f
     }
 }

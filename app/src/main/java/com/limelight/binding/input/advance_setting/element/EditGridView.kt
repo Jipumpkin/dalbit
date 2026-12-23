@@ -72,7 +72,7 @@ class EditGridView(context: Context) : View(context) {
         if (safeAreaEnabled) {
             drawSafeAreaZones(canvas)
         }
-        if (gridVisible && editGridWidth >= MIN_DISPLAY_WIDTH) {
+        if (gridVisible) {
             drawGrid(canvas)
         }
         drawAlignmentGuides(canvas)
@@ -134,17 +134,21 @@ class EditGridView(context: Context) : View(context) {
     private fun drawGrid(canvas: Canvas) {
         val width = width.toFloat()
         val height = height.toFloat()
+        // Buttons stop on every line, or between them too where those would be too close to tell apart.
+        // With no grid to stop on it is only something to judge distances by.
+        val least = (LEAST_GAP_DP * density).toInt()
+        val step = if (editGridWidth > 1) editGridWidth * ((least + editGridWidth - 1) / editGridWidth) else (IDLE_GAP_DP * density).toInt()
 
         var x = 0f
         while (x <= width) {
             canvas.drawLine(x, 0f, x, height, paint)
-            x += editGridWidth
+            x += step
         }
 
         var y = 0f
         while (y <= height) {
             canvas.drawLine(0f, y, width, y, paint)
-            y += editGridWidth
+            y += step
         }
     }
 
@@ -316,6 +320,7 @@ class EditGridView(context: Context) : View(context) {
 
     companion object {
         const val NO_GUIDE = Float.NaN
-        private const val MIN_DISPLAY_WIDTH = 3
+        private const val LEAST_GAP_DP = 12
+        private const val IDLE_GAP_DP = 40
     }
 }
