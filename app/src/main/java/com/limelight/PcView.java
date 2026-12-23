@@ -867,9 +867,4 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
     public boolean isDebug(PcCard card) {
         return com.limelight.utils.DebugStream.isDebugPc(card.getDetails());
     }
-
-    @Override
-    public void networkTest() {
-        ServerHelper.doNetworkTest(this);
-    }
 }

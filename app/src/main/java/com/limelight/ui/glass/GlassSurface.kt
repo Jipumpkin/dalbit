@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -25,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
@@ -35,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
@@ -75,7 +80,16 @@ enum class GlassKind(
     Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xF2262628), 2f),
     /** Dialogs: catalog DialogContent, dark theme (saturation 1.5, blur 8, lens 24/48, depth). */
     Dialog(Color(0xFF121212).copy(alpha = 0.4f), 8f, 24f, 48f, Color(0xF2202022), 0f),
+    /**
+     * A piece of the status panel: catalog ControlCenter's lens and light. It stands over cards and covers of any
+     * colour, so what is behind it is darkened too (saturation 1.5 and brightness .54;
+     * the prototype's .62 left the red text at 2.8:1 over a bright cover), and nothing in it stays brighter than [PieceCap].
+     */
+    Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xF2262628), 2f),
 }
+
+/** White text on a [GlassKind.Piece] over a white cover: 4.5:1 with this, 3:1 without. */
+private val PieceCap = Color(0xFF585858)
 
 /** Text and icon colour inside an adaptive glass surface; Unspecified means the kit's white. */
 val LocalGlassContentColor = staticCompositionLocalOf { Color.Unspecified }
@@ -91,6 +105,14 @@ internal val LocalGlassDim = staticCompositionLocalOf<GlassDim?> { null }
 /** The screen's tilt sensor; the rim light of every glass surface follows it (catalog ControlCenter). */
 internal val LocalGlassLight = staticCompositionLocalOf<UISensor?> { null }
 
+/** What stands over the whole screen, content included, and samples both: the status panel. Null for nothing. */
+@Stable
+internal class GlassOverlay {
+    var content by mutableStateOf<(@Composable BoxScope.() -> Unit)?>(null)
+}
+
+internal val LocalGlassOverlay = staticCompositionLocalOf<GlassOverlay?> { null }
+
 /** What dialogs dim the wallpaper to (catalog DialogContent, dark theme). */
 private val DimColor = Color(0xFF121212).copy(alpha = 0.56f)
 
@@ -98,7 +120,8 @@ private val DimColor = Color(0xFF121212).copy(alpha = 0.56f)
  * A screen whose [wallpaper] the glass surfaces in [content] sample. The wallpaper is recorded once
  * into a layer; every [glass] surface draws a blurred, refracted copy of the part behind it.
  * While a dialog is open the wallpaper is dimmed inside that layer, so the dialog's glass sees
- * the dimmed picture too (as the catalog's dialog does). Without [tilt] the rim light stays where it is.
+ * the dimmed picture too (as the catalog's dialog does). [GlassOverlay] stands over [content] and its glass
+ * samples the content as well; only then is the content recorded, so it costs nothing otherwise. Without [tilt] the rim light stays where it is.
  */
 @Composable
 fun GlassScreen(
@@ -109,6 +132,9 @@ fun GlassScreen(
 ) {
     val backdrop = rememberLayerBackdrop()
     val dim = remember { GlassDim() }
+    val overlay = remember { GlassOverlay() }
+    val front = rememberLayerBackdrop()
+    val over = overlay.content
     val light = if (tilt) rememberUISensor() else null
     val dimAmount = remember { Animatable(0f) }
     LaunchedEffect(dim) {
@@ -127,9 +153,22 @@ fun GlassScreen(
         )
         CompositionLocalProvider(
             LocalGlassDim provides dim, LocalGlassLight provides light, LocalOverscrollFactory provides ScrollBounceFactory,
+            LocalGlassOverlay provides overlay,
         ) {
             ProvideGlassBackdrop(backdrop) {
-                Box(Modifier.fillMaxSize(), content = content)
+                Box(
+                    Modifier.fillMaxSize().then(if (over != null && isRenderEffectSupported()) Modifier.layerBackdrop(front) else Modifier),
+                    content = content,
+                )
+            }
+            // Beside the content, not in it: glass must not sample a layer it is drawn in
+            if (over != null) ProvideGlassBackdrop(rememberCombinedBackdrop(backdrop, front)) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .focusProperties { onExit = { if (overlay.content != null) cancelFocusChange() } }
+                        .focusGroup(),
+                    content = over,
+                )
             }
         }
     }
@@ -153,6 +192,8 @@ internal fun DimWallpaperWhileShown() {
  *   [tintAlpha]). Without glass the fallback is the solid colour.
  * - [exported]: records this surface (not its content) so glass inside it samples it; see [GlassPanel].
  * - [luminance]: samples what is behind and adapts the glass and its content colour to it.
+ * - [sheen]: light over the glass in place of the even [fill].
+ * - [quiet]: a weaker rim, for a surface that cannot be pressed.
  * - [layerBlock]: scale and move the glass with its backdrop (Kyant docs: not graphicsLayer).
  */
 @Composable
@@ -165,6 +206,8 @@ fun Modifier.glass(
     tintAlpha: Float = 0.75f,
     exported: LayerBackdrop? = null,
     luminance: GlassLuminance? = null,
+    sheen: Brush? = null,
+    quiet: Boolean = false,
 ): Modifier {
     val backdrop = LocalGlassBackdrop.current
     val light = LocalGlassLight.current
@@ -176,6 +219,7 @@ fun Modifier.glass(
             .clip(shape)
             .background(if (tint != null) tint else kind.fallback)
             .background(if (fill != null) fill else Color.Transparent)
+            .then(if (sheen != null) Modifier.background(sheen) else Modifier)
     }
     return this.drawBackdrop(
         backdrop = backdrop,
@@ -192,6 +236,10 @@ fun Modifier.glass(
                 )
                 val b = kind.blurDp.dp.toPx()
                 blur(if (l > 0f) lerp(b, b * 2f, l) else lerp(b, b / 4f, -l))
+            } else if (kind == GlassKind.Piece) {
+                // CSS brightness(.54) multiplies; contrast around the middle and this shift do the same
+                colorControls(brightness = -0.23f, contrast = 0.54f, saturation = 1.5f)
+                blur(kind.blurDp.dp.toPx())
             } else {
                 vibrancy()
                 blur(kind.blurDp.dp.toPx())
@@ -205,7 +253,7 @@ fun Modifier.glass(
         // Read while drawing, so a tilt redraws the rims without recomposing anything.
         highlight = {
             if (kind.lightFalloff == 0f) Highlight.Plain
-            else Highlight(style = HighlightStyle.Default(angle = light?.gravityAngle ?: 45f, falloff = kind.lightFalloff))
+            else Highlight(alpha = if (quiet) 0.5f else 1f, style = HighlightStyle.Default(angle = light?.gravityAngle ?: 45f, falloff = kind.lightFalloff))
         },
         shadow = { Shadow(radius = 30.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.30f)) },
         layerBlock = layerBlock,
@@ -223,6 +271,9 @@ fun Modifier.glass(
             if (tint != null) {
                 drawRect(tint, blendMode = BlendMode.Hue)
                 drawRect(tint.copy(alpha = tintAlpha))
+            } else if (sheen != null) {
+                if (kind == GlassKind.Piece) drawRect(PieceCap, blendMode = BlendMode.Darken)
+                drawRect(sheen)
             } else {
                 drawRect(surface)
             }

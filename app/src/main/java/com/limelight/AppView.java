@@ -17,6 +17,7 @@ import com.limelight.profiles.ProfilesManager;
 import com.limelight.profiles.SettingsLayers;
 import com.limelight.profiles.SettingsProfile;
 import com.limelight.profiles.StreamTarget;
+import com.limelight.ui.status.StatusPcs;
 import com.limelight.ui.apps.AppAction;
 import com.limelight.ui.apps.AppCard;
 import com.limelight.ui.apps.AppListModel;
@@ -110,7 +111,11 @@ public class AppView extends AppCompatActivity {
                         return;
                     }
                     // Now the PC's address is known: the network chip can tell the network
-                    runOnUiThread(AppView.this::refreshChip);
+                    ComputerDetails found = computer;
+                    runOnUiThread(() -> {
+                        StatusPcs.update(found);
+                        refreshChip();
+                    });
 
                     // Add a launcher shortcut for this PC (forced, since this is user interaction)
                     if (!debugPc) {
@@ -127,6 +132,8 @@ public class AppView extends AppCompatActivity {
                     // This must be done _before_ startComputerUpdates()
                     // so the initial serverinfo response can update the running app.
                     populateAppGridWithCache();
+                    // Nothing polls the pretend PC
+                    if (debugPc) updateUiWithServerinfo(computer);
 
                     // Start updates
                     startComputerUpdates();
@@ -154,6 +161,8 @@ public class AppView extends AppCompatActivity {
         managerBinder.startPolling(new ComputerManagerListener() {
             @Override
             public void notifyComputerUpdated(final ComputerDetails details) {
+                runOnUiThread(() -> StatusPcs.update(details));
+
                 // Do nothing if updates are suspended
                 if (suspendGridUpdates) {
                     return;
@@ -349,18 +358,10 @@ public class AppView extends AppCompatActivity {
             return computer != null && ServerHelper.usesVirtualDisplay(AppView.this, computer, card.getApp());
         }
 
+        @NonNull
         @Override
-        public kotlin.Pair<String, Integer> pcTarget() {
-            String host = chipAddress();
-            if (host == null) return null;
-            int port = computer != null && computer.activeAddress != null && computer.activeAddress.port > 0
-                    ? computer.activeAddress.port : com.limelight.nvstream.http.NvHTTP.DEFAULT_HTTP_PORT;
-            return new kotlin.Pair<>(host, port);
-        }
-
-        @Override
-        public void networkTest() {
-            com.limelight.utils.ServerHelper.doNetworkTest(AppView.this);
+        public String pcUuid() {
+            return uuidString;
         }
 
         @Override

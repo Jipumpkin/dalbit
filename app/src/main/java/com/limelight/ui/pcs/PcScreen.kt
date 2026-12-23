@@ -92,7 +92,6 @@ import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.LimitTextScale
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.StatusDot
-import com.limelight.ui.glass.StatusTile
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
 import com.limelight.ui.glass.hideSystemStatusBar
@@ -179,13 +178,11 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                     EmptyState(actions, Modifier.align(Alignment.Center))
                 }
 
-                val status = rememberDalbitStatus { model.firstTarget }
+                val status = rememberDalbitStatus()
                 DalbitTopBar(
                     status = status,
                     title = stringResource(R.string.pcs_title),
                     home = true,
-                    tiles = statusTiles(model),
-                    onNetworkTest = actions::networkTest,
                 ) {
                     HeaderActions(actions, onMore = { moreOpen = true }, Modifier.focusRequester(header).focusProperties { down = toList })
                 }
@@ -219,17 +216,6 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             }
         }
     }
-}
-
-@Composable
-private fun statusTiles(model: PcListModel): List<StatusTile> {
-    val online = model.pcs.count { it.details.state == ComputerDetails.State.ONLINE }
-    return listOf(
-        StatusTile(
-            stringResource(R.string.pcs_tile_pcs),
-            stringResource(R.string.pcs_tile_pcs_value, online, model.pcs.size),
-        ),
-    )
 }
 
 @Composable

@@ -136,7 +136,7 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
         if (!searching && searched && input.inputMode == InputMode.Keyboard) searchButton.requestFocus(FocusDirection.Enter)
         searched = searching
     }
-    val status = rememberDalbitStatus { model.pc?.let { pc -> pc.address?.let { it to pc.port } } }
+    val status = rememberDalbitStatus()
 
     val pc = model.pc
     LaunchedEffect(Unit) { model.showPcs(withContext(Dispatchers.IO) { model.readPcs() }) }
@@ -151,7 +151,7 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
             val (found, network) = withContext(Dispatchers.IO) { model.locate(pc).let { it to model.detectNetwork(it) } }
             model.showLocated(found)
             model.showNetwork(found, network)
-            // The status line asked with the first guess of the address
+            // The home Wi-Fi decides the status line's colour too
             status.refreshNetwork()
         }
     }

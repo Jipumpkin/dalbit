@@ -79,7 +79,10 @@ fun GlassSpinner(size: Dp = 16.dp, width: Dp = 2.dp) {
  * that changes when the dialog shows something else, for the focus to start over.
  */
 @Composable
-fun GlassDialogLayer(onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, content: @Composable () -> Unit) {
+fun GlassDialogLayer(
+    onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, scrim: Color = GlassColors.Scrim,
+    content: @Composable () -> Unit,
+) {
     val input = LocalInputModeManager.current
     val inside = remember { FocusRequester() }
     // By touch the frame takes the focus, and when nothing in the dialog can: Esc works and no key reaches the screen behind
@@ -92,7 +95,7 @@ fun GlassDialogLayer(onDismiss: () -> Unit, first: FocusRequester? = null, step:
             frame.requestFocus()
         }
     }
-    GlassScrim(onDismiss) {
+    GlassScrim(onDismiss, scrim) {
         Box(
             Modifier
                 .windowInsetsPadding(WindowInsets.safeDrawing)

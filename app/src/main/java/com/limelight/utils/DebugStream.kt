@@ -21,6 +21,8 @@ import kotlin.math.roundToInt
  *
  * Turned on or off from adb:
  * `am start -n <package>/com.limelight.PcView --ez dalbit_debug_pc true`
+ * With `--ei dalbit_debug_running <app id>` an app already runs on it, and with
+ * `--es dalbit_debug_status good` (or `poor`) the status panel shows a pretend device and network.
  */
 object DebugStream {
     const val EXTRA_ENABLE = "dalbit_debug_pc"
@@ -31,9 +33,23 @@ object DebugStream {
     fun isEnabled(context: Context): Boolean =
         PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF, false)
 
-    /** Reads the adb switch from PcView's intent; true when it changed the setting. */
+    /** The app that "runs" on it, 0 for none. */
+    @JvmField
+    var running = 0
+
+    /** "good" or "poor": what the status panel shows instead of this device, null for the real values. */
+    @Volatile
+    var sample: String? = null
+
+    /** A pretend time to the PC for [sample]. */
+    fun latency(i: Int): Float = if (sample == "poor") floatArrayOf(31f, 36f, 29f, 52f, 38f, 33f, 61f, 35f, 30f, 44f)[i % 10]
+        else floatArrayOf(4f, 4.2f, 5f, 4f, 3.4f, 4f, 4.1f, 6f, 4f, 4f)[i % 10]
+
+    /** Reads the adb switches from PcView's intent; true when it turned the PC on or off. */
     @JvmStatic
     fun applyIntent(context: Context, intent: Intent?): Boolean {
+        if (intent != null && intent.hasExtra("dalbit_debug_running")) running = intent.getIntExtra("dalbit_debug_running", 0)
+        if (intent != null && intent.hasExtra("dalbit_debug_status")) sample = intent.getStringExtra("dalbit_debug_status")
         if (intent == null || !intent.hasExtra(EXTRA_ENABLE)) return false
         val on = intent.getBooleanExtra(EXTRA_ENABLE, false)
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(PREF, on).apply()
@@ -53,6 +69,7 @@ object DebugStream {
         name = "Debug PC"
         state = ComputerDetails.State.ONLINE
         pairState = PairingManager.PairState.PAIRED
+        runningGameId = running
     }
 
     @JvmStatic

@@ -77,10 +77,8 @@ interface AppScreenActions {
     /** Whether the app starts on a virtual display (from its settings). */
     fun usesVirtualDisplay(card: AppCard): Boolean
     fun virtualDisplayReady(): Boolean
-    /** The PC's address and HTTP port, for the top bar's network class and latency; null if unknown. */
-    fun pcTarget(): Pair<String, Int>?
-    /** The status panel's "network connection test". */
-    fun networkTest()
+    /** The PC this list is of, for the status line and its panel. */
+    fun pcUuid(): String
 }
 
 /**

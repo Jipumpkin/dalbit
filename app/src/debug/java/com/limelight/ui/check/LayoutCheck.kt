@@ -30,6 +30,7 @@ import kotlin.math.roundToInt
  * prints the answer. Compose and View screens, in every open window. With `--es find <label>` it prints the
  * middle of what carries that label instead, for `input tap`; `--ei nth 1` means the second one.
  * `--ez labels true` names everything that has a label, also while the screen moves, when uiautomator gives nothing.
+ * `--ez focus true` names what has the keyboard's focus, and where it is.
  * `--ez external true` starts the fake stream on a second display (`settings put global overlay_display_devices
  * 1280x720/160` pretends one) with the controls on this one.
  * `--ez overlap true` also names texts that lie over each other: not for menus and dialogs, which lie over the screen.
@@ -49,6 +50,10 @@ class LayoutCheck : BroadcastReceiver() {
             val all = roots.reversed().flatMap { Reader(it).labels }
             val hits = all.filter { it.first == label }.ifEmpty { all.filter { label in it.first } }
             resultData = hits.getOrNull(intent.getIntExtra("nth", 0))?.second?.let { "${it.centerX()} ${it.centerY()}" } ?: "-"
+            return
+        }
+        if (intent.getBooleanExtra("focus", false)) {
+            resultData = roots.flatMap { Reader(it).focused }.joinToString(" | ").ifEmpty { "-" }
             return
         }
         if (intent.getBooleanExtra("labels", false)) {
@@ -76,6 +81,7 @@ class LayoutCheck : BroadcastReceiver() {
         private val texts = mutableListOf<Item>()
         private val taps = mutableListOf<Item>()
         val labels = mutableListOf<Pair<String, Rect>>()
+        val focused = mutableListOf<String>()
         private val place = IntArray(2)
         private val window: Rect
 
@@ -110,6 +116,7 @@ class LayoutCheck : BroadcastReceiver() {
             val at = node.positionInRoot
             val whole = Rect(at.x.roundToInt() + x, at.y.roundToInt() + y, at.x.roundToInt() + x + node.size.width, at.y.roundToInt() + y + node.size.height)
             if (label.isNotEmpty() && !seen.isEmpty) labels += label to seen
+            if (config.getOrNull(SemanticsProperties.Focused) == true) focused += "${label.ifEmpty { node.firstLabel() }} ${seen.dp(dp)}"
             config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.let { ask ->
                 val results = mutableListOf<TextLayoutResult>()
                 ask(results)

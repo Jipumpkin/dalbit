@@ -108,7 +108,6 @@ import com.limelight.ui.glass.GlassRadio
 import com.limelight.ui.glass.GlassScreen
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
-import com.limelight.ui.glass.StatusTile
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.pressable
 import com.limelight.ui.glass.rememberDalbitStatus
@@ -238,15 +237,12 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                     }
                 }
 
-                val status = rememberDalbitStatus(actions::pcTarget)
-                LaunchedEffect(model.pcName) { status.refreshNetwork() }
+                val status = rememberDalbitStatus(actions.pcUuid())
                 DalbitTopBar(
                     status = status,
                     title = model.pcName,
                     onBack = actions::back,
                     backLabel = stringResource(R.string.applist_back),
-                    tiles = statusTiles(model),
-                    onNetworkTest = actions::networkTest,
                 ) {
                     HeaderActions(model, actions, onChip = { chipOpen = true }, onMore = { moreOpen = true })
                 }
@@ -403,26 +399,6 @@ private fun Chip(text: String, dot: Color? = null, icon: Int? = null) {
         if (icon != null) GlassIcon(icon, 16.dp)
         GlassText(text, GlassType.Cap.copy(fontWeight = FontWeight.Medium), color = Color.White, maxLines = 1)
     }
-}
-
-/** The panel's tiles for this screen: the next connection's preset, and what runs on the PC. */
-@Composable
-private fun statusTiles(model: AppListModel): List<StatusTile> {
-    val chip = model.chip
-    val preset = chip?.presets?.firstOrNull { it.uuid == chip.selected }
-    val running = model.apps.firstOrNull { it.app.appId == model.runningId }
-    return listOf(
-        StatusTile(
-            stringResource(R.string.topbar_preset),
-            if (chip == null || chip.presetsOff || preset == null) stringResource(R.string.topbar_preset_off) else preset.name,
-            if (chip == null || chip.presetsOff || preset == null) null else preset.summary,
-        ),
-        StatusTile(
-            stringResource(R.string.topbar_session),
-            if (running != null) stringResource(R.string.topbar_session_running, running.name) else stringResource(R.string.topbar_session_none),
-            model.pcName,
-        ),
-    )
 }
 
 @Composable

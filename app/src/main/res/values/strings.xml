@@ -833,18 +833,30 @@
     <string name="topbar_transport_ethernet">Ethernet</string>
     <string name="topbar_transport_cellular">Mobile data</string>
     <string name="topbar_transport_none">No connection</string>
-    <string name="topbar_latency">%1$d ms to the PC</string>
-    <string name="topbar_latency_measuring">Measuring the PC…</string>
+    <!-- Status panel. The first: link and time to the PC, "5GHz · 4ms" -->
+    <string name="topbar_panel">Status</string>
+    <string name="topbar_link_latency">%1$s · %2$d ms</string>
+    <string name="topbar_latency">Latency to the PC</string>
+    <string name="topbar_latency_value">Average %1$d ms · jitter %2$d ms</string>
+    <string name="topbar_latency_measuring">Measuring…</string>
     <string name="topbar_latency_none">PC not reachable</string>
-    <string name="topbar_battery_charging">Charging</string>
-    <string name="topbar_battery_full">Full</string>
-    <string name="topbar_battery_not_charging">Not charging</string>
+    <string name="topbar_graph_desc">Latency graph</string>
+    <string name="topbar_test">Network test</string>
+    <string name="topbar_test_start">Tap to start</string>
+    <string name="topbar_pad">Controller</string>
+    <string name="topbar_pad_none">None</string>
+    <string name="topbar_signal">Wi-Fi signal</string>
+    <string name="topbar_signal_good">Good</string>
+    <string name="topbar_signal_fair">Fair</string>
+    <string name="topbar_signal_weak">Weak</string>
+    <string name="topbar_display">Display</string>
+    <string name="topbar_temp">Device temp</string>
+    <string name="topbar_temp_normal">Normal</string>
+    <string name="topbar_temp_hot">Hot</string>
+    <string name="topbar_no_pc">No PC</string>
     <string name="topbar_preset">Display preset</string>
-    <string name="topbar_preset_off">Off</string>
-    <string name="topbar_session">Session</string>
     <string name="topbar_session_none">No app running</string>
     <string name="topbar_session_running">%1$s running</string>
-    <string name="topbar_network_test">Network connection test</string>
     <!-- PC list (Compose) -->
     <string name="pcs_title">Dalbit</string>
     <string name="pcs_status_unpaired">Not paired</string>
@@ -869,8 +881,6 @@
     <string name="pcs_empty_add">Add PC by address</string>
     <string name="pcs_empty_help">How to set up the host</string>
     <string name="pcs_menu_session_end">End session</string>
-    <string name="pcs_tile_pcs">PCs</string>
-    <string name="pcs_tile_pcs_value">%1$d of %2$d online</string>
     <string name="addpc_body">A PC that is not on the same network is added by its address. Enter an IP address or a domain name.</string>
     <string name="addpc_label">PC address</string>
     <string name="addpc_hint">my-pc.example.com</string>
@@ -941,7 +951,7 @@
     <string name="server_cmd_ask_title">Run this command?</string>
     <string name="server_cmd_run">Run</string>
     <string name="title_confirm_quit">Ask before ending the session</string>
-    <string name="summary_confirm_quit">Off: \"End session\" in the quick menu closes the app on the PC right away. Sleep always asks.</string>
+    <string name="summary_confirm_quit">Off: \"End session\" in the quick menu and the status panel closes the app on the PC right away. Sleep always asks.</string>
     <string name="dock_keyboard">Keyboard</string>
     <string name="dock_bitrate">%1$s Mbps</string>
     <string name="title_swipe_menu">Swipe up for the quick menu</string>

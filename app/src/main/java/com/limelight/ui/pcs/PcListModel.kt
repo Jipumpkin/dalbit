@@ -14,6 +14,7 @@ import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.profiles.SettingsLayers
+import com.limelight.ui.status.StatusPcs
 
 /** When each PC was last streamed from (written when a stream starts). */
 object LastConnect {
@@ -102,7 +103,6 @@ interface PcScreenActions {
     fun action(card: PcCard, action: PcAction)
     /** Whether the PC is the debug PC (no power or pairing). */
     fun isDebug(card: PcCard): Boolean
-    fun networkTest()
 }
 
 /** The PC list as Compose state. */
@@ -120,6 +120,7 @@ class PcListModel(private val context: Context) {
 
     /** Adds or replaces a PC, kept in name order. */
     fun upsert(details: ComputerDetails) {
+        StatusPcs.update(details)
         val existing = find(details.uuid)
         if (existing != null) {
             existing.update(details)
@@ -134,6 +135,7 @@ class PcListModel(private val context: Context) {
 
     fun remove(uuid: String) {
         pcs.removeAll { it.uuid == uuid }
+        StatusPcs.remove(uuid)
     }
 
     /** Re-reads the per-PC settings count, preset switch and last connection (back from a screen). */
@@ -150,10 +152,4 @@ class PcListModel(private val context: Context) {
                 .getBoolean(PreferenceConfiguration.NETWORK_PRESETS_PREF_STRING, false)
         card.lastConnect = LastConnect.get(context, card.uuid)
     }
-
-    /** The first known PC address and HTTP port, for the top bar's network class and latency. */
-    val firstTarget: Pair<String, Int>?
-        get() = pcs.firstNotNullOfOrNull { c ->
-            c.details.activeAddress?.let { it.address to it.port }
-        }
 }

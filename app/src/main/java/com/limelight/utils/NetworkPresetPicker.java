@@ -34,7 +34,7 @@ public class NetworkPresetPicker {
     // The preset chosen on the app list for the next connection: "presetUuid|network" per PC
     private static final String NEXT_PRESET_PREFS = "NetworkPresetNext";
     // Above this round-trip time the lowest-bitrate preset is recommended on WAN / mobile data
-    private static final int POOR_RTT_MS = 80;
+    public static final int POOR_RTT_MS = 80;
 
     public interface StartCallback {
         void start(Bundle gameExtras);
