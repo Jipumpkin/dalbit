@@ -23,8 +23,8 @@ import com.limelight.R
 import com.limelight.ui.UiDismissKeyHandler
 import kotlin.math.abs
 
-/** What lies between the stream and a page. */
-enum class TintGround { SCRIM, DARK, DOCK, RIGHT, LEFT }
+/** What lies between the stream and a page. DEEP is for over the layout editor, where bright letters would show through. */
+enum class TintGround { SCRIM, DARK, DEEP, DOCK, RIGHT, LEFT }
 
 /**
  * One page of a [TintWindow]. [build] makes its view for the window's size, and makes it again when
@@ -53,6 +53,7 @@ class TintPage(
 class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     private val scrim = View(context).apply { setBackgroundColor(0x47000000) }
     private val dark = View(context).apply { setBackgroundColor(0x8C000000.toInt()) }
+    private val deep = View(context).apply { setBackgroundColor(0xBF000000.toInt()) }
     private val dock = EdgeGradientView(context).apply { edge = EdgeGradientView.Edge.BOTTOM }
     private val side = EdgeGradientView(context)
     private val holder = FrameLayout(context)
@@ -69,7 +70,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
     init {
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        for (v in listOf(scrim, dark, dock, side)) {
+        for (v in listOf(scrim, dark, deep, dock, side)) {
             v.alpha = 0f
             v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             root.addView(v, fill)
@@ -111,6 +112,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         fun ground(v: View, on: Boolean) = v.animate().alpha(if (on) 1f else 0f).setDuration(if (on) ENTER_MS else LEAVE_MS).start()
         ground(scrim, next.ground == TintGround.SCRIM)
         ground(dark, next.ground == TintGround.DARK)
+        ground(deep, next.ground == TintGround.DEEP)
         ground(dock, next.ground == TintGround.DOCK)
         val edge = when (next.ground) {
             TintGround.RIGHT -> EdgeGradientView.Edge.RIGHT
@@ -179,7 +181,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             } else {
                 view.translationY = (if (p.ground == TintGround.DOCK) 48 else 24) * d
             }
-            if (p.ground == TintGround.SCRIM || p.ground == TintGround.DARK) {
+            if (p.ground == TintGround.SCRIM || p.ground == TintGround.DARK || p.ground == TintGround.DEEP) {
                 view.scaleX = 0.97f
                 view.scaleY = 0.97f
             }
@@ -249,7 +251,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         shown = null
         lastFocus.clear()
         holder.removeAllViews()
-        for (v in listOf(scrim, dark, dock, side)) { v.animate().cancel(); v.alpha = 0f }
+        for (v in listOf(scrim, dark, deep, dock, side)) { v.animate().cancel(); v.alpha = 0f }
     }
 
     /** Closes without a choice: a tap outside, or Back on a page that has nothing before it. */

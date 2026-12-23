@@ -26,15 +26,16 @@ import com.limelight.Game
 import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
-import com.limelight.binding.input.advance_setting.CrownConfigChoiceFactory
+import com.limelight.binding.input.advance_setting.DeckKeys
 import com.limelight.binding.input.advance_setting.DirectConfigAction
 import com.limelight.binding.input.advance_setting.DirectConfigSwitchState
-import com.limelight.binding.input.advance_setting.PageDeviceController
+import com.limelight.binding.input.advance_setting.KeyPicker
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.superpage.DeckPage
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
-
+import com.limelight.ui.tint.TintPage
+import com.limelight.ui.tint.TintWindow
 import java.util.ArrayList
 import java.util.HashMap
 
@@ -48,7 +49,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private val directConfigSwitch = DirectConfigSwitchState()
     private var dispatchingElement: Element? = null
 
-    private val pageDeviceController: PageDeviceController = controllerManager.pageDeviceController!!
 
     private var gamepadInputContext = GamepadInputContext()
 
@@ -101,6 +101,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
     /** Whether the rows a button's settings fold away are out. */
     var inspectorUnfolded = false
     val prompts = EditPrompts(context)
+    private val keys = KeyPicker(context, controllerManager)
+    internal val colors = ColorPicker(context)
+    private var profileWindow: TintWindow? = null
     private var tapToBindMode = false
 
     private var lastTapElement: Element? = null
@@ -206,9 +209,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     companion object {
-        private val KEYBOARD_KEY = Regex("k\\d+")
-        private val MOUSE_KEY = Regex("m\\d|SU|SD")
-        private val GAMEPAD_KEY = Regex("g\\d+|lt|rt|LS|RS")
 
         // 空按键
         private const val SPECIAL_KEY_NULL = "null"
@@ -563,10 +563,18 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun dispose() {
         lastInspector?.flush()
-        prompts.dismiss()
+        dismissWindows()
         handler.removeCallbacksAndMessages(null)
         game?.setLayoutEditing(false)
         removeAllElementsOnScreen()
+    }
+
+    /** At once, for when the screen under them goes away. */
+    fun dismissWindows() {
+        prompts.dismiss()
+        keys.dismiss()
+        colors.dismiss()
+        profileWindow?.dismiss()
     }
 
     fun getHandler(): Handler {
@@ -749,54 +757,43 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val element: Element = when (type) {
             Element.ELEMENT_TYPE_DIGITAL_COMMON_BUTTON -> DigitalCommonButton(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON -> DigitalSwitchButton(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON -> DigitalMovableButton(attributesMap,
                 this,
                 controllerManager.touchController!!,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_GROUP_BUTTON -> GroupButton(attributesMap,
                 this,
                 context)
             Element.ELEMENT_TYPE_DIGITAL_PAD -> DigitalPad(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_ANALOG_STICK -> AnalogStick(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_DIGITAL_STICK -> DigitalStick(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_INVISIBLE_ANALOG_STICK -> InvisibleAnalogStick(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK -> InvisibleDigitalStick(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_SIMPLIFY_PERFORMANCE -> SimplifyPerformance(attributesMap,
                 this,
                 context)
             Element.ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON -> DigitalCombineButton(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             Element.ELEMENT_TYPE_WHEEL_PAD -> WheelPad(attributesMap,
                 this,
-                pageDeviceController,
                 context)
             else -> DigitalCommonButton(attributesMap,
                 this,
-                pageDeviceController,
                 context)
         }
         val elementWidth = (attributesMap.get(Element.COLUMN_INT_ELEMENT_WIDTH) as Long).toInt()
@@ -993,26 +990,41 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.refresh()
     }
 
-    fun keyName(value: String?): String = pageDeviceController.getKeyNameByValue(value)
+    fun keyName(value: String?): String = keys.name(value)
 
     /** The key's name and what it is on, for an A can be two things. */
     fun keyTitle(value: String?): String {
         val device = when {
             value == null -> 0
-            KEYBOARD_KEY.matches(value) -> R.string.crown_device_keyboard
-            MOUSE_KEY.matches(value) -> R.string.crown_device_mouse
-            GAMEPAD_KEY.matches(value) -> R.string.crown_device_gamepad
+            DeckKeys.isNumpad(value) -> R.string.deck_keys_numpad
+            DeckKeys.isKeyboard(value) -> R.string.crown_device_keyboard
+            DeckKeys.isMouse(value) -> R.string.crown_device_mouse
+            DeckKeys.isGamepad(value) -> R.string.crown_device_gamepad
             else -> 0
         }
         return if (device == 0) keyName(value) else "${context.getString(device)} ${keyName(value)}"
     }
 
-    /** Lets the player pick a key; what was open before comes back then. */
-    fun pickKey(onPick: (value: String, name: String) -> Unit) {
-        pageDeviceController.open({ key ->
-            val value = key.tag?.toString()
-            if (value != null) onPick(value, key.text?.toString() ?: keyName(value))
-        }, View.VISIBLE, View.VISIBLE, View.VISIBLE)
+    /** Lets the player pick a key in place of [now]. */
+    fun pickKey(now: String?, onPick: (value: String, name: String) -> Unit) = keys.pick(now, onPick)
+
+    /** What a button for switching profiles opens; the one picked is used at once. */
+    private fun pickProfile() {
+        if (game == null) return
+        val config = controllerManager.pageConfigController!!
+        val choices = config.profiles()
+        val window = profileWindow ?: TintWindow(context).also { profileWindow = it }
+        if (window.isOpen) return
+        window.present(TintPage { ui ->
+            ui.page(context.getString(R.string.layout_page_device_text_34842), 460, null, null, KeyPicker.profileCard(ui, choices, { it.isCurrent }) { choice ->
+                window.close {
+                    if (!choice.isCurrent) {
+                        config.switchDirectlyToConfig(choice.configId)
+                        showToast(context.getString(R.string.toast_switched_to_config, choice.name))
+                    }
+                }
+            })
+        })
     }
 
     /** Part of a change to [element] that somebody else saves: the key, its name, and an icon that goes with it. */
@@ -1812,12 +1824,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun openQuickKeyPicker(element: Element) {
         if (!element.supportsPrimaryKeyBinding()) return
-        val callback = PageDeviceController.DeviceCallBack { key ->
-            val valueTag = key.tag?.toString() ?: return@DeviceCallBack
-            val label = key.text?.toString() ?: pageDeviceController.getKeyNameByValue(valueTag)
-            applyQuickKey(element, valueTag, label)
-        }
-        pageDeviceController.open(callback, View.VISIBLE, View.VISIBLE, View.VISIBLE)
+        pickKey(element.getPrimaryKeyValue()) { value, name -> applyQuickKey(element, value, name) }
     }
 
     fun applyQuickKeyToSelected(valueTag: String, label: String) {
@@ -2831,23 +2838,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                         return
                     }
 
-                    try {
-                        val configController = controllerManager.pageConfigController!!
-                        val currentConfigId = configController.currentConfigId
-                        val allConfigIds = controllerManager.superConfigDatabaseHelper!!.queryAllConfigIds()
-                        val choices = CrownConfigChoiceFactory.create(
-                            controllerManager.superConfigDatabaseHelper!!, allConfigIds, currentConfigId)
-                        game?.showCrownConfigPicker(choices, { choice ->
-                            if (!choice.isSelectable || choice.configId == currentConfigId) {
-                                return@showCrownConfigPicker
-                            }
-                            configController.switchDirectlyToConfig(choice.configId)
-                            showToast(context.getString(
-                                R.string.toast_switched_to_config, choice.name))
-                        }, { })
-                    } catch (e: Exception) {
-                        Toast.makeText(context, R.string.toast_config_list_load_failed, Toast.LENGTH_SHORT).show()
-                    }
+                    pickProfile()
                 }
 
                 override fun sendEvent(analog1: Int, analog2: Int) {

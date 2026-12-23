@@ -17,7 +17,6 @@ import android.view.MotionEvent
 import kotlin.math.roundToInt
 
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 
 /**
@@ -25,7 +24,6 @@ import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHel
  */
 class DigitalSwitchButton(attributesMap: Map<String, Any>,
                           controller: ElementController,
-                          pageDeviceController: PageDeviceController,
                           context: Context) : Element(attributesMap, controller, context) {
     /**
      * Listener interface to update registered observers.
@@ -48,7 +46,6 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
     }
 
     private var superConfigDatabaseHelper: SuperConfigDatabaseHelper? = null
-    private var pageDeviceController: PageDeviceController? = null
     private var digitalSwitchButton: DigitalSwitchButton? = null
 
     private var listener: DigitalSwitchButtonListener? = null
@@ -80,7 +77,6 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
     private val rect = RectF()
 
     init {
-        this.pageDeviceController = pageDeviceController
         this.digitalSwitchButton = this
 
         val displayMetrics = controlDisplayMetrics()

@@ -17,12 +17,10 @@ import android.graphics.RectF
 import android.view.MotionEvent
 
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 
 class DigitalPad(attributesMap: Map<String, Any>,
                  controller: ElementController,
-                 pageDeviceController: PageDeviceController,
                  context: Context) : Element(attributesMap, controller, context) {
     companion object {
         const val DIGITAL_PAD_DIRECTION_NO_DIRECTION = 0
@@ -57,7 +55,6 @@ class DigitalPad(attributesMap: Map<String, Any>,
     private var listener: DigitalPadListener? = null
 
     private var superConfigDatabaseHelper: SuperConfigDatabaseHelper? = null
-    private var pageDeviceController: PageDeviceController? = null
     private var digitalPad: DigitalPad? = null
 
     private var upValueSenderHandler: ElementController.SendEventHandler? = null
@@ -84,7 +81,6 @@ class DigitalPad(attributesMap: Map<String, Any>,
     private val rect = RectF()
 
     init {
-        this.pageDeviceController = pageDeviceController
         this.digitalPad = this
 
         val displayMetrics = controlDisplayMetrics()

@@ -16,13 +16,11 @@ import android.graphics.RectF
 import android.view.MotionEvent
 
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 
 
 class InvisibleDigitalStick(attributesMap: Map<String, Any>,
                            controller: ElementController,
-                           pageDeviceController: PageDeviceController,
                            context: Context) : Element(attributesMap, controller, context) {
     companion object {
         private const val COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS = Element.COLUMN_INT_ELEMENT_SENSE
@@ -190,7 +188,6 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
     private var circleCenterY = 0f
 
     private var superConfigDatabaseHelper: SuperConfigDatabaseHelper? = null
-    private var pageDeviceController: PageDeviceController? = null
     private var invisibleDigitalStick: InvisibleDigitalStick? = null
 
     private var middleValueSendHandler: ElementController.SendEventHandler? = null
@@ -233,7 +230,6 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
         position_stick_x = circleCenterX
         position_stick_y = circleCenterY
 
-        this.pageDeviceController = pageDeviceController
         this.invisibleDigitalStick = this
 
         val displayMetrics = controlDisplayMetrics()

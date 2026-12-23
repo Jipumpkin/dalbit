@@ -26,13 +26,11 @@ import android.view.View
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.PageDeviceController
 
 import java.util.ArrayList
 
 class WheelPad(attributesMap: Map<String, Any>,
                controller: ElementController,
-               pageDeviceController: PageDeviceController,
                context: Context) : Element(attributesMap, controller, context) {
     companion object {
         private const val EXTRA_SEGMENT_ALIGNMENT = "segmentAlignment"
@@ -86,8 +84,6 @@ class WheelPad(attributesMap: Map<String, Any>,
             return contentValues
         }
     }
-
-    private val pageDeviceController: PageDeviceController = pageDeviceController
 
     private var diameter: Int              // 轮盘自身直径
     private var triggerDiameter: Int = 0   // 屏幕中心弹出模式下触发按钮的独立直径（也作为 View 尺寸）
@@ -1372,7 +1368,7 @@ class WheelPad(attributesMap: Map<String, Any>,
                 }
             }
             action(R.string.wheel_add_key, R.drawable.gl_ic_plus) {
-                elementController.pickKey { picked, _ -> if (picked != NO_KEY) once { set(keys + picked) } }
+                elementController.pickKey(null) { picked, _ -> if (picked != NO_KEY) once { set(keys + picked) } }
             }
             action(R.string.deck_in_slice_group, R.drawable.gl_ic_grid) { open(GROUPS + part) }
         }
@@ -1611,7 +1607,7 @@ class WheelPad(attributesMap: Map<String, Any>,
         val singleKeyValues = value.split("+")
         val keyNames = ArrayList<String>()
         for (singleKeyValue in singleKeyValues) {
-            keyNames.add(pageDeviceController.getKeyNameByValue(singleKeyValue))
+            keyNames.add(elementController.keyName(singleKeyValue))
         }
         return keyNames.joinToString(" + ")
     }

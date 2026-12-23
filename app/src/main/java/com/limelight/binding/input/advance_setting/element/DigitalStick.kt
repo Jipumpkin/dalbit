@@ -17,12 +17,10 @@ import android.os.SystemClock
 import android.view.MotionEvent
 
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 
 class DigitalStick(attributesMap: Map<String, Any>,
                    controller: ElementController,
-                   pageDeviceController: PageDeviceController,
                    context: Context) : Element(attributesMap, controller, context) {
     companion object {
         private const val COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS = Element.COLUMN_INT_ELEMENT_SENSE
@@ -191,7 +189,6 @@ class DigitalStick(attributesMap: Map<String, Any>,
     private var position_stick_y = 0f
 
     private var superConfigDatabaseHelper: SuperConfigDatabaseHelper? = null
-    private var pageDeviceController: PageDeviceController? = null
     private var digitalStick: DigitalStick? = null
 
     private var middleValueSendHandler: ElementController.SendEventHandler? = null
@@ -234,7 +231,6 @@ class DigitalStick(attributesMap: Map<String, Any>,
         position_stick_x = (width / 2).toFloat()
         position_stick_y = (height / 2).toFloat()
 
-        this.pageDeviceController = pageDeviceController
         this.digitalStick = this
 
         val displayMetrics = controlDisplayMetrics()

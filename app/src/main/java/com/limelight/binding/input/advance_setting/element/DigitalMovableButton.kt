@@ -22,7 +22,6 @@ import com.google.gson.reflect.TypeToken
 
 import com.limelight.Game
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.TouchController
 
 import java.lang.reflect.Type
@@ -35,7 +34,6 @@ import java.util.HashMap
 class DigitalMovableButton(attributesMap: Map<String, Any>,
                            controller: ElementController,
                            touchController: TouchController,
-                           pageDeviceController: PageDeviceController,
                            context: Context) : Element(attributesMap, controller, context) {
     companion object {
         // --- 定义用于存储 JSON 属性的新列名 ---
@@ -143,7 +141,6 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     }
 
     private var touchController: TouchController? = null
-    private var pageDeviceController: PageDeviceController? = null
     private var digitalMovableButton: DigitalMovableButton? = null
 
     private var listener: DigitalMovableButtonListener? = null
@@ -209,7 +206,6 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
     init {
         this.touchController = touchController
-        this.pageDeviceController = pageDeviceController
         this.digitalMovableButton = this
         this.game = context as? Game
 

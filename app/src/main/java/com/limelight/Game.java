@@ -1761,11 +1761,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     protected void onDestroy() {
         super.onDestroy();
 
-        if (crownConfigPicker != null) {
-            crownConfigPicker.dismiss();
-        }
         if (controllerManager != null && controllerManager.getElementController() != null) {
             controllerManager.getElementController().cancelDirectConfigSwitch();
+            controllerManager.getElementController().dismissWindows();
         }
 
         instance = null;
@@ -4873,7 +4871,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private final List<PerformanceInfoDisplay> crownPerformanceInfoDisplays =
             new java.util.concurrent.CopyOnWriteArrayList<>();
     private android.app.AlertDialog crownInputDialog;
-    private com.limelight.binding.input.advance_setting.CrownConfigPickerDialog crownConfigPicker;
 
     public ControllerHandler getControllerHandler() {
         return controllerHandler;
@@ -5239,32 +5236,5 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
         crownInputDialog = dialog;
-    }
-
-    public void showCrownConfigPicker(
-            List<com.limelight.binding.input.advance_setting.CrownConfigChoice> choices,
-            kotlin.jvm.functions.Function1<com.limelight.binding.input.advance_setting.CrownConfigChoice, kotlin.Unit> onSelected,
-            kotlin.jvm.functions.Function0<kotlin.Unit> onDismiss) {
-        if (isFinishing() || isDestroyed() || choices.isEmpty() || crownConfigPicker != null) {
-            return;
-        }
-        com.limelight.binding.input.advance_setting.CrownConfigPickerDialog picker =
-                new com.limelight.binding.input.advance_setting.CrownConfigPickerDialog(
-                        com.limelight.ui.DeckScale.INSTANCE.context(this), choices,
-                        event -> new kotlin.Pair<>(java.util.Collections.emptyList(), 0f),
-                        () -> kotlin.Unit.INSTANCE,
-                        onSelected);
-        crownConfigPicker = picker;
-        picker.setOnDismissListener(d -> {
-            if (crownConfigPicker == picker) {
-                crownConfigPicker = null;
-                onDismiss.invoke();
-            }
-        });
-        try {
-            picker.show();
-        } catch (android.view.WindowManager.BadTokenException e) {
-            crownConfigPicker = null;
-        }
     }
 }

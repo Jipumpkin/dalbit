@@ -26,7 +26,6 @@ import com.limelight.ui.tint.TintDrawable
 import com.limelight.ui.tint.TintRow
 import com.limelight.ui.tint.TintSegments
 import com.limelight.ui.tint.TintUi
-import com.limelight.utils.ColorPickerDialog
 import kotlin.math.roundToInt
 
 /**
@@ -407,7 +406,7 @@ class Inspector(private val context: Context, private val editor: ElementControl
             set: (value: String, name: String) -> Unit = { value, name -> editor.bindKey(element, value, name) }) =
         choose(label, { editor.keyTitle(get()) }, usable, onRemove = onRemove) {
             flush()
-            editor.pickKey { value, name -> once { set(value, name) } }
+            editor.pickKey(get()) { value, name -> once { set(value, name) } }
         }
 
     /** A whole number. [most] is how far typing it goes, where that is further than a finger can aim. */
@@ -475,7 +474,7 @@ class Inspector(private val context: Context, private val editor: ElementControl
                 addView(ui.text(str(tone.label), 13f).apply { maxLines = 2 }, share())
             }, TintUi.FIELD, TintUi.FIELD_RADIUS, true) {
                 flush()
-                ColorPickerDialog(context, tone.get(), true) { color -> once { tone.set(color) } }.show()
+                editor.colors.pick(str(tone.label), tone.get()) { color -> once { tone.set(color) } }
             }
         }, 2), wide())
     }

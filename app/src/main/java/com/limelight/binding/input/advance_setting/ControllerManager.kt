@@ -52,14 +52,6 @@ class ControllerManager(layout: FrameLayout, context: Context) {
             return field
         }
         private set
-    var pageDeviceController: PageDeviceController? = null
-        get() {
-            if (field == null) {
-                field = PageDeviceController(context, this)
-            }
-            return field
-        }
-        private set
     var superConfigDatabaseHelper: SuperConfigDatabaseHelper? = null
         get() {
             if (field == null) {

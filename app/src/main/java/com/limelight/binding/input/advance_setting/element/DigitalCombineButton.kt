@@ -16,14 +16,12 @@ import android.graphics.RectF
 import android.view.MotionEvent
 
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.PageDeviceController
 
 /**
  * This is a digital button on screen element. It is used to get click and double click user input.
  */
 class DigitalCombineButton(attributesMap: Map<String, Any>,
                            controller: ElementController,
-                           pageDeviceController: PageDeviceController,
                            context: Context) : Element(attributesMap, controller, context) {
     companion object {
         private const val COLUMN_STRING_ELEMENT_VALUE_1 = Element.COLUMN_STRING_ELEMENT_VALUE
@@ -82,7 +80,6 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
         fun onRelease()
     }
 
-    private var pageDeviceController: PageDeviceController? = null
     private var digitalCombineButton: DigitalCombineButton? = null
 
     private var listener: DigitalCombineButtonListener? = null
@@ -121,7 +118,6 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
     private val rect = RectF()
 
     init {
-        this.pageDeviceController = pageDeviceController
         this.digitalCombineButton = this
 
         val displayMetrics = controlDisplayMetrics()

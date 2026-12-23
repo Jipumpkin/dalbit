@@ -55,7 +55,7 @@ class EditPrompts(private val context: Context) {
     fun deleteGroup(count: Int, onAlone: () -> Unit, onAll: () -> Unit) {
         if ((context as? Activity)?.isFinishing == true) return
         var typed = ""
-        window().present(TintPage(TintGround.DARK) { ui ->
+        window().present(TintPage(TintGround.DEEP) { ui ->
             val wide = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
             val share = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
             val input = ui.field()
@@ -99,7 +99,7 @@ class EditPrompts(private val context: Context) {
     /** [onDone] returns what is wrong with what was typed, if anything is. */
     private fun ask(title: CharSequence, hint: CharSequence?, field: (TintUi) -> EditText, onDone: (String) -> CharSequence?) {
         if ((context as? Activity)?.isFinishing == true) return
-        window().present(TintPage(TintGround.DARK) { ui ->
+        window().present(TintPage(TintGround.DEEP) { ui ->
             val input = field(ui)
             // The page has what it needs to say above the keyboard, on a phone too
             input.imeOptions = input.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI
