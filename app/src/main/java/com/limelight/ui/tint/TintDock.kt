@@ -81,10 +81,10 @@ object Dock {
                     if (ui.firstFocus == null) ui.firstFocus = view
                     addView(view, LinearLayout.LayoutParams(0, height, 1f))
                 }
-                // Where one label takes two lines, the others keep the same room, so the icons stay level
+                // Every label keeps the room of the tallest (two lines, or Korean beside Latin), so the icons stay level
                 addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-                    if (labels.any { it.lineCount > 1 } && labels.any { it.minLines < 2 })
-                        view.post { for (label in labels) label.minLines = 2 }
+                    val tallest = labels.maxOf { it.height }
+                    if (labels.any { it.height < tallest }) view.post { for (label in labels) label.minHeight = tallest }
                 }
             }, wide())
         }
