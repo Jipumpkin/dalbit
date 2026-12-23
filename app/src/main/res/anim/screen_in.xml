@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A screen comes in over the one before. Both have the same wallpaper and status line, so those stand still;
+     the contents move in ScreenMotion.kt, which these times belong to. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:startOffset="55"
+    android:duration="168"
+    android:fillAfter="true"
+    android:fromAlpha="0.0"
+    android:interpolator="@interpolator/screen_in"
+    android:toAlpha="1.0" />

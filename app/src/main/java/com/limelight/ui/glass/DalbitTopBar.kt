@@ -12,10 +12,9 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,9 +33,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -95,7 +95,7 @@ private val Danger = Color(0xFFFF453A)
 private val LineShadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1f), 6f)
 private val LineStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, shadow = LineShadow, fontFeatureSettings = "tnum")
 /** The open panel's: the screen behind goes a little darker (prototype .16), so the pieces stand out. */
-private val PanelDim = Color.Black.copy(alpha = 0.16f)
+private const val PanelDim = 0.16f
 
 internal fun DalbitStatus.netColor(): Color = when {
     transport == Transport.None -> GlassColors.T3
@@ -112,18 +112,7 @@ internal fun Transport.icon(): Int = when (this) {
     Transport.None -> R.drawable.gl_ic_unlink
 }
 
-/** Whether the status panel is open: what stands at the title row's right would show between its pieces. */
-private val LocalPanelOpen = compositionLocalOf { false }
-
-/** What stands at the right end of the title row: out of sight and reach while the status panel is open. */
-@Composable
-private fun UnderPanel(content: @Composable RowScope.() -> Unit) {
-    val open = LocalPanelOpen.current
-    Row(
-        Modifier.alpha(if (open) 0f else 1f).focusProperties { canFocus = !open },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = content,
-    )
-}
+private val PanelSpring = calmSpring(0.3f)
 
 /**
  * The top of every screen but the stream: the status line, then the screen's large title row.
@@ -142,30 +131,38 @@ fun BoxScope.DalbitTopBar(
     row: (@Composable RowScope.() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    JoinScreens()
     var open by remember { mutableStateOf(false) }
     BackHandler(enabled = open) { open = false }
+    // How far the panel is out: 1 when it stands. Drawn from, never composed from
+    val out = remember { Animatable(0f) }
+    val up by remember { derivedStateOf { open || out.value > 0f } }
     val activity = LocalActivity.current
     val overlay = LocalGlassOverlay.current
     val pill = remember { FocusRequester() }
     val input = LocalInputModeManager.current
-    if (open && overlay != null) DisposableEffect(overlay) {
+    if (up && overlay != null) DisposableEffect(overlay) {
         val session = activity?.let(::SessionControl)
-        fun leave(then: () -> Unit) { open = false; then() }
+        fun leave(then: () -> Unit) { if (open) { open = false; then() } }
         val panel = PanelActions(
             networkTest = { leave { activity?.let(ServerHelper::doNetworkTest) } },
             resume = { leave { status.pc?.let { session?.resume(it) } } },
             quit = { leave { status.pc?.let { session?.quit(it) } } },
         )
-        overlay.content = { GlassDialogLayer({ open = false }, scrim = Color.Transparent) { StatusPanel(status, panel) } }
-        onDispose {
-            overlay.content = null
-            if (input.inputMode == InputMode.Keyboard) pill.requestFocus()
-        }
+        overlay.content = { StatusPanelLayer(status, panel, open, { out.value }) { open = false } }
+        onDispose { overlay.content = null }
+    }
+    LaunchedEffect(open) {
+        overlay?.holdsFocus = open
+        if (!open && up && input.inputMode == InputMode.Keyboard) pill.requestFocus()
+        // The first frames with the panel in them come late
+        if (open && out.value == 0f) steadyFrames()
+        out.animateTo(if (open) 1f else 0f, PanelSpring)
     }
     // The status line comes first for the keyboard, and is drawn over what darkens the rest
-    LimitTextScale { Box(Modifier.zIndex(1f)) { StatusLine(status, open, pill) { open = !open } } }
+    LimitTextScale { Box(with(LocalScreenMotion.current) { if (this != null) Modifier.zIndex(1f).still() else Modifier.zIndex(1f) }) { StatusLine(status, pill, { out.value }) { open = !open } } }
     // The screens start at a fixed distance below the bar
-    CompositionLocalProvider(LocalPanelOpen provides open) { LimitTextScale {
+    LimitTextScale {
         Row(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 48.dp).height(52.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -187,18 +184,22 @@ fun BoxScope.DalbitTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (actions != null) UnderPanel(actions)
+            // Its text would show between the panel's pieces
+            if (actions != null) Row(
+                Modifier.graphicsLayer { alpha = 1f - part(out.value, 0f, 0.7f) }.focusProperties { canFocus = !open },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = actions,
+            )
         }
-    } }
+    }
     // Beyond the safe insets this box ends at: the whole window
-    if (open) Box(Modifier.matchParentSize().drawBehind {
+    if (up) Box(Modifier.matchParentSize().drawBehind {
         val more = 400.dp.toPx()
-        drawRect(PanelDim, Offset(-more, -more), Size(size.width + more * 2, size.height + more * 2))
+        drawRect(Color.Black.copy(alpha = PanelDim * out.value), Offset(-more, -more), Size(size.width + more * 2, size.height + more * 2))
     })
 }
 
 @Composable
-private fun StatusLine(status: DalbitStatus, open: Boolean, pill: FocusRequester, onToggle: () -> Unit) {
+private fun StatusLine(status: DalbitStatus, pill: FocusRequester, lit: () -> Float, onToggle: () -> Unit) {
     val context = LocalContext.current
     val locale = remember { Locale.getDefault() }
     val datePattern = remember(locale) { DateFormat.getBestDateTimePattern(locale, "MMMdEEE") }
@@ -230,10 +231,16 @@ private fun StatusLine(status: DalbitStatus, open: Boolean, pill: FocusRequester
                 .focusRing(GlassShapes.Pill, source)
                 .clip(GlassShapes.Pill)
                 .indication(source, LocalIndication.current)
-                .then(
-                    if (open) Modifier.background(Color.White.copy(alpha = 0.30f)).border(1.dp, Color.White.copy(alpha = 0.45f), GlassShapes.Pill)
-                    else Modifier
-                )
+                .drawBehind {
+                    val p = lit()
+                    if (p == 0f) return@drawBehind
+                    val edge = 1.dp.toPx()
+                    drawRoundRect(Color.White.copy(alpha = 0.30f * p), cornerRadius = CornerRadius(size.height / 2))
+                    drawRoundRect(
+                        Color.White.copy(alpha = 0.45f * p), Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge),
+                        CornerRadius((size.height - edge) / 2), Stroke(edge),
+                    )
+                }
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),

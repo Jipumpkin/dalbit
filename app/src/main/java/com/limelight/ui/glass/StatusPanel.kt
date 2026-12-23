@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,10 +32,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -47,8 +50,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
+import com.limelight.ui.glass.liquid.InteractiveHighlight
 import com.limelight.ui.glass.liquid.liquidClickable
 import com.limelight.ui.glass.liquid.liquidPress
 import com.limelight.ui.glass.liquid.rememberLiquidPress
@@ -97,22 +102,55 @@ internal fun panelScale(width: Dp, height: Dp, font: Float): Float {
     return minOf(1f, width / Side, maxOf(height / Side, least))
 }
 
+/** The panel's text grows with the system's, but its pieces have fixed shapes: at more than this the round ones are too small. */
+private const val PanelTextScale = 1.25f
+
+/** Moves the pieces as one: they come down a little from the top right (prototype "1. 살짝 내려오기"). [out] is 1 when they stand. */
+private class Drop(private val out: () -> Float, private val s: Float) {
+    val shade = { part(out(), 0.7f, 1f) }
+
+    /** The layer of the piece at column [x] and row [y], [w] by [h] cells. Glass has to move in its own layer (Kyant docs). */
+    fun piece(x: Int, y: Int, w: Int, h: Int, press: InteractiveHighlight? = null): GraphicsLayerScope.() -> Unit = {
+        if (press != null) liquidPress(press)
+        val p = out()
+        if (p < 1f) {
+            fun at(cells: Int) = ((Cell + Gap) * cells * s).toPx()
+            alpha = part(p, 0f, 0.7f)
+            // Around one point of the whole panel, 88% to the right on its top edge
+            transformOrigin = TransformOrigin((Side.toPx() * s * 0.88f - at(x)) / (at(w) - Gap.toPx() * s), -at(y) / (at(h) - Gap.toPx() * s))
+            scaleX *= lerp(0.93f, 1f, p)
+            scaleY *= lerp(0.93f, 1f, p)
+            translationY += lerp(-14.dp.toPx(), 0f, p)
+        }
+    }
+}
+
+/** The panel over the whole screen. A tap beside it closes it; while it goes away ([open] is false) it lets taps through. */
+@Composable
+internal fun StatusPanelLayer(status: DalbitStatus, actions: PanelActions, open: Boolean, out: () -> Float, close: () -> Unit) {
+    if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } })
+    DialogFocus(close, active = open) { StatusPanel(status, actions, open, out) }
+}
+
 /**
  * The state of the device, the network and the session as separate pieces of glass, without a card around them. Nothing
  * here changes a setting. Fills its parent and stands at its top right.
  */
 @Composable
-internal fun StatusPanel(status: DalbitStatus, actions: PanelActions) {
+private fun StatusPanel(status: DalbitStatus, actions: PanelActions, open: Boolean, out: () -> Float) {
     val pc = status.pc
     val context = LocalContext.current
-    LaunchedEffect(pc?.uuid) { pc?.let { StatusPcs.refresh(context.applicationContext, it) } }
-    LaunchedEffect(pc?.uuid, pc?.target) { status.watch(pc?.target) }
+    if (open) {
+        LaunchedEffect(pc?.uuid) { pc?.let { StatusPcs.refresh(context.applicationContext, it) } }
+        LaunchedEffect(pc?.uuid, pc?.target) { status.watch(pc?.target) }
+    }
     BoxWithConstraints(Modifier.fillMaxSize().padding(start = PanelEnd, top = PanelTop, end = PanelEnd), Alignment.TopEnd) {
-        val font = LocalDensity.current.fontScale.coerceAtMost(BarTextScale)
+        val font = LocalDensity.current.fontScale.coerceAtMost(PanelTextScale)
         val room = maxHeight - PanelEnd
         val s = panelScale(maxWidth, room, font)
         val title = stringResource(R.string.topbar_panel)
-        LimitTextScale {
+        val drop = remember(out, s) { Drop(out, s) }
+        LimitTextScale(PanelTextScale) {
             Column(
                 Modifier
                     .width(Side * s)
@@ -120,18 +158,18 @@ internal fun StatusPanel(status: DalbitStatus, actions: PanelActions) {
                     .then(if (Side * s > room) Modifier.verticalScroll(rememberScrollState()).padding(bottom = PanelEnd) else Modifier)
                     .semantics { paneTitle = title }
                     // Beside and between the pieces is still the panel: only a tap outside closes it
-                    .pointerInput(Unit) { detectTapGestures { } },
+                    .then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier),
                 verticalArrangement = Arrangement.spacedBy(Gap * s),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Gap * s)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Gap * s)) {
-                        NetworkPiece(status, s)
-                        TestPiece(actions.networkTest, s)
+                        NetworkPiece(status, s, drop)
+                        TestPiece(actions.networkTest, open, s, drop)
                     }
-                    SessionPiece(status, actions, s, Modifier.weight(1f))
+                    SessionPiece(status, actions, open, s, drop, Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(Gap * s)) { Circles(status.device, s) }
-                LatencyPiece(status, s)
+                Row(horizontalArrangement = Arrangement.spacedBy(Gap * s)) { Circles(status.device, s, drop) }
+                LatencyPiece(status, s, drop)
             }
         }
     }
@@ -154,7 +192,7 @@ private fun Capsule(modifier: Modifier, s: Float, icon: @Composable () -> Unit, 
 }
 
 @Composable
-private fun NetworkPiece(status: DalbitStatus, s: Float) {
+private fun NetworkPiece(status: DalbitStatus, s: Float, drop: Drop) {
     val context = LocalContext.current
     val none = status.transport == Transport.None
     val link = when (status.transport) {
@@ -165,7 +203,7 @@ private fun NetworkPiece(status: DalbitStatus, s: Float) {
     }
     val mean = Latency.of(status.latency)?.mean
     Capsule(
-        Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen).semantics(mergeDescendants = true) {}, s,
+        Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 0, 2, 1), shade = drop.shade).semantics(mergeDescendants = true) {}, s,
         icon = {
             Box(Modifier.size(52.dp * s).clip(GlassShapes.Pill).background(Color.White), contentAlignment = Alignment.Center) {
                 GlassIcon(status.transport.icon(), 26.dp * s, status.netColor().onWhite())
@@ -180,10 +218,10 @@ private fun NetworkPiece(status: DalbitStatus, s: Float) {
 private fun Color.onWhite() = Color(red * 0.72f, green * 0.72f, blue * 0.82f, 1f)
 
 @Composable
-private fun TestPiece(onClick: () -> Unit, s: Float) {
+private fun TestPiece(onClick: () -> Unit, enabled: Boolean, s: Float, drop: Drop) {
     val press = rememberLiquidPress()
     Capsule(
-        Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen, layerBlock = { liquidPress(press) }).liquidClickable(press, onClick), s,
+        Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 1, 2, 1, press), shade = drop.shade).liquidClickable(press, onClick, enabled), s,
         icon = {
             Box(Modifier.size(52.dp * s).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                 GlassIcon(R.drawable.gl_ic_gauge, 26.dp * s)
@@ -194,7 +232,7 @@ private fun TestPiece(onClick: () -> Unit, s: Float) {
 }
 
 @Composable
-private fun SessionPiece(status: DalbitStatus, actions: PanelActions, s: Float, modifier: Modifier) {
+private fun SessionPiece(status: DalbitStatus, actions: PanelActions, open: Boolean, s: Float, drop: Drop, modifier: Modifier) {
     val context = LocalContext.current.applicationContext
     val pc = status.pc
     val running = pc != null && pc.runningId != 0
@@ -203,7 +241,7 @@ private fun SessionPiece(status: DalbitStatus, actions: PanelActions, s: Float, 
     }
     val shown = if (running) 1f else 0.4f
     Column(
-        modifier.height((Cell * 2 + Gap) * s).glass(RoundedRectangle(SessionCorner * s), GlassKind.Piece, sheen = Sheen)
+        modifier.height((Cell * 2 + Gap) * s).glass(RoundedRectangle(SessionCorner * s), GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(2, 0, 2, 2), shade = drop.shade)
             .padding(start = 22.dp * s, top = 22.dp * s, bottom = 14.dp * s),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -224,8 +262,8 @@ private fun SessionPiece(status: DalbitStatus, actions: PanelActions, s: Float, 
             GlassText(pc?.name ?: stringResource(R.string.topbar_no_pc), Detail, maxLines = 1)
         }
         Row(Modifier.fillMaxWidth().padding(end = 22.dp * s).alpha(shown), horizontalArrangement = Arrangement.SpaceEvenly) {
-            SessionButton(R.drawable.gl_ic_play, stringResource(R.string.applist_verb_resume), stringResource(R.string.pcs_btn_resume), Color.White, running, s, actions.resume)
-            SessionButton(R.drawable.gl_ic_power, stringResource(R.string.action_quit), stringResource(R.string.applist_menu_quit), QuitText, running, s, actions.quit)
+            SessionButton(R.drawable.gl_ic_play, stringResource(R.string.applist_verb_resume), stringResource(R.string.pcs_btn_resume), Color.White, running && open, s, actions.resume)
+            SessionButton(R.drawable.gl_ic_power, stringResource(R.string.action_quit), stringResource(R.string.applist_menu_quit), QuitText, running && open, s, actions.quit)
         }
     }
 }
@@ -243,18 +281,18 @@ private fun SessionButton(@DrawableRes icon: Int, text: String, label: String, c
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.Circles(device: DeviceStatus, s: Float) {
+private fun androidx.compose.foundation.layout.RowScope.Circles(device: DeviceStatus, s: Float, drop: Drop) {
     @Composable
-    fun circle(@DrawableRes icon: Int, value: String?, name: Int, bad: Boolean) =
-        Circle(icon, value, stringResource(name), bad, s, Modifier.weight(1f))
+    fun circle(x: Int, @DrawableRes icon: Int, value: String?, name: Int, bad: Boolean) =
+        Circle(icon, value, stringResource(name), bad, x, s, drop, Modifier.weight(1f))
 
     circle(
-        R.drawable.gl_ic_gamepad,
+        0, R.drawable.gl_ic_gamepad,
         if (device.controllers == 0) stringResource(R.string.topbar_pad_none) else device.controllerBattery?.let { "$it%" },
         R.string.topbar_pad, device.batteryLow,
     )
     circle(
-        R.drawable.gl_ic_signal,
+        1, R.drawable.gl_ic_signal,
         device.wifiDbm?.let {
             stringResource(
                 when {
@@ -266,9 +304,9 @@ private fun androidx.compose.foundation.layout.RowScope.Circles(device: DeviceSt
         },
         R.string.topbar_signal, device.signalWeak,
     )
-    circle(R.drawable.gl_ic_monitor, device.refreshHz?.let { "${it}Hz" }, R.string.topbar_display, device.displaySlow)
+    circle(2, R.drawable.gl_ic_monitor, device.refreshHz?.let { "${it}Hz" }, R.string.topbar_display, device.displaySlow)
     circle(
-        R.drawable.gl_ic_thermo,
+        3, R.drawable.gl_ic_thermo,
         device.thermal?.let { stringResource(if (device.hot) R.string.topbar_temp_hot else R.string.topbar_temp_normal) },
         R.string.topbar_temp, device.hot,
     )
@@ -276,10 +314,10 @@ private fun androidx.compose.foundation.layout.RowScope.Circles(device: DeviceSt
 
 /** One value of the device. It cannot be pressed, so its rim is weaker. Without a [value] a faint dash stands in. */
 @Composable
-private fun Circle(@DrawableRes icon: Int, value: String?, name: String, bad: Boolean, s: Float, modifier: Modifier) {
+private fun Circle(@DrawableRes icon: Int, value: String?, name: String, bad: Boolean, x: Int, s: Float, drop: Drop, modifier: Modifier) {
     val color = if (bad) GlassColors.WarnText else Color.White
     Column(
-        modifier.height(Cell * s).glass(GlassShapes.Pill, GlassKind.Piece, sheen = QuietSheen, quiet = true).semantics(mergeDescendants = true) {},
+        modifier.height(Cell * s).glass(GlassShapes.Pill, GlassKind.Piece, sheen = QuietSheen, quiet = true, layerBlock = drop.piece(x, 2, 1, 1), shade = drop.shade).semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(2.dp * s, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -293,12 +331,12 @@ private fun Circle(@DrawableRes icon: Int, value: String?, name: String, bad: Bo
 
 /** The way to the PC, timed for ten seconds from when the panel opened. */
 @Composable
-private fun LatencyPiece(status: DalbitStatus, s: Float) {
+private fun LatencyPiece(status: DalbitStatus, s: Float, drop: Drop) {
     val sum = Latency.of(status.latency)
     val poor = sum?.poor == true
     val desc = stringResource(R.string.topbar_graph_desc)
     Row(
-        Modifier.fillMaxWidth().height(Cell * s).glass(RoundedRectangle(LatencyCorner * s), GlassKind.Piece, sheen = Sheen)
+        Modifier.fillMaxWidth().height(Cell * s).glass(RoundedRectangle(LatencyCorner * s), GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 3, 4, 1), shade = drop.shade)
             .semantics(mergeDescendants = true) {}.padding(horizontal = 26.dp * s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp * s),
@@ -317,7 +355,9 @@ private fun LatencyPiece(status: DalbitStatus, s: Float) {
         }
         val line = if (poor) GlassColors.WarnText else Color(0xFF5BE584)
         val lineWidth = 2.dp
-        Canvas(Modifier.size(196.dp * s, 52.dp * s).semantics { contentDescription = desc }) {
+        // Large text needs some of its width
+        val graphWidth = (196 - 160 * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)).dp
+        Canvas(Modifier.size(graphWidth * s, 52.dp * s).semantics { contentDescription = desc }) {
             val ground = size.height - 0.5.dp.toPx()
             drawLine(Color.White.copy(alpha = 0.28f), Offset(0f, ground), Offset(size.width, ground), 1.dp.toPx())
             // Read here only: a new time redraws the graph

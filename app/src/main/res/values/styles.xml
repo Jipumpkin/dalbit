@@ -58,6 +58,15 @@
         <item name="android:navigationBarColor">@color/ui_shell_ground</item>
         <item name="android:colorBackground">@color/ui_shell_ground</item>
         <item name="android:windowBackground">@color/ui_shell_ground</item>
+        <item name="android:windowAnimationStyle">@style/ScreenAnimation</item>
+    </style>
+
+    <!-- From one screen to the next: ui/glass/ScreenMotion.kt has the rest -->
+    <style name="ScreenAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/screen_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/stream_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/stream_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/screen_out</item>
     </style>
 
     <style name="StreamBaseTheme" parent="AppBaseTheme">
@@ -94,6 +103,7 @@
     </style>
 
     <style name="SettingsTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/ScreenAnimation</item>
         <item name="preferenceTheme">@style/AppPreferenceTheme</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

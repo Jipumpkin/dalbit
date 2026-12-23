@@ -109,6 +109,8 @@ internal val LocalGlassLight = staticCompositionLocalOf<UISensor?> { null }
 @Stable
 internal class GlassOverlay {
     var content by mutableStateOf<(@Composable BoxScope.() -> Unit)?>(null)
+    /** Whether the keyboard's focus has to stay in it: not any more while it goes away. */
+    var holdsFocus = false
 }
 
 internal val LocalGlassOverlay = staticCompositionLocalOf<GlassOverlay?> { null }
@@ -135,15 +137,17 @@ fun GlassScreen(
     val overlay = remember { GlassOverlay() }
     val front = rememberLayerBackdrop()
     val over = overlay.content
+    val motion = rememberScreenMotion()
     val light = if (tilt) rememberUISensor() else null
     val dimAmount = remember { Animatable(0f) }
     LaunchedEffect(dim) {
         snapshotFlow { dim.open > 0 }.collect { dimAmount.animateTo(if (it) 1f else 0f, tween(220)) }
     }
-    Box(modifier.fillMaxSize().background(GlassColors.Ground)) {
+    Box(with(motion) { modifier.fillMaxSize().background(GlassColors.Ground).around() }) {
         Box(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer()
                 .layerBackdrop(backdrop)
                 .drawWithContent {
                     drawContent()
@@ -153,11 +157,12 @@ fun GlassScreen(
         )
         CompositionLocalProvider(
             LocalGlassDim provides dim, LocalGlassLight provides light, LocalOverscrollFactory provides ScrollBounceFactory,
-            LocalGlassOverlay provides overlay,
+            LocalGlassOverlay provides overlay, LocalScreenMotion provides motion,
         ) {
             ProvideGlassBackdrop(backdrop) {
                 Box(
-                    Modifier.fillMaxSize().then(if (over != null && isRenderEffectSupported()) Modifier.layerBackdrop(front) else Modifier),
+                    with(motion) { Modifier.fillMaxSize().content() }
+                        .then(if (over != null && isRenderEffectSupported()) Modifier.layerBackdrop(front) else Modifier),
                     content = content,
                 )
             }
@@ -165,7 +170,7 @@ fun GlassScreen(
             if (over != null) ProvideGlassBackdrop(rememberCombinedBackdrop(backdrop, front)) {
                 Box(
                     Modifier.fillMaxSize()
-                        .focusProperties { onExit = { if (overlay.content != null) cancelFocusChange() } }
+                        .focusProperties { onExit = { if (overlay.holdsFocus) cancelFocusChange() } }
                         .focusGroup(),
                     content = over,
                 )
@@ -194,6 +199,8 @@ internal fun DimWallpaperWhileShown() {
  * - [luminance]: samples what is behind and adapts the glass and its content colour to it.
  * - [sheen]: light over the glass in place of the even [fill].
  * - [quiet]: a weaker rim, for a surface that cannot be pressed.
+ * - [shade]: how much of the shadow there is, read while drawing. A layer that is not opaque cuts the shadow off square, so a
+ *   surface that fades in gets it last.
  * - [layerBlock]: scale and move the glass with its backdrop (Kyant docs: not graphicsLayer).
  */
 @Composable
@@ -208,6 +215,7 @@ fun Modifier.glass(
     luminance: GlassLuminance? = null,
     sheen: Brush? = null,
     quiet: Boolean = false,
+    shade: () -> Float = { 1f },
 ): Modifier {
     val backdrop = LocalGlassBackdrop.current
     val light = LocalGlassLight.current
@@ -255,7 +263,7 @@ fun Modifier.glass(
             if (kind.lightFalloff == 0f) Highlight.Plain
             else Highlight(alpha = if (quiet) 0.5f else 1f, style = HighlightStyle.Default(angle = light?.gravityAngle ?: 45f, falloff = kind.lightFalloff))
         },
-        shadow = { Shadow(radius = 30.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.30f)) },
+        shadow = { Shadow(radius = 30.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.30f * shade())) },
         layerBlock = layerBlock,
         exportedBackdrop = exported,
         onDrawBackdrop = if (luminance != null) {

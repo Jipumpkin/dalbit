@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See screen_in: the way back -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:startOffset="30"
+    android:duration="124"
+    android:fillAfter="true"
+    android:fromAlpha="1.0"
+    android:interpolator="@interpolator/screen_out"
+    android:toAlpha="0.0" />

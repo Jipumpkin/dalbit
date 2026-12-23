@@ -80,7 +80,13 @@ fun GlassSpinner(size: Dp = 16.dp, width: Dp = 2.dp) {
  */
 @Composable
 fun GlassDialogLayer(
-    onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, scrim: Color = GlassColors.Scrim,
+    onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, content: @Composable () -> Unit,
+) = GlassScrim(onDismiss) { DialogFocus(onDismiss, first, step, content = content) }
+
+/** The keyboard's side of [GlassDialogLayer], without the scrim. While not [active] it leaves the focus alone. */
+@Composable
+internal fun DialogFocus(
+    onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, active: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val input = LocalInputModeManager.current
@@ -88,29 +94,28 @@ fun GlassDialogLayer(
     // By touch the frame takes the focus, and when nothing in the dialog can: Esc works and no key reaches the screen behind
     val frame = remember { FocusRequester() }
     var bare by remember { mutableStateOf(true) }
-    LaunchedEffect(step, input.inputMode) {
+    LaunchedEffect(step, input.inputMode, active) {
+        if (!active) return@LaunchedEffect
         val keys = input.inputMode == InputMode.Keyboard
         if (!keys || !(first?.requestFocus() ?: inside.requestFocus(FocusDirection.Enter))) {
             bare = true
             frame.requestFocus()
         }
     }
-    GlassScrim(onDismiss, scrim) {
-        Box(
-            Modifier
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .onPreviewKeyEvent { key ->
-                    (key.key == Key.Escape).also { if (it && key.type == KeyEventType.KeyUp) onDismiss() }
-                }
-                .focusRequester(frame)
-                .onFocusChanged { if (it.hasFocus && !it.isFocused) bare = false }
-                .focusProperties { canFocus = bare }
-                .focusable()
-                .focusRequester(inside)
-                .focusGroup(),
-            contentAlignment = Alignment.Center,
-        ) { content() }
-    }
+    Box(
+        Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .onPreviewKeyEvent { key ->
+                (key.key == Key.Escape).also { if (it && key.type == KeyEventType.KeyUp) onDismiss() }
+            }
+            .focusRequester(frame)
+            .onFocusChanged { if (it.hasFocus && !it.isFocused) bare = false }
+            .focusProperties { canFocus = bare }
+            .focusable()
+            .focusRequester(inside)
+            .focusGroup(),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /** A message in a dialog: an icon, the title, [end] at the title's right, the text and the buttons, on two lines when they have to. */
