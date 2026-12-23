@@ -209,6 +209,9 @@
     <string name="crown_move_bar">막대 옮기기</string>
     <string name="crown_theme_dark">어둡게</string>
     <string name="crown_theme_violet">보라</string>
+    <string name="deck_bind_all_keys">전체 키보드</string>
+    <string name="deck_multi_content">글자와 아이콘</string>
+    <string name="deck_multi_fill_hint">고른 버튼에 왼쪽 위부터 차례로 넣습니다</string>
     <string name="deck_size_title">크기와 모양</string>
     <string name="deck_theme_title">버튼 테마</string>
     <string name="deck_theme_from_screen">지금 게임 화면 색으로 맞추기</string>

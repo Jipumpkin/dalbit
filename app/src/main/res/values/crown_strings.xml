@@ -98,6 +98,9 @@
     <string name="crown_move_bar">Move the bar</string>
     <string name="crown_theme_dark">Dark</string>
     <string name="crown_theme_violet">Violet</string>
+    <string name="deck_bind_all_keys">All keys</string>
+    <string name="deck_multi_content">Text and icon</string>
+    <string name="deck_multi_fill_hint">Goes to the picked buttons in order, from the top left</string>
     <string name="deck_size_title">Size and shape</string>
     <string name="deck_theme_title">Button theme</string>
     <string name="deck_theme_from_screen">Match the game screen now</string>

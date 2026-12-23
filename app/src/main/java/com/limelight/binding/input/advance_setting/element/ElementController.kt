@@ -3079,9 +3079,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun multiSelectionOpacityPercent(): Int {
-        val selectedOpacity = selectedElement?.takeIf { it in multiSelection }?.getOverallOpacityPercent()
+        val selectedOpacity = multiAnchor()?.getOverallOpacityPercent()
         return selectedOpacity ?: multiSelection.firstNotNullOfOrNull { it.getOverallOpacityPercent() } ?: 100
     }
+
+    /** The one of several that shows what they are like: the last one picked. */
+    fun multiAnchor(): Element? = selectedElement?.takeIf { it in multiSelection } ?: multiSelection.firstOrNull()
 
     fun beginMultiBatch(): List<ContentValues>? {
         val db = controllerManager.superConfigDatabaseHelper ?: return null
@@ -3116,7 +3119,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
         beforeOpacity = null
     }
 
-    fun commitMultiBatch(before: List<ContentValues>?) = commitBatch(before, multiSelection)
+    fun previewOpacityOfSelection(percent: Int) {
+        if (beforeOpacity == null) beforeOpacity = beginMultiBatch()
+        previewMultiSelectionOpacity(percent)
+    }
+
+    fun commitOpacityOfSelection() {
+        commitBatch(beforeOpacity, multiSelection)
+        beforeOpacity = null
+    }
 
     private fun commitBatch(before: List<ContentValues>?, elements: Collection<Element>) {
         if (before == null) return
@@ -3129,12 +3140,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val after = historyManager.captureConfigSnapshot(db, currentConfigId)
         historyManager.commitFullConfig(before, after, selectedElement?.elementId)
         floatingToolbarController.refresh()
-    }
-
-    fun setMultiSelectionOpacity(percent: Int) {
-        val before = beginMultiBatch() ?: return
-        previewMultiSelectionOpacity(percent)
-        commitMultiBatch(before)
     }
 
     fun applyRadiusPresetToMultiSelection(preset: Int) {

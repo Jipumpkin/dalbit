@@ -95,8 +95,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
         val columns = ((roomDp - 2 * pad + GAP) / (ICON + GAP)).toInt().coerceIn(4, 10)
         return window(R.string.crown_icon_title, columns * (ICON + GAP) - GAP + 2 * pad, close) { ui ->
             val edits = ElementEdits(editor, element)
-            fun mode() = element.crownContentMode().let { if (it == Element.CROWN_CONTENT_MODE_AUTO) Element.CROWN_CONTENT_MODE_ICON_TEXT else it }
-            addView(segments(ui, MODES.map { it.second }, { MODES.indexOfFirst { it.first == mode() } }) {
+            addView(segments(ui, MODES.map { it.second }, { modeOf(element) }) {
                 edits.once { element.setCrownContentMode(MODES[it].first) }
             })
             addView(ui.grid(CrownSurfaceRenderer.ALL_ICONS.map { icon ->
@@ -133,6 +132,78 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
         ui.keep { upgrade.visibility = if (editor.hasClassicElements()) View.VISIBLE else View.GONE }
     }
 
+    /** One of a few things to do: a tile with only words on it. */
+    private fun option(ui: TintUi, label: CharSequence, onClick: () -> Unit): View =
+        ui.pressable(ui.text(label, 14f).apply {
+            gravity = Gravity.CENTER
+            minHeight = ui.dp(50)
+            setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
+        }, 0x14FFFFFF, 18f, true, onClick)
+
+    /** For several buttons at once; it stays open, since one step seldom does it. */
+    fun align(close: () -> Unit): Window = window(R.string.crown_multi_popup_align, 440, close) { ui ->
+        addView(ui.grid(listOf<Pair<Int, () -> Unit>>(
+            R.string.crown_multi_align_left to { editor.alignMultiSelectionLeft() },
+            R.string.crown_multi_center_h to { editor.alignMultiSelectionCenterH() },
+            R.string.crown_multi_align_right to { editor.alignMultiSelectionRight() },
+            R.string.crown_multi_distribute_h to { editor.distributeMultiSelectionHorizontally() },
+            R.string.crown_multi_align_top to { editor.alignMultiSelectionTop() },
+            R.string.crown_multi_center_v to { editor.alignMultiSelectionCenterV() },
+            R.string.crown_multi_align_bottom to { editor.alignMultiSelectionBottom() },
+            R.string.crown_multi_distribute_v to { editor.distributeMultiSelectionVertically() },
+        ).map { (label, act) -> option(ui, str(label), act) }, 4), wide())
+    }
+
+    fun sizes(close: () -> Unit): Window = window(R.string.crown_multi_popup_size, 340, close) { ui ->
+        addView(ui.grid(listOf<Pair<Int, () -> Unit>>(
+            R.string.crown_multi_scale_down to { editor.scaleMultiSelectionBy(0.90f) },
+            R.string.crown_multi_scale_up to { editor.scaleMultiSelectionBy(1.10f) },
+            R.string.crown_multi_same_size to { editor.unifyMultiSelectionSize() },
+            R.string.crown_multi_mirror to { editor.mirrorMultiSelectionHorizontally() },
+        ).map { (label, act) -> option(ui, str(label), act) }, 2), wide())
+    }
+
+    fun look(close: () -> Unit): Window = window(R.string.crown_multi_popup_appearance, 400, close) { ui ->
+        // What shows as chosen is what the button picked last has
+        addView(ui.slider(str(R.string.crown_popover_opacity), 10, { 100 }, { editor.multiSelectionOpacityPercent() }, { "$it%" },
+            onRest = { editor.commitOpacityOfSelection() }) { editor.previewOpacityOfSelection(it) }, wide())
+        val corners = ui.column(8).apply {
+            addView(label(ui, R.string.crown_popover_radius))
+            addView(segments(ui, CORNERS, { editor.multiAnchor()?.let(::cornersOf) ?: -1 }) { editor.applyRadiusPresetToMultiSelection(it) })
+        }
+        addView(corners, wide())
+        val content = ui.column(8).apply {
+            addView(label(ui, R.string.deck_multi_content))
+            addView(segments(ui, MODES.map { it.second }, {
+                editor.multiAnchor()?.takeIf { it.supportsCrownIcon() }?.let { modeOf(it) } ?: -1
+            }) { editor.applyContentModeToMultiSelection(MODES[it].first) })
+        }
+        addView(content, wide())
+        addView(label(ui, R.string.crown_toolbar_theme))
+        addView(themes(ui, { editor.multiAnchor()?.crownMaterialPresetId()?.let(CrownMaterialTheme::fromId) }) {
+            editor.applyMaterialThemeToSelection(it)
+        }, wide())
+        addView(ui.button(TintAction(str(R.string.crown_multi_sync_style)) { editor.applyAnchorStyleToMultiSelection() }), wide())
+    }
+
+    fun fill(close: () -> Unit): Window = window(R.string.crown_multi_fill_short, 340, close) { ui ->
+        fun keys(vararg k: String) = k.toList().chunked(2).map { (tag, name) -> tag to name }
+        val fills = listOf(
+            "1-6" to keys("k8", "1", "k9", "2", "k10", "3", "k11", "4", "k12", "5", "k13", "6"),
+            str(R.string.crown_fill_qwer) to keys("k45", "Q", "k51", "W", "k33", "E", "k46", "R"),
+            str(R.string.crown_fill_f1f4) to keys("k131", "F1", "k132", "F2", "k133", "F3", "k134", "F4"),
+            str(R.string.crown_fill_abxy) to keys("g4096", "A", "g8192", "B", "g16384", "X", "g32768", "Y"),
+            "Z-X-C-V" to keys("k54", "Z", "k52", "X", "k31", "C", "k50", "V"),
+        )
+        addView(ui.text(str(R.string.deck_multi_fill_hint), 13f, Tint.TEXT2))
+        addView(ui.grid(fills.map { (label, keys) ->
+            option(ui, label) {
+                close()
+                editor.applyQuickFillToSelection(keys)
+            }
+        }, 2), wide())
+    }
+
     /** A tile for each theme with a small button in its look; the one in use has a ring. */
     private fun themes(ui: TintUi, current: () -> CrownMaterialTheme?, onPick: (CrownMaterialTheme) -> Unit): View =
         ui.grid(CrownMaterialTheme.values().map { theme ->
@@ -149,6 +220,12 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
             ui.keep { ground.chosen = current() == theme; tile.isSelected = ground.chosen }
             tile
         }, 3, 10)
+
+    /** Which of [MODES] [element] is in. */
+    private fun modeOf(element: Element): Int = when (element.crownContentMode()) {
+        Element.CROWN_CONTENT_MODE_AUTO -> 2
+        else -> MODES.indexOfFirst { it.first == element.crownContentMode() }
+    }
 
     /** Which of the three corner shapes [element] is nearest to. */
     private fun cornersOf(element: Element): Int {
