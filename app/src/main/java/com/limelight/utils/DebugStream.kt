@@ -13,6 +13,7 @@ import com.limelight.Game
 import com.limelight.binding.video.PerfSample
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
+import com.limelight.ui.glass.GlassSupport
 import kotlin.math.roundToInt
 
 /**
@@ -23,6 +24,7 @@ import kotlin.math.roundToInt
  * `am start -n <package>/com.limelight.PcView --ez dalbit_debug_pc true`
  * With `--ei dalbit_debug_running <app id>` an app already runs on it, and with
  * `--es dalbit_debug_status good` (or `poor`) the status panel shows a pretend device and network.
+ * `--ei dalbit_debug_glass 0` draws the screens as Android 11 and older do, 1 as Android 12, 2 as this device can.
  */
 object DebugStream {
     const val EXTRA_ENABLE = "dalbit_debug_pc"
@@ -50,6 +52,7 @@ object DebugStream {
     fun applyIntent(context: Context, intent: Intent?): Boolean {
         if (intent != null && intent.hasExtra("dalbit_debug_running")) running = intent.getIntExtra("dalbit_debug_running", 0)
         if (intent != null && intent.hasExtra("dalbit_debug_status")) sample = intent.getStringExtra("dalbit_debug_status")
+        if (intent != null && intent.hasExtra("dalbit_debug_glass")) GlassSupport.most = intent.getIntExtra("dalbit_debug_glass", 2)
         if (intent == null || !intent.hasExtra(EXTRA_ENABLE)) return false
         val on = intent.getBooleanExtra(EXTRA_ENABLE, false)
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(PREF, on).apply()

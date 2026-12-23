@@ -50,7 +50,6 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.isRuntimeShaderSupported
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.limelight.ui.glass.liquid.DampedDragAnimation
@@ -64,7 +63,7 @@ private val TrackColor = Color(0xFF787880).copy(alpha = 0.36f)
  */
 @Composable
 fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
-    if (!isRuntimeShaderSupported()) {
+    if (!GlassSupport.shader) {
         FlatToggle(checked, onChange, modifier, label)
         return
     }
@@ -181,7 +180,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
 /** Track with accent fill and a knob that turns into a lens while held; [value] is 0..1. */
 @Composable
 fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
-    if (!isRuntimeShaderSupported()) {
+    if (!GlassSupport.shader) {
         FlatSlider(value, onChange, modifier)
         return
     }

@@ -50,7 +50,6 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
 import com.limelight.ui.glass.liquid.UISensor
 import com.limelight.ui.glass.liquid.rememberUISensor
-import com.kyant.backdrop.isRenderEffectSupported
 import com.kyant.backdrop.shadow.Shadow
 import kotlin.math.sign
 
@@ -65,6 +64,7 @@ enum class GlassKind(
     /** How far in from the edge the glass bends what is behind it, and by how much. */
     val lensHeightDp: Float,
     val lensAmountDp: Float,
+    /** Without blur (before Android 12). What stands over other things is opaque: text behind it would mix with its own. */
     val fallback: Color,
     /**
      * How the rim light falls: 1 is the catalog LiquidButton's light, 2 the softer light of its
@@ -77,15 +77,15 @@ enum class GlassKind(
     /** Large panels on a wallpaper (settings columns, PC rows). */
     Panel(GlassColors.GlassPanel, 16f, 24f, 40f, Color(0xEB222224), 2f),
     /** Menus and popovers. */
-    Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xF2262628), 2f),
+    Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xFF303033), 2f),
     /** Dialogs: catalog DialogContent, dark theme (saturation 1.5, blur 8, lens 24/48, depth). */
-    Dialog(Color(0xFF121212).copy(alpha = 0.4f), 8f, 24f, 48f, Color(0xF2202022), 0f),
+    Dialog(Color(0xFF121212).copy(alpha = 0.4f), 8f, 24f, 48f, Color(0xFF2C2C2E), 0f),
     /**
      * A piece of the status panel: catalog ControlCenter's lens and light. It stands over cards and covers of any
      * colour, so what is behind it is darkened too (saturation 1.5 and brightness .54;
      * the prototype's .62 left the red text at 2.8:1 over a bright cover), and nothing in it stays brighter than [PieceCap].
      */
-    Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xF2262628), 2f),
+    Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xFF2C2C2E), 2f),
 }
 
 /** White text on a [GlassKind.Piece] over a white cover: 4.5:1 with this, 3:1 without. */
@@ -162,7 +162,7 @@ fun GlassScreen(
             ProvideGlassBackdrop(backdrop) {
                 Box(
                     with(motion) { Modifier.fillMaxSize().content() }
-                        .then(if (over != null && isRenderEffectSupported()) Modifier.layerBackdrop(front) else Modifier),
+                        .then(if (over != null && GlassSupport.blur) Modifier.layerBackdrop(front) else Modifier),
                     content = content,
                 )
             }
@@ -220,14 +220,20 @@ fun Modifier.glass(
     val backdrop = LocalGlassBackdrop.current
     val light = LocalGlassLight.current
     val surface = fill ?: kind.fill
-    if (backdrop == null || !isRenderEffectSupported()) {
+    if (backdrop == null || !GlassSupport.blur) {
         return this
             .then(if (layerBlock != null) Modifier.graphicsLayer(layerBlock) else Modifier)
-            .shadow(14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
-            .clip(shape)
+            .graphicsLayer {
+                shadowElevation = 14.dp.toPx() * shade()
+                this.shape = shape
+                clip = true
+                ambientShadowColor = Color.Black.copy(alpha = 0.3f)
+                spotShadowColor = ambientShadowColor
+            }
             .background(if (tint != null) tint else kind.fallback)
             .background(if (fill != null) fill else Color.Transparent)
             .then(if (sheen != null) Modifier.background(sheen) else Modifier)
+            .hairline(shape)
     }
     return this.drawBackdrop(
         backdrop = backdrop,
@@ -252,7 +258,7 @@ fun Modifier.glass(
                 vibrancy()
                 blur(kind.blurDp.dp.toPx())
             }
-            lens(
+            if (GlassSupport.shader) lens(
                 refractionHeight = kind.lensHeightDp.dp.toPx(),
                 refractionAmount = kind.lensAmountDp.dp.toPx(),
                 depthEffect = true,

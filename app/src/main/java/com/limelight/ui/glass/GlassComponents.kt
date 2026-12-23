@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
-import com.kyant.backdrop.isRenderEffectSupported
 import androidx.compose.ui.graphics.graphicsLayer
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import com.limelight.ui.glass.liquid.liquidClickable
@@ -198,7 +197,7 @@ private fun Modifier.buttonSurface(
     press: InteractiveHighlight? = null,
     luminance: GlassLuminance? = null,
 ): Modifier {
-    val glassOn = LocalGlassBackdrop.current != null && isRenderEffectSupported()
+    val glassOn = LocalGlassBackdrop.current != null && GlassSupport.blur
     val block: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = press?.let { p -> { liquidPress(p) } }
     return if (tone == ButtonTone.Glass) this.glass(shape, layerBlock = block, luminance = luminance)
     else if (glassOn && tone.glassTint != null) this.glass(shape, layerBlock = block, tint = tone.glassTint, tintAlpha = tone.tintAlpha)

@@ -55,7 +55,6 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.isRuntimeShaderSupported
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.limelight.ui.glass.liquid.DampedDragAnimation
@@ -112,7 +111,7 @@ fun CapsuleBar(
     val count by remember { derivedStateOf { slots.size } }
     val current by rememberUpdatedState(selected)
     val backdrop = LocalGlassBackdrop.current
-    val glassOn = backdrop != null && !tinted && isRuntimeShaderSupported()
+    val glassOn = backdrop != null && !tinted && GlassSupport.shader
 
     val animationScope = rememberCoroutineScope()
     val offsetAnimation = remember { Animatable(0f) }
