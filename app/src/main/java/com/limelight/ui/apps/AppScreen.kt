@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -47,7 +49,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,6 +138,8 @@ fun showAppScreen(activity: ComponentActivity, model: AppListModel, actions: App
 private val CardShape = RoundedRectangle(32.dp)
 private val CardWidth = 208.dp
 private val CardHeight = 296.dp
+/** Space around a card inside its item: an item is cut to its own size while it fades in, and the selected card is 4% larger. */
+private val CardRoom = 8.dp
 private val RowHeight = 340.dp
 private val MenuWidth = 350.dp
 private val FadeStart = 32.dp
@@ -202,31 +208,32 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                             .fillMaxWidth()
                             .height(RowHeight)
                             .edgeFade(FadeStart, FadeEnd),
-                        contentPadding = PaddingValues(start = RowStart, end = RowEnd, top = 16.dp, bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        contentPadding = PaddingValues(start = RowStart - CardRoom, end = RowEnd - CardRoom, top = 16.dp - CardRoom, bottom = 16.dp - CardRoom),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp - CardRoom * 2),
                     ) {
                         items(visible, key = { it.app.appId }) { card ->
                             val isSel = card === selected
-                            AppCardView(
-                                card = card,
-                                selected = isSel,
-                                showVerb = isSel && menuFor == null,
-                                running = model.runningId,
-                                onTap = {
-                                    if (!isSel) model.selectedId = card.app.appId
-                                    else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
-                                    else {
-                                        model.launchingId = card.app.appId
-                                        launchedId = card.app.appId
-                                        actions.launch(card)
-                                    }
-                                },
-                                onMenu = { openMenu(card) },
-                                modifier = Modifier
-                                    .animateItem()
-                                    .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() }
-                                    .then(if (card.app.appId == launchedId) Modifier.focusRequester(launchedCard) else Modifier),
-                            )
+                            Box(Modifier.animateItem().padding(CardRoom)) {
+                                AppCardView(
+                                    card = card,
+                                    selected = isSel,
+                                    showVerb = isSel && menuFor == null,
+                                    running = model.runningId,
+                                    onTap = {
+                                        if (!isSel) model.selectedId = card.app.appId
+                                        else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
+                                        else {
+                                            model.launchingId = card.app.appId
+                                            launchedId = card.app.appId
+                                            actions.launch(card)
+                                        }
+                                    },
+                                    onMenu = { openMenu(card) },
+                                    modifier = Modifier
+                                        .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() }
+                                        .then(if (card.app.appId == launchedId) Modifier.focusRequester(launchedCard) else Modifier),
+                                )
+                            }
                         }
                     }
                 }
@@ -388,7 +395,7 @@ private fun Placeholder(name: String) {
 @Composable
 private fun Chip(text: String, dot: Color? = null, icon: Int? = null) {
     Row(
-        Modifier.height(28.dp).glass(GlassShapes.Pill, fill = Color.Black.copy(alpha = 0.30f)).padding(start = 10.dp, end = 12.dp),
+        Modifier.heightIn(min = 28.dp).glass(GlassShapes.Pill, fill = Color.Black.copy(alpha = 0.30f)).padding(start = 10.dp, top = 2.dp, end = 12.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -496,14 +503,17 @@ private fun SelectedInfo(card: AppCard, model: AppListModel, actions: AppScreenA
 @Composable
 private fun HiddenBanner(model: AppListModel, modifier: Modifier) {
     Row(
-        modifier.height(44.dp).glass(GlassShapes.Pill).padding(start = 18.dp, end = 6.dp),
+        modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         GlassIcon(R.drawable.gl_ic_eye, 18.dp)
-        GlassText(stringResource(R.string.applist_hidden_banner, model.hiddenCount), GlassType.Label.copy(fontSize = 14.sp), maxLines = 1)
+        GlassText(
+            stringResource(R.string.applist_hidden_banner, model.hiddenCount), GlassType.Label.copy(fontSize = 14.sp),
+            Modifier.weight(1f, fill = false), maxLines = 2,
+        )
         Box(
-            Modifier.height(32.dp).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.14f))
+            Modifier.heightIn(min = 32.dp).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.14f))
                 .clickable { model.showHidden = false }.padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) { GlassText(stringResource(R.string.applist_hidden_banner_hide), GlassType.Label.copy(fontSize = 13.sp)) }
@@ -513,14 +523,14 @@ private fun HiddenBanner(model: AppListModel, modifier: Modifier) {
 @Composable
 private fun LaunchingPill(card: AppCard, resuming: Boolean) {
     Row(
-        Modifier.height(44.dp).glass(GlassShapes.Pill).padding(horizontal = 18.dp),
+        Modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(horizontal = 18.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Spinner()
         GlassText(
             stringResource(if (resuming) R.string.applist_resuming else R.string.applist_launching, card.name),
-            GlassType.Label.copy(fontSize = 14.sp), maxLines = 1,
+            GlassType.Label.copy(fontSize = 14.sp), maxLines = 2,
         )
     }
 }
@@ -542,7 +552,9 @@ private fun Spinner() {
 internal fun AnchoredMenu(anchor: IntOffset, content: @Composable () -> Unit) {
     val margin = with(LocalDensity.current) { 24.dp.roundToPx() }
     Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
-        val placeable = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val placeable = measurables.first().measure(
+            constraints.copy(minWidth = 0, minHeight = 0, maxHeight = (constraints.maxHeight - margin * 2).coerceAtLeast(0)),
+        )
         layout(constraints.maxWidth, constraints.maxHeight) {
             val x = anchor.x.coerceAtMost(constraints.maxWidth - margin - placeable.width).coerceAtLeast(margin)
             val y = anchor.y.coerceAtMost(constraints.maxHeight - margin - placeable.height).coerceAtLeast(margin)
@@ -625,18 +637,18 @@ private fun ChipMenu(model: AppListModel, actions: AppScreenActions, close: () -
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(58.dp)
+                        .heightIn(min = 58.dp)
                         .clip(GlassShapes.MenuItem)
                         .background(if (on) Color.White.copy(alpha = 0.10f) else Color.Transparent)
                         .clickable { close(); actions.chooseNextPreset(p.uuid) }
-                        .padding(horizontal = 18.dp),
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     GlassRadio(on)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        GlassText(if (p.isDefault) "${p.name} ★" else p.name, GlassType.Row.copy(fontWeight = FontWeight.Normal), maxLines = 1)
-                        GlassText(p.summary, GlassType.Cap, maxLines = 1)
+                        GlassText(if (p.isDefault) "${p.name} ★" else p.name, GlassType.Row.copy(fontWeight = FontWeight.Normal), maxLines = 2)
+                        GlassText(p.summary, GlassType.Cap, maxLines = 2)
                     }
                 }
             }
@@ -676,37 +688,43 @@ private fun DetailsDialog(card: AppCard, model: AppListModel, actions: AppScreen
             .padding(horizontal = 24.dp)
             .clickable(interactionSource = null, indication = null) {},
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+        Row(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             Box(Modifier.width(168.dp).height(240.dp).clip(GlassShapes.Dialog.inner(GlassShapes.DialogInset))) {
                 val art = card.art
                 if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Placeholder(card.name)
             }
-            Column(Modifier.weight(1f).height(240.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassText(card.name, GlassType.H2, Modifier.weight(1f), maxLines = 2)
-                    if (isRunning) Chip(stringResource(R.string.applist_badge_running), dot = GlassColors.Ok)
+            // The buttons sit at the picture's lower edge, or below the text when that is longer
+            Column(Modifier.weight(1f).heightIn(min = 240.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlassText(card.name, GlassType.H2, Modifier.weight(1f), maxLines = 2)
+                        if (isRunning) Chip(stringResource(R.string.applist_badge_running), dot = GlassColors.Ok)
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clip(GlassShapes.Card).background(GlassColors.Fill).padding(horizontal = 16.dp, vertical = 4.dp),
+                    ) {
+                        DetailLine(stringResource(R.string.applist_details_hdr),
+                            stringResource(if (card.app.isHdrSupported) R.string.applist_details_hdr_yes else R.string.applist_details_hdr_no), true)
+                        DetailLine(stringResource(R.string.applist_details_app_id), card.app.appUUID?.takeIf { it.isNotEmpty() } ?: card.app.appId.toString(), true)
+                        DetailLine(stringResource(R.string.applist_details_settings), customLabel(card), false)
+                    }
                 }
-                Column(
-                    Modifier.fillMaxWidth().clip(GlassShapes.Card).background(GlassColors.Fill).padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    DetailLine(stringResource(R.string.applist_details_hdr),
-                        stringResource(if (card.app.isHdrSupported) R.string.applist_details_hdr_yes else R.string.applist_details_hdr_no), true)
-                    DetailLine(stringResource(R.string.applist_details_app_id), card.app.appUUID?.takeIf { it.isNotEmpty() } ?: card.app.appId.toString(), true)
-                    DetailLine(stringResource(R.string.applist_details_settings), customLabel(card), false)
-                }
-                Spacer(Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassPill(
-                        stringResource(if (isRunning) R.string.applist_menu_resume else R.string.applist_menu_start),
-                        { close(); model.launchingId = card.app.appId; actions.launch(card) },
-                        icon = R.drawable.gl_ic_play, tone = ButtonTone.Accent,
-                    )
-                    GlassPill(
-                        stringResource(R.string.applist_details_app_settings),
-                        { close(); actions.action(card, AppAction.APP_SETTINGS) },
-                        icon = R.drawable.gl_ic_sliders,
-                    )
-                    Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GlassPill(
+                            stringResource(if (isRunning) R.string.applist_menu_resume else R.string.applist_menu_start),
+                            { close(); model.launchingId = card.app.appId; actions.launch(card) },
+                            icon = R.drawable.gl_ic_play, tone = ButtonTone.Accent,
+                        )
+                        GlassPill(
+                            stringResource(R.string.applist_details_app_settings),
+                            { close(); actions.action(card, AppAction.APP_SETTINGS) },
+                            icon = R.drawable.gl_ic_sliders,
+                        )
+                    }
                     GlassPill(stringResource(R.string.applist_details_close), close, tone = ButtonTone.Ghost)
                 }
             }
@@ -723,7 +741,7 @@ private fun DetailLine(label: String, value: String, line: Boolean) {
         } else Modifier).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlassText(label, GlassType.Small, Modifier.width(120.dp))
-        GlassText(value, GlassType.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1)
+        GlassText(label, GlassType.Small, Modifier.width(120.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)))
+        GlassText(value, GlassType.Label.copy(fontWeight = FontWeight.Normal), maxLines = 2)
     }
 }

@@ -4,8 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
@@ -55,15 +58,18 @@ object GlassColors {
 }
 
 object GlassType {
-    val H1 = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = GlassColors.T1)
-    val H2 = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GlassColors.T1)
-    val H3 = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = GlassColors.T1)
-    val Body = TextStyle(fontSize = 15.sp, lineHeight = 22.5.sp, color = GlassColors.T2)
-    val Label = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = GlassColors.T1)
-    val Row = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = GlassColors.T1)
-    val Small = TextStyle(fontSize = 13.sp, color = GlassColors.T3)
-    val Cap = TextStyle(fontSize = 12.sp, color = GlassColors.T3)
-    val Sect = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.66f))
+    /** Korean breaks between words, not inside them (from Android 13), as in the windows over the stream. */
+    private val Words = TextStyle(lineBreak = LineBreak(LineBreak.Strategy.Simple, LineBreak.Strictness.Default, LineBreak.WordBreak.Phrase))
+
+    val H1 = Words.copy(fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, color = GlassColors.T1)
+    val H2 = Words.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GlassColors.T1)
+    val H3 = Words.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = GlassColors.T1)
+    val Body = Words.copy(fontSize = 15.sp, lineHeight = 22.5.sp, color = GlassColors.T2)
+    val Label = Words.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = GlassColors.T1)
+    val Row = Words.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = GlassColors.T1)
+    val Small = Words.copy(fontSize = 13.sp, color = GlassColors.T3)
+    val Cap = Words.copy(fontSize = 12.sp, color = GlassColors.T3)
+    val Sect = Words.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.66f))
 }
 
 /**
@@ -94,6 +100,21 @@ object GlassShapes {
     /** A highlight capsule sits this far inside its outer capsule (checked against iOS). */
     val CapsuleInset = 4.dp
 }
+
+/**
+ * For text in a bar whose height is fixed: it grows with the system's text size, but only up to [most] times.
+ * Rows, buttons and dialogs do not need this, they grow along.
+ */
+@Composable
+internal fun LimitTextScale(most: Float = BarTextScale, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides if (density.fontScale <= most) density else Density(density.density, most), content = content,
+    )
+}
+
+/** The largest at which 13sp fits the 28dp of the status line and 15sp the 44dp of a capsule. */
+internal const val BarTextScale = 1.4f
 
 /** The backdrop glass surfaces sample: set by [GlassScreen] around the screen's wallpaper. */
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }

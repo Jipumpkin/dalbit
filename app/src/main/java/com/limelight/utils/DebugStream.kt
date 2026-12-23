@@ -1,6 +1,5 @@
 package com.limelight.utils
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
@@ -69,8 +68,8 @@ object DebugStream {
     }
 
     @JvmStatic
-    fun startIntent(activity: Activity, appName: String, appId: Int): Intent =
-        Intent(activity, Game::class.java).apply {
+    fun startIntent(context: Context, appName: String, appId: Int): Intent =
+        Intent(context, Game::class.java).apply {
             putExtra(Game.EXTRA_DEBUG_STREAM, true)
             putExtra(Game.EXTRA_HOST, "127.0.0.1")
             putExtra(Game.EXTRA_APP_NAME, appName)

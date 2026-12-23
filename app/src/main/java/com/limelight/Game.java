@@ -1328,9 +1328,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     keyBoardLayoutController.show();
                 }
 
-                if (prefConfig.enablePerfOverlay) {
-                    performanceOverlayView.setVisibility(View.VISIBLE);
-                }
+                updatePerformanceOverlay();
 
                 notificationOverlayView.setVisibility(requestedNotificationOverlayVisibility);
 
@@ -4628,7 +4626,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     public void toggleHUD() {
         prefConfig.enablePerfOverlay = !prefConfig.enablePerfOverlay;
-        performanceOverlayView.setVisibility(prefConfig.enablePerfOverlay ? View.VISIBLE : View.GONE);
+        updatePerformanceOverlay();
+    }
+
+    /** Not while the layout is edited: it would lie over the editor's bar and take its taps. */
+    private void updatePerformanceOverlay() {
+        performanceOverlayView.setVisibility(prefConfig.enablePerfOverlay && !editingLayout ? View.VISIBLE : View.GONE);
     }
 
     //切换触控灵敏度开关
@@ -5055,6 +5058,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (editing == editingLayout) return;
         editingLayout = editing;
         hideStreamButtons(editing);
+        updatePerformanceOverlay();
         if (editing) {
             grabbedBeforeEditing = grabbedInput;
             if (grabbedInput) setInputGrabState(false);

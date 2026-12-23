@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -54,6 +56,7 @@ import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.hideSystemStatusBar
+import com.limelight.ui.glass.scrollEdgeFade
 
 /*
  * Add a PC by address (prototype "PC 수동 추가"): a dialog card with the address field over the
@@ -103,36 +106,43 @@ fun AddPcScreen(model: AddPcModel, actions: AddPcActions) {
                         ) { GlassIcon(R.drawable.gl_ic_plus, 22.dp) }
                         GlassText(stringResource(R.string.pcs_add), GlassType.H2)
                     }
-                    GlassText(stringResource(R.string.addpc_body), GlassType.Body)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassText(stringResource(R.string.addpc_label), GlassType.Small, color = GlassColors.T2)
-                        GlassFieldBox(Modifier.fillMaxWidth(), focused = focused) {
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                if (model.host.isEmpty()) {
-                                    GlassText(stringResource(R.string.addpc_hint), GlassType.Row, color = GlassColors.T3, maxLines = 1)
+                    // Above the keyboard there may be little room, with large text above all: the buttons stay whole
+                    val scroll = rememberScrollState()
+                    Column(
+                        Modifier.weight(1f, fill = false).scrollEdgeFade(scroll, 24.dp).verticalScroll(scroll),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        GlassText(stringResource(R.string.addpc_body), GlassType.Body)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlassText(stringResource(R.string.addpc_label), GlassType.Small, color = GlassColors.T2)
+                            GlassFieldBox(Modifier.fillMaxWidth(), focused = focused) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                    if (model.host.isEmpty()) {
+                                        GlassText(stringResource(R.string.addpc_hint), GlassType.Row, color = GlassColors.T3, maxLines = 1)
+                                    }
+                                    BasicTextField(
+                                        value = model.host,
+                                        onValueChange = { model.host = it },
+                                        enabled = !model.busy,
+                                        singleLine = true,
+                                        textStyle = GlassType.Row,
+                                        cursorBrush = SolidColor(GlassColors.Accent),
+                                        keyboardOptions = KeyboardOptions(
+                                            capitalization = KeyboardCapitalization.None,
+                                            autoCorrectEnabled = false,
+                                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+                                            imeAction = ImeAction.Done,
+                                        ),
+                                        keyboardActions = KeyboardActions(onDone = { actions.submit() }),
+                                        modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
+                                    )
                                 }
-                                BasicTextField(
-                                    value = model.host,
-                                    onValueChange = { model.host = it },
-                                    enabled = !model.busy,
-                                    singleLine = true,
-                                    textStyle = GlassType.Row,
-                                    cursorBrush = SolidColor(GlassColors.Accent),
-                                    keyboardOptions = KeyboardOptions(
-                                        capitalization = KeyboardCapitalization.None,
-                                        autoCorrectEnabled = false,
-                                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
-                                        imeAction = ImeAction.Done,
-                                    ),
-                                    keyboardActions = KeyboardActions(onDone = { actions.submit() }),
-                                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
-                                )
                             }
                         }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GlassIcon(R.drawable.gl_ic_info, 16.dp, GlassColors.T3)
-                        GlassText(stringResource(R.string.addpc_port_hint), GlassType.Small)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassIcon(R.drawable.gl_ic_info, 16.dp, GlassColors.T3)
+                            GlassText(stringResource(R.string.addpc_port_hint), GlassType.Small)
+                        }
                     }
                     DialogActions {
                         GlassPill(stringResource(R.string.cancel), actions::cancel, tone = ButtonTone.Ghost)

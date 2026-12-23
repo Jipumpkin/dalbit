@@ -152,7 +152,7 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
             view.isFocusable = false
         }
         view.setOnTouchListener(DragToMove(view, onDrag))
-        addView(view, 0, LayoutParams(ui.dp(44), ui.dp(HEIGHT)))
+        addView(view, 0, LayoutParams(ui.dp(48), ui.dp(HEIGHT)))
         return item
     }
 

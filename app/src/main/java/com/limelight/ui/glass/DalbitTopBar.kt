@@ -21,24 +21,31 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -298,7 +305,8 @@ fun BoxScope.DalbitTopBar(
 ) {
     var open by remember { mutableStateOf(false) }
     BackHandler(enabled = open) { open = false }
-    Column(modifier.fillMaxWidth()) {
+    // The screens start at a fixed distance below the bar
+    LimitTextScale { Column(modifier.fillMaxWidth()) {
         StatusLine(status, open) {
             open = !open
             if (open) status.measureLatency()
@@ -314,8 +322,9 @@ fun BoxScope.DalbitTopBar(
             }
             BasicText(
                 title,
-                // Takes the row's free width, so the actions sit at its right end (prototype: a flex-grow spacer)
-                Modifier.weight(1f).padding(start = if (onBack == null) 6.dp else 0.dp),
+                // Takes the row's free width, so the actions sit at its right end (prototype: a flex-grow spacer).
+                // Enlarged text may stand over the row's edge a little, there is room above and below
+                Modifier.weight(1f).wrapContentHeight(unbounded = true).padding(start = if (onBack == null) 6.dp else 0.dp),
                 style = TextStyle(
                     fontSize = if (home) 40.sp else 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
                     color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1f), 10f),
@@ -325,7 +334,7 @@ fun BoxScope.DalbitTopBar(
             )
             actions()
         }
-    }
+    } }
     if (open) {
         GlassScrim({ open = false }, Color.Black.copy(alpha = 0.22f)) {}
         Box(Modifier.align(Alignment.TopEnd).padding(top = 38.dp, end = 16.dp)) {
@@ -350,14 +359,23 @@ private fun StatusLine(status: DalbitStatus, open: Boolean, onToggle: () -> Unit
         BasicText(date, style = LineStyle.copy(fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.85f)), maxLines = 1)
         Spacer(Modifier.weight(1f))
         val desc = stringResource(R.string.topbar_status_desc)
-        Row(
+        val source = remember { MutableInteractionSource() }
+        // The pill is 28dp high; what takes the tap is 48dp, from the screen's edge to the title row
+        Box(
             Modifier
-                .height(28.dp)
-                .clip(GlassShapes.Pill)
-                .then(if (open) Modifier.background(Color.White.copy(alpha = 0.18f)) else Modifier)
+                .requiredHeight(48.dp)
+                .offset(y = 2.dp)
                 .semantics { contentDescription = desc }
-                .focusRing(GlassShapes.Pill)
-                .clickable(onClick = onToggle)
+                .clickable(source, indication = null, onClick = onToggle),
+            contentAlignment = Alignment.Center,
+        ) { Row(
+            Modifier
+                .offset(y = (-2).dp)
+                .height(28.dp)
+                .focusRing(GlassShapes.Pill, source)
+                .clip(GlassShapes.Pill)
+                .indication(source, LocalIndication.current)
+                .then(if (open) Modifier.background(Color.White.copy(alpha = 0.18f)) else Modifier)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -369,7 +387,7 @@ private fun StatusLine(status: DalbitStatus, open: Boolean, onToggle: () -> Unit
                     BatteryIcon(status.battery, status.batteryStatus)
                 }
             }
-        }
+        } }
     }
 }
 
@@ -431,14 +449,14 @@ private fun StatusPanel(status: DalbitStatus, tiles: List<StatusTile>, onNetwork
         surfaceModifier = Modifier.padding(PanelInset),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Tile {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlowIcon(status.transport.icon(), status.netColor(), 18.dp)
                         GlassText(
                             if (status.transport == Transport.None) stringResource(R.string.topbar_transport_none)
                             else com.limelight.utils.NetworkPresetPicker.getNetworkName(context, status.network),
-                            GlassType.H3, maxLines = 1,
+                            GlassType.H3, maxLines = 2,
                         )
                     }
                     GlassText(
@@ -450,19 +468,19 @@ private fun StatusPanel(status: DalbitStatus, tiles: List<StatusTile>, onNetwork
                                 Transport.None -> R.string.topbar_transport_none
                             }
                         ),
-                        GlassType.Small, maxLines = 1,
+                        GlassType.Small, maxLines = 2,
                     )
                     when (val ms = status.latency) {
                         -1 -> {}
-                        -2 -> GlassText(stringResource(R.string.topbar_latency_measuring), GlassType.Small, maxLines = 1)
-                        -3 -> GlassText(stringResource(R.string.topbar_latency_none), GlassType.Small, maxLines = 1)
-                        else -> GlassText(stringResource(R.string.topbar_latency, ms), GlassType.Small, maxLines = 1)
+                        -2 -> GlassText(stringResource(R.string.topbar_latency_measuring), GlassType.Small, maxLines = 2)
+                        -3 -> GlassText(stringResource(R.string.topbar_latency_none), GlassType.Small, maxLines = 2)
+                        else -> GlassText(stringResource(R.string.topbar_latency, ms), GlassType.Small, maxLines = 2)
                     }
                 }
                 Tile {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BatteryIcon(status.battery.coerceAtLeast(0), status.batteryStatus)
-                        GlassText(if (status.battery >= 0) "${status.battery}%" else "–", GlassType.H3, maxLines = 1)
+                        GlassText(if (status.battery >= 0) "${status.battery}%" else "–", GlassType.H3, maxLines = 2)
                     }
                     GlassText(
                         stringResource(
@@ -472,17 +490,17 @@ private fun StatusPanel(status: DalbitStatus, tiles: List<StatusTile>, onNetwork
                                 else -> R.string.topbar_battery_not_charging
                             }
                         ),
-                        GlassType.Small, maxLines = 1,
+                        GlassType.Small, maxLines = 2,
                     )
                 }
             }
             tiles.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { t ->
                         Tile {
-                            GlassText(t.caption, GlassType.Cap, maxLines = 1)
-                            GlassText(t.title, GlassType.H3, maxLines = 1)
-                            t.sub?.let { GlassText(it, GlassType.Small, maxLines = 1) }
+                            GlassText(t.caption, GlassType.Cap, maxLines = 2)
+                            GlassText(t.title, GlassType.H3, maxLines = 2)
+                            t.sub?.let { GlassText(it, GlassType.Small, maxLines = 2) }
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -492,16 +510,17 @@ private fun StatusPanel(status: DalbitStatus, tiles: List<StatusTile>, onNetwork
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(GlassShapes.Pill)
                         .background(Color.White.copy(alpha = 0.10f))
                         .focusRing(GlassShapes.Pill)
-                        .clickable(onClick = onNetworkTest),
+                        .clickable(onClick = onNetworkTest)
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
                     GlassIcon(R.drawable.gl_ic_wifi, 18.dp)
-                    GlassText(stringResource(R.string.topbar_network_test), GlassType.Label, maxLines = 1)
+                    GlassText(stringResource(R.string.topbar_network_test), GlassType.Label, maxLines = 2)
                 }
             }
         }
@@ -513,6 +532,7 @@ private fun RowScope.Tile(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .weight(1f)
+            .fillMaxHeight()
             .heightIn(min = 92.dp)
             .clip(TileShape)
             .background(Color.White.copy(alpha = 0.10f))

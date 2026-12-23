@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -253,7 +254,7 @@ private fun InfoCard(rows: List<InfoRow>, modifier: Modifier) {
             rows.forEachIndexed { i, row ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(GlassColors.Line))
                 Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    GlassText(row.label, GlassType.Small, Modifier.width(104.dp).alignByBaseline())
+                    GlassText(row.label, GlassType.Small, Modifier.width(104.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).alignByBaseline())
                     GlassText(row.value, Mono, Modifier.weight(1f).alignByBaseline())
                 }
             }

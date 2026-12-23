@@ -227,7 +227,7 @@ private fun PresetTile(
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                GlassText(preset.name.orEmpty(), GlassType.Label, Modifier.weight(1f, fill = false), maxLines = 1)
+                GlassText(preset.name.orEmpty(), GlassType.Label, Modifier.weight(1f, fill = false), maxLines = 2)
                 if (isDefault) GlassText("★", GlassType.Label, Modifier.semantics { contentDescription = defaultLabel }, color = DefaultStar)
             }
             GlassText(NetworkPresetPicker.describe(LocalContext.current, preset), GlassType.Small, color = GlassColors.T2)

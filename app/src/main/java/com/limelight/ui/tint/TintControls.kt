@@ -120,7 +120,7 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
             TextView(context).apply {
                 text = label
                 gravity = Gravity.CENTER
-                textSize = 14f
+                setTextSizeUpTo(14f, 1.4f)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(-1)

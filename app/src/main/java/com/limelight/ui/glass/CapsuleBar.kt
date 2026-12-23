@@ -196,7 +196,7 @@ fun CapsuleBar(
     }
 
     val tabsBackdrop = rememberLayerBackdrop()
-    Box(modifier.height(BarHeight), contentAlignment = Alignment.CenterStart) {
+    LimitTextScale { Box(modifier.height(BarHeight), contentAlignment = Alignment.CenterStart) {
         // The bar and its visible items.
         Row(
             Modifier
@@ -294,7 +294,7 @@ fun CapsuleBar(
                     }
             )
         }
-    }
+    } }
 }
 
 /** One item of a [CapsuleBar]; [index] ties it to the bar's sliding highlight. */

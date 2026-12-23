@@ -3,6 +3,8 @@
 package com.limelight.ui.glass
 
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.InputMode
@@ -65,14 +68,28 @@ fun Modifier.focusRing(shape: Shape): Modifier {
         }
         .drawWithContent {
             drawContent()
-            if (!focused || input.inputMode != InputMode.Keyboard) return@drawWithContent
-            val width = RingWidth.toPx()
-            val inside = Size(size.width - width, size.height - width)
-            if (inside.minDimension <= 0f) return@drawWithContent
-            translate(width / 2f, width / 2f) {
-                drawOutline(shape.createOutline(inside, layoutDirection, this), Color.White, style = Stroke(width))
-            }
+            if (focused && input.inputMode == InputMode.Keyboard) drawRing(shape)
         }
+}
+
+/** The same on something drawn smaller than the clickable around it, which [source] belongs to. */
+@Composable
+fun Modifier.focusRing(shape: Shape, source: InteractionSource): Modifier {
+    val focused = source.collectIsFocusedAsState()
+    val input = LocalInputModeManager.current
+    return drawWithContent {
+        drawContent()
+        if (focused.value && input.inputMode == InputMode.Keyboard) drawRing(shape)
+    }
+}
+
+private fun DrawScope.drawRing(shape: Shape) {
+    val width = RingWidth.toPx()
+    val inside = Size(size.width - width, size.height - width)
+    if (inside.minDimension <= 0f) return
+    translate(width / 2f, width / 2f) {
+        drawOutline(shape.createOutline(inside, layoutDirection, this), Color.White, style = Stroke(width))
+    }
 }
 
 /** For a control that only knows touch: it takes the focus, and enter, space or the gamepad's A runs [action]. */

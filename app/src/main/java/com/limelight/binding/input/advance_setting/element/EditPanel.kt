@@ -70,7 +70,7 @@ class EditPanel(private val context: Context, private val editor: ElementControl
         addView(ui.column().apply {
             addView(Dock.onPicture(ui.text(str(R.string.game_menu_edit_mode), 19f, bold = true), ui))
             addView(Dock.onPicture(ui.text(str(R.string.deck_edit_hint), 12f, Tint.TEXT2), ui).apply {
-                maxLines = 1
+                maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             })
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

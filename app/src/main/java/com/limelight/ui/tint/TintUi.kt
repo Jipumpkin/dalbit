@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.text.InputType
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -28,6 +29,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.limelight.R
 import kotlin.math.roundToInt
+
+/** For text in something of a fixed size: [sp], but it grows with the system's text size to [most] times at the most. */
+fun TextView.setTextSizeUpTo(sp: Float, most: Float) {
+    val screen = resources.displayMetrics
+    setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, screen), sp * most * screen.density))
+}
 
 /** The kit's colours (`:root` in ui-prototype/build/base.css) for what lies over the stream. */
 object Tint {
@@ -296,7 +303,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             contentDescription = description
             if (icon != 0) addView(icon(icon, 16))
             addView(text(label, 14f).apply {
-                maxLines = 2
+                maxLines = 3
                 ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }, 0x14FFFFFF, 24f, true, onClick)

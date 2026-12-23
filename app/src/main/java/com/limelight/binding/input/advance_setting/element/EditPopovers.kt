@@ -48,11 +48,11 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
                 addView(ui.text(str(title), 17f, bold = true).apply {
                     if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(ui.roundButton(R.drawable.gl_ic_x, str(R.string.crown_close), 0) { ui.onClose() }.apply {
-                    // Its mark, not the room to press it, lines up with what is below
-                    (layoutParams as LinearLayout.LayoutParams).rightMargin = -ui.dp(12)
-                })
-            })
+                addView(ui.roundButton(R.drawable.gl_ic_x, str(R.string.crown_close), 0) { ui.onClose() })
+                // The mark of ×, not the room to press it, lines up with what is below. The line is the one to stick out:
+                // what sticks out of it could not be pressed
+            }, wide().apply { rightMargin = -ui.dp(12) })
+            clipToPadding = false
             addView(ui.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         return Window(ui, all, widthDp)
@@ -212,7 +212,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
                 setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8))
                 contentDescription = str(theme.labelRes)
                 addView(Sample(theme), LinearLayout.LayoutParams(ui.dp(60), ui.dp(46)))
-                addView(ui.text(str(theme.labelRes), 12f, Tint.TEXT2).apply { gravity = Gravity.CENTER; maxLines = 1 })
+                addView(ui.text(str(theme.labelRes), 12f, Tint.TEXT2).apply { gravity = Gravity.CENTER; maxLines = 2 })
             }
             ui.pressable(tile, 0x14FFFFFF, 24f, true) { onPick(theme) }
             val ground = tile.background as TintPressDrawable

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limelight.R
 import com.limelight.ui.glass.*
+import com.limelight.ui.glass.LimitTextScale
 
 /*
  * What this device shows while it is the touchpad of a stream on an external display. The touches, keys and the
@@ -130,7 +131,7 @@ private fun BoxScope.Wallpaper() {
 }
 
 @Composable
-private fun StreamPill(source: String, modifier: Modifier = Modifier) {
+private fun StreamPill(source: String, modifier: Modifier = Modifier) = LimitTextScale {
     Row(
         modifier.glass(GlassShapes.Pill).height(52.dp).padding(start = 16.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -142,7 +143,7 @@ private fun StreamPill(source: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Controls(model: ExternalDisplayModel, actions: ExternalDisplayActions) {
+private fun Controls(model: ExternalDisplayModel, actions: ExternalDisplayActions) = LimitTextScale {
     Row(
         // The outer buttons' circles sit CapsuleInset inside the bar, their touch areas closer to its ends
         Modifier.glass(GlassShapes.Pill).height(52.dp).padding(horizontal = GlassShapes.CapsuleInset - (ControlWidth - 44.dp) / 2),

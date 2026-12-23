@@ -174,7 +174,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                     addView(ui.column().apply {
                         addView(Dock.onPicture(ui.text(str(R.string.game_menu_crown_function), 19f, bold = true), ui))
                         addView(Dock.onPicture(ui.text(str(R.string.crown_menu_profile_summary, name, config.getCurrentElementCount()),
-                            12f, Tint.TEXT2), ui).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                            12f, Tint.TEXT2), ui).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
                     }, weighted())
                     addView(ui.roundButton(R.drawable.gl_ic_x, str(R.string.deck_close_panel)) { window().close() })
                 })

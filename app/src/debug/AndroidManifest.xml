@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: the liquid glass component preview (no icon, start it with adb). -->
+<!-- Debug builds only: the liquid glass component preview and the layout check (no icon, start them with adb). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
@@ -8,5 +8,9 @@
             android:label="Dalbit 부품 미리보기"
             android:screenOrientation="fullSensor"
             android:theme="@style/AppTheme" />
+        <receiver
+            android:name="com.limelight.ui.check.LayoutCheck"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

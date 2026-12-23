@@ -20,6 +20,7 @@ import com.limelight.ui.tint.TintRow
 import com.limelight.ui.tint.TintSegments
 import com.limelight.ui.tint.TintUi
 import com.limelight.ui.tint.TintWindow
+import com.limelight.ui.tint.setTextSizeUpTo
 import kotlin.math.roundToInt
 
 /** What a button of the layout can send, in a window over the editor, and what it is called. */
@@ -151,6 +152,8 @@ class KeyPicker(private val context: Context, private val controllerManager: Con
         return ui.pressable(ui.text(words, 15f, bold = on).apply {
             gravity = Gravity.CENTER
             maxLines = 2
+            // The keys stand as on a keyboard, which leaves them no room to grow
+            setTextSizeUpTo(15f, 1.2f)
             minHeight = ui.dp(KEY)
             contentDescription = said
             isSelected = on

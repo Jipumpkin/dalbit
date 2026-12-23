@@ -16,6 +16,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import com.limelight.ui.glass.GlassDialogCard
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -87,6 +89,7 @@ import com.limelight.ui.glass.GlassScrim
 import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
+import com.limelight.ui.glass.LimitTextScale
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.StatusDot
 import com.limelight.ui.glass.StatusTile
@@ -279,7 +282,7 @@ private fun PcRow(
         }
     } else {
         Row(
-            shell.height(132.dp).padding(start = RowInsetWide, end = 16.dp),
+            shell.heightIn(min = 132.dp).padding(start = RowInsetWide, top = 14.dp, end = 16.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
@@ -346,10 +349,17 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: Float) {
             card.lastConnect, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
         ).toString()
     }
-    Row(modifier.alpha(dim), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+    // One line at the usual text size; what does not fit goes below
+    FlowRow(
+        modifier.alpha(dim),
+        horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             GlassText(stringResource(R.string.pcs_settings_caption), GlassType.Cap, maxLines = 1)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 GlassText(
                     if (card.custom > 0) stringResource(R.string.pcs_settings_custom, card.custom) else stringResource(R.string.pcs_settings_default),
                     GlassType.Label, maxLines = 1,
@@ -495,12 +505,12 @@ private fun EmptyState(actions: PcScreenActions, modifier: Modifier) {
 @Composable
 private fun SearchingPill() {
     Row(
-        Modifier.height(44.dp).glass(GlassShapes.Pill).padding(start = 16.dp, end = 20.dp),
+        Modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(start = 16.dp, top = 4.dp, end = 20.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Spinner()
-        GlassText(stringResource(R.string.pcs_searching), GlassType.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal), maxLines = 1)
+        GlassText(stringResource(R.string.pcs_searching), GlassType.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal), maxLines = 2)
     }
 }
 
@@ -522,12 +532,14 @@ private fun PairingCard(info: PairingInfo, actions: PcScreenActions) {
                         GlassType.Body.copy(textAlign = TextAlign.Center),
                     )
                     if (info.pin != null) {
-                        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            info.pin.forEach { d ->
-                                Box(
-                                    Modifier.size(width = 64.dp, height = 80.dp).glass(GlassShapes.Row),
-                                    contentAlignment = Alignment.Center,
-                                ) { GlassText(d.toString(), GlassType.H1.copy(fontSize = 36.sp), maxLines = 1) }
+                        LimitTextScale {
+                            Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                info.pin.forEach { d ->
+                                    Box(
+                                        Modifier.size(width = 64.dp, height = 80.dp).glass(GlassShapes.Row),
+                                        contentAlignment = Alignment.Center,
+                                    ) { GlassText(d.toString(), GlassType.H1.copy(fontSize = 36.sp), maxLines = 1) }
+                                }
                             }
                         }
                     }

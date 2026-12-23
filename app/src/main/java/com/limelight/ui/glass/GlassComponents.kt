@@ -31,8 +31,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import com.kyant.backdrop.isRenderEffectSupported
 import androidx.compose.ui.graphics.graphicsLayer
 import com.limelight.ui.glass.liquid.InteractiveHighlight
@@ -257,10 +260,10 @@ fun GlassPill(
     val textColor = luminance?.contentColor ?: tone.text
     Row(
         modifier
-            .height(if (large) 52.dp else 44.dp)
+            .heightIn(min = if (large) 52.dp else 44.dp)
             .buttonSurface(tone, GlassShapes.Pill, press, luminance)
             .liquidClickable(press, onClick, enabled)
-            .padding(horizontal = if (large) 24.dp else 18.dp),
+            .padding(horizontal = if (large) 24.dp else 18.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
@@ -269,7 +272,7 @@ fun GlassPill(
             text,
             if (large) GlassType.Label.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold) else GlassType.Label,
             color = textColor,
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }
@@ -290,7 +293,7 @@ enum class BadgeTone(val fill: Color, val text: Color) {
 @Composable
 fun GlassBadge(text: String, tone: BadgeTone = BadgeTone.Neutral, modifier: Modifier = Modifier) {
     Box(
-        modifier.height(22.dp).clip(GlassShapes.Pill).background(tone.fill).padding(horizontal = 9.dp),
+        modifier.heightIn(min = 22.dp).clip(GlassShapes.Pill).background(tone.fill).padding(horizontal = 9.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) { GlassText(text, GlassType.Cap.copy(fontWeight = FontWeight.Medium), color = tone.text, maxLines = 1) }
 }
@@ -431,7 +434,7 @@ fun SettingRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The title gives way, not the badge
-                GlassText(title, GlassType.Row, Modifier.weight(1f, fill = false), maxLines = if (valueBelow) 2 else 1, mark = mark)
+                GlassText(title, GlassType.Row, Modifier.weight(1f, fill = false), maxLines = 2, mark = mark)
                 if (badge != null) GlassBadge(badge, badgeTone)
                 afterBadge()
             }
@@ -442,7 +445,7 @@ fun SettingRow(
         }
         if (value != null && !valueBelow) {
             GlassText(
-                value, GlassType.Row.copy(fontWeight = FontWeight.Bold), Modifier.widthIn(max = 320.dp), maxLines = 1,
+                value, GlassType.Row.copy(fontWeight = FontWeight.Bold), Modifier.widthIn(max = 320.dp), maxLines = 2,
             )
         }
         trailing()
@@ -458,7 +461,7 @@ fun GlassFieldBox(
 ) {
     Row(
         modifier
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .clip(GlassShapes.Field)
             .background(Color.White.copy(alpha = 0.08f))
             .border(
@@ -475,17 +478,18 @@ fun GlassFieldBox(
 
 // ---- menus and dialogs ----------------------------------------------------------------------
 
-/** A popover menu (`.menu`): strong glass, 38dp squircle, 8dp padding. */
+/** A popover menu (`.menu`): strong glass, 38dp squircle, 8dp padding. Scrolls when it is higher than the room it gets. */
 @Composable
 fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = Modifier.verticalScroll(rememberScrollState())
     if (tinted) {
-        Column(modifier.widthIn(min = 260.dp).tint(GlassShapes.Menu).padding(GlassShapes.MenuInset), content = content)
+        Column(modifier.widthIn(min = 260.dp).tint(GlassShapes.Menu).then(scroll).padding(GlassShapes.MenuInset), content = content)
     } else {
         GlassPanel(
             modifier.widthIn(min = 260.dp),
             shape = GlassShapes.Menu,
             kind = GlassKind.Strong,
-            surfaceModifier = Modifier.padding(GlassShapes.MenuInset),
+            surfaceModifier = scroll.padding(GlassShapes.MenuInset),
             content = content,
         )
     }
@@ -516,17 +520,22 @@ fun GlassMenuItem(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            .heightIn(min = 48.dp)
             .pressable(onClick, shape = GlassShapes.MenuItem)
             .clip(GlassShapes.MenuItem)
             .background(if (selected) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 18.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (icon != null) GlassIcon(icon, 18.dp, color)
-        GlassText(text, GlassType.Row.copy(fontWeight = FontWeight.Normal), Modifier.weight(1f), color = color, maxLines = 1)
-        if (end != null) GlassText(end, GlassType.Small)
+        // With much larger text there is no room for both beside each other
+        val below = LocalDensity.current.fontScale > BarTextScale
+        Column(Modifier.weight(1f)) {
+            GlassText(text, GlassType.Row.copy(fontWeight = FontWeight.Normal), color = color, maxLines = 2)
+            if (end != null && below) GlassText(end, GlassType.Small)
+        }
+        if (end != null && !below) GlassText(end, GlassType.Small)
     }
 }
 

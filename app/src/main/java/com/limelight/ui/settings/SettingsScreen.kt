@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -285,8 +286,8 @@ private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean
                         .pressable({ model.group = group; onOpen() }, role = Role.Tab, shape = CategoryShape)
                         .clip(CategoryShape)
                         .background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent)
-                        .height(48.dp)
-                        .padding(horizontal = 16.dp),
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -294,7 +295,7 @@ private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean
                     GlassText(
                         stringResource(group.titleRes),
                         GlassType.Label.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
-                        Modifier.weight(1f), maxLines = 1,
+                        Modifier.weight(1f), maxLines = 2,
                     )
                     val changed = model.changed(group)
                     if (changed > 0) CountBadge(changed)
@@ -308,8 +309,7 @@ private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean
 private fun CountBadge(count: Int) {
     Box(
         Modifier
-            .height(22.dp)
-            .defaultMinSize(minWidth = 22.dp)
+            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
             .clip(GlassShapes.Pill)
             .background(GlassColors.Accent)
             .padding(horizontal = 6.dp),
@@ -495,7 +495,7 @@ private fun RowScope.PresetTile(pcUuid: String, network: Int, now: Boolean, onCl
             GlassText(stringResource(R.string.settings_presets_none), GlassType.H3.copy(fontSize = 15.sp))
         } else {
             val count = manager.getPresetsForNetwork(pcUuid, network).size
-            GlassText("${preset.name} ★", GlassType.H3.copy(fontSize = 15.sp), maxLines = 1)
+            GlassText("${preset.name} ★", GlassType.H3.copy(fontSize = 15.sp), maxLines = 2)
             GlassText(
                 pluralStringResource(
                     R.plurals.settings_presets_detail, count, NetworkPresetPicker.describe(context, preset), count,

@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import android.graphics.drawable.InsetDrawable
 import android.text.SpannableStringBuilder
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
@@ -78,6 +79,8 @@ class PerfOverlayView @JvmOverloads constructor(context: Context, attrs: Attribu
         rebuild()
     }
 
+    /** With much larger text a name and its value are too long for one line. */
+    private val below get() = resources.configuration.fontScale > 1.4f
     private val density get() = resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).roundToInt()
 
@@ -104,7 +107,8 @@ class PerfOverlayView @JvmOverloads constructor(context: Context, attrs: Attribu
         values = emptyMap()
         if (history.isEmpty()) return
         gravity = if (atBottom) Gravity.CENTER_HORIZONTAL else Gravity.START
-        spaced(12)
+        // 12dp between what is seen
+        spaced(8)
         val pill = pill()
         val panel = if (expanded || details) panel() else null
         if (atBottom && panel != null) addView(panel)
@@ -125,9 +129,10 @@ class PerfOverlayView @JvmOverloads constructor(context: Context, attrs: Attribu
 
     @SuppressLint("ClickableViewAccessibility")
     private fun pill(): View = line(12).apply {
-        background = TintDrawable.create(context, 20f, 0xA8161616.toInt())
-        minimumHeight = dp(40)
-        setPadding(dp(16), dp(6), dp(16), dp(6))
+        // Seen 40dp high; 48dp take the tap
+        background = InsetDrawable(TintDrawable.create(context, 20f, 0xA8161616.toInt()), 0, dp(4), 0, dp(4))
+        minimumHeight = dp(48)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
         val numbers = text(13f)
         pillText = numbers
         addView(numbers, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -154,8 +159,8 @@ class PerfOverlayView @JvmOverloads constructor(context: Context, attrs: Attribu
 
     private fun panel(): View {
         val screenW = resources.configuration.screenWidthDp
-        // Low screens: the charts go side by side
-        val low = resources.configuration.screenHeightDp < 600
+        // Low screens, or much larger text: the charts go side by side
+        val low = resources.configuration.screenHeightDp < 600 * resources.configuration.fontScale.coerceIn(1f, 1.5f)
         val width = minOf(if (low && expanded) 640 else 420, screenW - 2 * MARGIN)
         val content = column(12)
         content.background = TintDrawable.create(context, if (low) 28f else 36f, 0xC7161616.toInt())
@@ -183,10 +188,15 @@ class PerfOverlayView @JvmOverloads constructor(context: Context, attrs: Attribu
         val rows = column(4)
         values = listOf(R.string.perf_decoder, R.string.perf_size, R.string.perf_frames, R.string.perf_variance,
             R.string.perf_host, R.string.perf_ai).associateWith { name ->
-            val value = text(12f).apply { gravity = Gravity.END; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-            rows.addView(line(12).apply {
+            val value = text(12f).apply {
+                gravity = if (below) Gravity.START else Gravity.END
+                maxLines = if (below) 2 else 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            rows.addView((if (below) column(0) else line(12)).apply {
                 addView(text(12f, Tint.TEXT2).apply { setText(name); maxLines = 1 })
-                addView(value, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(value, if (below) LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    else LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             })
             value
         }
@@ -247,9 +257,10 @@ class PerfOverlayView @JvmOverloads constructor(context: Context, attrs: Attribu
         val view: View = column(8).apply {
             background = TintDrawable.card(context, 20f)
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            addView(line(6).apply {
+            addView((if (below) column(0) else line(6)).apply {
                 addView(text(13f, Tint.TEXT2).apply { setText(name); maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
-                    LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    if (below) LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    else LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(now)
             })
             addView(bars, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))

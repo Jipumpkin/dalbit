@@ -202,7 +202,7 @@ private fun PresetPicker(choices: PresetChoices, cancel: () -> Unit, connect: (S
                     },
                     icon = { GlassIcon(look.icon, 24.dp, tint = look.color) },
                 ) {
-                    GlassText(choices.connection, GlassType.Small, color = GlassColors.T2, maxLines = 1)
+                    GlassText(choices.connection, GlassType.Small, color = GlassColors.T2, maxLines = 2)
                     val scroll = rememberScrollState()
                     Column(
                         Modifier.weight(1f, fill = false).scrollEdgeFade(scroll, 36.dp).verticalScroll(scroll).selectableGroup(),
@@ -256,7 +256,7 @@ private fun ChoiceRow(
         GlassRadio(on)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                GlassText(name, GlassType.Label, Modifier.weight(1f, fill = false), maxLines = 1)
+                GlassText(name, GlassType.Label, Modifier.weight(1f, fill = false), maxLines = 2)
                 if (isDefault) GlassText("★", GlassType.Label, Modifier.semantics { contentDescription = defaultLabel }, color = DefaultStar)
                 if (recommended) GlassBadge(stringResource(R.string.network_preset_recommended), BadgeTone.Ok)
             }

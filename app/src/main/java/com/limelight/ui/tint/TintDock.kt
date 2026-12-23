@@ -12,6 +12,7 @@ import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.drawable.LayerDrawable
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -69,7 +70,10 @@ object Dock {
             }, wide())
         }
 
-        val height = ui.dp(when { ui.compact -> 84; tall -> 96; else -> 100 })
+        // Room for a label of two lines, more of it with the system's larger text
+        val label = if (ui.compact) 12f else 13f
+        val more = (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, label, ui.context.resources.displayMetrics) - ui.dp(label)).coerceAtLeast(0f) * 2.6f
+        val height = ui.dp(when { ui.compact -> 84; tall -> 96; else -> 100 }) + more.toInt()
         val gap = if (ui.compact) 8 else 10
         val grid = ui.column(gap)
         dock.addView(grid, wide())
