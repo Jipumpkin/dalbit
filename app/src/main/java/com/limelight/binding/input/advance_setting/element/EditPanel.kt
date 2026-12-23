@@ -103,7 +103,7 @@ class EditPanel(private val context: Context, private val editor: ElementControl
                 icon = R.drawable.gl_ic_palette
                 detail = str(R.string.crown_auto_color_all_summary)
                 end = ui.pill(str(R.string.crown_auto_color_apply))
-                onClick = { editor.applyCrownAutoColorsToAllFromToolbar() }
+                onClick = { editor.applyScreenColorsToAll() }
             },
         ), false) as LinearLayout
         card.addView(gridSpacing(ui))

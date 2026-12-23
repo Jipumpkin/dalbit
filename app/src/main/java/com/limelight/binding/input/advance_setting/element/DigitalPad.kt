@@ -14,19 +14,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Color
 import android.graphics.RectF
-import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.view.View
-import android.widget.Button
-import android.widget.SeekBar
-import android.widget.TextView
 
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 
 class DigitalPad(attributesMap: Map<String, Any>,
                  controller: ElementController,
@@ -81,9 +73,6 @@ class DigitalPad(attributesMap: Map<String, Any>,
     private var pressedColor: Int
     private var backgroundColor: Int
 
-    private var digitalPadPage: SuperPageLayout? = null
-    private var centralXNumberSeekbar: NumberSeekbar? = null
-    private var centralYNumberSeekbar: NumberSeekbar? = null
 
     //加上这个防止一些无用的按键多次触发，发送大量数据，导致卡顿
     private var lastDirection = 0
@@ -184,208 +173,31 @@ class DigitalPad(attributesMap: Map<String, Any>,
         fun onDirectionChange(direction: Int)
     }
 
-    override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_digital_pad_text_3c1b5)
-    }
+    override fun kind() = Inspector.Kind(R.string.deck_add_pad, R.drawable.gl_ic_gamepad)
 
-    override fun getInfoPage(): SuperPageLayout {
-        if (digitalPadPage == null) {
-            digitalPadPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_digital_pad_clean, null) as SuperPageLayout
-            centralXNumberSeekbar = digitalPadPage!!.findViewById(R.id.page_digital_pad_central_x)
-            centralYNumberSeekbar = digitalPadPage!!.findViewById(R.id.page_digital_pad_central_y)
+    override fun Inspector.describe() {
+        card(R.string.deck_in_ways) {
+            key(context.getString(R.string.direction_up), { upValue }) { value, _ -> setElementUpValue(value) }
+            key(context.getString(R.string.direction_down), { downValue }) { value, _ -> setElementDownValue(value) }
+            key(context.getString(R.string.direction_left), { leftValue }) { value, _ -> setElementLeftValue(value) }
+            key(context.getString(R.string.direction_right), { rightValue }) { value, _ -> setElementRightValue(value) }
         }
-
-        val digitalPadPage = digitalPadPage!!
-        val widthNumberSeekbar = digitalPadPage.findViewById<NumberSeekbar>(R.id.page_digital_pad_width)
-        val heightNumberSeekbar = digitalPadPage.findViewById<NumberSeekbar>(R.id.page_digital_pad_height)
-        val upValueTextView = digitalPadPage.findViewById<TextView>(R.id.page_digital_pad_up_value)
-        val downValueTextView = digitalPadPage.findViewById<TextView>(R.id.page_digital_pad_down_value)
-        val leftValueTextView = digitalPadPage.findViewById<TextView>(R.id.page_digital_pad_left_value)
-        val rightValueTextView = digitalPadPage.findViewById<TextView>(R.id.page_digital_pad_right_value)
-        val thickNumberSeekbar = digitalPadPage.findViewById<NumberSeekbar>(R.id.page_digital_pad_thick)
-        val layerNumberSeekbar = digitalPadPage.findViewById<NumberSeekbar>(R.id.page_digital_pad_layer)
-        val normalColorElementEditText = digitalPadPage.findViewById<ElementEditText>(R.id.page_digital_pad_normal_color)
-        val pressedColorElementEditText = digitalPadPage.findViewById<ElementEditText>(R.id.page_digital_pad_pressed_color)
-        val backgroundColorElementEditText = digitalPadPage.findViewById<ElementEditText>(R.id.page_digital_pad_background_color)
-        val copyButton = digitalPadPage.findViewById<Button>(R.id.page_digital_pad_copy)
-        val deleteButton = digitalPadPage.findViewById<Button>(R.id.page_digital_pad_delete)
-
-        upValueTextView.text = pageDeviceController!!.getKeyNameByValue(upValue)
-        upValueTextView.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                    // page页设置值文本
-                    (v as TextView).text = key.text
-                    setElementUpValue(key.tag.toString())
-                    save()
-                }
-                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-            }
-        })
-
-        downValueTextView.text = pageDeviceController!!.getKeyNameByValue(downValue)
-        downValueTextView.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                    setElementDownValue(key.tag.toString())
-                    // page页设置值文本
-                    (v as TextView).text = key.text
-                    save()
-                }
-                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-            }
-        })
-
-        leftValueTextView.text = pageDeviceController!!.getKeyNameByValue(leftValue)
-        leftValueTextView.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                    setElementLeftValue(key.tag.toString())
-                    // page页设置值文本
-                    (v as TextView).text = key.text
-                    save()
-                }
-                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-            }
-        })
-
-        rightValueTextView.text = pageDeviceController!!.getKeyNameByValue(rightValue)
-        rightValueTextView.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                    setElementRightValue(key.tag.toString())
-                    // page页设置值文本
-                    (v as TextView).text = key.text
-                    save()
-                }
-                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-            }
-        })
-
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralX(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralY(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        widthNumberSeekbar.setProgressMax(widthMax)
-        widthNumberSeekbar.setProgressMin(widthMin)
-        widthNumberSeekbar.setValueWithNoCallBack(getElementWidth())
-        widthNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementWidth(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        heightNumberSeekbar.setProgressMax(heightMax)
-        heightNumberSeekbar.setProgressMin(heightMin)
-        heightNumberSeekbar.setValueWithNoCallBack(getElementHeight())
-        heightNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementHeight(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        thickNumberSeekbar.setValueWithNoCallBack(thick)
-        thickNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementThick(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layerNumberSeekbar.value)
-                save()
-            }
-        })
-
-        CrownColorPickerBinder.bind(this, normalColorElementEditText, { this.normalColor }, this::setElementNormalColor)
-        CrownColorPickerBinder.bind(this, pressedColorElementEditText, { this.pressedColor }, this::setElementPressedColor)
-        CrownColorPickerBinder.bind(this, backgroundColorElementEditText, { this.backgroundColor }, this::setElementBackgroundColor)
-
-        copyButton.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val contentValues = ContentValues()
-                contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_DIGITAL_PAD)
-                contentValues.put(COLUMN_STRING_ELEMENT_UP_VALUE, upValue)
-                contentValues.put(COLUMN_STRING_ELEMENT_DOWN_VALUE, downValue)
-                contentValues.put(COLUMN_STRING_ELEMENT_LEFT_VALUE, leftValue)
-                contentValues.put(COLUMN_STRING_ELEMENT_RIGHT_VALUE, rightValue)
-                contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-                contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-                contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-                contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, Math.max(Math.min(getElementCentralX() + getElementWidth(), centralXMax), centralXMin))
-                contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-                contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-                contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-                contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-                contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-                elementController.addElement(contentValues)
-            }
-        })
-
-        deleteButton.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                elementController.toggleInfoPage(digitalPadPage)
-                elementController.deleteElement(digitalPad!!)
-            }
-        })
-
-        return digitalPadPage
+        card(R.string.deck_size_title, beside = true) {
+            size()
+            opacity()
+            keepRatio()
+        }
+        advanced {
+            position()
+            border({ thick }) { setElementThick(it) }
+            layer()
+            colors(
+                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
+                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
+                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
+            )
+            styles()
+        }
     }
 
     override fun save() {
@@ -404,13 +216,6 @@ class DigitalPad(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         elementController.updateElement(elementId!!, contentValues)
-    }
-
-    override fun updatePage() {
-        if (digitalPadPage != null) {
-            centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-            centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        }
     }
 
     fun setElementUpValue(upValue: String?) {

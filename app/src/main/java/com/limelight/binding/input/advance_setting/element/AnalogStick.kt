@@ -14,23 +14,11 @@ import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.RectF
 import android.os.SystemClock
-import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.view.View
-import android.widget.Button
-import android.widget.CompoundButton
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.SeekBar
-import android.widget.TextView
-import androidx.appcompat.widget.SwitchCompat
 
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 
 class AnalogStick(attributesMap: Map<String, Any>,
                   controller: ElementController,
@@ -222,9 +210,6 @@ class AnalogStick(attributesMap: Map<String, Any>,
     private var pressedColor = 0
     private var backgroundColor = 0
 
-    private var analogStickPage: SuperPageLayout? = null
-    private var centralXNumberSeekbar: NumberSeekbar? = null
-    private var centralYNumberSeekbar: NumberSeekbar? = null
 
     private val paintStick = Paint()
     private val paintBackground = Paint()
@@ -504,193 +489,34 @@ class AnalogStick(attributesMap: Map<String, Any>,
         return true
     }
 
-    override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_analog_stick_text_dedb8)
-    }
+    override fun kind() = Inspector.Kind(R.string.deck_add_analog_stick, R.drawable.gl_ic_gamepad)
 
-    override fun getInfoPage(): SuperPageLayout {
-        if (analogStickPage == null) {
-            analogStickPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_analog_stick_clean, null) as SuperPageLayout
-            centralXNumberSeekbar = analogStickPage!!.findViewById(R.id.page_analog_stick_central_x)
-            centralYNumberSeekbar = analogStickPage!!.findViewById(R.id.page_analog_stick_central_y)
+    override fun Inspector.describe() {
+        card(R.string.deck_in_basic) {
+            pick(0, listOf(R.string.layout_page_analog_stick_text_4e6d6, R.string.layout_page_analog_stick_text_faf56),
+                { if (value == "RS") 1 else 0 }) { setElementValue(if (it == 1) "RS" else "LS") }
+            words(R.string.deck_in_name, { text }, { value }) { setElementText(it) }
+            key(context.getString(R.string.deck_in_middle), { middleValue }) { value, _ -> setElementMiddleValue(value) }
+            icon()
+            switch(R.string.deck_in_from_touch, R.string.deck_in_from_touch_hint, { moveMode == 1 }) { moveMode = if (it) 1 else 0 }
         }
-
-        val analogStickPage = analogStickPage!!
-        val radiusNumberSeekbar = analogStickPage.findViewById<NumberSeekbar>(R.id.page_analog_stick_radius)
-        val middleValueTextView = analogStickPage.findViewById<TextView>(R.id.page_analog_stick_middle_value)
-        val modeRadioGroup = analogStickPage.findViewById<RadioGroup>(R.id.page_analog_stick_value)
-        val moveModeSwitch = analogStickPage.findViewById<SwitchCompat>(R.id.page_analog_stick_move_mode)
-        val deadZoneRadiusNumberSeekbar = analogStickPage.findViewById<NumberSeekbar>(R.id.page_analog_stick_sense)
-        val thickNumberSeekbar = analogStickPage.findViewById<NumberSeekbar>(R.id.page_analog_stick_thick)
-        val layerNumberSeekbar = analogStickPage.findViewById<NumberSeekbar>(R.id.page_analog_stick_layer)
-        val normalColorEditText = analogStickPage.findViewById<ElementEditText>(R.id.page_analog_stick_normal_color)
-        val pressedColorEditText = analogStickPage.findViewById<ElementEditText>(R.id.page_analog_stick_pressed_color)
-        val backgroundColorEditText = analogStickPage.findViewById<ElementEditText>(R.id.page_analog_stick_background_color)
-        val copyButton = analogStickPage.findViewById<Button>(R.id.page_analog_stick_copy)
-        val deleteButton = analogStickPage.findViewById<Button>(R.id.page_analog_stick_delete)
-        val textElementEditText = analogStickPage.findViewById<ElementEditText>(R.id.page_analog_stick_text)
-
-        textElementEditText.hint = value ?: ""
-        textElementEditText.setTextWithNoTextChangedCallBack(text ?: "")
-        textElementEditText.setOnTextChangedListener { newText ->
-            setElementText(newText)
-            save()
+        card(R.string.deck_size_title, beside = true) {
+            number(R.string.deck_in_radius, { minOf(widthRange.first, heightRange.first) / 2 }, { reach(minOf(widthMax, heightMax) / 2, radius) },
+                { radius }, most = { minOf(widthMax, heightMax) / 2 }) { setElementRadius(it) }
+            number(R.string.deck_in_dead_zone, 0..100, { deadZoneRadius }, { "$it%" }) { setElementDeadZoneRadius(it) }
+            opacity()
         }
-
-        val radioButton = modeRadioGroup.findViewWithTag<RadioButton>(value)
-        radioButton.isChecked = true
-        modeRadioGroup.setOnCheckedChangeListener(object : RadioGroup.OnCheckedChangeListener {
-            override fun onCheckedChanged(group: RadioGroup, checkedId: Int) {
-                setElementValue(group.findViewById<View>(checkedId).tag.toString())
-                save()
-            }
-        })
-
-        middleValueTextView.text = pageDeviceController!!.getKeyNameByValue(middleValue)
-        middleValueTextView.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                    // page页设置值文本
-                    (v as TextView).text = key.text
-                    setElementMiddleValue(key.tag.toString())
-                    save()
-                }
-                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-            }
-        })
-        moveModeSwitch.isChecked = moveMode == 1
-        moveModeSwitch.setOnCheckedChangeListener(object : CompoundButton.OnCheckedChangeListener {
-            override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
-                moveMode = if (isChecked) 1 else 0
-                save()
-            }
-        })
-
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralX(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralY(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        deadZoneRadiusNumberSeekbar.setValueWithNoCallBack(deadZoneRadius)
-        deadZoneRadiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementDeadZoneRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        radiusNumberSeekbar.setProgressMax(if (widthMax < heightMax) widthMax / 2 else heightMax / 2)
-        radiusNumberSeekbar.setProgressMin(widthMin / 2)
-        radiusNumberSeekbar.setValueWithNoCallBack(radius)
-        radiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        thickNumberSeekbar.setValueWithNoCallBack(thick)
-        thickNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementThick(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layerNumberSeekbar.value)
-                save()
-            }
-        })
-
-        CrownColorPickerBinder.bind(this, normalColorEditText, { this.normalColor }, this::setElementNormalColor)
-        CrownColorPickerBinder.bind(this, pressedColorEditText, { this.pressedColor }, this::setElementPressedColor)
-        CrownColorPickerBinder.bind(this, backgroundColorEditText, { this.backgroundColor }, this::setElementBackgroundColor)
-
-        copyButton.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val contentValues = ContentValues()
-                contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_ANALOG_STICK)
-                contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
-                contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue)
-                contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
-                contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, deadZoneRadius)
-                contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-                contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-                contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-                contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, Math.max(Math.min(getElementCentralX() + getElementWidth(), centralXMax), centralXMin))
-                contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-                contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
-                contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-                contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-                contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-                contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-                contentValues.put(COLUMN_INT_ELEMENT_MODE, moveMode)
-                elementController.addElement(contentValues)
-            }
-        })
-
-        deleteButton.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                elementController.toggleInfoPage(analogStickPage)
-                elementController.deleteElement(analogStick!!)
-            }
-        })
-
-        return analogStickPage
+        advanced {
+            position()
+            border({ thick }) { setElementThick(it) }
+            layer()
+            colors(
+                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
+                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
+                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
+            )
+            styles()
+        }
     }
 
     override fun save() {
@@ -711,13 +537,6 @@ class AnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         contentValues.put(COLUMN_INT_ELEMENT_MODE, moveMode)
         elementController.updateElement(elementId!!, contentValues)
-    }
-
-    override fun updatePage() {
-        if (analogStickPage != null) {
-            centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-            centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        }
     }
 
     fun setElementValue(value: String?) {
@@ -781,6 +600,8 @@ class AnalogStick(attributesMap: Map<String, Any>,
         this.backgroundColor = backgroundColor
         invalidate()
     }
+
+    override val stickRadius: Int get() = radius
 
     override fun onCornerResized(newWidth: Int, newHeight: Int) {
         radius = minOf(newWidth, newHeight) / 2

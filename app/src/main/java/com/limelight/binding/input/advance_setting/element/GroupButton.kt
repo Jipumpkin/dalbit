@@ -13,25 +13,13 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.RectF
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
-import android.widget.EditText
-import android.widget.SeekBar
-import android.widget.Toast
-import androidx.appcompat.widget.SwitchCompat
-import com.limelight.utils.AppSwitchStyle
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-import com.limelight.binding.input.advance_setting.PageDeviceController
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
-import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
 
 import java.util.ArrayList
 import java.util.HashMap
@@ -42,8 +30,6 @@ import java.util.HashSet
  */
 class GroupButton(attributesMap: Map<String, Any>,
                   controller: ElementController,
-                  pageDeviceController: PageDeviceController,
-                  superPagesController: SuperPagesController,
                   context: Context) : Element(attributesMap, controller, context) {
     companion object {
         private const val COLUMN_INT_CHILD_VISIBILITY = Element.COLUMN_INT_ELEMENT_SENSE
@@ -102,10 +88,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         fun onRelease()
     }
 
-    private var pageDeviceController: PageDeviceController? = null
-    private var groupButton: GroupButton? = null
     private val childElementList = ArrayList<Element>()
-    private var superPagesController: SuperPagesController? = null
 
     private var listener: GroupButtonListener? = null
     private var text: String?
@@ -123,16 +106,17 @@ class GroupButton(attributesMap: Map<String, Any>,
 
     private var lastX = 0f
     private var lastY = 0f
-    private var childPositionAttributeFollow = true
-    private var childOtherAttributeFollow = false
+    private var childPositionAttributeFollow: Boolean
+        get() = elementId !in elementController.groupsMovedAlone
+        set(on) { elementController.groupsMovedAlone.keep(elementId, !on) }
+    private var childOtherAttributeFollow: Boolean
+        get() = elementId in elementController.groupsStyledAlike
+        set(on) { elementController.groupsStyledAlike.keep(elementId, on) }
     private val initialCentralXMax: Int
     private val initialCentralXMin: Int
     private val initialCentralYMax: Int
     private val initialCentralYMin: Int
 
-    private var groupButtonPage: SuperPageLayout? = null
-    private var centralXNumberSeekbar: NumberSeekbar? = null
-    private var centralYNumberSeekbar: NumberSeekbar? = null
     private var selectMode = false
 
     private var movable = false
@@ -163,10 +147,6 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     init {
-        this.pageDeviceController = pageDeviceController
-        this.groupButton = this
-        this.superPagesController = superPagesController
-
         val displayMetrics = controlDisplayMetrics()
         initialCentralXMax = displayMetrics.widthPixels
         initialCentralXMin = 0
@@ -322,7 +302,7 @@ class GroupButton(attributesMap: Map<String, Any>,
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = when {
-                currentMode === ElementController.Mode.Select && selectMode -> 0xff00f91a.toInt()
+                currentMode === ElementController.Mode.Select && selectMode -> EDIT_COLOR_EDIT
                 currentMode === ElementController.Mode.Edit -> EDIT_OUTLINE
                 else -> editColor
             }
@@ -404,6 +384,9 @@ class GroupButton(attributesMap: Map<String, Any>,
                         }
                         movable = false
                         save()
+                        // Moved by hand, so this is where they are to be on this screen
+                        persistCrownLayoutExtras()
+                        if (childPositionAttributeFollow) followers().forEach { it.persistCrownLayoutExtras() }
                     } else {
                         onReleaseCallback()
                     }
@@ -479,307 +462,120 @@ class GroupButton(attributesMap: Map<String, Any>,
         }
     }
 
-    override fun updatePage() {
-        if (groupButtonPage != null) {
-            centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-            centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
+    override fun kind() = Inspector.Kind(R.string.deck_add_group, R.drawable.gl_ic_grid)
+
+    override fun Inspector.describe() {
+        card(R.string.deck_in_basic) {
+            name({ text }) { setElementText(it) }
+            choose(context.getString(R.string.deck_in_children), { context.getString(R.string.deck_in_children_count, childElementList.size) },
+                icon = R.drawable.gl_ic_edit) {
+                flush()
+                elementController.pickChildren(this@GroupButton)
+            }
+            icon()
+            switch(R.string.layout_page_group_button_text_1eb1a, get = { childVisibility == CHILD_VISIBLE }) {
+                setElementChildVisibility(if (it) CHILD_VISIBLE else CHILD_INVISIBLE)
+            }
+        }
+        card(R.string.deck_in_together_with) {
+            // Only while the layout is edited, so these two aren't saved
+            switch(R.string.deck_in_children_move, R.string.deck_in_children_move_hint, { childPositionAttributeFollow }) { childPositionAttributeFollow = it }
+            switch(R.string.deck_in_children_look, R.string.deck_in_children_look_hint, { childOtherAttributeFollow }) { childOtherAttributeFollow = it }
+        }
+        card(R.string.deck_in_in_use) {
+            switch(R.string.deck_in_group_hidden, R.string.deck_in_group_hidden_hint, { hidden }) { setHidden(it) }
+            switch(R.string.layout_page_group_button_text_f57fc, get = { movableInNormalMode }) { movableInNormalMode = it }
+            switch(R.string.deck_in_group_alone, R.string.deck_in_group_alone_hint, { isPermanentlyIndependent }) { isPermanentlyIndependent = it }
+        }
+        card(R.string.deck_size_title, beside = true) {
+            size()
+            corners({ radius }) { setElementRadius(it) }
+            textSize({ textSizePercent }) { setElementTextSizePercent(it) }
+            opacity()
+            keepRatio()
+        }
+        advanced {
+            position()
+            border({ thick }) { setElementThick(it) }
+            layer()
+            colors(
+                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
+                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
+                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
+                Inspector.Tone(R.string.deck_in_color_text, { normalTextColor }) { setElementNormalTextColor(it) },
+                Inspector.Tone(R.string.deck_in_color_text_pressed, { pressedTextColor }) { setElementPressedTextColor(it) },
+            )
+            styles()
         }
     }
 
-    override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_group_button_text_6db87)
+    // --- Its buttons ---
+
+    /** The buttons in it and in the groups in it. */
+    override fun followers(): Collection<Element> = LinkedHashSet<Element>().also { collect(it) { true } }
+
+    private fun collect(into: MutableSet<Element>, through: (GroupButton) -> Boolean) {
+        if (!through(this)) return
+        for (child in childElementList) {
+            if (child in elementController.elements && child !== this && into.add(child) && child is GroupButton) child.collect(into, through)
+        }
     }
 
-    override fun getInfoPage(): SuperPageLayout {
-        if (groupButtonPage == null) {
-            groupButtonPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_group_button_clean, null) as SuperPageLayout
-            centralXNumberSeekbar = groupButtonPage!!.findViewById(R.id.page_group_button_central_x)
-            centralYNumberSeekbar = groupButtonPage!!.findViewById(R.id.page_group_button_central_y)
-        }
-
-        setupFullInfoPage(groupButtonPage!!)
-
-        return groupButtonPage!!
+    override fun beginEdit() {
+        centralXMin = initialCentralXMin
+        centralXMax = initialCentralXMax
+        centralYMin = initialCentralYMin
+        centralYMax = initialCentralYMax
+        resizeXBorder = true
+        resizeYBorder = true
     }
 
-    private fun setupFullInfoPage(page: SuperPageLayout) {
-        // Find views
-        val widthNumberSeekbar = page.findViewById<NumberSeekbar>(R.id.page_group_button_width)
-        val heightNumberSeekbar = page.findViewById<NumberSeekbar>(R.id.page_group_button_height)
-        val radiusNumberSeekbar = page.findViewById<NumberSeekbar>(R.id.page_group_button_radius)
-        val childPositionAttributeFollowSwitch = page.findViewById<SwitchCompat>(R.id.page_group_button_child_position_attribute_follow)
-        val childOtherAttributeFollowSwitch = page.findViewById<SwitchCompat>(R.id.page_group_button_child_other_attribute_follow)
-        val childVisibleSwitch = page.findViewById<SwitchCompat>(R.id.page_group_button_child_visible)
-        val textElementEditText = page.findViewById<ElementEditText>(R.id.page_group_button_text)
-        val thickNumberSeekbar = page.findViewById<NumberSeekbar>(R.id.page_group_button_thick)
-        val layerNumberSeekbar = page.findViewById<NumberSeekbar>(R.id.page_group_button_layer)
-        val normalColorElementEditText = page.findViewById<ElementEditText>(R.id.page_group_button_normal_color)
-        val pressedColorElementEditText = page.findViewById<ElementEditText>(R.id.page_group_button_pressed_color)
-        val backgroundColorElementEditText = page.findViewById<ElementEditText>(R.id.page_group_button_background_color)
-        val deleteEditText = page.findViewById<EditText>(R.id.page_group_button_delete_edittext)
-        val deleteButton = page.findViewById<Button>(R.id.page_group_button_delete)
-        val textSizeNumberSeekbar = page.findViewById<NumberSeekbar>(R.id.page_group_button_text_size)
-        val normalTextColorElementEditText = page.findViewById<ElementEditText>(R.id.page_group_button_normal_text_color)
-        val pressedTextColorElementEditText = page.findViewById<ElementEditText>(R.id.page_group_button_pressed_text_color)
-        val hiddenSwitch = page.findViewById<SwitchCompat>(R.id.page_group_button_hidden_switch)
-        val movableInNormalSwitch = page.findViewById<SwitchCompat>(R.id.page_group_button_movable_in_normal_switch)
-        for (control in arrayOf(childPositionAttributeFollowSwitch,
-                childOtherAttributeFollowSwitch, childVisibleSwitch, hiddenSwitch, movableInNormalSwitch)) {
-            AppSwitchStyle.apply(control)
+    /** With the buttons that come along no further than all of them stay on screen. */
+    override val rangeX: IntRange get() = range(getElementCentralX(), initialCentralXMax) { it.getElementCentralX() }
+    override val rangeY: IntRange get() = range(getElementCentralY(), initialCentralYMax) { it.getElementCentralY() }
+
+    private fun range(now: Int, end: Int, place: (Element) -> Int): IntRange {
+        var back = now
+        var on = end - now
+        for (element in LinkedHashSet<Element>().also { set -> collect(set) { it.childPositionAttributeFollow } }) {
+            back = minOf(back, place(element))
+            on = minOf(on, end - place(element))
+        }
+        return now - maxOf(0, back)..now + maxOf(0, on)
+    }
+
+    internal val childCount: Int get() = childElementList.size
+
+    internal fun holds(element: Element) = element in childElementList
+
+    /** While its buttons are chosen by tapping them, hidden ones are there too. */
+    internal var picking: Boolean
+        get() = selectMode
+        set(value) {
+            selectMode = value
+            if (value) childElementList.forEach {
+                it.visibility = View.VISIBLE
+                it.setEditColor(EDIT_COLOR_SELECTED)
+                it.invalidate()
+            } else setElementChildVisibility(childVisibility)
         }
 
-        // Setup listeners
-        textElementEditText.setTextWithNoTextChangedCallBack(text!!)
-        textElementEditText.setOnTextChangedListener { newText ->
-            setElementText(newText)
-            save()
-        }
+    /** Puts [element] in, or takes it out again. */
+    internal fun pick(element: Element) {
+        if (element === this) return elementController.showToast(context.getString(R.string.group_button_cannot_add_self))
+        val inside = element in childElementList
+        if (inside) deleteChildElement(element) else addChildElement(element)
+        element.setEditColor(if (inside) EDIT_COLOR_SELECT else EDIT_COLOR_SELECTED)
+        element.invalidate()
+    }
 
-        childPositionAttributeFollowSwitch.isChecked = childPositionAttributeFollow
-        childPositionAttributeFollowSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
-            childPositionAttributeFollow = isChecked
-            if (!childPositionAttributeFollow) {
-                centralXMax = initialCentralXMax
-                centralXMin = initialCentralXMin
-                centralYMax = initialCentralYMax
-                centralYMin = initialCentralYMin
-            }
-        }
+    /** Its buttons stay when it is deleted, and nothing could show the hidden ones again. */
+    internal fun release() = childElementList.forEach { it.visibility = View.VISIBLE }
 
-        childOtherAttributeFollowSwitch.isChecked = childOtherAttributeFollow
-        childOtherAttributeFollowSwitch.setOnCheckedChangeListener { buttonView, isChecked -> childOtherAttributeFollow = isChecked }
-
-        childVisibleSwitch.isChecked = childVisibility == CHILD_VISIBLE
-        childVisibleSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
-            setElementChildVisibility(if (isChecked) CHILD_VISIBLE else CHILD_INVISIBLE)
-            save()
-        }
-
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (layoutComplete) {
-                    layoutComplete = false
-                    setElementCentralX(progress)
-                }
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-                resizeXBorder = true
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                // 只需调用自身的 save()，因为它现在是递归的，会自动处理所有子孙
-                save()
-            }
-        })
-
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (layoutComplete) {
-                    layoutComplete = false
-                    setElementCentralY(progress)
-                }
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-                resizeYBorder = true
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                // 只需调用自身的 save()，因为它现在是递归的，会自动处理所有子孙
-                save()
-            }
-        })
-
-        widthNumberSeekbar.setProgressMax(widthMax)
-        widthNumberSeekbar.setProgressMin(widthMin)
-        widthNumberSeekbar.setValueWithNoCallBack(getElementWidth())
-        widthNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (layoutComplete) {
-                    layoutComplete = false
-                    setElementWidth(progress)
-                }
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-
-                save()
-            }
-        })
-
-        heightNumberSeekbar.setProgressMax(heightMax)
-        heightNumberSeekbar.setProgressMin(heightMin)
-        heightNumberSeekbar.setValueWithNoCallBack(getElementHeight())
-        heightNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (layoutComplete) {
-                    layoutComplete = false
-                    setElementHeight(progress)
-                }
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-
-                save()
-            }
-        })
-
-        radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-        radiusNumberSeekbar.setValueWithNoCallBack(radius)
-        radiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        thickNumberSeekbar.setValueWithNoCallBack(thick)
-        thickNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementThick(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layerNumberSeekbar.value)
-
-                save()
-            }
-        })
-
-        textSizeNumberSeekbar.setProgressMin(10)
-        textSizeNumberSeekbar.setProgressMax(150)
-        textSizeNumberSeekbar.setValueWithNoCallBack(textSizePercent)
-        textSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementTextSizePercent(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        CrownColorPickerBinder.bind(this, normalColorElementEditText, { this.normalColor }, this::setElementNormalColor)
-        CrownColorPickerBinder.bind(this, pressedColorElementEditText, { this.pressedColor }, this::setElementPressedColor)
-        CrownColorPickerBinder.bind(this, backgroundColorElementEditText, { this.backgroundColor }, this::setElementBackgroundColor)
-        CrownColorPickerBinder.bind(this, normalTextColorElementEditText, { this.normalTextColor }, this::setElementNormalTextColor)
-        CrownColorPickerBinder.bind(this, pressedTextColorElementEditText, { this.pressedTextColor }, this::setElementPressedTextColor)
-
-        hiddenSwitch.isChecked = hidden
-        hiddenSwitch.setOnCheckedChangeListener { buttonView, isChecked -> setHidden(isChecked) }
-
-        movableInNormalSwitch.isChecked = movableInNormalMode
-        movableInNormalSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
-            movableInNormalMode = isChecked
-            save()
-        }
-
-        page.findViewById<View>(R.id.page_group_button_select_child_button).setOnClickListener {
-            elementController.changeMode(ElementController.Mode.Select)
-            selectMode = true
-            val elementSelectedCallBack = Element.ElementSelectedCallBack { element ->
-                // 如果点击的元素已经是子元素，则将其移除
-                if (childElementList.contains(element)) {
-                    deleteChildElement(element)
-                    element.setEditColor(EDIT_COLOR_SELECT)
-                } else {
-                    // 准备添加新元素前，检查该元素是否为本组按键自身
-                    if (element === groupButton) {
-                        // 如果是自身，则提示用户不能添加，并终止操作
-                        Toast.makeText(this@GroupButton.context, R.string.group_button_cannot_add_self, Toast.LENGTH_SHORT).show()
-                    } else {
-                        // 如果不是自身，则正常添加为子元素
-                        addChildElement(element)
-                        element.setEditColor(EDIT_COLOR_SELECTED)
-                    }
-                }
-                element.invalidate()
-            }
-            for (element in childElementList) element.setEditColor(EDIT_COLOR_SELECTED)
-            for (element in elementController.elements)
-                element.setElementSelectedCallBack(elementSelectedCallBack)
-
-            val pageNull = superPagesController!!.pageNull
-            superPagesController!!.openNewPage(pageNull)
-            pageNull.setPageReturnListener(object : SuperPageLayout.ReturnListener {
-                override fun returnCallBack() {
-                    val lastPage = pageNull.lastPage
-                    elementController.open()
-                    superPagesController!!.openNewPage(lastPage!!)
-                    elementController.changeMode(ElementController.Mode.Edit)
-                    selectMode = false
-                    save()
-                }
-            })
-        }
-
-        val permanentIndependentSwitch = page.findViewById<SwitchCompat>(R.id.page_group_button_override_parent_switch)
-        AppSwitchStyle.apply(permanentIndependentSwitch)
-        // 根据永久状态变量设置开关初始值
-        permanentIndependentSwitch.isChecked = isPermanentlyIndependent
-        permanentIndependentSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
-            isPermanentlyIndependent = isChecked // 控制新的永久状态变量
-            save() // 保存更改
-            if (isChecked) {
-                Toast.makeText(this@GroupButton.context, R.string.group_button_independent_on, Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this@GroupButton.context, R.string.group_button_independent_off, Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        deleteButton.setOnClickListener {
-            if (deleteEditText.text.toString() == "DELETE") {
-                val allElement = ArrayList(elementController.elements)
-                for (element in childElementList) {
-                    if (allElement.contains(element)) {
-                        elementController.deleteElement(element)
-                    }
-                }
-                elementController.toggleInfoPage(groupButtonPage!!)
-                elementController.deleteElement(groupButton!!)
-                Toast.makeText(this@GroupButton.context, R.string.delete_success, Toast.LENGTH_SHORT).show()
-            }
-        }
+    override fun askToDelete() {
+        val inside = followers()
+        if (inside.isEmpty()) return super.askToDelete()
+        elementController.prompts.deleteGroup(inside.size, { super.askToDelete() }) { elementController.deleteTogether(inside + this) }
     }
 
     private fun addChildElement(newElement: Element) {
@@ -946,10 +742,6 @@ class GroupButton(attributesMap: Map<String, Any>,
 
                 centralXMin = elementCentralX - leftMargin
                 centralXMax = elementCentralX + rightMargin
-                if (centralXNumberSeekbar != null) {
-                    centralXNumberSeekbar!!.setProgressMin(centralXMin)
-                    centralXNumberSeekbar!!.setProgressMax(centralXMax)
-                }
                 resizeXBorder = false
             }
         } else {
@@ -983,10 +775,6 @@ class GroupButton(attributesMap: Map<String, Any>,
 
                 centralYMin = elementCentralY - topMargin
                 centralYMax = elementCentralY + bottomMargin
-                if (centralYNumberSeekbar != null) {
-                    centralYNumberSeekbar!!.setProgressMin(centralYMin)
-                    centralYNumberSeekbar!!.setProgressMax(centralYMax)
-                }
                 resizeYBorder = false
             }
         } else {
@@ -1283,4 +1071,8 @@ class GroupButton(attributesMap: Map<String, Any>,
         invalidate()
         updatePage()
     }
+}
+
+private fun HashSet<Long>.keep(id: Long?, on: Boolean) {
+    if (id != null && on) add(id) else remove(id)
 }

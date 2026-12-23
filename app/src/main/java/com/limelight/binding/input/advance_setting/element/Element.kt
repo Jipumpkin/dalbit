@@ -21,7 +21,6 @@ import android.widget.FrameLayout
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -85,8 +84,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val EDIT_OUTLINE_DASH_DP = 4.5f
         /** The frame round a selected button: `--accent-2` in the kit. */
         private const val SELECTION = 0xFF64AFFF.toInt()
-        const val EDIT_COLOR_SELECT = 0xfffe9900.toInt()
-        const val EDIT_COLOR_SELECTED = 0xff0112ff.toInt()
+        const val EDIT_COLOR_SELECT = EDIT_OUTLINE
+        const val EDIT_COLOR_SELECTED = SELECTION
         const val ELEMENT_TYPE_WHEEL_PAD = 54
 
         private const val DRAG_EDIT_LONG_PRESS_TIMEOUT = 250L
@@ -159,7 +158,18 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     private var baselineHeight: Int =
         (attributesMap[COLUMN_INT_ELEMENT_HEIGHT] as? Number)?.toInt() ?: 0
 
+    /** A stick's radius. It goes with the size, and is lent and kept like that on a screen of another shape. */
+    protected open val stickRadius: Int get() = 0
+    private var baselineRadius: Int =
+        (attributesMap[COLUMN_INT_ELEMENT_RADIUS] as? Number)?.toInt() ?: 0
+
+    /** A stick within a larger area sees to it that its radius is [radius]; that of others is half their size. */
+    protected open fun lendRadius(radius: Int) {}
+
+    private fun lentRadius() = (baselineRadius.toFloat() * getElementWidth() / baselineWidth.coerceAtLeast(1)).roundToInt()
+
     private fun updateCrownBaseline() {
+        if (stickRadius > 0) baselineRadius = stickRadius
         baselineCentralX = getElementCentralX()
         baselineCentralY = getElementCentralY()
         baselineWidth = getElementWidth()
@@ -215,8 +225,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     fun crownExtrasJson(): String = Gson().toJson(crownExtras)
-
-    fun crownExtrasSnapshot(): MutableMap<String, Any> = HashMap(crownExtras)
 
     fun persistCrownExtras() {
         val id = elementId ?: return
@@ -284,6 +292,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         values.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
         values.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
         values.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
+        if (stickRadius > 0) values.put(COLUMN_INT_ELEMENT_RADIUS, stickRadius)
         values.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
         elementController.storeElement(id, values)
     }
@@ -296,8 +305,19 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val canvas = parent as? View ?: return values
         val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH)
         val refH = crownExtraInt(CROWN_EXTRA_REF_HEIGHT)
-        if (refW <= 0 || refH <= 0 || canvas.width <= 0 || (refW == canvas.width && refH == canvas.height)) return values
+        val radius = values.getAsInteger(COLUMN_INT_ELEMENT_RADIUS)?.takeIf { stickRadius > 0 }
+        if (refW <= 0 || refH <= 0 || canvas.width <= 0 || (refW == canvas.width && refH == canvas.height)) {
+            radius?.let { baselineRadius = it }
+            return values
+        }
         return ContentValues(values).apply {
+            if (radius != null) {
+                val visible = elementType != ELEMENT_TYPE_INVISIBLE_ANALOG_STICK && elementType != ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK
+                if (!visible && radius != lentRadius()) {
+                    baselineRadius = (radius.toFloat() * baselineWidth / getElementWidth().coerceAtLeast(1)).roundToInt()
+                }
+                put(COLUMN_INT_ELEMENT_RADIUS, baselineRadius)
+            }
             remove(COLUMN_INT_ELEMENT_CENTRAL_X)
             remove(COLUMN_INT_ELEMENT_CENTRAL_Y)
             remove(COLUMN_INT_ELEMENT_WIDTH)
@@ -355,6 +375,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                 setLayoutHeight(height)
             } else {
                 resizeTo(width, height)
+                lendRadius(lentRadius())
             }
         }
 
@@ -385,6 +406,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             setLayoutHeight(baselineHeight)
         } else {
             resizeTo(baselineWidth, baselineHeight)
+            lendRadius(baselineRadius)
         }
         applySnappedCentralPosition(baselineCentralX, baselineCentralY)
         // Keep in-memory anchors aligned with the restored geometry for later rescales.
@@ -623,6 +645,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             if (isPrimary || isMultiSelected) {
                 drawEditSelection(canvas, isPrimary)
             }
+        } else if (elementController.isPicked(this)) {
+            drawEditSelection(canvas, false)
         }
         super.onDraw(canvas)
     }
@@ -1089,7 +1113,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     /** Its settings, if they were ever opened. */
     internal val openedInspector: Inspector? get() = inspector
 
-    open fun getInfoPage(): SuperPageLayout = (inspector ?: Inspector(context, elementController, this).also { inspector = it }).page
+    internal fun settings(): Inspector = inspector ?: Inspector(context, elementController, this).also { inspector = it }
+
+    internal fun forgetSettings() { inspector = null }
 
     /** What kind of button it is, for the head of its settings. */
     internal open fun kind(): Inspector.Kind = Inspector.Kind(R.string.deck_add_button, R.drawable.gl_ic_key)
@@ -1097,12 +1123,25 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     /** Puts its settings on the page. */
     internal open fun Inspector.describe() {}
 
-    /** Delete was pressed in its settings. */
-    open fun askToDelete() = elementController.deleteElementWithHistory(this)
+    /** Its settings can have parts with the page to themselves, by number ([Inspector.open]). */
+    internal open fun hasPart(part: Int): Boolean = false
 
-    open fun getCrownInspectorTitle(): String {
-        return ""
-    }
+    internal open fun partTitle(part: Int): CharSequence = ""
+
+    internal open fun Inspector.describePart(part: Int) {}
+
+    /** Buttons that change along with this one. */
+    internal open fun followers(): Collection<Element> = emptyList()
+
+    /** A change to its settings begins, to end with [save]. */
+    internal open fun beginEdit() {}
+
+    /** Where its middle can go. */
+    internal open val rangeX: IntRange get() = centralXMin..centralXMax
+    internal open val rangeY: IntRange get() = centralYMin..centralYMax
+
+    /** Delete was pressed. */
+    open fun askToDelete() = elementController.deleteElementWithHistory(this)
 
     /** Something about it changed; its settings, if they are open, show it. */
     open fun updatePage() {
@@ -1115,8 +1154,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         return CrownAutoColorApplier.supports(this)
     }
 
-    fun applyCrownAutoColors(palette: CrownAutoColorPalette, page: SuperPageLayout?): Boolean {
-        return CrownAutoColorApplier.apply(this, palette, page)
+    fun applyCrownAutoColors(palette: CrownAutoColorPalette): Boolean {
+        return CrownAutoColorApplier.apply(this, palette)
     }
 
     abstract fun onElementDraw(canvas: Canvas)

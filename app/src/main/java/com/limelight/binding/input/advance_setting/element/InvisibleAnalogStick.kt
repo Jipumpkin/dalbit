@@ -13,21 +13,11 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.RectF
-import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.view.View
-import android.widget.Button
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.SeekBar
-import android.widget.TextView
 
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 
 import java.util.ArrayList
 
@@ -212,9 +202,6 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private var pressedColor = 0
     private var backgroundColor = 0
 
-    private var invisibleAnalogStickPage: SuperPageLayout? = null
-    private var centralXNumberSeekbar: NumberSeekbar? = null
-    private var centralYNumberSeekbar: NumberSeekbar? = null
 
     private val paintStick = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -307,211 +294,33 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         listener!!.onRevoke()
     }
 
-    override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_invisible_analog_stick_text_5e3cb)
-    }
+    override fun kind() = Inspector.Kind(R.string.deck_add_hidden_analog_stick, R.drawable.gl_ic_eye_off)
 
-    override fun getInfoPage(): SuperPageLayout {
-        if (invisibleAnalogStickPage == null) {
-            invisibleAnalogStickPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_invisible_analog_stick_clean, null) as SuperPageLayout
-            centralXNumberSeekbar = invisibleAnalogStickPage!!.findViewById(R.id.page_invisible_analog_stick_central_x)
-            centralYNumberSeekbar = invisibleAnalogStickPage!!.findViewById(R.id.page_invisible_analog_stick_central_y)
+    override fun Inspector.describe() {
+        card(R.string.deck_in_basic) {
+            pick(0, listOf(R.string.layout_page_analog_stick_text_4e6d6, R.string.layout_page_analog_stick_text_faf56),
+                { if (value == "RS") 1 else 0 }) { setElementValue(if (it == 1) "RS" else "LS") }
+            key(context.getString(R.string.deck_in_middle), { middleValue }) { value, _ -> setElementMiddleValue(value) }
         }
-
-        val invisibleAnalogStickPage = invisibleAnalogStickPage!!
-        val widthNumberSeekbar = invisibleAnalogStickPage.findViewById<NumberSeekbar>(R.id.page_invisible_analog_stick_width)
-        val heightNumberSeekbar = invisibleAnalogStickPage.findViewById<NumberSeekbar>(R.id.page_invisible_analog_stick_height)
-        val radiusNumberSeekbar = invisibleAnalogStickPage.findViewById<NumberSeekbar>(R.id.page_invisible_analog_stick_radius)
-        val valueRadioGroup = invisibleAnalogStickPage.findViewById<RadioGroup>(R.id.page_invisible_analog_stick_value)
-        val middleValueTextView = invisibleAnalogStickPage.findViewById<TextView>(R.id.page_invisible_analog_stick_middle_value)
-        val senseNumberSeekbar = invisibleAnalogStickPage.findViewById<NumberSeekbar>(R.id.page_invisible_analog_stick_sense)
-        val thickNumberSeekbar = invisibleAnalogStickPage.findViewById<NumberSeekbar>(R.id.page_invisible_analog_stick_thick)
-        val layerNumberSeekbar = invisibleAnalogStickPage.findViewById<NumberSeekbar>(R.id.page_invisible_analog_stick_layer)
-        val normalColorEditText = invisibleAnalogStickPage.findViewById<ElementEditText>(R.id.page_invisible_analog_stick_normal_color)
-        val pressedColorEditText = invisibleAnalogStickPage.findViewById<ElementEditText>(R.id.page_invisible_analog_stick_pressed_color)
-        val backgroundColorEditText = invisibleAnalogStickPage.findViewById<ElementEditText>(R.id.page_invisible_analog_stick_background_color)
-        val copyButton = invisibleAnalogStickPage.findViewById<Button>(R.id.page_invisible_analog_stick_copy)
-        val deleteButton = invisibleAnalogStickPage.findViewById<Button>(R.id.page_invisible_analog_stick_delete)
-
-        val radioButton = valueRadioGroup.findViewWithTag<RadioButton>(value)
-        radioButton.isChecked = true
-        valueRadioGroup.setOnCheckedChangeListener(object : RadioGroup.OnCheckedChangeListener {
-            override fun onCheckedChanged(group: RadioGroup, checkedId: Int) {
-                setElementValue(group.findViewById<View>(checkedId).tag.toString())
-                save()
-            }
-        })
-
-        middleValueTextView.text = pageDeviceController!!.getKeyNameByValue(middleValue)
-        middleValueTextView.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                    // page页设置值文本
-                    (v as TextView).text = key.text
-                    setElementMiddleValue(key.tag.toString())
-                    save()
-                }
-                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-            }
-        })
-
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralX(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralY(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        widthNumberSeekbar.setProgressMax(widthMax)
-        widthNumberSeekbar.setProgressMin(widthMin)
-        widthNumberSeekbar.setValueWithNoCallBack(getElementWidth())
-        widthNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementWidth(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-                save()
-            }
-        })
-
-        heightNumberSeekbar.setProgressMax(heightMax)
-        heightNumberSeekbar.setProgressMin(heightMin)
-        heightNumberSeekbar.setValueWithNoCallBack(getElementHeight())
-        heightNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementHeight(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-                save()
-            }
-        })
-
-        senseNumberSeekbar.setValueWithNoCallBack(deadZoneRadius)
-        senseNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementDeadZoneRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-        radiusNumberSeekbar.setProgressMin(10)
-        radiusNumberSeekbar.setValueWithNoCallBack(radius)
-        radiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        thickNumberSeekbar.setValueWithNoCallBack(thick)
-        thickNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementThick(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layerNumberSeekbar.value)
-                save()
-            }
-        })
-
-        CrownColorPickerBinder.bind(this, normalColorEditText, { this.normalColor }, this::setElementNormalColor)
-        CrownColorPickerBinder.bind(this, pressedColorEditText, { this.pressedColor }, this::setElementPressedColor)
-        CrownColorPickerBinder.bind(this, backgroundColorEditText, { this.backgroundColor }, this::setElementBackgroundColor)
-
-        copyButton.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val contentValues = ContentValues()
-                contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_INVISIBLE_ANALOG_STICK)
-                contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
-                contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue)
-                contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, deadZoneRadius)
-                contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-                contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-                contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-                contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, Math.max(Math.min(getElementCentralX() + getElementWidth(), centralXMax), centralXMin))
-                contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-                contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
-                contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-                contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-                contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-                contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-                elementController.addElement(contentValues)
-            }
-        })
-
-        deleteButton.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                elementController.toggleInfoPage(invisibleAnalogStickPage)
-                elementController.deleteElement(invisibleAnalogStick!!)
-            }
-        })
-
-        return invisibleAnalogStickPage
+        card(R.string.deck_size_title, beside = true) {
+            note { context.getString(R.string.deck_in_touch_area) }
+            size()
+            number(R.string.deck_in_radius, { 10 }, { minOf(getElementWidth(), getElementHeight()) / 2 }, { radius }) { setElementRadius(it) }
+            number(R.string.deck_in_dead_zone, 0..100, { deadZoneRadius }, { "$it%" }) { setElementDeadZoneRadius(it) }
+            opacity()
+            keepRatio()
+        }
+        advanced {
+            position()
+            border({ thick }) { setElementThick(it) }
+            layer()
+            colors(
+                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
+                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
+                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
+            )
+            styles()
+        }
     }
 
     override fun save() {
@@ -530,13 +339,6 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         elementController.updateElement(elementId!!, contentValues)
-    }
-
-    override fun updatePage() {
-        if (invisibleAnalogStickPage != null) {
-            centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-            centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        }
     }
 
     override fun onElementDraw(canvas: Canvas) {
@@ -742,6 +544,10 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         this.backgroundColor = backgroundColor
         invalidate()
     }
+
+    override val stickRadius: Int get() = radius
+
+    override fun lendRadius(radius: Int) = setElementRadius(radius)
 
     override fun onCornerResized(newWidth: Int, newHeight: Int) {
         radius = radius.coerceAtMost(minOf(newWidth, newHeight) / 2)

@@ -5,12 +5,7 @@
  */
 package com.limelight.binding.input.advance_setting.element
 
-import android.content.res.Resources
-import android.view.View
-import android.view.ViewGroup
 
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 
 object CrownAutoColorApplier {
     private fun interface ColorSetter {
@@ -34,7 +29,7 @@ object CrownAutoColorApplier {
     }
 
     @JvmStatic
-    fun apply(element: Element, palette: CrownAutoColorPalette, page: SuperPageLayout?): Boolean {
+    fun apply(element: Element, palette: CrownAutoColorPalette): Boolean {
         if (element is AnalogStick) {
             val analogStick = element as AnalogStick
             applyShape(palette,
@@ -121,7 +116,6 @@ object CrownAutoColorApplier {
             return false
         }
 
-        refreshColorFields(page, palette)
         element.invalidate()
         element.updatePage()
         element.save()
@@ -146,47 +140,5 @@ object CrownAutoColorApplier {
         applyShape(palette, normalColor, pressedColor, backgroundColor)
         normalTextColor.set(palette.normalTextColor)
         pressedTextColor.set(palette.pressedTextColor)
-    }
-
-    private fun refreshColorFields(view: View?, palette: CrownAutoColorPalette) {
-        if (view == null) {
-            return
-        }
-        if (view is ElementEditText && view.id != View.NO_ID) {
-            val idName = try {
-                view.resources.getResourceEntryName(view.id)
-            } catch (e: Resources.NotFoundException) {
-                ""
-            }
-
-            var color = 0
-            var matched = true
-            if (idName.endsWith("_normal_color")) {
-                color = palette.normalColor
-            } else if (idName.endsWith("_pressed_color")) {
-                color = palette.pressedColor
-            } else if (idName.endsWith("_background_color")) {
-                color = palette.backgroundColor
-            } else if (idName.endsWith("_pressed_text_color")) {
-                color = palette.pressedTextColor
-            } else if (idName.endsWith("_center_text_color")) {
-                color = palette.normalTextColor
-            } else if (idName.endsWith("_normal_text_color") || idName.endsWith("_text_color")) {
-                color = palette.normalTextColor
-            } else {
-                matched = false
-            }
-
-            if (matched) {
-                CrownColorPickerBinder.updateColorDisplay(view, color)
-            }
-        }
-
-        if (view is ViewGroup) {
-            val viewGroup = view as ViewGroup
-            for (i in 0 until viewGroup.childCount) {
-                refreshColorFields(viewGroup.getChildAt(i), palette)
-            }
-        }
     }
 }

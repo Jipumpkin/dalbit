@@ -6,7 +6,6 @@
 //轮盘按键
 package com.limelight.binding.input.advance_setting.element
 
-import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Canvas
@@ -20,34 +19,16 @@ import android.graphics.Shader
 import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
-import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Spinner
-import android.widget.TextView
-import android.widget.Toast
 
-import androidx.appcompat.widget.SwitchCompat
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.PageDeviceController
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
-import com.limelight.utils.AppDialogStyler
 
 import java.util.ArrayList
-import java.util.Arrays
 
 class WheelPad(attributesMap: Map<String, Any>,
                controller: ElementController,
@@ -65,6 +46,10 @@ class WheelPad(attributesMap: Map<String, Any>,
         private const val TRIGGER_MIN_DIAMETER = 60
         private const val TRIGGER_MAX_DIAMETER = 300
         private const val GLASS_SEGMENT_GAP_DEG = 1.6f
+        private const val MOST_SEGMENTS = 16
+        private const val GROUPS = 100
+        private const val GROUP_KEY = "gb"
+        private const val NO_KEY = "null"
 
         @JvmStatic
         fun getInitialInfo(): ContentValues {
@@ -103,7 +88,6 @@ class WheelPad(attributesMap: Map<String, Any>,
     }
 
     private val pageDeviceController: PageDeviceController = pageDeviceController
-    private val wheelPad: WheelPad
 
     private var diameter: Int              // 轮盘自身直径
     private var triggerDiameter: Int = 0   // 屏幕中心弹出模式下触发按钮的独立直径（也作为 View 尺寸）
@@ -175,13 +159,7 @@ class WheelPad(attributesMap: Map<String, Any>,
     private var alignSegmentEdge = false
     private var hoveredGroupButton: GroupButton? = null
 
-    private var wheelPadPage: SuperPageLayout? = null
-    private var centralXNumberSeekbar: NumberSeekbar? = null
-    private var centralYNumberSeekbar: NumberSeekbar? = null
-    private var valuesContainer: LinearLayout? = null
-
     init {
-        this.wheelPad = this
 
         val displayMetrics = controlDisplayMetrics()
         this.screenWidth = displayMetrics.widthPixels
@@ -383,8 +361,7 @@ class WheelPad(attributesMap: Map<String, Any>,
     }
 
     fun isBeingEdited(): Boolean {
-        val currentPage = elementController.currentEditingPage
-        return wheelPadPage != null && currentPage === wheelPadPage
+        return openedInspector?.page === elementController.currentEditingPage
     }
 
     private fun getHandlersForValueNow(value: String?): List<ElementController.SendEventHandler> {
@@ -1296,221 +1273,137 @@ class WheelPad(attributesMap: Map<String, Any>,
         }
     }
 
-    override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_wheel_pad_text_57047)
+    override fun kind() = Inspector.Kind(R.string.deck_add_wheel, R.drawable.gl_ic_refresh)
+
+    override fun Inspector.describe() {
+        card(R.string.deck_in_basic) {
+            words(R.string.layout_page_wheel_pad_text_c814c, { centerText }, { context.getString(R.string.layout_page_wheel_pad_hint_84265) }) { setCenterText(it) }
+            whenever({ isPopupMode }) {
+                switch(R.string.layout_page_wheel_pad_text_43868, get = { popupAtScreenCenter }) {
+                    popupAtScreenCenter = it
+                    syncViewSizeForCurrentMode()
+                    invalidateWheel()
+                }
+                switch(R.string.layout_page_wheel_pad_text_91286, get = { previewGroupChildren }) { previewGroupChildren = it }
+            }
+        }
+        card(R.string.deck_in_slices) {
+            number(R.string.apptext_pg_wheel_pad_163a1, 2..MOST_SEGMENTS, { segmentCount }) { setSegmentCount(it) }
+            pick(R.string.wheel_alignment_title, listOf(R.string.deck_in_align_middle, R.string.deck_in_align_edge), { if (alignSegmentEdge) 1 else 0 }) {
+                alignSegmentEdge = it == 1
+                invalidateWheel()
+            }
+            note { context.getString(R.string.deck_in_slices_hint) }
+            for (i in 0 until MOST_SEGMENTS) whenever({ i < segmentCount }) {
+                choose(context.getString(R.string.wheel_section_title, i + 1), { segmentTitle(i) }, icon = R.drawable.gl_ic_chev) { open(i + 1) }
+            }
+        }
+        card(R.string.deck_size_title, beside = true) {
+            number(R.string.deck_in_diameter, { WHEEL_MIN_DIAMETER }, { reach(minOf(widthMax, heightMax), diameter) }, { diameter },
+                most = { minOf(widthMax, heightMax) }) { setDiameter(it) }
+            number(R.string.deck_in_hub, 0..90, { innerRadiusPercent }, { "$it%" }) { setInnerRadiusPercent(it) }
+            whenever({ isPopupMode && popupAtScreenCenter }) {
+                number(R.string.deck_in_opener, { TRIGGER_MIN_DIAMETER }, { minOf(TRIGGER_MAX_DIAMETER, widthMax, heightMax) }, { triggerDiameter }) { setTriggerDiameter(it) }
+            }
+            opacity()
+        }
+        advanced {
+            position()
+            number(R.string.deck_in_border, 0..20, { thick }) { setElementThick(it) }
+            layer()
+            number(R.string.deck_in_slice_text, 10..100, { textSizePercent }, { "$it%" }) {
+                textSizePercent = it
+                invalidateWheel()
+            }
+            whenever({ isPopupMode }) {
+                number(R.string.deck_in_hub_text, 10..150, { centerTextSizePercent }, { "$it%" }) {
+                    centerTextSizePercent = it
+                    invalidateWheel()
+                }
+                number(R.string.deck_in_opener_text, 5..150, { triggerTextSizePercent }, { "$it%" }) {
+                    triggerTextSizePercent = it
+                    invalidateWheel()
+                }
+            }
+            colors(
+                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
+                Inspector.Tone(R.string.deck_in_color_pressed_part, { pressedColor }) { setElementPressedColor(it) },
+                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
+                Inspector.Tone(R.string.deck_in_slice_text, { normalTextColor }) { setElementNormalTextColor(it) },
+                Inspector.Tone(R.string.deck_in_color_text_pressed, { pressedTextColor }) { setElementPressedTextColor(it) },
+                Inspector.Tone(R.string.deck_in_hub_text, { centerTextColor }) { setElementCenterTextColor(it) },
+            )
+            styles()
+        }
     }
 
-    override fun getInfoPage(): SuperPageLayout {
-        if (wheelPadPage == null) {
-            wheelPadPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_wheel_pad_clean, null) as SuperPageLayout
-            centralXNumberSeekbar = wheelPadPage!!.findViewById(R.id.page_wheel_pad_central_x)
-            centralYNumberSeekbar = wheelPadPage!!.findViewById(R.id.page_wheel_pad_central_y)
-            valuesContainer = wheelPadPage!!.findViewById(R.id.page_wheel_pad_values_container)
+    // --- The settings of one slice; those from GROUPS on choose a group for it ---
+
+    override fun hasPart(part: Int): Boolean = part % GROUPS in 1..segmentCount
+
+    override fun partTitle(part: Int): CharSequence =
+        if (part > GROUPS) context.getString(R.string.wheel_select_group_title) else context.getString(R.string.wheel_section_title, part)
+
+    override fun Inspector.describePart(part: Int) {
+        val i = part % GROUPS - 1
+        if (part > GROUPS) return chooseGroup(i)
+        val value = segmentValues[i]
+        follow { segmentValues.getOrNull(i) }
+        card(R.string.deck_in_basic) {
+            name({ segmentNames.getOrNull(i) }) {
+                segmentNames[i] = it
+                invalidateWheel()
+            }
         }
-
-        val wheelPadPage = wheelPadPage!!
-        val centerTextInput = wheelPadPage.findViewById<ElementEditText>(R.id.page_wheel_pad_center_text)
-        val popupSwitch = wheelPadPage.findViewById<SwitchCompat>(R.id.page_wheel_pad_popup_at_center_switch)
-        val previewGroupSwitch = wheelPadPage.findViewById<SwitchCompat>(R.id.page_wheel_pad_preview_group_switch)
-        val popupOptionsContainer = wheelPadPage.findViewById<LinearLayout>(R.id.page_wheel_pad_popup_options_container)
-        val triggerSizeNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_trigger_size)
-
-        val sizeNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_size)
-        val thickNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_thick)
-        val layerNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_layer)
-        val normalColorElementEditText = wheelPadPage.findViewById<ElementEditText>(R.id.page_wheel_pad_normal_color)
-        val pressedColorElementEditText = wheelPadPage.findViewById<ElementEditText>(R.id.page_wheel_pad_pressed_color)
-        val backgroundColorElementEditText = wheelPadPage.findViewById<ElementEditText>(R.id.page_wheel_pad_background_color)
-        val copyButton = wheelPadPage.findViewById<Button>(R.id.page_wheel_pad_copy)
-        val deleteButton = wheelPadPage.findViewById<Button>(R.id.page_wheel_pad_delete)
-        val segmentCountNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_segment_count)
-        val segmentAlignmentSpinner = wheelPadPage.findViewById<Spinner>(R.id.page_wheel_pad_segment_alignment)
-        val innerRadiusNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_inner_radius)
-
-        val textSizeNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_text_size)
-        val normalTextColorElementEditText = wheelPadPage.findViewById<ElementEditText>(R.id.page_wheel_pad_normal_text_color)
-        val pressedTextColorElementEditText = wheelPadPage.findViewById<ElementEditText>(R.id.page_wheel_pad_pressed_text_color)
-        val centerTextSizeNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_center_text_size)
-        val centerTextColorElementEditText = wheelPadPage.findViewById<ElementEditText>(R.id.page_wheel_pad_center_text_color)
-        val triggerTextSizeNumberSeekbar = wheelPadPage.findViewById<NumberSeekbar>(R.id.page_wheel_pad_trigger_text_size)
-
-        setupCommonControls(centerTextInput, sizeNumberSeekbar, thickNumberSeekbar, layerNumberSeekbar,
-            normalColorElementEditText, pressedColorElementEditText, backgroundColorElementEditText,
-            copyButton, deleteButton)
-
-        triggerSizeNumberSeekbar.setProgressMin(TRIGGER_MIN_DIAMETER)
-        triggerSizeNumberSeekbar.setProgressMax(Math.min(TRIGGER_MAX_DIAMETER, Math.min(widthMax, heightMax)))
-        triggerSizeNumberSeekbar.setValueWithNoCallBack(this.triggerDiameter)
-        triggerSizeNumberSeekbar.visibility = if (isPopupMode && popupAtScreenCenter) View.VISIBLE else View.GONE
-        triggerSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            private var isTracking = false
-
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setTriggerDiameter(progress)
-                // 无障碍/点击步进不会触发 onStopTrackingTouch，这里补一次落库
-                if (fromUser && !isTracking) {
-                    save()
+        card(R.string.deck_in_key) {
+            if (value.startsWith(GROUP_KEY)) {
+                choose(context.getString(R.string.deck_in_group), { getDisplayStringForValue(value) }, onRemove = { once { setSegmentValue(i, NO_KEY) } }) { open(GROUPS + part) }
+                (value.removePrefix(GROUP_KEY).toLongOrNull()?.let(elementController::findElementById) as? GroupButton)?.let { group ->
+                    action(R.string.deck_in_group_settings, R.drawable.gl_ic_gear) { elementController.openSettings(group, this@WheelPad) }
+                }
+                return@card
+            }
+            val keys = if (value.isEmpty() || value == NO_KEY) emptyList() else value.split('+')
+            fun set(keys: List<String>) = setSegmentValue(i, keys.joinToString("+").ifEmpty { NO_KEY })
+            note { context.getString(if (keys.isEmpty()) R.string.deck_in_slice_empty else R.string.deck_in_slice_hint) }
+            keys.forEachIndexed { n, key ->
+                key(context.getString(R.string.deck_in_slice_key, n + 1), { key }, onRemove = { once { set(keys.filterIndexed { at, _ -> at != n }) } }) { picked, _ ->
+                    set(if (picked == NO_KEY) keys.filterIndexed { at, _ -> at != n } else keys.mapIndexed { at, old -> if (at == n) picked else old })
                 }
             }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-                isTracking = true
+            action(R.string.wheel_add_key, R.drawable.gl_ic_plus) {
+                elementController.pickKey { picked, _ -> if (picked != NO_KEY) once { set(keys + picked) } }
             }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                isTracking = false
-                save()
-            }
-        })
-
-        popupSwitch.isChecked = this.popupAtScreenCenter
-        popupSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
-            this.popupAtScreenCenter = isChecked
-            triggerSizeNumberSeekbar.visibility = if (isPopupMode && isChecked) View.VISIBLE else View.GONE
-            syncViewSizeForCurrentMode()
-            invalidateWheel()
-            save()
+            action(R.string.deck_in_slice_group, R.drawable.gl_ic_grid) { open(GROUPS + part) }
         }
+    }
 
-        previewGroupSwitch.isChecked = this.previewGroupChildren
-        previewGroupSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
-            this.previewGroupChildren = isChecked
-            save()
-        }
-
-        val isPopup = !this.centerText.isEmpty()
-        popupOptionsContainer.visibility = if (isPopup) View.VISIBLE else View.GONE
-
-        centerTextInput.setOnTextChangedListener { text ->
-            setCenterText(text)
-            val isPopupNow = !text.isEmpty()
-            popupOptionsContainer.visibility = if (isPopupNow) View.VISIBLE else View.GONE
-            triggerSizeNumberSeekbar.visibility =
-                if (isPopupNow && popupAtScreenCenter) View.VISIBLE else View.GONE
-            invalidateWheel()
-            save()
-        }
-
-        segmentCountNumberSeekbar.setValueWithNoCallBack(segmentCount)
-        segmentCountNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setSegmentCount(progress)
-                updateValuesContainerUI()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        val alignmentAdapter = ArrayAdapter(
-            context,
-            R.layout.crown_spinner_item,
-            Arrays.asList(
-                context.getString(R.string.wheel_alignment_center),
-                context.getString(R.string.wheel_alignment_edge)
-            )
-        )
-        alignmentAdapter.setDropDownViewResource(R.layout.crown_spinner_item)
-        segmentAlignmentSpinner.adapter = alignmentAdapter
-        segmentAlignmentSpinner.setSelection(if (alignSegmentEdge) 1 else 0, false)
-        segmentAlignmentSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>, view: View, position: Int, id: Long) {
-                val newAlignSegmentEdge = position == 1
-                if (alignSegmentEdge != newAlignSegmentEdge) {
-                    alignSegmentEdge = newAlignSegmentEdge
-                    invalidateWheel()
-                    save()
-                }
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>) {
+    private fun Inspector.chooseGroup(i: Int) = card(R.string.deck_add_group) {
+        for (group in elementController.elements.filterIsInstance<GroupButton>()) {
+            action(group.getText().orEmpty(), R.drawable.gl_ic_grid, context.getString(R.string.deck_in_children_count, group.childCount)) {
+                once { setSegmentValue(i, GROUP_KEY + group.elementId) }
+                back()
             }
         }
-
-        innerRadiusNumberSeekbar.setValueWithNoCallBack(innerRadiusPercent)
-        innerRadiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setInnerRadiusPercent(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        textSizeNumberSeekbar.setProgressMin(10)
-        textSizeNumberSeekbar.setProgressMax(100)
-        textSizeNumberSeekbar.setValueWithNoCallBack(this.textSizePercent)
-        textSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                textSizePercent = progress
-                invalidateWheel()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        centerTextSizeNumberSeekbar.setProgressMin(10)
-        centerTextSizeNumberSeekbar.setProgressMax(150)
-        centerTextSizeNumberSeekbar.setValueWithNoCallBack(this.centerTextSizePercent)
-        centerTextSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                centerTextSizePercent = progress
-                invalidateWheel()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        CrownColorPickerBinder.bind(this, normalTextColorElementEditText, { this.normalTextColor }) { color ->
-            this.normalTextColor = color
-            invalidateWheel()
+        action(R.string.wheel_create_new_group, R.drawable.gl_ic_plus) {
+            elementController.addGroupFor(this@WheelPad) { setSegmentValue(i, GROUP_KEY + it.elementId) }
+            back()
         }
-        CrownColorPickerBinder.bind(this, pressedTextColorElementEditText, { this.pressedTextColor }) { color ->
-            this.pressedTextColor = color
-            invalidateWheel()
-        }
-        CrownColorPickerBinder.bind(this, centerTextColorElementEditText, { this.centerTextColor }) { color ->
-            this.centerTextColor = color
-            invalidateWheel()
-        }
+    }
 
-        triggerTextSizeNumberSeekbar.setProgressMin(5)
-        triggerTextSizeNumberSeekbar.setProgressMax(150)
-        triggerTextSizeNumberSeekbar.setValueWithNoCallBack(this.triggerTextSizePercent)
-        triggerTextSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                triggerTextSizePercent = progress
-                invalidateWheel()
-            }
+    /** What a slice is called and what it sends. */
+    private fun segmentTitle(i: Int): String {
+        val name = segmentNames.getOrNull(i).orEmpty()
+        val keys = getDisplayStringForValue(segmentValues.getOrNull(i))
+        return if (name.isEmpty()) keys else "$name · $keys"
+    }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
+    private var valuesBefore: List<String> = emptyList()
+    private var namesBefore: List<String> = emptyList()
 
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        updateValuesContainerUI()
-        return wheelPadPage
+    override fun beginEdit() {
+        valuesBefore = segmentValues.toList()
+        namesBefore = segmentNames.toList()
     }
 
     override fun save() {
@@ -1534,120 +1427,6 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         contentValues.put(COLUMN_STRING_ELEMENT_VALUE, serializeSegmentValues())
         elementController.updateElement(elementId!!, contentValues)
-    }
-
-    private fun setupCommonControls(centerTextInput: ElementEditText, size: NumberSeekbar, thick: NumberSeekbar, layer: NumberSeekbar,
-                                    normalColor: ElementEditText, pressedColor: ElementEditText, backgroundColor: ElementEditText,
-                                    copy: Button, delete: Button) {
-        centerTextInput.setTextWithNoTextChangedCallBack(this.centerText)
-        centerTextInput.setOnTextChangedListener { text ->
-            setCenterText(text)
-            save()
-        }
-
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, p: Int, f: Boolean) {
-                setElementCentralX(p)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, p: Int, f: Boolean) {
-                setElementCentralY(p)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-        size.setProgressMax(Math.min(widthMax, heightMax))
-        size.setProgressMin(WHEEL_MIN_DIAMETER)
-        size.setValueWithNoCallBack(this.diameter)
-        size.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, p: Int, f: Boolean) {
-                setDiameter(p)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-        thick.setValueWithNoCallBack(this.thick)
-        thick.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, p: Int, f: Boolean) {
-                setElementThick(p)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-        layer.setValueWithNoCallBack(this.layer)
-        layer.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, p: Int, f: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layer.value)
-                save()
-            }
-        })
-
-        CrownColorPickerBinder.bind(this, normalColor, { this.normalColor }, this::setElementNormalColor)
-        CrownColorPickerBinder.bind(this, pressedColor, { this.pressedColor }, this::setElementPressedColor)
-        CrownColorPickerBinder.bind(this, backgroundColor, { this.backgroundColor }, this::setElementBackgroundColor)
-
-        copy.setOnClickListener {
-            val viewSize = getExpectedViewSize()
-            val cv = ContentValues()
-            cv.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_WHEEL_PAD)
-            cv.put(COLUMN_INT_ELEMENT_WIDTH, viewSize)
-            cv.put(COLUMN_INT_ELEMENT_HEIGHT, viewSize)
-            cv.put(COLUMN_STRING_ELEMENT_TEXT, this.centerText)
-            cv.put(COLUMN_INT_ELEMENT_LAYER, this.layer)
-            cv.put(COLUMN_INT_ELEMENT_CENTRAL_X, Math.max(Math.min(getElementCentralX() + viewSize / 2, centralXMax), centralXMin))
-            cv.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-            cv.put(COLUMN_INT_ELEMENT_THICK, this.thick)
-            cv.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, this.normalColor)
-            cv.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, this.pressedColor)
-            cv.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, this.backgroundColor)
-            cv.put(COLUMN_INT_ELEMENT_MODE, this.segmentCount)
-            cv.put(COLUMN_INT_ELEMENT_SENSE, this.innerRadiusPercent)
-            cv.put(COLUMN_INT_ELEMENT_FLAG1, if (this.popupAtScreenCenter) 1 else 0)
-
-            cv.put("extra_attributes", Gson().toJson(buildExtraAttributes()))
-
-            cv.put(COLUMN_STRING_ELEMENT_VALUE, serializeSegmentValues())
-            elementController.addElement(cv)
-        }
-        delete.setOnClickListener {
-            elementController.toggleInfoPage(wheelPadPage!!)
-            elementController.deleteElement(wheelPad)
-        }
     }
 
     protected fun setDiameter(newDiameter: Int) {
@@ -1692,6 +1471,9 @@ class WheelPad(attributesMap: Map<String, Any>,
         if (count < 2) count = 2
         this.segmentCount = count
         ensureSegPopCapacity(count)
+        // Down to a few slices and up again in one go, and all of them are what they were
+        segmentValues = valuesBefore.toMutableList()
+        segmentNames = namesBefore.toMutableList()
         WheelPadBindings.resize(segmentValues, segmentNames, count)
         invalidateWheel()
     }
@@ -1807,13 +1589,6 @@ class WheelPad(attributesMap: Map<String, Any>,
         invalidateWheel()
     }
 
-    override fun updatePage() {
-        if (wheelPadPage != null) {
-            centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-            centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        }
-    }
-
     private fun getDisplayStringForValue(value: String?): String {
         if (value == null || value.isEmpty() || value == "null") {
             return context.getString(R.string.empty_value)
@@ -1839,268 +1614,5 @@ class WheelPad(attributesMap: Map<String, Any>,
             keyNames.add(pageDeviceController.getKeyNameByValue(singleKeyValue))
         }
         return keyNames.joinToString(" + ")
-    }
-
-    private fun updateKeyCombinationDisplay(keysContainer: LinearLayout, currentKeys: MutableList<String>, addButton: Button, addGroupButton: Button, dialog: AlertDialog?) {
-        keysContainer.removeAllViews()
-        val context = keysContainer.context
-        val isGroup = !currentKeys.isEmpty() && currentKeys[0].startsWith("gb")
-
-        if (isGroup) {
-            addButton.visibility = View.GONE
-            addGroupButton.visibility = View.GONE
-        } else {
-            addButton.visibility = View.VISIBLE
-            addGroupButton.visibility = View.VISIBLE
-        }
-
-        if (currentKeys.isEmpty()) {
-            val emptyText = TextView(context)
-            emptyText.setText(R.string.wheel_empty_keys)
-            emptyText.setPadding(0, 10, 0, 10)
-            keysContainer.addView(emptyText)
-        } else if (isGroup) {
-            try {
-                val elementId = currentKeys[0].substring(2).toLong()
-                val element = elementController.findElementById(elementId)
-                if (element is GroupButton) {
-                    val groupButton = element as GroupButton
-                    val groupButtonSettingsPage = groupButton.getInfoPage()
-                    val groupBtnDisplay = Button(context)
-                    groupBtnDisplay.text = context.getString(
-                        R.string.wheel_group_button_action,
-                        context.getString(R.string.wheel_value_group, groupButton.getText()))
-                    groupBtnDisplay.isAllCaps = false
-
-                    groupBtnDisplay.setOnClickListener {
-                        if (dialog != null) {
-                            dialog.dismiss()
-                        }
-                        val wheelPadSettingsPage = this@WheelPad.wheelPad.getInfoPage()
-                        groupButtonSettingsPage.lastPage = wheelPadSettingsPage
-                        groupButtonSettingsPage.setPageReturnListener(object : SuperPageLayout.ReturnListener {
-                            override fun returnCallBack() {
-                                elementController.superPagesController.openNewPage(wheelPadSettingsPage)
-                            }
-                        })
-                        elementController.superPagesController.openNewPage(groupButtonSettingsPage)
-                    }
-
-                    groupBtnDisplay.setOnLongClickListener {
-                        currentKeys.clear()
-                        updateKeyCombinationDisplay(keysContainer, currentKeys, addButton, addGroupButton, dialog)
-                        Toast.makeText(context, R.string.wheel_group_removed, Toast.LENGTH_SHORT).show()
-                        true
-                    }
-                    keysContainer.addView(groupBtnDisplay)
-                } else {
-                    currentKeys.clear()
-                    addButton.visibility = View.VISIBLE
-                    addGroupButton.visibility = View.VISIBLE
-                    val errorText = TextView(context)
-                    errorText.text = context.getString(R.string.wheel_group_wrong_type, elementId)
-                    keysContainer.addView(errorText)
-                }
-            } catch (e: Exception) {
-                currentKeys.clear()
-                addButton.visibility = View.VISIBLE
-                addGroupButton.visibility = View.VISIBLE
-                val errorText = TextView(context)
-                errorText.setText(R.string.wheel_group_missing)
-                keysContainer.addView(errorText)
-            }
-        } else {
-            for (i in currentKeys.indices) {
-                val keyIndex = i
-                val keyView = TextView(context)
-                keyView.text = context.getString(
-                    R.string.wheel_key_tap_remove,
-                    pageDeviceController.getKeyNameByValue(currentKeys[keyIndex]))
-                keyView.textSize = 16f
-                keyView.setBackgroundResource(R.drawable.enabled_square)
-                keyView.setPadding(20, 15, 20, 15)
-                keyView.gravity = Gravity.CENTER
-
-                val params = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                params.setMargins(0, 5, 0, 5)
-                keyView.layoutParams = params
-
-                keyView.setOnClickListener {
-                    currentKeys.removeAt(keyIndex)
-                    updateKeyCombinationDisplay(keysContainer, currentKeys, addButton, addGroupButton, dialog)
-                }
-                keysContainer.addView(keyView)
-            }
-        }
-    }
-
-    private fun showKeyCombinationDialog(context: Context, index: Int, valueText: TextView) {
-        val builder = AlertDialog.Builder(context, R.style.AppDialogStyle)
-        builder.setTitle(context.getString(R.string.wheel_edit_keys_title, index + 1))
-
-        val dialogLayout = LinearLayout(context)
-        dialogLayout.orientation = LinearLayout.VERTICAL
-        dialogLayout.setPadding(30, 20, 30, 20)
-
-        val keysContainer = LinearLayout(context)
-        keysContainer.orientation = LinearLayout.VERTICAL
-
-        val scrollView = ScrollView(context)
-        val scrollParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            0,
-            1.0f
-        )
-        scrollParams.setMargins(0, 0, 0, 20)
-        scrollView.layoutParams = scrollParams
-        scrollView.addView(keysContainer)
-
-        val currentValue = segmentValues[index]
-        val currentKeys = ArrayList<String>()
-        if (currentValue.isNotEmpty() && currentValue != "null") {
-            if (currentValue.startsWith("gb")) {
-                currentKeys.add(currentValue)
-            } else {
-                currentKeys.addAll(currentValue.split("+"))
-            }
-        }
-
-        val buttonContainer = LinearLayout(context)
-        buttonContainer.orientation = LinearLayout.HORIZONTAL
-        buttonContainer.gravity = Gravity.CENTER
-
-        val addButton = Button(context)
-        addButton.setText(R.string.wheel_add_key)
-        val buttonParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f)
-        buttonParams.marginEnd = 10
-        addButton.layoutParams = buttonParams
-
-        val addGroupButton = Button(context)
-        addGroupButton.setText(R.string.wheel_add_group_key)
-        val groupButtonParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f)
-        groupButtonParams.marginStart = 10
-        addGroupButton.layoutParams = groupButtonParams
-
-        buttonContainer.addView(addButton)
-        buttonContainer.addView(addGroupButton)
-
-        dialogLayout.addView(scrollView)
-        dialogLayout.addView(buttonContainer)
-
-        val dialog = builder.create()
-
-        updateKeyCombinationDisplay(keysContainer, currentKeys, addButton, addGroupButton, dialog)
-        dialog.setView(dialogLayout)
-
-        dialog.setButton(AlertDialog.BUTTON_POSITIVE, context.getString(R.string.dialog_button_ok)) { d, which ->
-            val finalValue: String
-            if (currentKeys.isEmpty()) {
-                finalValue = "null"
-            } else if (currentKeys[0].startsWith("gb")) {
-                finalValue = currentKeys[0]
-            } else {
-                finalValue = currentKeys.joinToString("+")
-            }
-            setSegmentValue(index, finalValue)
-            valueText.text = getDisplayStringForValue(finalValue)
-            save()
-        }
-        dialog.setButton(AlertDialog.BUTTON_NEGATIVE, context.getString(R.string.dialog_button_cancel)) { d, which -> d.dismiss() }
-
-        addGroupButton.setOnClickListener {
-            val groupButtons = ArrayList<GroupButton>()
-            for (el in elementController.elements) {
-                if (el is GroupButton) {
-                    groupButtons.add(el as GroupButton)
-                }
-            }
-
-            val options = ArrayList<String>()
-            for (gb in groupButtons) {
-                options.add("${gb.getText()} (ID: ${gb.elementId})")
-            }
-            options.add(context.getString(R.string.wheel_create_new_group))
-
-            val groupSelectionDialog = AlertDialog.Builder(context, R.style.AppDialogStyle)
-                .setTitle(R.string.wheel_select_group_title)
-                .setItems(options.toTypedArray()) { selectionDialog, which ->
-
-                    var selectedValue: String? = null
-                    var newElementToEdit: Element? = null
-
-                    if (which == options.size - 1) {
-                        val cv = GroupButton.getInitialInfo()
-                        val newElement = elementController.addElement(cv)
-                        if (newElement != null) {
-                            selectedValue = "gb" + newElement.elementId
-                            newElementToEdit = newElement
-                        }
-                    } else {
-                        val selectedGb = groupButtons[which]
-                        selectedValue = "gb" + selectedGb.elementId
-                    }
-
-                    if (selectedValue != null) {
-                        setSegmentValue(index, selectedValue)
-                        save()
-                        valueText.text = getDisplayStringForValue(selectedValue)
-                        dialog.dismiss()
-
-                        if (newElementToEdit != null) {
-                            Toast.makeText(context, R.string.wheel_new_group_created, Toast.LENGTH_LONG).show()
-                            elementController.toggleInfoPage(newElementToEdit.getInfoPage())
-                        }
-                    }
-                }
-                .show()
-            AppDialogStyler.applySystemChoiceList(groupSelectionDialog, context)
-        }
-
-        addButton.setOnClickListener {
-            dialog.hide()
-            val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                currentKeys.add(key.tag.toString())
-                dialog.show()
-                updateKeyCombinationDisplay(keysContainer, currentKeys, addButton, addGroupButton, dialog)
-            }
-            pageDeviceController.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-        }
-
-        dialog.show()
-        AppDialogStyler.apply(dialog, context)
-    }
-
-    private fun updateValuesContainerUI() {
-        if (valuesContainer == null) return
-        valuesContainer!!.removeAllViews()
-        for (i in 0 until segmentCount) {
-            if (i >= segmentValues.size) continue
-            val valueView = LayoutInflater.from(context).inflate(R.layout.item_key_value, valuesContainer, false)
-            val title = valueView.findViewById<TextView>(R.id.item_key_value_title)
-            val nameInput = valueView.findViewById<ElementEditText>(R.id.item_key_value_name)
-            val valueText = valueView.findViewById<TextView>(R.id.item_key_value_value)
-
-            title.text = context.getString(R.string.wheel_section_title, i + 1)
-            val index = i
-
-            if (index < segmentNames.size) {
-                nameInput.setTextWithNoTextChangedCallBack(segmentNames[index])
-            }
-            nameInput.setOnTextChangedListener { text ->
-                if (index < segmentNames.size) {
-                    segmentNames[index] = text
-                    invalidateWheel()
-                    save()
-                }
-            }
-
-            valueText.text = getDisplayStringForValue(segmentValues[i])
-
-            valueText.setOnClickListener {
-                showKeyCombinationDialog(context, index, valueText)
-            }
-            valuesContainer!!.addView(valueView)
-        }
     }
 }

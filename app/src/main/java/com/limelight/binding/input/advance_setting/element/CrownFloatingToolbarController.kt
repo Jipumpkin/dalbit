@@ -158,6 +158,12 @@ class CrownFloatingToolbarController(
         QuickKeyChip("KB", "PKS")
     )
 
+    // While the buttons of a group are chosen
+    private val groupItems = TintBar(ui)
+    private val groupBar = BottomBar(groupItems)
+    private lateinit var groupCount: TextView
+    private var choosing = false
+
     private var isDraggingElement = false
     private var contextualOffsetX = 0f
     private var contextualOffsetY = 0f
@@ -167,6 +173,7 @@ class CrownFloatingToolbarController(
         buildContextualBar()
         buildMultiBar()
         buildKeyBar()
+        buildGroupBar()
     }
 
     fun attachTo(hostContainer: ViewGroup, insertIndex: Int) {
@@ -182,7 +189,22 @@ class CrownFloatingToolbarController(
     }
 
     fun onModeChanged(mode: ElementController.Mode) {
-        if (mode == ElementController.Mode.Edit) {
+        val was = choosing
+        choosing = mode == ElementController.Mode.Select && elementController.pickingFor != null
+        if (choosing) {
+            dismissPopovers()
+            barElement = null
+            fadeHide(topBar)
+            fadeHide(contextualBar)
+            show(multiBar, false)
+            show(keyBar, false)
+            refresh()
+            if (!overlayRoot.isInTouchMode) overlayRoot.post { takeFocus() }
+        } else if (was && mode == ElementController.Mode.Edit) {
+            show(groupBar, false)
+            fadeShow(topBar)
+            refresh()
+        } else if (mode == ElementController.Mode.Edit) {
             overlayRoot.animate().cancel()
             overlayRoot.alpha = 1f
             overlayRoot.visibility = View.VISIBLE
@@ -192,6 +214,7 @@ class CrownFloatingToolbarController(
             topBarPlace = null
             multiBar.moved.set(0f, 0f)
             keyBar.moved.set(0f, 0f)
+            groupBar.moved.set(0f, 0f)
             foldTopBar(false)
             refresh()
             dropInTopBar()
@@ -262,7 +285,7 @@ class CrownFloatingToolbarController(
     }
 
     /** Puts a keyboard's or gamepad's focus on the toolbar. */
-    fun takeFocus(): Boolean = topBar.firstItem?.requestFocus() == true
+    fun takeFocus(): Boolean = (if (choosing) groupItems else topBar).firstItem?.requestFocus() == true
 
     fun hasFocus(): Boolean = overlayRoot.hasFocus()
 
@@ -300,6 +323,7 @@ class CrownFloatingToolbarController(
         multiItems.maxWidthPx = area.width()
         keyHint.maxWidthPx = area.width()
         keyStrip.maxWidthPx = area.width()
+        groupItems.maxWidthPx = area.width()
         bar.view.measure(View.MeasureSpec.makeMeasureSpec(area.width(), View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         val w = bar.view.measuredWidth
@@ -424,6 +448,10 @@ class CrownFloatingToolbarController(
     fun hasOpenPopovers(): Boolean = popover != null
 
     fun refresh() {
+        if (choosing) {
+            groupCount.text = context.getString(R.string.deck_group_pick, elementController.pickingFor?.childCount ?: 0)
+            return show(groupBar, true)
+        }
         if (elementController.getMode() != ElementController.Mode.Edit) return
         val inspectorOpen = elementController.isInfoPageVisible()
         placeTopBar(true)
@@ -543,10 +571,6 @@ class CrownFloatingToolbarController(
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         return bar.measuredWidth to bar.measuredHeight
     }
-
-    /** The highest a popover may start: clear of the toolbar where that is at the top, as it mostly is. */
-    private fun popoverTop(): Int =
-        if (topBarAt.top < ui.dp(24)) topBarAt.bottom + ui.dp(8) else ui.dp(12)
 
     /** Beside the button it is about, on the side with room, and clear of the panel and the toolbar. */
     private fun placeByButton(window: EditPopovers.Window, element: Element) {
@@ -718,9 +742,9 @@ class CrownFloatingToolbarController(
         contextualBar.text(str(R.string.crown_ctx_copy), R.drawable.gl_ic_copy,
             onClick = withSelected { elementController.duplicateElement(it) })
         contextualBar.text(str(R.string.crown_ctx_delete), R.drawable.gl_ic_trash, Tint.DANGER_TEXT,
-            onClick = withSelected { elementController.deleteElementWithHistory(it) })
+            onClick = withSelected { it.askToDelete() })
         contextualBar.mark(R.drawable.gl_ic_more_h, str(R.string.crown_ctx_more),
-            onClick = withSelected { elementController.toggleInfoPage(it.getInfoPage()) })
+            onClick = withSelected { elementController.toggleSettings(it) })
         contextualBar.elevation = ui.dp(8).toFloat()
         contextualBar.visibility = View.GONE
         overlayRoot.addView(contextualBar, wrap())
@@ -868,6 +892,22 @@ class CrownFloatingToolbarController(
             addView(keyStrip, wrapInLine())
         }
         add(keyBar)
+    }
+
+    private fun buildGroupBar() {
+        groupItems.grip(str(R.string.crown_move_bar), null) { dx, dy ->
+            groupBar.moved.offset(dx, dy)
+            placeBottom(groupBar)
+        }
+        groupCount = groupItems.add(ui.text("", 15f).apply {
+            maxLines = 1
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ui.dp(4), 0, ui.dp(12), 0)
+        })
+        groupItems.pinned {
+            groupItems.text(str(R.string.crown_edit_done), accent = true) { elementController.endPicking() }
+        }
+        add(groupBar)
     }
 
     private fun wrapInLine() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)

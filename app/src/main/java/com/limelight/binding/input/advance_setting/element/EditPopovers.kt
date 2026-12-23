@@ -14,7 +14,6 @@ import android.graphics.Shader
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.limelight.R
 import com.limelight.ui.tint.Tint
@@ -122,7 +121,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
         ui.keep { ui.usable(opacity, editor.hasElements()) }
         addView(ui.button(TintAction(str(R.string.deck_theme_from_screen), TintAction.Style.PLAIN, R.drawable.gl_ic_palette) {
             close()
-            editor.applyCrownAutoColorsToAllFromToolbar()
+            editor.applyScreenColorsToAll()
         }), wide())
         val upgrade = ui.button(TintAction(str(R.string.crown_theme_upgrade_classic), TintAction.Style.PLAIN) {
             close()

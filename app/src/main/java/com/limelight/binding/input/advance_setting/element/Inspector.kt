@@ -12,10 +12,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.core.widget.doAfterTextChanged
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.superpage.DeckPage
+import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.ui.tint.BounceScrollView
 import com.limelight.ui.tint.Dock
 import com.limelight.ui.tint.Tint
@@ -42,6 +44,11 @@ class Inspector(private val context: Context, private val editor: ElementControl
 
     init {
         page.tag = this
+        page.setPageReturnListener(object : SuperPageLayout.ReturnListener {
+            override fun returnCallBack() {
+                if (!back()) editor.closeInfoPage()
+            }
+        })
     }
 
     /** The columns; the same one twice where there is only room for one. */
@@ -55,6 +62,90 @@ class Inspector(private val context: Context, private val editor: ElementControl
         get() = scroller?.scrollY ?: 0
         set(value) { scroller?.post { scroller?.scrollTo(0, value) } }
 
+    // --- Parts with the page to themselves ---
+
+    /** Those that are open, one behind the other. */
+    private val parts = ArrayList<Int>()
+    /** Where the page was, and what was pressed on it, when the first of them was opened. */
+    private var leftAt = 0
+    private var leftBy: String? = null
+    /** The button from whose settings these were opened, and to which Back goes. */
+    private var from: Long? = null
+
+    fun open(part: Int) {
+        flush()
+        if (parts.isEmpty()) {
+            leftAt = scrollY
+            leftBy = nameOf(page.findFocus())
+        }
+        parts.add(part)
+        turn(null)
+    }
+
+    /** One step back within the settings, if there is one. */
+    fun back(): Boolean {
+        flush()
+        if (parts.isEmpty()) return from?.let { editor.reopenSettings(it) } == true
+        parts.removeAt(parts.lastIndex)
+        turn(if (parts.isEmpty()) leftBy else null)
+        if (parts.isEmpty()) scrollY = leftAt
+        return true
+    }
+
+    private fun backTo(): CharSequence = when (parts.size) {
+        0 -> from?.let(editor::findElementById)?.let { str(it.kind().name) } ?: ""
+        1 -> str(element.kind().name)
+        else -> element.partTitle(parts[parts.size - 2])
+    }
+
+    /** Opened anew, [from] another button's settings or not. */
+    fun start(from: Element?) {
+        val changed = parts.isNotEmpty() || this.from != from?.elementId
+        parts.clear()
+        this.from = from?.elementId
+        if (changed) page.rebuild()
+    }
+
+    /** Takes the place of [old], whose button this one's has replaced. */
+    fun replace(old: Inspector) {
+        parts.addAll(old.parts.takeWhile { element.hasPart(it) })
+        leftAt = old.leftAt
+        leftBy = old.leftBy
+        from = old.from
+    }
+
+    private fun nameOf(view: View?) = view?.contentDescription?.toString()?.substringBefore(',')
+
+    /** Builds the page anew; with a keyboard or gamepad the focus goes to [focusOn], or to the first thing. */
+    private fun turn(focusOn: String?) {
+        val byKeys = page.hasFocus() && !page.isInTouchMode
+        stopTyping()
+        page.rebuild()
+        if (byKeys && page.getFocusables(View.FOCUS_FORWARD).firstOrNull { focusOn != null && nameOf(it) == focusOn }?.requestFocus() != true)
+            editor.superPagesController.takeFocus()
+    }
+
+    /** The rows here depend on [what]: they are made anew when it is something else. */
+    fun follow(what: () -> Any?) {
+        val made = what()
+        var stale = false
+        ui.keep {
+            if (stale || what() == made) return@keep
+            stale = true
+            page.post {
+                val place = scrollY
+                turn(nameOf(page.findFocus()))
+                scrollY = place
+            }
+        }
+    }
+
+    private fun stopTyping() {
+        val field = page.findFocus() as? EditText ?: return
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(field.windowToken, 0)
+        field.clearFocus()
+    }
+
     private fun str(id: Int, vararg args: Any): String = context.getString(id, *args)
     private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     private fun share() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -64,16 +155,17 @@ class Inspector(private val context: Context, private val editor: ElementControl
     private fun build(ui: TintUi, twoColumns: Boolean): View {
         this.ui = ui
         val gap = if (ui.compact) 10 else 12
+        val part = parts.lastOrNull()
         first = ui.column(gap)
-        second = if (twoColumns) ui.column(gap) else first
+        second = if (twoColumns && part == null) ui.column(gap) else first
         // Where there is little height the button itself, beside the page, has to do
-        if (ui.heightDp >= 600f) first.addView(CrownInspectorPreviewView(context).apply {
+        if (part == null && ui.heightDp >= 600f) first.addView(CrownInspectorPreviewView(context).apply {
             // Dark enough that the buttons behind the page aren't taken for it
             background = TintDrawable.card(context, 26f, 0xD0262628.toInt())
             bind(element)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(96)))
-        with(element) { describe() }
-        val body = if (twoColumns) ui.line(16).apply {
+        with(element) { if (part == null) describe() else describePart(part) }
+        val body = if (second !== first) ui.line(16).apply {
             gravity = Gravity.TOP
             addView(first, share())
             addView(second, share())
@@ -88,8 +180,10 @@ class Inspector(private val context: Context, private val editor: ElementControl
     }
 
     private fun header(ui: TintUi): View = ui.line(12).apply {
+        val part = parts.lastOrNull()
         val icon = ui.icon(0, 20)
-        addView(ui.line().apply {
+        if (part != null || from != null) addView(ui.roundButton(R.drawable.gl_ic_back, str(R.string.tint_back_to, backTo())) { back() })
+        else addView(ui.line().apply {
             gravity = Gravity.CENTER
             background = TintDrawable.card(context, 14f, Tint.FILL2)
             addView(icon)
@@ -99,18 +193,22 @@ class Inspector(private val context: Context, private val editor: ElementControl
             ellipsize = TextUtils.TruncateAt.END
         }
         addView(ui.column().apply {
-            addView(Dock.onPicture(ui.text(str(R.string.deck_in_kind), 12f, Tint.TEXT2), ui))
+            addView(Dock.onPicture(ui.text(str(if (part == null) R.string.deck_in_kind else element.kind().name), 12f, Tint.TEXT2), ui))
             addView(name)
         }, share())
         addView(ui.roundButton(R.drawable.gl_ic_x, str(R.string.game_menu_close)) { editor.closeInfoPage() })
         ui.keep {
             val kind = element.kind()
-            name.text = str(kind.name)
+            name.text = if (part == null) str(kind.name) else element.partTitle(part)
             icon.setImageResource(kind.icon)
         }
     }
 
     private fun footer(ui: TintUi): View = ui.line(10).apply {
+        if (parts.isNotEmpty()) {
+            addView(ui.button(TintAction(str(R.string.crown_edit_done), TintAction.Style.ACCENT) { back() }), share())
+            return@apply
+        }
         addView(ui.button(TintAction(str(R.string.crown_ctx_copy), TintAction.Style.PLAIN, R.drawable.gl_ic_copy) {
             flush()
             editor.duplicateElement(element)
@@ -273,11 +371,14 @@ class Inspector(private val context: Context, private val editor: ElementControl
                 field.setSelection(field.length())
             }
         }
-        labelled(str(label), field)
+        if (lines == 1) return labelled(str(label), field)
+        rows.addView(ui.text(str(label), 14f).apply { setPadding(0, ui.dp(4), 0, 0) }, wide())
+        rows.addView(field, wide())
     }
 
-    /** Something chosen elsewhere, shown as what it is now. */
-    fun choose(label: CharSequence, get: () -> CharSequence, usable: () -> Boolean = { true }, icon: Int = R.drawable.gl_ic_chev_down, onClick: () -> Unit) {
+    /** Something chosen elsewhere, shown as what it is now. [onRemove]: what the × beside it does. */
+    fun choose(label: CharSequence, get: () -> CharSequence, usable: () -> Boolean = { true }, icon: Int = R.drawable.gl_ic_chev_down,
+               onRemove: (() -> Unit)? = null, onClick: () -> Unit) {
         val value = ui.text("", 15f).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -294,13 +395,17 @@ class Inspector(private val context: Context, private val editor: ElementControl
             ui.usable(box, usable())
         }
         if (ui.firstFocus == null) ui.firstFocus = box
-        labelled(label, box)
+        if (onRemove == null) return labelled(label, box)
+        labelled(label, ui.line(4).apply {
+            addView(box, share())
+            addView(ui.roundButton(R.drawable.gl_ic_x, str(R.string.deck_in_remove, label), 0) { flush(); onRemove() })
+        })
     }
 
     /** A key to send. [set] also gets the key's name. */
-    fun key(label: CharSequence, get: () -> String?, usable: () -> Boolean = { true },
+    fun key(label: CharSequence, get: () -> String?, usable: () -> Boolean = { true }, onRemove: (() -> Unit)? = null,
             set: (value: String, name: String) -> Unit = { value, name -> editor.bindKey(element, value, name) }) =
-        choose(label, { editor.keyTitle(get()) }, usable) {
+        choose(label, { editor.keyTitle(get()) }, usable, onRemove = onRemove) {
             flush()
             editor.pickKey { value, name -> once { set(value, name) } }
         }
@@ -343,10 +448,17 @@ class Inspector(private val context: Context, private val editor: ElementControl
         onSwitch = { once { set(it) } }
     })
 
-    fun action(label: Int, icon: Int = 0, caption: Int = 0, onClick: () -> Unit) = row(TintRow(str(label)).apply {
+    fun action(label: Int, icon: Int = 0, onClick: () -> Unit) = action(str(label), icon, null, onClick)
+
+    fun action(label: CharSequence, icon: Int, caption: CharSequence?, onClick: () -> Unit) = row(TintRow(label).apply {
         this.icon = icon
-        if (caption != 0) this.caption = str(caption)
-        this.onClick = { flush(); onClick() }
+        this.caption = caption
+        this.onClick = {
+            // A field doesn't take what is put in it from elsewhere while it is typed in
+            stopTyping()
+            flush()
+            onClick()
+        }
     })
 
     class Tone(val label: Int, val get: () -> Int, val set: (Int) -> Unit)
@@ -391,7 +503,7 @@ class Inspector(private val context: Context, private val editor: ElementControl
     fun keepRatio() = switch(R.string.crown_popover_aspect_lock, get = { element.isAspectRatioLocked() }) { element.setAspectRatioLocked(it) }
 
     /** As far as a button mostly goes, so a finger can hit a size; typing it or the handles take it further. */
-    private fun reach(limit: Int, now: Int) = minOf(limit, maxOf(ui.dp(320), now))
+    fun reach(limit: Int, now: Int) = minOf(limit, maxOf(ui.dp(320), now))
 
     fun corners(get: () -> Int, set: (Int) -> Unit) =
         number(R.string.crown_popover_radius, { 0 }, { minOf(element.getElementWidth(), element.getElementHeight()) / 2 }, get, set = set)
@@ -418,8 +530,8 @@ class Inspector(private val context: Context, private val editor: ElementControl
     }
 
     fun position() {
-        number(R.string.deck_in_x, { element.centralXMin }, { element.centralXMax }, { element.getElementCentralX() }) { element.setElementCentralX(it) }
-        number(R.string.deck_in_y, { element.centralYMin }, { element.centralYMax }, { element.getElementCentralY() }) { element.setElementCentralY(it) }
+        number(R.string.deck_in_x, { element.rangeX.first }, { element.rangeX.last }, { element.getElementCentralX() }) { element.setElementCentralX(it) }
+        number(R.string.deck_in_y, { element.rangeY.first }, { element.rangeY.last }, { element.getElementCentralY() }) { element.setElementCentralY(it) }
     }
 
     fun border(get: () -> Int, set: (Int) -> Unit) = number(R.string.deck_in_border, 0..10, get, set = set)

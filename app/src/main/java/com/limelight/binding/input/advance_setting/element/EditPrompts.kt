@@ -2,12 +2,15 @@ package com.limelight.binding.input.advance_setting.element
 
 import android.app.Activity
 import android.content.Context
+import android.os.Build
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
+import androidx.core.widget.doAfterTextChanged
 import com.limelight.R
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintAction
@@ -46,6 +49,51 @@ class EditPrompts(private val context: Context) {
     }) { typed ->
         window?.close { if (typed != text) onDone(typed) }
         null
+    }
+
+    /** A group goes alone, or with the [count] buttons in it; the latter has to be typed, for it can be a lot. */
+    fun deleteGroup(count: Int, onAlone: () -> Unit, onAll: () -> Unit) {
+        if ((context as? Activity)?.isFinishing == true) return
+        var typed = ""
+        window().present(TintPage(TintGround.DARK) { ui ->
+            val wide = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
+            val share = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+            val input = ui.field()
+            input.hint = WORD
+            input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            input.imeOptions = input.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_FORCE_ASCII
+            // Without this the keyboard would open at once, though the other button needs none
+            val alone = ui.button(TintAction(context.getString(R.string.deck_group_delete_alone)) { window?.close(onAlone) })
+            ui.firstFocus = alone
+            val all = ui.button(TintAction(context.getString(R.string.deck_group_delete_all), TintAction.Style.DANGER) { window?.close(onAll) })
+            fun check() = ui.usable(all, typed.trim().equals(WORD, ignoreCase = true))
+            input.setText(typed)
+            input.setSelection(typed.length)
+            check()
+            input.doAfterTextChanged {
+                typed = it.toString()
+                check()
+            }
+            val title = context.getString(R.string.deck_group_delete)
+            val hint = ui.text(context.getString(R.string.deck_group_delete_hint, count), 14f, Tint.TEXT2)
+            val last = ui.line(10).apply {
+                addView(input, share())
+                addView(all)
+            }
+            if (ui.heightDp >= 600f) return@TintPage ui.page(title, 420, null, null, ui.column(12).apply {
+                for (row in listOf(alone, hint, last)) addView(row, wide())
+            })
+            // Above a phone's keyboard there is only room for the word
+            val rest = listOf(ui.header(title, null, null), alone, hint)
+            ui.panel(420, ui.column(8).apply {
+                for (row in rest + last) addView(row, wide())
+                fun fit(typing: Boolean) = rest.forEach { it.visibility = if (typing) View.GONE else View.VISIBLE }
+                if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { _, insets ->
+                    fit(insets.isVisible(WindowInsets.Type.ime()))
+                    insets
+                } else fit(ui.heightDp < 200f)
+            })
+        })
     }
 
     /** [onDone] returns what is wrong with what was typed, if anything is. */
@@ -90,5 +138,9 @@ class EditPrompts(private val context: Context) {
                 }, wide())
             })
         })
+    }
+
+    private companion object {
+        const val WORD = "DELETE"
     }
 }

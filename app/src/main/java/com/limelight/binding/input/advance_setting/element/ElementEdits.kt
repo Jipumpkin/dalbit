@@ -11,24 +11,28 @@ import android.content.ContentValues
 class ElementEdits(private val editor: ElementController, val element: Element) {
     private var going = false
     private var before: ContentValues? = null
+    /** All buttons, where others change along with this one. */
+    private var beforeAll: List<ContentValues>? = null
 
     /** The button's size when the change now going on began. */
     var startWidth = 0
         private set
     var startHeight = 0
         private set
-    private var startX = 0
-    private var startY = 0
+    private var places: Map<Element, List<Int>> = emptyMap()
+
+    private fun place(of: Element) =
+        listOf(of.getElementCentralX(), of.getElementCentralY(), of.getElementWidth(), of.getElementHeight())
 
     /** Part of a change that goes on until [rest]. */
     fun during(change: () -> Unit) {
         if (!going) {
             going = true
-            before = editor.captureSnapshot(element)
+            if (element.followers().isEmpty()) before = editor.captureSnapshot(element) else beforeAll = editor.captureAll()
             startWidth = element.getElementWidth()
             startHeight = element.getElementHeight()
-            startX = element.getElementCentralX()
-            startY = element.getElementCentralY()
+            places = (element.followers() + element).associateWith(::place)
+            element.beginEdit()
         }
         change()
     }
@@ -38,10 +42,13 @@ class ElementEdits(private val editor: ElementController, val element: Element) 
         if (!going) return
         going = false
         element.save()
-        if (element.getElementWidth() != startWidth || element.getElementHeight() != startHeight ||
-            element.getElementCentralX() != startX || element.getElementCentralY() != startY) element.persistCrownLayoutExtras()
-        editor.commitElementChange(element, before)
+        // Only those that were moved: the rest may be on a screen of another shape than their place is for
+        for ((one, was) in places) if (place(one) != was) one.persistCrownLayoutExtras()
+        places = emptyMap()
+        val all = beforeAll
+        if (all != null) editor.commitAll(element, all) else editor.commitElementChange(element, before)
         before = null
+        beforeAll = null
     }
 
     /** A change made with one tap. */

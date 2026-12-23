@@ -15,19 +15,10 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
-import android.text.InputType
-import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.widget.Button
-import android.widget.EditText
-import android.widget.SeekBar
 
 import com.limelight.Game
 import com.limelight.R
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -43,6 +34,8 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE = Element.COLUMN_INT_ELEMENT_THICK
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR = Element.COLUMN_INT_ELEMENT_NORMAL_COLOR
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_PRE_PARSE_TEXT = Element.COLUMN_STRING_ELEMENT_TEXT
+        /** What there is to show ([MediaCodecDecoderRenderer][com.limelight.binding.video.MediaCodecDecoderRenderer]). */
+        private const val TOKENS = "FPS, Bandwidth, Host Latency, Network RTT, Decode Time, Render Latency, Frame Loss, Resolution, Decoder, Rx FPS, Render FPS"
         private const val HEARTBEAT_INTERVAL_MS = 1000L // 1秒心跳间隔
 
         @JvmStatic
@@ -82,10 +75,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     private var horizontalPadding = 10 // 增加一个水平内边距
     private var textColor: Int
     private var textSize: Int
-    // Java 原代码在本类声明了私有 layer 字段，遮蔽 Element.layer：
-    // setElementLayer 只更新基类字段，而 getSaveContentValues 读取本类副本。
-    // Kotlin 属性不允许重名遮蔽，改用独立字段保留该行为。
-    private var layerValue: Int
     private var backgroundColor: Int
 
     // 添加时钟相关字段
@@ -94,10 +83,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     private val minuteFormat = SimpleDateFormat("mm", Locale.getDefault())
     private val secondFormat = SimpleDateFormat("ss", Locale.getDefault())
 
-    private var simplifyPerformancePage: SuperPageLayout? = null
-    private var centralXNumberSeekbar: NumberSeekbar? = null
-    private var centralYNumberSeekbar: NumberSeekbar? = null
-    private var radiusNumberSeekbar: NumberSeekbar? = null
 
     private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintText = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -142,7 +127,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
         preParseText = attributesMap[COLUMN_INT_SIMPLIFY_PERFORMANCE_PRE_PARSE_TEXT] as? String ?: context.getString(R.string.crown_performance_default)
         radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
-        layerValue = (attributesMap.get(COLUMN_INT_ELEMENT_LAYER) as Long).toInt()
         textSize = (attributesMap.get(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE) as Long).toInt()
         textColor = (attributesMap.get(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR) as Long).toInt()
         backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
@@ -214,10 +198,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         setElementWidth(width)
         setElementHeight(height)
 
-        // 更新半径滑块的最大值
-        if (radiusNumberSeekbar != null) {
-            radiusNumberSeekbar!!.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-        }
         invalidate()
     }
 
@@ -261,136 +241,30 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     // --- UI 和页面逻辑 ---
 
-    override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_simplify_performance_text_58923)
-    }
+    override fun kind() = Inspector.Kind(R.string.deck_add_info, R.drawable.gl_ic_chart)
 
-    override fun getInfoPage(): SuperPageLayout {
-        if (simplifyPerformancePage == null) {
-            simplifyPerformancePage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_simplify_performance_clean, null) as SuperPageLayout
-            centralXNumberSeekbar = simplifyPerformancePage!!.findViewById(R.id.page_simplify_performance_central_x)
-            centralYNumberSeekbar = simplifyPerformancePage!!.findViewById(R.id.page_simplify_performance_central_y)
+    override fun Inspector.describe() {
+        card(R.string.deck_in_shown) {
+            words(R.string.deck_in_shown_text, { preParseText.replace("\\n", "\n") }, lines = 6) { setElementPreParseText(it) }
+            note { context.getString(R.string.deck_in_shown_hint, TOKENS) }
+            action(R.string.deck_in_shown_reset, R.drawable.gl_ic_reset) {
+                once { setElementPreParseText(context.getString(R.string.crown_performance_default)) }
+            }
         }
-
-        val simplifyPerformancePage = simplifyPerformancePage!!
-        radiusNumberSeekbar = simplifyPerformancePage.findViewById(R.id.page_simplify_performance_radius)
-        val textEditText = simplifyPerformancePage.findViewById<EditText>(R.id.page_simplify_performance_text)
-        val textEnsureButton = simplifyPerformancePage.findViewById<Button>(R.id.page_simplify_performance_text_ensure)
-        val textResetButton = simplifyPerformancePage.findViewById<Button>(R.id.page_simplify_performance_text_reset)
-        val textSizeNumberSeekbar = simplifyPerformancePage.findViewById<NumberSeekbar>(R.id.page_simplify_performance_text_size)
-        val layerNumberSeekbar = simplifyPerformancePage.findViewById<NumberSeekbar>(R.id.page_simplify_performance_layer)
-        val textColorElementEditText = simplifyPerformancePage.findViewById<ElementEditText>(R.id.page_simplify_performance_text_color)
-        val backgroundColorElementEditText = simplifyPerformancePage.findViewById<ElementEditText>(R.id.page_simplify_performance_background_color)
-        val copyButton = simplifyPerformancePage.findViewById<Button>(R.id.page_simplify_performance_copy)
-        val deleteButton = simplifyPerformancePage.findViewById<Button>(R.id.page_simplify_performance_delete)
-
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralX(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralY(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        radiusNumberSeekbar!!.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-        radiusNumberSeekbar!!.setValueWithNoCallBack(radius)
-        radiusNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        // 使 EditText 支持多行输入
-        textEditText.setSingleLine(false)
-        textEditText.setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
-        textEditText.gravity = Gravity.TOP or Gravity.START
-        textEditText.setText(preParseText.replace("\\n", "\n"))
-        textEnsureButton.setOnClickListener {
-            setElementPreParseText(textEditText.getText().toString())
-            save()
+        card(R.string.deck_size_title, beside = true) {
+            number(R.string.deck_in_text, 10..50, { textSize }) { setElementTextSize(it) }
+            corners({ radius }) { setElementRadius(it) }
+            opacity()
         }
-
-        textResetButton.setOnClickListener {
-            setElementPreParseText(context.getString(R.string.crown_performance_default))
-            textEditText.setText(context.getString(R.string.crown_performance_default))
-            save()
+        advanced {
+            position()
+            layer()
+            colors(
+                Inspector.Tone(R.string.deck_in_color_text, { textColor }) { setElementTextColor(it) },
+                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
+            )
+            styles()
         }
-
-        textSizeNumberSeekbar.setProgressMin(10)
-        textSizeNumberSeekbar.setProgressMax(50)
-        textSizeNumberSeekbar.setValueWithNoCallBack(textSize)
-        textSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementTextSize(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layerNumberSeekbar.value)
-                save()
-            }
-        })
-
-        CrownColorPickerBinder.bind(this, textColorElementEditText, { this.textColor }, this::setElementTextColor)
-        CrownColorPickerBinder.bind(this, backgroundColorElementEditText, { this.backgroundColor }, this::setElementBackgroundColor)
-
-        copyButton.setOnClickListener {
-            val contentValues = getSaveContentValues()
-            contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, Math.max(Math.min(getElementCentralX() + getElementWidth(), centralXMax), centralXMin))
-            elementController.addElement(contentValues)
-        }
-
-        deleteButton.setOnClickListener {
-            elementController.toggleInfoPage(simplifyPerformancePage)
-            elementController.deleteElement(simplifyPerformance)
-        }
-
-        return simplifyPerformancePage
     }
 
     // --- 数据持久化和状态更新 ---
@@ -401,7 +275,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_PRE_PARSE_TEXT, preParseText)
         contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
         contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-        contentValues.put(COLUMN_INT_ELEMENT_LAYER, layerValue)
+        contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
@@ -413,13 +287,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     override fun save() {
         elementController.updateElement(elementId!!, getSaveContentValues())
-    }
-
-    override fun updatePage() {
-        if (simplifyPerformancePage != null) {
-            centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-            centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        }
     }
 
     // --- Setters ---
