@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,6 +88,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -106,6 +108,7 @@ import com.limelight.ui.glass.GlassMenuTitle
 import com.limelight.ui.glass.GlassPill
 import com.limelight.ui.glass.GlassRadio
 import com.limelight.ui.glass.GlassScreen
+import com.limelight.ui.glass.LimitTextScale
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
 import com.limelight.ui.glass.hideSystemStatusBar
@@ -140,6 +143,9 @@ private val CardHeight = 296.dp
 /** Space around a card inside its item: an item is cut to its own size while it fades in, and the selected card is 4% larger. */
 private val CardRoom = 8.dp
 private val RowHeight = 340.dp
+/** A window that cannot hold the cards and the text of [SelectedInfo] under them (a phone): the cards get smaller and the text one line. */
+private val LowWindow = 576.dp
+private val InfoLine = 44.dp
 private val MenuWidth = 350.dp
 private val FadeStart = 32.dp
 private val FadeEnd = 64.dp
@@ -197,7 +203,11 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
         ) {
             val portrait = maxHeight > maxWidth
             // Landscape: under the header. Portrait: a little above the middle (prototype 360 of 1280).
-            val rowTop = if (portrait) maxHeight * 0.28f else 116.dp
+            val bars = WindowInsets.safeDrawing.asPaddingValues()
+            val room = maxHeight - bars.calculateTopPadding() - bars.calculateBottomPadding()
+            val low = !portrait && room < LowWindow
+            val rowTop = if (portrait) maxHeight * 0.28f else if (low) 104.dp else 116.dp
+            val shrink = if (low) ((room - rowTop - 16.dp - InfoLine) / CardHeight).coerceIn(0.6f, 1f) else 1f
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 FocusScrollInsets(RowStart, RowEnd) {
                     LazyRow(
@@ -205,7 +215,7 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                         modifier = Modifier
                             .offset(y = rowTop)
                             .fillMaxWidth()
-                            .height(RowHeight)
+                            .height(RowHeight - CardHeight * (1f - shrink))
                             .edgeFade(FadeStart, FadeEnd),
                         contentPadding = PaddingValues(start = RowStart - CardRoom, end = RowEnd - CardRoom, top = 16.dp - CardRoom, bottom = 16.dp - CardRoom),
                         horizontalArrangement = Arrangement.spacedBy(24.dp - CardRoom * 2),
@@ -213,25 +223,29 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                         items(visible, key = { it.app.appId }) { card ->
                             val isSel = card === selected
                             Box(Modifier.animateItem().padding(CardRoom)) {
-                                AppCardView(
-                                    card = card,
-                                    selected = isSel,
-                                    showVerb = isSel && menuFor == null,
-                                    running = model.runningId,
-                                    onTap = {
-                                        if (!isSel) model.selectedId = card.app.appId
-                                        else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
-                                        else {
-                                            model.launchingId = card.app.appId
-                                            launchedId = card.app.appId
-                                            actions.launch(card)
-                                        }
-                                    },
-                                    onMenu = { openMenu(card) },
-                                    modifier = Modifier
-                                        .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() }
-                                        .then(if (card.app.appId == launchedId) Modifier.focusRequester(launchedCard) else Modifier),
-                                )
+                                // The text of a smaller card has no room to grow; the name is under the cards as well
+                                LimitTextScale(if (low) 1f else Float.MAX_VALUE) {
+                                    AppCardView(
+                                        card = card,
+                                        size = DpSize(CardWidth, CardHeight) * shrink,
+                                        selected = isSel,
+                                        showVerb = isSel && menuFor == null,
+                                        running = model.runningId,
+                                        onTap = {
+                                            if (!isSel) model.selectedId = card.app.appId
+                                            else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
+                                            else {
+                                                model.launchingId = card.app.appId
+                                                launchedId = card.app.appId
+                                                actions.launch(card)
+                                            }
+                                        },
+                                        onMenu = { openMenu(card) },
+                                        modifier = Modifier
+                                            .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() }
+                                            .then(if (card.app.appId == launchedId) Modifier.focusRequester(launchedCard) else Modifier),
+                                    )
+                                }
                             }
                         }
                     }
@@ -248,10 +262,10 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 }
 
                 if (selected != null && !anyOpen && !model.showHidden) {
-                    SelectedInfo(selected, model, actions, Modifier.align(Alignment.BottomStart).padding(start = 40.dp, bottom = 40.dp))
+                    SelectedInfo(selected, model, actions, low, Modifier.align(Alignment.BottomStart).padding(start = 40.dp, end = 40.dp, bottom = if (low) 10.dp else 40.dp))
                 }
                 if (model.showHidden) {
-                    HiddenBanner(model, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp))
+                    HiddenBanner(model, Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) 4.dp else 32.dp))
                 }
                 val launching = model.apps.firstOrNull { it.app.appId == model.launchingId }
                 AnimatedVisibility(
@@ -307,6 +321,7 @@ private fun Modifier.edgeFade(start: Dp, end: Dp): Modifier =
 @Composable
 private fun AppCardView(
     card: AppCard,
+    size: DpSize,
     selected: Boolean,
     showVerb: Boolean,
     running: Int,
@@ -329,8 +344,7 @@ private fun AppCardView(
     else stringResource(R.string.applist_card_select, card.name)
     Box(
         modifier
-            .width(CardWidth)
-            .height(CardHeight)
+            .size(size)
             .graphicsLayer {
                 scaleX = scale; scaleY = scale
                 alpha = if (card.hidden) 0.55f else 1f
@@ -448,20 +462,27 @@ private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SelectedInfo(card: AppCard, model: AppListModel, actions: AppScreenActions, modifier: Modifier) {
+private fun SelectedInfo(card: AppCard, model: AppListModel, actions: AppScreenActions, oneLine: Boolean, modifier: Modifier) {
     val isRunning = model.runningId == card.app.appId
     val other = model.runningId != 0 && !isRunning
     val virtual = remember(card.app.appId, model.runningId, model.epoch) { actions.usesVirtualDisplay(card) }
+    val sub = stringResource(when {
+        isRunning -> R.string.applist_sub_running
+        virtual -> R.string.applist_sub_vdisplay
+        else -> R.string.applist_sub_primary
+    })
+    if (oneLine) {
+        LimitTextScale {
+            Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassText(card.name, GlassType.Row.copy(fontWeight = FontWeight.Bold), Modifier.weight(1f, fill = false), maxLines = 1)
+                GlassText(sub, GlassType.Small, maxLines = 1)
+            }
+        }
+        return
+    }
     Column(modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         GlassText(card.name, GlassType.H1.copy(fontSize = 36.sp, letterSpacing = (-0.5).sp), maxLines = 2)
-        GlassText(
-            stringResource(when {
-                isRunning -> R.string.applist_sub_running
-                virtual -> R.string.applist_sub_vdisplay
-                else -> R.string.applist_sub_primary
-            }),
-            GlassType.Body,
-        )
+        GlassText(sub, GlassType.Body)
         Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GlassIcon(R.drawable.gl_ic_play, 16.dp, GlassColors.T3)
             GlassText(

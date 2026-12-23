@@ -14,6 +14,7 @@ import com.limelight.grid.assets.DiskAssetLoader
 import com.limelight.ui.tint.TintDrawable
 import java.util.Locale
 import java.util.Random
+import kotlin.math.min
 
 /**
  * Full-screen stream loading screen. The game's box art, grey and blurred, fills it; a see-through
@@ -57,6 +58,14 @@ class StreamLoadingOverlay(private val activity: Activity) {
     private var cutoutLeft = 0
     private val panelPadStart by lazy { panel.paddingStart }
 
+    private val tipFits = View.OnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+        val over = bottom - (panel.height - panel.paddingBottom)
+        if (over > 0 && tip.lineCount > 0) {
+            val lines = min(tip.lineCount, tip.maxLines) - (over + tip.lineHeight - 1) / tip.lineHeight
+            tip.post { if (lines > 0) tip.maxLines = lines else tip.visibility = View.INVISIBLE }
+        }
+    }
+
     fun show(titleText: String, messageText: String, pcUuid: String?, appId: Int) {
         if (activity.isFinishing || showing) return
         showing = true
@@ -65,6 +74,10 @@ class StreamLoadingOverlay(private val activity: Activity) {
         streamReady = false
         title.text = titleText
         message.text = messageText
+        // Large text on a phone may leave the tip fewer lines than it has, or none
+        tip.maxLines = TIP_LINES
+        tip.visibility = View.VISIBLE
+        tip.addOnLayoutChangeListener(tipFits)
         val tips = activity.resources.getStringArray(R.array.stream_loading_tips)
         tip.text = tips[Random().nextInt(tips.size)]
         note.text = ""
@@ -369,6 +382,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
     }
 
     companion object {
+        private const val TIP_LINES = 3
         /** The PC and app lists' night wallpaper, where the loading screen starts. */
         private val LIST_GROUND = Color.rgb(0x11, 0x11, 0x12)
         private val LOADING_GROUND = Color.rgb(0x0E, 0x0E, 0x0E)

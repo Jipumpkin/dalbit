@@ -151,6 +151,8 @@ internal fun JoinScreens() {
         entered = true
         if (from == null) return@LaunchedEffect
         steadyFrames()
+        // Closed before it was up: the one below is back already and must not fade
+        if (activity.isFinishing) return@LaunchedEffect
         from.cover()
         motion.rise()
     }

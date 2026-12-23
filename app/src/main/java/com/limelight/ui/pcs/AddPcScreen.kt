@@ -99,19 +99,19 @@ fun AddPcScreen(model: AddPcModel, actions: AddPcActions) {
                         // A tap on the card is not a tap on the scrim
                         .pointerInput(Unit) { detectTapGestures { } },
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(
-                            Modifier.size(44.dp).clip(GlassShapes.Field).background(GlassColors.Fill2),
-                            contentAlignment = Alignment.Center,
-                        ) { GlassIcon(R.drawable.gl_ic_plus, 22.dp) }
-                        GlassText(stringResource(R.string.pcs_add), GlassType.H2)
-                    }
                     // Above the keyboard there may be little room, with large text above all: the buttons stay whole
                     val scroll = rememberScrollState()
                     Column(
                         Modifier.weight(1f, fill = false).scrollEdgeFade(scroll, 24.dp).verticalScroll(scroll),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(
+                                Modifier.size(44.dp).clip(GlassShapes.Field).background(GlassColors.Fill2),
+                                contentAlignment = Alignment.Center,
+                            ) { GlassIcon(R.drawable.gl_ic_plus, 22.dp) }
+                            GlassText(stringResource(R.string.pcs_add), GlassType.H2)
+                        }
                         GlassText(stringResource(R.string.addpc_body), GlassType.Body)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             GlassText(stringResource(R.string.addpc_label), GlassType.Small, color = GlassColors.T2)

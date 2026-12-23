@@ -72,16 +72,20 @@ object Dock {
 
         // Room for a label of two lines, more of it with the system's larger text
         val label = if (ui.compact) 12f else 13f
-        val more = (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, label, ui.context.resources.displayMetrics) - ui.dp(label)).coerceAtLeast(0f) * 2.6f
-        val height = ui.dp(when { ui.compact -> 84; tall -> 96; else -> 100 }) + more.toInt()
         val gap = if (ui.compact) 8 else 10
+        val inLine = if (tall) 3 else tiles.size
+        // Four Korean letters fit a line, whatever the system's text size: a word is not broken on a phone's narrow tiles
+        val widest = ui.dp(((ui.widthDp - side * 2f - gap * (inLine - 1)) / inLine - 8f) / 4.3f).toFloat()
+        val size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, label, ui.context.resources.displayMetrics).coerceAtMost(widest)
+        val more = (size - ui.dp(label)).coerceAtLeast(0f) * 2.6f
+        val height = ui.dp(when { ui.compact -> 84; tall -> 96; else -> 100 }) + more.toInt()
         val grid = ui.column(gap)
         dock.addView(grid, wide())
-        for (line in tiles.chunked(if (tall) 3 else tiles.size)) {
+        for (line in tiles.chunked(inLine)) {
             grid.addView(ui.line(gap).apply {
                 val labels = ArrayList<TextView>()
                 for (t in line) {
-                    val view = tile(ui, t, labels)
+                    val view = tile(ui, t, size, labels)
                     if (ui.firstFocus == null) ui.firstFocus = view
                     addView(view, LinearLayout.LayoutParams(0, height, 1f))
                 }
@@ -115,13 +119,14 @@ object Dock {
         return pill
     }
 
-    private fun tile(ui: TintUi, t: DockTile, labels: MutableList<TextView>): View {
+    private fun tile(ui: TintUi, t: DockTile, size: Float, labels: MutableList<TextView>): View {
         val radius = 24f
         val words = ui.column(if (ui.compact) 6 else 8).apply {
             gravity = Gravity.CENTER
             setPadding(ui.dp(4), 0, ui.dp(4), 0)
             addView(ui.icon(t.icon, 24))
-            addView(ui.text(t.label, if (ui.compact) 12f else 13f).apply {
+            addView(ui.text(t.label, 12f).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
                 gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
                 maxLines = 2
                 labels += this
