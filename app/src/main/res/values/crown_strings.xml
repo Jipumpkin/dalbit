@@ -212,8 +212,9 @@
     <string name="deck_edit_safe_hint">Marks the camera hole and the gesture areas</string>
     <string name="deck_edit_fade_hint">Buttons fade after 3 seconds untouched</string>
     <string name="deck_edit_grid">Snap to a grid</string>
-    <string name="deck_edit_grid_hint">A dragged button moves in steps of this</string>
-    <string name="deck_edit_grid_off">Off</string>
+    <string name="deck_edit_grid_hint">A dragged button moves in even steps</string>
+    <string name="deck_edit_grid_gap">Grid spacing</string>
+    <string name="deck_edit_grid_reset">Set the grid spacing back to its default</string>
     <string name="deck_edit_grid_px">%1$d px</string>
     <string name="deck_set_gamepad">Gamepad</string>
     <string name="deck_set_fps">FPS mouse and keys</string>

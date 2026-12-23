@@ -16,10 +16,12 @@ import android.view.WindowInsets
 import android.widget.EditText
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
-import androidx.core.view.doOnNextLayout
+import android.widget.ImageView
+import androidx.core.view.drawToBitmap
 import com.limelight.R
 import com.limelight.ui.DeckScale
 import com.limelight.ui.tint.EdgeGradientView
+import com.limelight.ui.tint.TintWindow
 
 /**
  * The layout editor's pages at the side of the stream, one at a time. A [DeckPage] lies on a gradient and is
@@ -82,6 +84,7 @@ class SuperPagesController(
                         pageNow.translationX = 0f
                         pageNow.translationY = 0f
                     }
+                    showGround()
                     onPageChanged?.invoke()
                 }
             }
@@ -105,7 +108,7 @@ class SuperPagesController(
         if (page != null && !page.sheet && page.parent === superPagesBox) settle(page)
     }
 
-    /** Moves the open page, and those opened after it, to that side. */
+    /** Moves the open page, and those opened after it, to that side, the way the Control Deck panel goes there. */
     fun setPosition(position: BoxPosition) {
         if (position == boxPosition) return
         boxPosition = position
@@ -113,13 +116,24 @@ class SuperPagesController(
         if (page === pageNull || page.parent !== superPagesBox) return
         page.endAnimator()
         closingPages.toList().forEach { it.endAnimator() }
-        val fromX = page.x
-        val fromY = page.y
+        fadeCopy(page)
         settle(page)
-        page.doOnNextLayout {
-            page.slide(if (page.sheet) fromY - page.top else fromX - page.left, 0f) {}
-        }
+        makeRoom()
+        val by = TintWindow.SIDE_DP * context.resources.displayMetrics.density
+        page.appear(if (position == BoxPosition.Right) by else -by)
+        showGround(TintWindow.ENTER_MS)
         onPageChanged?.invoke()
+    }
+
+    /** Leaves a picture of [page] fading where it is, since the page itself goes elsewhere at once. */
+    private fun fadeCopy(page: SuperPageLayout) {
+        if (!page.isLaidOut || page.width == 0 || page.height == 0) return
+        val copy = ImageView(context)
+        copy.scaleType = ImageView.ScaleType.FIT_XY
+        copy.setImageBitmap(page.drawToBitmap())
+        copy.layout(page.left, page.top, page.right, page.bottom)
+        superPagesBox.overlay.add(copy)
+        copy.animate().alpha(0f).setDuration(TintWindow.LEAVE_MS).withEndAction { superPagesBox.overlay.remove(copy) }.start()
     }
 
     /** Opens [pageNew] on that side, whichever the others are on. */
@@ -272,7 +286,7 @@ class SuperPagesController(
     }
 
     /** The shade the open page's words are read on: solid as far as the page goes, then thinning out. */
-    private fun showGround() {
+    private fun showGround(time: Long = 260) {
         val page = pageNow as? DeckPage
         ground.animate().cancel()
         if (page == null) {
@@ -301,7 +315,7 @@ class SuperPagesController(
             ground.alpha = 0f
         }
         ground.visibility = View.VISIBLE
-        ground.animate().alpha(1f).setDuration(260).withEndAction(null).start()
+        ground.animate().alpha(1f).setDuration(time).withEndAction(null).start()
     }
 
     /** Where the open panel sits once it has slid in (box coordinates), or null when none is open. */

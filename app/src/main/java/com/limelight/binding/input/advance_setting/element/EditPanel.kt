@@ -11,6 +11,7 @@ import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import com.limelight.Game
 import com.limelight.R
@@ -105,28 +106,50 @@ class EditPanel(private val context: Context, private val editor: ElementControl
                 end = ui.pill(str(R.string.crown_auto_color_apply))
                 onClick = { editor.applyScreenColorsToAll() }
             },
+            TintRow(str(R.string.deck_edit_grid)).apply {
+                caption = str(R.string.deck_edit_grid_hint)
+                switchState = { editor.gridOn }
+                onSwitch = { editor.switchGrid(it) }
+            },
         ), false) as LinearLayout
         card.addView(gridSpacing(ui))
         return card
     }
 
-    /** What a button is pulled to while it is dragged; 1 is no grid at all. */
+    /** How wide the grid is, under the switch for it. */
     private fun gridSpacing(ui: TintUi): View = ui.column().apply {
-        setPadding(ui.dp(if (ui.compact) 12 else 18), ui.dp(6), ui.dp(if (ui.compact) 10 else 14), ui.dp(2))
+        setPadding(ui.dp(if (ui.compact) 12 else 18), 0, ui.dp(if (ui.compact) 10 else 14), ui.dp(2))
         val value: TextView = ui.text("", 13f, Tint.TEXT3)
-        fun say(px: Int) = if (px <= 1) str(R.string.deck_edit_grid_off) else str(R.string.deck_edit_grid_px, px)
-        addView(ui.line(12).apply {
-            addView(ui.column(1).apply {
-                addView(ui.text(str(R.string.deck_edit_grid), 16f))
-                addView(ui.text(str(R.string.deck_edit_grid_hint), 12f, Tint.TEXT3))
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        lateinit var bar: SeekBar
+        lateinit var reset: View
+        fun show() {
+            val px = editor.gridSpacing
+            value.text = str(R.string.deck_edit_grid_px, px)
+            // A keyboard or gamepad on the button doesn't get lost with it
+            if (px == ElementController.GRID_DEFAULT && reset.isFocused) bar.requestFocus()
+            ui.usable(this, editor.gridOn)
+            if (editor.gridOn) ui.usable(reset, px != ElementController.GRID_DEFAULT) else reset.alpha = 1f
+        }
+        bar = tintSlider(context, ElementController.GRID_MAX - ElementController.GRID_MIN, editor.gridSpacing - ElementController.GRID_MIN,
+            onRest = { editor.saveGridSpacing() }) {
+            editor.gridSpacing = ElementController.GRID_MIN + it
+            show()
+        }
+        bar.keyProgressIncrement = 1
+        bar.contentDescription = str(R.string.deck_edit_grid_gap)
+        reset = ui.roundButton(R.drawable.gl_ic_reset, str(R.string.deck_edit_grid_reset), 0) {
+            editor.gridSpacing = ElementController.GRID_DEFAULT
+            editor.saveGridSpacing()
+            bar.progress = ElementController.GRID_DEFAULT - ElementController.GRID_MIN
+            show()
+        }
+        addView(ui.line(4).apply {
+            addView(ui.text(str(R.string.deck_edit_grid_gap), 14f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(value)
+            addView(reset)
         })
-        addView(tintSlider(context, GRID_MAX - 1, editor.gridSpacing - 1) {
-            editor.gridSpacing = it + 1
-            value.text = say(it + 1)
-        }.apply { contentDescription = str(R.string.deck_edit_grid) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)))
-        value.text = say(editor.gridSpacing)
+        addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)))
+        ui.keep(::show)
     }
 
     private fun kinds(): List<Triple<Int, Int, () -> ContentValues>> = listOf(
@@ -145,8 +168,4 @@ class EditPanel(private val context: Context, private val editor: ElementControl
         Triple(R.string.deck_add_wheel, R.string.layout_page_edit_text_1483c) { WheelPad.getInitialInfo() },
         Triple(R.string.deck_add_info, R.string.layout_page_edit_text_e19e5) { SimplifyPerformance.getInitialInfo(context) },
     )
-
-    private companion object {
-        const val GRID_MAX = 100
-    }
 }

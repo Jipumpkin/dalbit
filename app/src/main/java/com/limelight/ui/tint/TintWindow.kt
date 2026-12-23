@@ -177,7 +177,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         if (animate) {
             view.alpha = 0f
             if (p.ground.away != 0) {
-                view.translationX = p.ground.away * 48 * d
+                view.translationX = p.ground.away * SIDE_DP * d
             } else {
                 view.translationY = (if (p.ground == TintGround.DOCK) 48 else 24) * d
             }
@@ -226,7 +226,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         val d = context.resources.displayMetrics.density
         val time = if (docked) CLOSE_DOCK_MS else CLOSE_MS
         shown?.animate()?.apply {
-            if (away != 0) translationX(away * 48 * d) else translationY((if (docked) 48 else 16) * d)
+            if (away != 0) translationX(away * SIDE_DP * d) else translationY((if (docked) 48 else 16) * d)
         }?.setInterpolator(if (docked) DOWN else null)?.setDuration(time)?.start()
         root.animate().alpha(0f).setDuration(time).withEndAction { finishClosing() }.start()
         then?.run()
@@ -377,15 +377,17 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
     companion object {
         const val ENTER_MS = 340L
+        internal const val LEAVE_MS = 130L
+        /** How far from its place a page at a side of the screen comes in. */
+        internal const val SIDE_DP = 48
         private const val SIDE_WIDTH = 600
         /** Which way a page at a side of the screen leaves; 0 for the others. */
         private val TintGround.away get() = when (this) { TintGround.RIGHT -> 1; TintGround.LEFT -> -1; else -> 0 }
-        private const val LEAVE_MS = 130L
         private const val CLOSE_MS = 160L
         private const val CLOSE_DOCK_MS = 220L
         /** How far down closes the dock. Short: its tiles are close to the bottom edge. */
         private const val PULL_DP = 32
-        private val UP = PathInterpolator(0.3f, 1.3f, 0.5f, 1f)
+        internal val UP = PathInterpolator(0.3f, 1.3f, 0.5f, 1f)
         private val DOWN = PathInterpolator(0.4f, 0f, 1f, 1f)
     }
 }

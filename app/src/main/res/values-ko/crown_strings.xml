@@ -338,8 +338,9 @@
     <string name="deck_edit_safe_hint">카메라 구멍과 제스처 영역을 표시합니다</string>
     <string name="deck_edit_fade_hint">3초 동안 만지지 않으면 흐려집니다</string>
     <string name="deck_edit_grid">격자에 붙이기</string>
-    <string name="deck_edit_grid_hint">버튼을 끌 때 이 간격에 맞춥니다</string>
-    <string name="deck_edit_grid_off">끔</string>
+    <string name="deck_edit_grid_hint">버튼을 끌 때 일정한 간격에 맞춥니다</string>
+    <string name="deck_edit_grid_gap">격자 간격</string>
+    <string name="deck_edit_grid_reset">격자 간격을 기본값으로 되돌리기</string>
     <string name="deck_edit_grid_px">%1$d픽셀</string>
     <string name="deck_set_gamepad">게임패드 기본</string>
     <string name="deck_set_fps">FPS 마우스·키</string>

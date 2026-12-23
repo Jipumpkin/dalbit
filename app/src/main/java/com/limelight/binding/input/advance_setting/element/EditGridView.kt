@@ -38,11 +38,11 @@ class EditGridView(context: Context) : View(context) {
     private val safeZones = Path()
     private val fallbackEdgePx = 14f * density
 
-    private var editGridWidth = 1
     private var verticalGuide = NO_GUIDE
     private var horizontalGuide = NO_GUIDE
     private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
-    private var gridVisible = true
+    /** How many pixels apart buttons stop; 0 for no grid. */
+    private var gridStep = 0
 
     private var marqueeEnabled = false
     private var marqueeActive = false
@@ -72,7 +72,7 @@ class EditGridView(context: Context) : View(context) {
         if (safeAreaEnabled) {
             drawSafeAreaZones(canvas)
         }
-        if (gridVisible) {
+        if (gridStep > 0) {
             drawGrid(canvas)
         }
         drawAlignmentGuides(canvas)
@@ -134,10 +134,9 @@ class EditGridView(context: Context) : View(context) {
     private fun drawGrid(canvas: Canvas) {
         val width = width.toFloat()
         val height = height.toFloat()
-        // Buttons stop on every line, or between them too where those would be too close to tell apart.
-        // With no grid to stop on it is only something to judge distances by.
+        // Buttons stop on every line, or between them too where those would be too close to tell apart
         val least = (LEAST_GAP_DP * density).toInt()
-        val step = if (editGridWidth > 1) editGridWidth * ((least + editGridWidth - 1) / editGridWidth) else (IDLE_GAP_DP * density).toInt()
+        val step = gridStep * maxOf(1, (least + gridStep - 1) / gridStep)
 
         var x = 0f
         while (x <= width) {
@@ -261,14 +260,9 @@ class EditGridView(context: Context) : View(context) {
         )
     }
 
-    fun setEditGridWidth(editGridWidth: Int) {
-        this.editGridWidth = editGridWidth
-        invalidate()
-    }
-
-    fun setGridVisible(visible: Boolean) {
-        if (gridVisible != visible) {
-            gridVisible = visible
+    fun setGrid(step: Int) {
+        if (gridStep != step) {
+            gridStep = step
             invalidate()
         }
     }
@@ -321,6 +315,5 @@ class EditGridView(context: Context) : View(context) {
     companion object {
         const val NO_GUIDE = Float.NaN
         private const val LEAST_GAP_DP = 12
-        private const val IDLE_GAP_DP = 40
     }
 }

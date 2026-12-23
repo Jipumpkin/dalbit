@@ -517,7 +517,7 @@ class CrownFloatingToolbarController(
         panelItem.on = elementController.isEditPanelOpen()
         multiItem.on = elementController.isMultiSelectMode()
         tapBindItem.on = elementController.isTapToBindMode()
-        gridItem.on = elementController.isGridSnapVisible()
+        gridItem.on = elementController.gridOn
         undoItem.enabled = elementController.canUndo()
         redoItem.enabled = elementController.canRedo()
     }
@@ -626,7 +626,7 @@ class CrownFloatingToolbarController(
         }
         gridItem = topBar.text(str(R.string.crown_toolbar_grid)) {
             dismissPopovers()
-            elementController.toggleGridSnap()
+            elementController.switchGrid(!elementController.gridOn)
         }
         themeItem = topBar.text(str(R.string.crown_toolbar_theme), R.drawable.gl_ic_palette) { toggleThemePopover() }
         undoItem = topBar.mark(R.drawable.gl_ic_undo, str(R.string.crown_toolbar_undo)) {

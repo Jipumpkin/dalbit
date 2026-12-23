@@ -8,12 +8,15 @@ package com.limelight.binding.input.advance_setting.superpage
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.TimeInterpolator
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
+import com.limelight.ui.tint.TintWindow
 import kotlin.math.abs
 
 open class SuperPageLayout @JvmOverloads constructor(
@@ -58,6 +61,11 @@ open class SuperPageLayout @JvmOverloads constructor(
         return super.onInterceptTouchEvent(ev)
     }
 
+    /** Not for this page: a list on it that already scrolls would keep two fingers from moving a sheet. */
+    override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+        parent?.requestDisallowInterceptTouchEvent(disallowIntercept)
+    }
+
     private fun swept(ev: MotionEvent): Float = when {
         !isTwoFingerSwipe || ev.pointerCount != 2 -> 0f
         sheet -> ev.getY(1) - startY
@@ -92,16 +100,26 @@ open class SuperPageLayout @JvmOverloads constructor(
      * keyboard's focus, which goes by the layout alone, finds the page where it is seen.
      */
     fun slide(from: Float, to: Float, onEnd: () -> Unit) {
+        move(from, to, PropertyValuesHolder.ofFloat(View.ALPHA, 1f), 300, AccelerateDecelerateInterpolator(), onEnd)
+    }
+
+    /** Fades in at its place from so far off it, as a page at the side of a [TintWindow] does. */
+    fun appear(from: Float) {
+        move(from, 0f, PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f), TintWindow.ENTER_MS, TintWindow.UP) {}
+    }
+
+    private fun move(from: Float, to: Float, fade: PropertyValuesHolder, time: Long, pace: TimeInterpolator, onEnd: () -> Unit) {
         val property = if (sheet) View.TRANSLATION_Y else View.TRANSLATION_X
         if (sheet) translationX = 0f else translationY = 0f
-        val next = ObjectAnimator.ofFloat(this, property, from, to).apply {
-            duration = 300
-            interpolator = AccelerateDecelerateInterpolator()
+        val next = ObjectAnimator.ofPropertyValuesHolder(this, PropertyValuesHolder.ofFloat(property, from, to), fade).apply {
+            duration = time
+            interpolator = pace
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     if (animator === animation) animator = null
                     disableTouch = false
                     property.set(this@SuperPageLayout, to)
+                    alpha = 1f
                     onEnd()
                 }
             })
@@ -118,6 +136,7 @@ open class SuperPageLayout @JvmOverloads constructor(
         animator = null
         currentAnimator.removeAllListeners()
         currentAnimator.cancel()
+        alpha = 1f
         disableTouch = false
     }
 

@@ -68,7 +68,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private val bottomViewAmount: Int
     private var editGridView: EditGridView
     private lateinit var resizeOverlay: CrownResizeOverlayView
-    private var editGridWidth = 1
     private var currentConfigId: Long = 0
     private var selectedElement: Element? = null
     private var gameVibrator = false
@@ -77,6 +76,20 @@ class ElementController(private val controllerManager: ControllerManager, layout
     // 滚轮按住事件管理
     private var mouseScrollRunnableMap: MutableMap<Int, Runnable> = HashMap()
     private var alignmentSnapEnabled = true
+
+    /** A dragged button stops on the lines of a grid, which are on show. */
+    var gridOn = false
+        private set(value) {
+            field = value
+            editGridView.setGrid(if (value) gridSpacing else 0)
+        }
+
+    /** How many pixels apart those lines are. */
+    var gridSpacing = GRID_DEFAULT
+        set(value) {
+            field = value.coerceIn(GRID_MIN, GRID_MAX)
+            if (gridOn) editGridView.setGrid(field)
+        }
 
     // 拖动编辑开关变量（默认直接拖动）
     private var dragEditEnabled = false
@@ -110,7 +123,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var lastTapElement: Element? = null
     private var lastTapTimeMs = 0L
     private var hazardHapticElement: Element? = null
-    private var gridSnapVisible = true
     private var anchorSizeListenerAttached = false
 
     private val idleFadeRunnable = Runnable {
@@ -135,7 +147,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         this.bottomViewAmount = elementsLayout.childCount
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         this.alignmentSnapEnabled = preferences.getBoolean(PREF_CROWN_ALIGNMENT_SNAP_ENABLED, true)
-        this.gridSnapVisible = alignmentSnapEnabled
+        gridSpacing = preferences.getInt(PREF_GRID_SPACING, GRID_DEFAULT)
+        gridOn = preferences.getBoolean(PREF_GRID_ON, false)
     }
 
     interface SendEventHandler {
@@ -242,6 +255,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
         private val PREF_CROWN_ALIGNMENT_SNAP_ENABLED = "crown_alignment_snap_enabled"
         private const val ALIGNMENT_SNAP_THRESHOLD_DP = 8
+        private const val PREF_GRID_ON = "crown_grid_on"
+        private const val PREF_GRID_SPACING = "crown_grid_spacing"
+        const val GRID_MIN = 10
+        const val GRID_MAX = 90
+        /** In the middle of the slider. */
+        const val GRID_DEFAULT = 50
         private const val IDLE_FADE_TIMEOUT_MS = 3000L
         private const val IDLE_FADE_ALPHA = 0.32f
 
@@ -283,13 +302,16 @@ class ElementController(private val controllerManager: ControllerManager, layout
         this.dragEditEnabled = enabled
     }
 
-    /** A dragged button moves in steps of this many pixels. */
-    var gridSpacing: Int
-        get() = editGridWidth
-        set(value) {
-            editGridWidth = value.coerceAtLeast(1)
-            editGridView.setEditGridWidth(editGridWidth)
-        }
+    fun switchGrid(on: Boolean) {
+        gridOn = on
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(PREF_GRID_ON, on).apply()
+        editPanel.page.sync()
+        if (mode === Mode.Edit) floatingToolbarController.refresh()
+    }
+
+    fun saveGridSpacing() {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putInt(PREF_GRID_SPACING, gridSpacing).apply()
+    }
 
     fun setSelectedElement(element: Element?) {
         if (selectedElement === element) return
@@ -855,7 +877,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun editGridHandle(position: Int): Int {
-        return position - position % editGridWidth
+        return if (gridOn) position - position % gridSpacing else position
     }
 
     fun snapElementPosition(movingElement: Element?, candidateCentralX: Int, candidateCentralY: Int): SnapResult {
@@ -1215,7 +1237,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 layoutParams.leftMargin = 0
                 layoutParams.topMargin = 0
                 editGridView.setSafeAreaEnabled(safeAreaEnabled)
-                editGridView.setGridVisible(gridSnapVisible)
                 editGridView.setMarqueeEnabled(false)
                 editGridView.setOnClickListener {
                     handleEmptyCanvasTap()
@@ -1589,18 +1610,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
             el.invalidate()
         }
         floatingToolbarController.refresh()
-    }
-
-    fun isGridSnapVisible(): Boolean = gridSnapVisible
-
-    fun toggleGridSnap(): Boolean {
-        gridSnapVisible = !gridSnapVisible
-        setAlignmentSnapEnabled(gridSnapVisible)
-        editGridView.setGridVisible(gridSnapVisible)
-        if (mode === Mode.Edit) {
-            floatingToolbarController.refresh()
-        }
-        return gridSnapVisible
     }
 
     fun notifySafeHazard(element: Element) {
