@@ -111,6 +111,7 @@ import com.limelight.ui.glass.GlassScreen
 import com.limelight.ui.glass.LimitTextScale
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
+import com.limelight.ui.glass.clipInScaled
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.pressable
 import com.limelight.ui.glass.rememberDalbitStatus
@@ -349,8 +350,8 @@ private fun AppCardView(
                 scaleX = scale; scaleY = scale
                 alpha = if (card.hidden) 0.55f else 1f
             }
-            .shadow(if (selected) 24.dp else 10.dp, CardShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.55f))
-            .clip(CardShape)
+            .shadow(if (selected) 24.dp else 10.dp, CardShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.55f), clip = false)
+            .clipInScaled(CardShape)
             .then(if (selected && !byKeys) Modifier.border(2.dp, Color.White.copy(alpha = 0.85f), CardShape) else Modifier)
             .semantics { contentDescription = label }
             .focusRing(CardShape)

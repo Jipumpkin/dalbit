@@ -89,6 +89,7 @@ class Reorder internal constructor(
             val scale = if (over) 1f + 0.03f * raise.value else 1f
             scaleX = scale
             scaleY = scale
+            if (over) compositingStrategy = ClipInScaled
         }
     }
 

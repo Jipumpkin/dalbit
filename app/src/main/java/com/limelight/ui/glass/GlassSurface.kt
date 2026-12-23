@@ -227,6 +227,7 @@ fun Modifier.glass(
                 shadowElevation = 14.dp.toPx() * shade()
                 this.shape = shape
                 clip = true
+                if (layerBlock != null) compositingStrategy = ClipInScaled
                 ambientShadowColor = Color.Black.copy(alpha = 0.3f)
                 spotShadowColor = ambientShadowColor
             }
