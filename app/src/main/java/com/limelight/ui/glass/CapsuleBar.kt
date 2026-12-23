@@ -1,6 +1,7 @@
 // Motion after Kyant0/AndroidLiquidGlass (catalog LiquidBottomTabs), Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass. Changes: items of different widths (the highlight
-// interpolates between their measured slots), Dalbit sizes and colours, and a tint variant.
+// interpolates between their measured slots), Dalbit sizes and colours, a tint variant, and holding
+// an item that is not selected (the highlight comes to it).
 package com.limelight.ui.glass
 
 import androidx.annotation.DrawableRes
@@ -8,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -32,6 +34,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -66,12 +69,24 @@ class CapsuleBarScope internal constructor(
     row: RowScope,
     internal val slots: MutableMap<Int, Pair<Float, Float>>,
     internal val clicks: MutableMap<Int, () -> Unit>,
+    internal val hold: CapsuleHold,
     /** The invisible copy for the lens: the keyboard must not stop on its items a second time. */
     internal val copy: Boolean = false,
 ) : RowScope by row {
     internal fun Modifier.slot(index: Int): Modifier =
         this.onPlaced { slots[index] = it.positionInParent().x to it.size.width.toFloat() }
 }
+
+/** What the highlight does while an item other than the selected one is held. */
+internal class CapsuleHold(
+    /** Comes to the item and stays lifted. */
+    val start: (Int) -> Unit,
+    val drag: (Float) -> Unit,
+    /** Settles where it was let go, and only now opens that item. */
+    val end: () -> Unit,
+    /** Goes back to the selected item, which stays. */
+    val cancel: () -> Unit,
+)
 
 private val BarHeight = 52.dp
 private val ItemHeight = 44.dp
@@ -80,12 +95,16 @@ private val ItemHeight = 44.dp
  * Segmented capsule (scope switcher, editor tool bar). The selected item's lighter capsule sits
  * [GlassShapes.CapsuleInset] inside the outer one. On a change it lifts off the bar as a clear
  * lens, swells, squashes with its speed and settles on the new item; it can also be dragged.
+ * Holding another item brings the highlight there, and it follows the finger from then on.
+ * @param asking the item let go last asks something before [selected] changes (which PC to open).
+ *   The highlight waits on it, and goes back when the question closes without an answer.
  */
 @Composable
 fun CapsuleBar(
     selected: Int,
     modifier: Modifier = Modifier,
     tinted: Boolean = false,
+    asking: Boolean = false,
     content: @Composable CapsuleBarScope.() -> Unit,
 ) {
     val slots = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
@@ -99,6 +118,20 @@ fun CapsuleBar(
     val offsetAnimation = remember { Animatable(0f) }
     val last = (count - 1).coerceAtLeast(1).toFloat()
     val slop = LocalViewConfiguration.current.touchSlop
+    fun letGo() {
+        animationScope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
+    }
+    fun DampedDragAnimation.follow(dx: Float) {
+        val width = slots[value.fastRoundToInt()]?.second ?: 1f
+        updateValue((targetValue + dx / width).fastCoerceIn(0f, last))
+        animationScope.launch { offsetAnimation.snapTo(offsetAnimation.value + dx) }
+    }
+    fun DampedDragAnimation.settle(tapped: Boolean) {
+        val target = targetValue.fastRoundToInt().fastCoerceIn(0, count - 1)
+        animateToValue(target.toFloat())
+        if (target != current || tapped) clicks[target]?.invoke()
+        letGo()
+    }
     val drag = remember(animationScope, count) {
         var travelled = 0f
         DampedDragAnimation(
@@ -110,22 +143,40 @@ fun CapsuleBar(
             pressedScale = 78f / 56f,
             onDragStarted = { travelled = 0f },
             onDragStopped = {
-                val target = targetValue.fastRoundToInt().fastCoerceIn(0, count - 1)
-                animateToValue(target.toFloat())
                 // The highlight lies over the selected item, so a tap on that item ends here too
-                if (target != current || travelled < slop) clicks[target]?.invoke()
-                animationScope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
+                settle(tapped = travelled < slop)
             },
             onDrag = { _, dragAmount ->
                 travelled += abs(dragAmount.x)
-                val width = slots[value.fastRoundToInt()]?.second ?: 1f
-                updateValue((targetValue + dragAmount.x / width).fastCoerceIn(0f, last))
-                animationScope.launch { offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x) }
+                follow(dragAmount.x)
             },
         )
     }
-    LaunchedEffect(drag, selected) {
-        if (drag.targetValue != selected.toFloat()) drag.animateToValue(selected.toFloat())
+    val hold = remember(drag) {
+        // A gesture can be cancelled before it became a hold
+        var held = false
+        CapsuleHold(
+            start = { index ->
+                held = true
+                drag.press()
+                drag.updateValue(index.toFloat())
+            },
+            drag = { drag.follow(it) },
+            end = {
+                held = false
+                drag.settle(tapped = false)
+            },
+            cancel = {
+                if (held) {
+                    held = false
+                    drag.animateToValue(current.toFloat())
+                    letGo()
+                }
+            },
+        )
+    }
+    LaunchedEffect(drag, selected, asking) {
+        if (!asking && drag.targetValue != selected.toFloat()) drag.animateToValue(selected.toFloat())
     }
 
     // The bar follows a drag a little (4dp at most), as if pulled by the highlight.
@@ -161,7 +212,7 @@ fun CapsuleBar(
                 .height(BarHeight)
                 .padding(horizontal = GlassShapes.CapsuleInset),
             verticalAlignment = Alignment.CenterVertically,
-        ) { CapsuleBarScope(this, slots, clicks).content() }
+        ) { CapsuleBarScope(this, slots, clicks, hold).content() }
 
         if (glassOn) {
             // An invisible copy of bar and items, recorded so the lens can magnify it.
@@ -186,7 +237,7 @@ fun CapsuleBar(
                     .height(ItemHeight)
                     .padding(horizontal = GlassShapes.CapsuleInset),
                 verticalAlignment = Alignment.CenterVertically,
-            ) { CapsuleBarScope(this, slots, clicks, copy = true).content() }
+            ) { CapsuleBarScope(this, slots, clicks, hold, copy = true).content() }
         }
 
         // The highlight: placed in the layout phase, so moving it never recomposes the bar.
@@ -273,6 +324,14 @@ fun CapsuleBarScope.CapsuleItem(
             .focusProperties { canFocus = !copy }
             .focusRing(GlassShapes.Pill)
             .clickable(interactionSource = null, indication = null, role = Role.Tab, onClick = onClick)
+            // Inside the clickable: it takes the release of a hold, so that does not click as well
+            .pointerInput(hold, index) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { hold.start(index) },
+                    onDragEnd = hold.end,
+                    onDragCancel = hold.cancel,
+                ) { _, dragAmount -> hold.drag(dragAmount.x) }
+            }
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

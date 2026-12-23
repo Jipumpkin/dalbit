@@ -226,7 +226,10 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
 private fun ScopeBar(model: SettingsModel, onPickPc: () -> Unit) {
     val choose = stringResource(R.string.settings_scope_choose)
     val label = stringResource(R.string.settings_scope)
-    CapsuleBar(selected = model.scope.ordinal, modifier = Modifier.semantics { contentDescription = label }) {
+    CapsuleBar(
+        selected = model.scope.ordinal, modifier = Modifier.semantics { contentDescription = label },
+        asking = model.dialog == SettingsDialog.PickPc,
+    ) {
         CapsuleItem(
             stringResource(R.string.settings_scope_global_name), 0, model.scope == Scope.GLOBAL,
             onClick = model::openGlobal, caption = stringResource(R.string.settings_scope_global),
