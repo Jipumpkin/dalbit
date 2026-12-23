@@ -5,6 +5,7 @@
  */
 package com.limelight.binding.input.advance_setting.config
 
+import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteException
@@ -255,18 +256,18 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         if (id == currentConfigId) loadCurrentConfig()
     }
 
-    /** Names a profile, a new one when [renameId] is null; initConfig() then takes it in. */
-    fun saveProfileName(name: String, renameId: Long?): Boolean {
-        val db = controllerManager.superConfigDatabaseHelper!!
+    /** Makes a profile and changes to it; see the other [createProfile]. */
+    fun createProfile(name: String, copyOf: Long?): Boolean {
+        val id = createProfile(controllerManager.superConfigDatabaseHelper!!, name, copyOf) ?: return false
+        switchDirectlyToConfig(id)
+        return true
+    }
+
+    /** Another name for a profile; initConfig() then takes it in. */
+    fun renameProfile(id: Long, name: String): Boolean {
         val values = ContentValues().apply { put(COLUMN_STRING_CONFIG_NAME, name) }
-        if (renameId == null) {
-            values.put(COLUMN_BOOLEAN_TOUCH_ENABLE, true.toString())
-            values.put(COLUMN_BOOLEAN_TOUCH_MODE, true.toString())
-            values.put(COLUMN_INT_TOUCH_SENSE, 100)
-            return db.createConfig(values)
-        }
         return try {
-            db.updateConfig(renameId, values)
+            controllerManager.superConfigDatabaseHelper!!.updateConfig(id, values)
         } catch (error: SQLiteException) {
             Log.e("CrownConfig", "Failed to rename Crown profile", error)
             false
@@ -278,6 +279,25 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         @JvmStatic
         fun displayName(context: Context, name: String?): String =
             if (name == null || name == "default") context.getString(R.string.deck_profile_default_name) else name
+
+        /** Makes an empty profile, or one with the layout and settings of [copyOf]; its id, or null when that failed. */
+        fun createProfile(db: SuperConfigDatabaseHelper, name: String, copyOf: Long?): Long? {
+            val before = db.queryAllConfigIds().toSet()
+            val made = if (copyOf == null) db.createConfig(ContentValues().apply {
+                put(COLUMN_STRING_CONFIG_NAME, name)
+                put(COLUMN_BOOLEAN_TOUCH_ENABLE, true.toString())
+                put(COLUMN_BOOLEAN_TOUCH_MODE, true.toString())
+                put(COLUMN_INT_TOUCH_SENSE, 100)
+            }) else runCatching {
+                val copy = CrownProfileShareManager.parseImportText(db.exportConfig(copyOf)).copy(installName = name)
+                db.importConfig(CrownProfileShareManager.payloadForInstallAsNew(copy)) == 0
+            }.getOrDefault(false)
+            return if (made) db.queryAllConfigIds().firstOrNull { it !in before } else null
+        }
+
+        /** What a new profile is called when nobody names it: "Profile" and the first free number. */
+        fun freeName(context: Context, taken: Collection<String>): String =
+            generateSequence(taken.size.coerceAtLeast(1)) { it + 1 }.map { context.getString(R.string.deck_profile_numbered, it) }.first { it !in taken }
 
         private const val PROFILE_ORDER_KEY = "deck_profile_order"
 
@@ -297,7 +317,9 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                 .putString(PROFILE_ORDER_KEY, ids.joinToString(",")).apply()
         }
 
-        private val PROFILE_NAME_PATTERN = Regex("^.{1,10}$")
+        /** How long a name can be where there is little room for it, in the stream. */
+        const val NAME_LIMIT = 10
+        private val PROFILE_NAME_PATTERN = Regex("^.{1,$NAME_LIMIT}$")
         private const val CURRENT_CONFIG_KEY = "current_config_id"
         const val COLUMN_STRING_CONFIG_NAME = CrownProfileSchema.CONFIG_NAME_KEY
         const val COLUMN_BOOLEAN_TOUCH_ENABLE = "touch_enable"

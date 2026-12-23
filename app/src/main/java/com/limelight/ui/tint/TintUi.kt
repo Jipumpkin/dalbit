@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -217,6 +218,8 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         }, fill, -1f, true, action.onClick)
     }
 
+    private val panelMargin get() = dp(if (compact) 12 else 24)
+
     /** `.dialog`: the panel in the middle of the screen, no wider than [maxWidthDp] and never past the edges. */
     @SuppressLint("ClickableViewAccessibility")
     fun panel(maxWidthDp: Int, content: LinearLayout): View {
@@ -226,11 +229,10 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         // Swallows the taps that would otherwise count as outside
         content.setOnTouchListener { _, _ -> true }
         return FrameLayout(context).apply {
-            val margin = dp(if (compact) 12 else 24)
-            val room = dp(widthDp) - 2 * margin
+            val room = dp(widthDp) - 2 * panelMargin
             addView(content, FrameLayout.LayoutParams(minOf(dp(maxWidthDp), room),
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-            setPadding(0, margin, 0, margin)
+            setPadding(0, panelMargin, 0, panelMargin)
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
     }
@@ -536,6 +538,23 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         setPadding(dp(6), 0, dp(6), 0)
         if (icon != 0) addView(icon(icon, 16, Tint.TEXT3))
         addView(text(label, 13f, Tint.TEXT3), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    /** Above a phone's keyboard a [panel]'s [content] only has room for what is typed into: [rest] and the edges go while it is open. */
+    fun clearForTyping(content: View, rest: List<View>) {
+        if (heightDp >= 600f) return
+        fun fit(typing: Boolean) {
+            for (view in rest) view.visibility = if (typing) View.GONE else View.VISIBLE
+            val side = content.paddingLeft
+            val pad = if (typing) dp(8) else side
+            content.setPadding(side, pad, side, pad)
+            val margin = if (typing) 0 else panelMargin
+            (content.parent as? View)?.setPadding(0, margin, 0, margin)
+        }
+        if (Build.VERSION.SDK_INT >= 30) content.setOnApplyWindowInsetsListener { _, insets ->
+            fit(insets.isVisible(WindowInsets.Type.ime()))
+            insets
+        } else fit(heightDp < 200f)
     }
 
     /** The kit's question: a mark, a title, a line or two, and the answers under one another. */

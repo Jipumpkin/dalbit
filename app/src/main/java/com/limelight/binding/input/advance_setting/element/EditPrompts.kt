@@ -2,11 +2,10 @@ package com.limelight.binding.input.advance_setting.element
 
 import android.app.Activity
 import android.content.Context
-import android.os.Build
+import android.text.InputFilter
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -19,7 +18,7 @@ import com.limelight.ui.tint.TintPage
 import com.limelight.ui.tint.TintUi
 import com.limelight.ui.tint.TintWindow
 
-/** Questions of the layout editor that are answered before anything else goes on, in a window over all of it. */
+/** Questions of the layout editor and the Control Deck panel that are answered before anything else goes on, in a window over all of it. */
 class EditPrompts(private val context: Context) {
     private var window: TintWindow? = null
 
@@ -50,6 +49,20 @@ class EditPrompts(private val context: Context) {
         window?.close { if (typed != text) onDone(typed) }
         null
     }
+
+    /** A name of up to [limit] characters. [onDone] says what is wrong with it, or takes it and returns null. */
+    fun name(title: CharSequence, text: String, limit: Int, onDone: (String) -> CharSequence?) =
+        ask(title, context.getString(R.string.crown_profile_name_error), { ui ->
+            ui.field().apply {
+                filters = arrayOf(InputFilter.LengthFilter(limit))
+                setText(text)
+            }
+        }) { typed ->
+            onDone(typed.trim()) ?: run {
+                window?.close()
+                null
+            }
+        }
 
     /** A group goes alone, or with the [count] buttons in it; the latter has to be typed, for it can be a lot. */
     fun deleteGroup(count: Int, onAlone: () -> Unit, onAll: () -> Unit) {
@@ -83,15 +96,10 @@ class EditPrompts(private val context: Context) {
             if (ui.heightDp >= 600f) return@TintPage ui.page(title, 420, null, null, ui.column(12).apply {
                 for (row in listOf(alone, hint, last)) addView(row, wide())
             })
-            // Above a phone's keyboard there is only room for the word
             val rest = listOf(ui.header(title, null, null), alone, hint)
             ui.panel(420, ui.column(8).apply {
                 for (row in rest + last) addView(row, wide())
-                fun fit(typing: Boolean) = rest.forEach { it.visibility = if (typing) View.GONE else View.VISIBLE }
-                if (Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { _, insets ->
-                    fit(insets.isVisible(WindowInsets.Type.ime()))
-                    insets
-                } else fit(ui.heightDp < 200f)
+                ui.clearForTyping(this, rest)
             })
         })
     }

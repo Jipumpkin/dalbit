@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
+import com.limelight.binding.input.advance_setting.element.CrownTemplateBundles.BundleType
 import com.limelight.utils.UiHelper
 
 /**
@@ -23,8 +24,11 @@ class ControlDeckEditorActivity : Activity() {
     companion object {
         const val EXTRA_CONFIG_ID = "crown_editor_config_id"
 
-        fun createIntent(context: Context, configId: Long): Intent =
-            Intent(context, ControlDeckEditorActivity::class.java).putExtra(EXTRA_CONFIG_ID, configId)
+        private const val EXTRA_SET = "crown_editor_set"
+
+        /** [set] is what a profile that was just made begins with. */
+        fun createIntent(context: Context, configId: Long, set: BundleType? = null): Intent =
+            Intent(context, ControlDeckEditorActivity::class.java).putExtra(EXTRA_CONFIG_ID, configId).putExtra(EXTRA_SET, set?.name)
     }
 
     private var controllerManager: ControllerManager? = null
@@ -57,6 +61,8 @@ class ControlDeckEditorActivity : Activity() {
         val elementController = manager.elementController!!
         elementController.loadAllElement(configId)
         elementController.enterEditMode { finish() }
+        // Not again when the system brings the editor back
+        if (savedInstanceState == null) intent.getStringExtra(EXTRA_SET)?.let { elementController.beginWithBundle(BundleType.valueOf(it)) }
     }
 
     @Deprecated("Deprecated in Java")

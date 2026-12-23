@@ -37,8 +37,8 @@ class EditPanel(private val context: Context, private val editor: ElementControl
         }
         val adding = ui.column(gap).apply {
             addView(ui.section(str(R.string.crown_edit_section_bundles)))
-            addView(ui.grid(SETS.map { (type, label, name) ->
-                ui.tile(str(label), R.drawable.gl_ic_plus, str(name)) { editor.applyTemplateBundle(type) }
+            addView(ui.grid(CrownTemplateBundles.BundleType.entries.map { type ->
+                ui.tile(str(type.shortRes), R.drawable.gl_ic_plus, str(type.labelRes)) { editor.applyTemplateBundle(type) }
             }, 2))
             addView(ui.section(str(R.string.deck_edit_add)))
             addView(ui.grid(kinds().map { (label, name, info) ->
@@ -148,11 +148,5 @@ class EditPanel(private val context: Context, private val editor: ElementControl
 
     private companion object {
         const val GRID_MAX = 100
-        val SETS = listOf(
-            Triple(CrownTemplateBundles.BundleType.GAMEPAD, R.string.deck_set_gamepad, R.string.crown_bundle_gamepad),
-            Triple(CrownTemplateBundles.BundleType.FPS, R.string.deck_set_fps, R.string.crown_bundle_fps),
-            Triple(CrownTemplateBundles.BundleType.MOBA, R.string.deck_set_moba, R.string.crown_bundle_moba),
-            Triple(CrownTemplateBundles.BundleType.DESKTOP, R.string.deck_set_desktop, R.string.crown_bundle_desktop),
-        )
     }
 }

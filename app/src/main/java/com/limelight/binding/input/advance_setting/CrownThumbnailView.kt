@@ -26,6 +26,8 @@ class CrownThumbnailView @JvmOverloads constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val frame = RectF()
     private var preview: CrownProfileShareManager.ProfilePreview? = null
+    /** Room in px around the layout, so that round corners don't cut what lies in the screen's corners. */
+    var inset = 0f
 
     // Same deliberately dark preview canvas as the inspector and the store:
     // the thumbnail must read as "this layout over the game picture".
@@ -82,15 +84,17 @@ class CrownThumbnailView @JvmOverloads constructor(
         canvas.drawLine(width * 0.66f, 0f, width * 0.66f, height.toFloat(), paint)
         canvas.drawLine(0f, height * 0.5f, width.toFloat(), height * 0.5f, paint)
 
-        if (sortedElements.isEmpty() || preview == null) {
+        val value = preview
+        if (value == null) {
             drawFallback(canvas, density)
             return
         }
-        val value = preview!!
+        // Nothing on it yet, and that is what it shows
+        if (sortedElements.isEmpty()) return
 
         val scale = minOf(
-            width / value.widthPx.toFloat().coerceAtLeast(1f),
-            height / value.heightPx.toFloat().coerceAtLeast(1f)
+            (width - inset * 2) / value.widthPx.toFloat().coerceAtLeast(1f),
+            (height - inset * 2) / value.heightPx.toFloat().coerceAtLeast(1f)
         )
         val canvasWidth = value.widthPx * scale
         val canvasHeight = value.heightPx * scale

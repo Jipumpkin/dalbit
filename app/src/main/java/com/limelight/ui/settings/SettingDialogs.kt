@@ -744,17 +744,17 @@ internal fun Actions(compact: Boolean, start: (@Composable () -> Unit)?, end: @C
     }
 }
 
-/** A dialog card that keeps taps on itself (the scrim behind it closes on a tap) and clear of the keyboard. */
+/** A dialog card that keeps taps on itself (the scrim behind it closes on a tap) and clear of the keyboard. [title] null: no top line. */
 @Composable
 internal fun DialogFrame(
-    title: String, width: Dp = 500.dp, style: TextStyle = GlassType.H2, badge: @Composable () -> Unit = {},
+    title: String?, width: Dp = 500.dp, style: TextStyle = GlassType.H2, badge: @Composable () -> Unit = {},
     margin: Dp = 24.dp, actions: @Composable RowScope.() -> Unit = {},
     icon: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
 ) {
     GlassDialogCard(
         Modifier.imePadding().padding(margin).widthIn(max = width).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             icon()
             GlassText(title, style, Modifier.weight(1f))
             Box(Modifier.widthIn(max = width / 2)) { badge() }

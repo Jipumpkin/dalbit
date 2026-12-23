@@ -3,8 +3,9 @@
 package com.limelight.ui.glass
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -12,7 +13,6 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,19 +42,22 @@ import kotlinx.coroutines.launch
  * Dragging the items of a plain Column (not a lazy one) into another order. The list changes once, when the
  * item is let go; until then the items only move in their layers. Items are known by their place.
  * @param viewport the part of the screen that [scroll] scrolls in
+ * @param grid the items lie in rows, all of them the same size and children of one layout
  */
 @Composable
-fun rememberReorder(count: Int, scroll: ScrollState, viewport: () -> LayoutCoordinates?, onMove: (from: Int, to: Int) -> Unit): Reorder {
+fun rememberReorder(
+    count: Int, scroll: ScrollState, viewport: () -> LayoutCoordinates?, grid: Boolean = false, onMove: (from: Int, to: Int) -> Unit,
+): Reorder {
     val scope = rememberCoroutineScope()
     val move by rememberUpdatedState(onMove)
     val window by rememberUpdatedState(viewport)
-    return remember(count, scroll) { Reorder(count, scroll, { window() }, scope) { from, to -> move(from, to) } }
+    return remember(count, scroll, grid) { Reorder(count, scroll, { window() }, grid, scope) { from, to -> move(from, to) } }
 }
 
 @Stable
 class Reorder internal constructor(
     private val count: Int, private val scroll: ScrollState, private val viewport: () -> LayoutCoordinates?,
-    private val scope: CoroutineScope, private val onMove: (Int, Int) -> Unit,
+    private val grid: Boolean, private val scope: CoroutineScope, private val onMove: (Int, Int) -> Unit,
 ) {
     private val placed = arrayOfNulls<LayoutCoordinates>(count)
 
@@ -67,10 +70,10 @@ class Reorder internal constructor(
     private val raise = Animatable(0f)
 
     /** How far each item is drawn from its place. Replaced when the list changes. */
-    private var offsets by mutableStateOf(List(count) { Animatable(0f) })
+    private var offsets by mutableStateOf(List(count) { still(Offset.Zero) })
     /** The same for the dragged item, which stays among the others; [finger] doesn't. */
-    private var y by mutableFloatStateOf(0f)
-    private var finger = 0f
+    private var at by mutableStateOf(Offset.Zero)
+    private var finger = Offset.Zero
     private var scrolling: Job? = null
 
     /** For the item at [place], before anything else that draws. */
@@ -80,7 +83,9 @@ class Reorder internal constructor(
         val over = raised == place
         val offset = offsets[place]
         return Modifier.onPlaced { placed[place] = it }.zIndex(if (over) 1f else 0f).graphicsLayer {
-            translationY = if (dragged) y else offset.value
+            val by = if (dragged) at else offset.value
+            translationX = by.x
+            translationY = by.y
             val scale = if (over) 1f + 0.03f * raise.value else 1f
             scaleX = scale
             scaleY = scale
@@ -102,7 +107,7 @@ class Reorder internal constructor(
         to = place
         raised = place
         finger = offsets[place].value
-        y = finger
+        at = finger
         scope.launch { raise.animateTo(1f, Raise) }
         scrolling?.cancel()
         scrolling = scope.launch {
@@ -110,7 +115,7 @@ class Reorder internal constructor(
             while (true) withFrameNanos { now ->
                 val outside = outside()
                 if (outside != 0f) {
-                    finger += scroll.dispatchRawDelta(outside * ScrollPerSecond * (now - last) / 1e9f)
+                    finger += Offset(0f, scroll.dispatchRawDelta(outside * ScrollPerSecond * (now - last) / 1e9f))
                     follow()
                 }
                 last = now
@@ -118,7 +123,7 @@ class Reorder internal constructor(
         }
     }
 
-    internal fun drag(by: Float) {
+    internal fun drag(by: Offset) {
         if (from < 0) return
         finger += by
         follow()
@@ -129,15 +134,19 @@ class Reorder internal constructor(
         scrolling?.cancel()
         val old = from
         val new = to
-        val landing = if (new > old) bottom(new) - bottom(old) else top(new) - top(old)
+        val landing = when {
+            grid -> spot(new) - spot(old)
+            new > old -> Offset(0f, bottom(new) - bottom(old))
+            else -> Offset(0f, top(new) - top(old))
+        }
         // Every item goes on from where it is drawn now
-        val rest = MutableList(count) { if (it == old) y - landing else offsets[it].value - shift(it) }
+        val rest = MutableList(count) { if (it == old) at - landing else offsets[it].value - shift(it) }
         rest.add(new, rest.removeAt(old))
-        offsets = rest.map { Animatable(it) }
+        offsets = rest.map(::still)
         raised = new
         from = -1
         if (new != old) onMove(old, new)
-        offsets.forEach { it.moveTo(0f) }
+        offsets.forEach { it.moveTo(Offset.Zero) }
         scope.launch { raise.animateTo(0f, Raise) }
     }
 
@@ -147,42 +156,54 @@ class Reorder internal constructor(
     }
 
     private fun follow() {
-        y = finger.coerceIn(top(0) - top(from), bottom(count - 1) - bottom(from))
-        // Past the middle of another item: to its place
-        val now = (from + 1 until count).lastOrNull { bottom(from) + y > middle(it) }
-            ?: (0 until from).firstOrNull { top(from) + y < middle(it) } ?: from
+        val y = finger.y.coerceIn(top(0) - top(from), bottom(count - 1) - bottom(from))
+        val now = if (grid) {
+            val x = finger.x.coerceIn((0 until count).minOf { spot(it).x } - spot(from).x, (0 until count).maxOf { spot(it).x } - spot(from).x)
+            at = Offset(x, y)
+            // To the nearest place
+            (0 until count).minBy { (spot(from) + at - spot(it)).getDistanceSquared() }
+        } else {
+            at = Offset(0f, y)
+            // Past the middle of another item: to its place
+            (from + 1 until count).lastOrNull { bottom(from) + y > middle(it) }
+                ?: (0 until from).firstOrNull { top(from) + y < middle(it) } ?: from
+        }
         if (now == to) return
         to = now
         offsets.forEachIndexed { i, offset -> if (i != from) offset.moveTo(shift(i)) }
     }
 
     /** How far the item at [place] makes way for the dragged one. */
-    private fun shift(place: Int): Float = when (place) {
-        in from + 1..to -> top(from) - top(from + 1)
-        in to until from -> bottom(from) - bottom(from - 1)
-        else -> 0f
+    private fun shift(place: Int): Offset = when (place) {
+        in from + 1..to -> if (grid) spot(place - 1) - spot(place) else Offset(0f, top(from) - top(from + 1))
+        in to until from -> if (grid) spot(place + 1) - spot(place) else Offset(0f, bottom(from) - bottom(from - 1))
+        else -> Offset.Zero
     }
 
     /** How far the dragged item is beyond the edge it is dragged to. */
     private fun outside(): Float {
         val view = viewport()?.takeIf { it.isAttached } ?: return 0f
+        val y = at.y
         val start = view.localPositionOf(placed[from] ?: return 0f, Offset.Zero).y + y
         val end = start + placed[from]!!.size.height - view.size.height
         return if (y < 0f && start < 0f) start else if (y > 0f && end > 0f) end else 0f
     }
 
+    private fun spot(place: Int) = placed[place]!!.positionInParent()
     private fun top(place: Int) = placed[place]!!.positionInParent().y
     private fun bottom(place: Int) = top(place) + placed[place]!!.size.height
     private fun middle(place: Int) = top(place) + placed[place]!!.size.height / 2f
 
-    private fun Animatable<Float, AnimationVector1D>.moveTo(target: Float) {
+    private fun still(at: Offset) = Animatable(at, Offset.VectorConverter)
+
+    private fun Animatable<Offset, AnimationVector2D>.moveTo(target: Offset) {
         if (targetValue != target || value != target) scope.launch { animateTo(target, Move) }
     }
 
     private companion object {
         val Raise = spring<Float>(stiffness = Spring.StiffnessMediumLow)
         /** In pixels. */
-        val Move = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.5f)
+        val Move = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = Offset(0.5f, 0.5f))
         /** Speed for each pixel beyond the edge. */
         const val ScrollPerSecond = 8f
     }
@@ -195,7 +216,7 @@ internal fun Modifier.dragsItem(reorder: Reorder, place: Int, afterLongPress: Bo
     return pointerInput(reorder, place, afterLongPress) {
         val onDrag = { change: PointerInputChange, by: Offset ->
             change.consume()
-            reorder.drag(by.y)
+            reorder.drag(by)
         }
         if (afterLongPress) detectDragGesturesAfterLongPress(
             onDragStart = {

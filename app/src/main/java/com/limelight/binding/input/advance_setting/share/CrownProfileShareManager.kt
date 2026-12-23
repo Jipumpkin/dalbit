@@ -328,8 +328,10 @@ object CrownProfileShareManager {
         )
     }
 
+    /** The profile's own name, in any script; the stem of a bundle's id is plain ASCII instead. */
     fun suggestedFileName(profileName: String): String {
-        return suggestedFileStem(profileName) + FILE_EXTENSION
+        val name = profileName.replace(Regex("[\\p{Cntrl}\\\\/:*?\"<>|]+"), "-").trim(' ', '.', '-').take(80)
+        return name.ifBlank { "crown-profile" } + FILE_EXTENSION
     }
 
     fun parseStoreIndex(text: String): List<StoreProfile> {

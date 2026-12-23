@@ -18,11 +18,11 @@ import kotlin.math.roundToInt
  */
 object CrownTemplateBundles {
 
-    enum class BundleType(@StringRes val labelRes: Int) {
-        GAMEPAD(R.string.crown_bundle_gamepad),
-        FPS(R.string.crown_bundle_fps),
-        MOBA(R.string.crown_bundle_moba),
-        DESKTOP(R.string.crown_bundle_desktop)
+    enum class BundleType(@StringRes val labelRes: Int, @StringRes val shortRes: Int) {
+        GAMEPAD(R.string.crown_bundle_gamepad, R.string.deck_set_gamepad),
+        FPS(R.string.crown_bundle_fps, R.string.deck_set_fps),
+        MOBA(R.string.crown_bundle_moba, R.string.deck_set_moba),
+        DESKTOP(R.string.crown_bundle_desktop, R.string.deck_set_desktop)
     }
 
     fun applyBundle(

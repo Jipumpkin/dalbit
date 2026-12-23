@@ -23,7 +23,7 @@ import com.limelight.R
 import com.limelight.ui.UiDismissKeyHandler
 import kotlin.math.abs
 
-/** What lies between the stream and a page. DEEP is for over the layout editor, where bright letters would show through. */
+/** What lies between the stream and a page. DEEP is for where bright letters would show through: over the layout editor, or behind many rows. */
 enum class TintGround { SCRIM, DARK, DEEP, DOCK, RIGHT, LEFT }
 
 /**

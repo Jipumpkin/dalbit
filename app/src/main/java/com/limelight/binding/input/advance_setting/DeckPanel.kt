@@ -10,30 +10,27 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.app.Dialog
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.text.InputFilter
-import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.Toast
+import androidx.core.widget.doAfterTextChanged
 import com.limelight.Game
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.config.PageConfigController
+import com.limelight.binding.input.advance_setting.element.CrownTemplateBundles
+import com.limelight.binding.input.advance_setting.element.EditPrompts
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController.BoxPosition
-import com.limelight.ui.DeckDialog
-import com.limelight.ui.DeckScale
 import com.limelight.ui.tint.Dock
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintAction
@@ -60,12 +57,10 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
     private val handler = Handler(Looper.getMainLooper())
 
     private var window: TintWindow? = null
-    private var asking: Dialog? = null
+    private val prompts = EditPrompts(context)
     private var again: () -> Unit = {}
     private var section = 0
 
-    /** A profile just made: its row grows in, then fades in. */
-    private var appearing: Long? = null
     /** A profile just deleted, and the list as it was, so its row can go away visibly. */
     private var leaving: Long? = null
     private var listBefore: List<CrownConfigChoice>? = null
@@ -90,7 +85,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
 
     /** At once, for when the stream goes away. */
     fun dismiss() {
-        asking?.dismiss()
+        prompts.dismiss()
         window?.dismiss()
     }
 
@@ -298,13 +293,11 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
         }, false) as ViewGroup
         body.addView(card)
         body.addView(ui.button(TintAction(str(R.string.crown_profile_new), TintAction.Style.PLAIN, R.drawable.gl_ic_plus) {
-            askName(null, "")
+            newProfile()
         }), matchWidth())
         body.addView(ui.note(str(R.string.crown_profile_list_hint)))
 
         fun row(id: Long) = choices.indexOfFirst { it.configId == id }.takeIf { it >= 0 }?.let { card.getChildAt(it) }
-        appearing?.let { id -> row(id)?.let { growIn(card, it) } }
-        appearing = null
         leaving?.let { id -> row(id)?.let { fadeOut(it) { fill(ui, body) } } }
         leaving = null
     }
@@ -365,7 +358,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                     minimumHeight = ui.dp(48)
                     minimumWidth = ui.dp(48)
                     setPadding(ui.dp(12), 0, ui.dp(if (ui.compact) 4 else 8), 0)
-                }, 0, -1f, false) { askNumber(label, parameter.value, parameter.max, ::set) })
+                }, 0, -1f, false) { prompts.number(label, 1..parameter.max, parameter.value, ::set) })
             })
             addView(ui.line(2).apply {
                 addView(ui.roundButton(R.drawable.gl_ic_minus, str(R.string.deck_less, label), 0) { set(parameter.value - 1) })
@@ -420,93 +413,99 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
         })
     }
 
-    /** Name pop-up for a new profile ([id] null) or another name for one. */
-    private fun askName(id: Long?, now: String) {
-        ask(if (id == null) R.string.crown_profile_new_name else R.string.crown_profile_rename, now, {
-            setHint(R.string.crown_profile_name_title)
-            filters = arrayOf(InputFilter.LengthFilter(10))
-        }) { name ->
-            when {
-                !config.isValidName(name) -> str(R.string.crown_profile_name_error)
-                !config.saveProfileName(name, id) -> str(R.string.config_save_failed)
-                else -> {
-                    val before = config.profiles().map { it.configId }.toSet()
-                    config.initConfig()
-                    if (id == null) {
-                        android.widget.Toast.makeText(context, str(R.string.crown_profile_created, name), android.widget.Toast.LENGTH_SHORT).show()
-                        appearing = config.profiles().firstOrNull { it.configId !in before }?.configId
+    /** A name and what the profile begins with; then it is the current one, open in the editor. */
+    private fun newProfile() {
+        val profiles = config.profiles()
+        val default = profiles.first { it.configId == 0L }
+        val suggested = PageConfigController.freeName(context, profiles.map { it.name })
+        val sets = CrownTemplateBundles.BundleType.entries
+        val starts = listOf(str(R.string.deck_profile_start_empty), str(R.string.deck_profile_start_copy, default.name)) +
+            sets.map { str(it.shortRes) }
+        var name = ""
+        // The copy, as in the list of profiles outside the stream
+        var start = 1
+        val back = { settings(PROFILES) }
+        fun make() {
+            if (!config.createProfile(name.trim().ifEmpty { suggested }, if (start == 1) 0L else null)) {
+                Toast.makeText(context, str(R.string.config_save_failed), Toast.LENGTH_SHORT).show()
+                return
+            }
+            window?.close {
+                edit()
+                sets.getOrNull(start - 2)?.let { manager.elementController?.beginWithBundle(it) }
+            }
+        }
+        window().present(TintPage(TintGround.DEEP, back) { ui ->
+            val label = ui.section(str(R.string.deck_profile_name))
+            val field = ui.field().apply {
+                hint = str(R.string.deck_profile_name_hint, suggested)
+                contentDescription = str(R.string.deck_profile_name)
+                imeOptions = imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                filters = arrayOf(InputFilter.LengthFilter(PageConfigController.NAME_LIMIT))
+                setText(name)
+                doAfterTextChanged { name = it.toString() }
+            }
+            val choices = ui.column(if (ui.compact) 8 else 12)
+            fun fill() {
+                choices.removeAllViews()
+                val rows = starts.mapIndexed { i, text ->
+                    TintRow(text).apply {
+                        radio = i == start
+                        if (i == 1) value = str(R.string.crown_store_detail_element_count, default.elementCount)
+                        onClick = {
+                            start = i
+                            fill()
+                            if (!choices.isInTouchMode) ui.firstFocus?.requestFocus()
+                        }
                     }
-                    settings(PROFILES)
-                    null
                 }
+                val cards = listOf(rows.take(2), rows.drop(2)).map { ui.card(it, ui.widthDp >= 600f) as ViewGroup }
+                choices.addView(ui.section(str(R.string.deck_profile_start)))
+                choices.addView(cards[0], matchWidth())
+                choices.addView(ui.section(str(R.string.crown_edit_section_bundles)))
+                choices.addView(cards[1], matchWidth())
+                val at = if (start < 2) start else start - 2
+                val card = cards[if (start < 2) 0 else 1]
+                ui.firstFocus = if (ui.widthDp >= 600f) (card.getChildAt(at / 2) as ViewGroup).getChildAt(at % 2) else card.getChildAt(at)
+            }
+            fill()
+            val body = ui.column(if (ui.compact) 8 else 12).apply {
+                addView(label)
+                addView(field, matchWidth())
+                addView(choices, matchWidth())
+            }
+            val header = ui.header(str(R.string.crown_profile_new), str(R.string.layout_page_super_menu_text_899a4), back)
+            ui.panel(560, ui.column(if (ui.compact) 10 else 14).apply {
+                addView(header)
+                addView(ui.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(ui.line(10).apply {
+                    addView(ui.button(TintAction(str(R.string.cancel), onClick = back)), weighted())
+                    addView(ui.button(TintAction(str(R.string.deck_profile_make), TintAction.Style.ACCENT) { make() }), weighted())
+                }, matchWidth())
+                ui.clearForTyping(this, listOf(header, label, choices))
+            })
+        })
+    }
+
+    private fun askName(id: Long, now: String) = prompts.name(str(R.string.crown_profile_rename), now, PageConfigController.NAME_LIMIT) { name ->
+        when {
+            !config.isValidName(name) -> str(R.string.crown_profile_name_error)
+            !config.renameProfile(id, name) -> str(R.string.config_save_failed)
+            else -> {
+                config.initConfig()
+                settings(PROFILES)
+                null
             }
         }
     }
 
-    private fun askNumber(label: String, now: Int, max: Int, set: (Int) -> Unit) {
-        ask(label, now.toString(), {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "1 – $max"
-        }) { typed ->
-            val v = typed.toIntOrNull()
-            if (v == null || v !in 1..max) "1 – $max" else { set(v); null }
-        }
-    }
+    // --- A row that goes away; the card around it follows, since it wraps it ---
 
-    private fun ask(title: Int, now: String, set: EditText.() -> Unit, save: (String) -> String?) = ask(str(title), now, set, save)
-
-    /** Asks for a line of text. [save] says what is wrong with it, or null when it took it. */
-    private fun ask(title: String, now: String, set: EditText.() -> Unit, save: (String) -> String?) {
-        val ui = DeckScale.context(context)
-        fun dp(v: Int) = DeckScale.dp(context, v.toFloat())
-        val input = EditText(context).apply {
-            setBackgroundResource(R.drawable.crown_config_input_bg)
-            setTextColor(context.getColor(R.color.crown_text_primary))
-            setHintTextColor(context.getColor(R.color.crown_text_secondary))
-            textSize = 15f
-            isSingleLine = true
-            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            setPadding(dp(12), 0, dp(12), 0)
-            set()
-            setText(now)
-            selectAll()
-        }
-        val error = TextView(ui).apply {
-            setTextColor(context.getColor(R.color.deck_danger))
-            textSize = 12f
-            visibility = View.GONE
-            setPadding(0, dp(6), 0, 0)
-        }
-        val content = LinearLayout(ui).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(input, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
-            addView(error)
-        }
-        val done = Runnable {
-            val wrong = save(input.text.toString().trim())
-            if (wrong == null) asking?.dismiss() else { error.text = wrong; error.visibility = View.VISIBLE }
-        }
-        input.setOnEditorActionListener { _, action, _ ->
-            if (action == EditorInfo.IME_ACTION_DONE) { done.run(); true } else false
-        }
-        val dialog = DeckDialog.custom(context, title, content, listOf(
-            DeckDialog.Button(str(R.string.cancel), false, null),
-            DeckDialog.Button(str(R.string.crown_profile_save), true, done, false, false, true)), null)
-        asking = dialog
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-            or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        dialog.show()
-        input.requestFocus()
-    }
-
-    // --- Rows that come and go; the card around them follows, since it wraps them ---
-
-    private fun size(row: View, from: Float, to: Float, end: () -> Unit) {
+    private fun shrink(row: View, end: () -> Unit) {
         val full = row.layoutParams.height
         // A row's least height would hold the space open
-        val least = row.minimumHeight
         row.minimumHeight = 0
-        ValueAnimator.ofFloat(from, to).apply {
+        ValueAnimator.ofFloat(1f, 0f).apply {
             duration = 220
             interpolator = DecelerateInterpolator()
             addUpdateListener {
@@ -514,32 +513,9 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                 row.requestLayout()
             }
             addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    row.minimumHeight = least
-                    end()
-                }
+                override fun onAnimationEnd(animation: Animator) = end()
             })
             start()
-        }
-    }
-
-    private fun growIn(card: ViewGroup, row: View) {
-        row.alpha = 0f
-        row.isEnabled = false
-        row.layoutParams.height = 0
-        val least = row.minimumHeight
-        row.minimumHeight = 0
-        card.post {
-            row.minimumHeight = least
-            row.measure(View.MeasureSpec.makeMeasureSpec(card.width - card.paddingLeft - card.paddingRight, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-            row.layoutParams.height = row.measuredHeight
-            size(row, 0f, 1f) {
-                row.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
-                row.requestLayout()
-                row.isEnabled = true
-                row.animate().alpha(1f).setDuration(200).start()
-            }
         }
     }
 
@@ -547,7 +523,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
         row.isEnabled = false
         row.animate().alpha(0f).setStartDelay(TintWindow.ENTER_MS / 2).setDuration(180).withEndAction {
             row.layoutParams.height = row.height
-            size(row, 1f, 0f, end)
+            shrink(row, end)
         }.start()
     }
 

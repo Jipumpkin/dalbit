@@ -152,6 +152,7 @@
         <activity
             android:name=".preferences.ControlDeckProfilesActivity"
             android:exported="false"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
             android:theme="@style/SettingsTheme" />
         <activity

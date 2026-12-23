@@ -5,6 +5,7 @@
  */
 package com.limelight.binding.input.advance_setting.element
 
+import androidx.core.view.doOnLayout
 import android.content.ContentValues
 import android.content.Context
 import kotlin.math.roundToInt
@@ -470,13 +471,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
             pages.openNewPage(pages.pageNull)
         }
         floatingToolbarController.refresh()
-        val label = when (bundleType) {
-            CrownTemplateBundles.BundleType.GAMEPAD -> context.getString(R.string.crown_bundle_gamepad)
-            CrownTemplateBundles.BundleType.FPS -> context.getString(R.string.crown_bundle_fps)
-            CrownTemplateBundles.BundleType.MOBA -> context.getString(R.string.crown_bundle_moba)
-            CrownTemplateBundles.BundleType.DESKTOP -> context.getString(R.string.crown_bundle_desktop)
-        }
-        showToast(context.getString(R.string.crown_bundle_added, label))
+        showToast(context.getString(R.string.crown_bundle_added, context.getString(bundleType.labelRes)))
+    }
+
+    /** For a new profile that begins with a set: as soon as there is a canvas to lay it out on. */
+    fun beginWithBundle(bundleType: CrownTemplateBundles.BundleType) = elementsLayout.doOnLayout {
+        it.post { if (isEditing()) applyTemplateBundle(bundleType) }
     }
 
     private fun findSmartSpawnCenter(targetW: Int, targetH: Int): Pair<Int, Int> {

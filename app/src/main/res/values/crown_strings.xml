@@ -575,6 +575,21 @@
         <item quantity="one">%d button</item>
         <item quantity="other">%d buttons</item>
     </plurals>
+    <string name="deck_profiles_hint">A tap on a card uses its profile from the next stream.</string>
+    <string name="deck_profiles_hint_order">A tap on a card uses its profile from the next stream. Hold and drag to change the order.</string>
+    <string name="deck_profile_numbered">Profile %1$d</string>
+    <string name="deck_profile_badge_default">Built-in · can\'t delete</string>
+    <string name="deck_profile_badge_current">In use</string>
+    <string name="deck_profile_edit">Edit the layout of %1$s</string>
+    <string name="deck_profile_move_back">Move up</string>
+    <string name="deck_profile_move_on">Move down</string>
+    <string name="deck_profile_name">Name</string>
+    <string name="deck_profile_name_hint">%1$s if left empty</string>
+    <string name="deck_profile_start">Start with</string>
+    <string name="deck_profile_start_empty">An empty layout</string>
+    <string name="deck_profile_start_copy">A copy of %1$s</string>
+    <string name="deck_profile_start_set">A quick set</string>
+    <string name="deck_profile_make">Create and edit</string>
     <string name="deck_profile_badge_undeletable">Can\'t delete</string>
     <string name="gyro_menu_title">Gyro aiming</string>
     <string name="gyro_menu_mode">Mode: %1$s</string>

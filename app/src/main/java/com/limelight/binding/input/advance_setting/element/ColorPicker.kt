@@ -8,13 +8,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
-import android.os.Build
 import android.text.InputFilter
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -129,14 +127,7 @@ internal class ColorPicker(private val context: Context) {
                     addView(ok, share())
                     ui.firstFocus = ok
                 }, wide())
-                // Above a phone's keyboard there is only room for the code
-                if (low && Build.VERSION.SDK_INT >= 30) setOnApplyWindowInsetsListener { _, insets ->
-                    val seen = if (insets.isVisible(WindowInsets.Type.ime())) View.GONE else View.VISIBLE
-                    header.visibility = seen
-                    picture.visibility = seen
-                    for (i in 1 until parts.childCount) parts.getChildAt(i).visibility = seen
-                    insets
-                }
+                ui.clearForTyping(this, listOf(header, picture) + (1 until parts.childCount).map(parts::getChildAt))
             }
             ui.sync()
             ui.panel(if (twoColumns) 760 else 420, content)

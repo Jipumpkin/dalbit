@@ -77,6 +77,21 @@
     <plurals name="deck_profile_button_count">
         <item quantity="other">버튼 %d개</item>
     </plurals>
+    <string name="deck_profiles_hint">카드를 누르면 다음 스트리밍부터 그 프로필을 사용합니다.</string>
+    <string name="deck_profiles_hint_order">카드를 누르면 다음 스트리밍부터 그 프로필을 사용합니다. 길게 눌러 끌면 순서가 바뀝니다.</string>
+    <string name="deck_profile_numbered">프로필 %1$d</string>
+    <string name="deck_profile_badge_default">기본 · 삭제 불가</string>
+    <string name="deck_profile_badge_current">사용 중</string>
+    <string name="deck_profile_edit">%1$s 배치 편집</string>
+    <string name="deck_profile_move_back">앞으로 옮기기</string>
+    <string name="deck_profile_move_on">뒤로 옮기기</string>
+    <string name="deck_profile_name">이름</string>
+    <string name="deck_profile_name_hint">비워 두면 %1$s</string>
+    <string name="deck_profile_start">시작 방법</string>
+    <string name="deck_profile_start_empty">빈 배치</string>
+    <string name="deck_profile_start_copy">%1$s 복사</string>
+    <string name="deck_profile_start_set">빠른 세트에서 고르기</string>
+    <string name="deck_profile_make">만들고 편집</string>
     <string name="deck_profile_badge_undeletable">삭제 불가</string>
     <string name="layout_page_super_menu_text_899a4">프로필 설정</string>
     <string name="config_save_failed">프로필을 저장하지 못했습니다</string>
