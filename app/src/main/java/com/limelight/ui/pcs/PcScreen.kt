@@ -149,6 +149,8 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
+            // The name keeps one width so the columns line up; a portrait tablet has less to give it
+            val nameWidth = if (maxWidth < 1000.dp) 180.dp else 300.dp
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val pcs = model.pcs
                 if (pcs.isNotEmpty()) {
@@ -160,7 +162,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                         ) {
                             items(pcs, key = { it.uuid }) { card ->
                                 PcRow(
-                                    card, compact, actions,
+                                    card, compact, nameWidth, actions,
                                     onTap = { if (actions.tapCard(card)) openMenu(card) },
                                     onMenu = { openMenu(card) },
                                     modifier = Modifier
@@ -253,6 +255,7 @@ private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit) {
 private fun PcRow(
     card: PcCard,
     compact: Boolean,
+    nameWidth: androidx.compose.ui.unit.Dp,
     actions: PcScreenActions,
     onTap: () -> Unit,
     onMenu: () -> Unit,
@@ -287,7 +290,7 @@ private fun PcRow(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             PcIcon(84.dp, RowInsetWide, dim)
-            NameAndStatus(card, Modifier.width(300.dp), dim)
+            NameAndStatus(card, Modifier.width(nameWidth), dim)
             SettingsAndLast(card, Modifier.weight(1f), dim)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(card, actions)
