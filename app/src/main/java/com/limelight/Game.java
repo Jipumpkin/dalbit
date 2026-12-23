@@ -1180,10 +1180,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    public Boolean isKeyboardLayoutVisible() {
-        return keyBoardLayoutController != null && keyBoardLayoutController.shown;
-    }
-
     private void centerStreamOnDisplay() {
         View root = (View) rootView;
         if (root == null || root.getWidth() == 0 || prefConfig.alignDisplayTopCenter) return;
@@ -1321,6 +1317,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
         keyBoardLayoutController.toggleVisibility();
+    }
+
+    /** Closes the full keyboard, here or on the control screen of an external display. False when none is up. */
+    private boolean closeFullKeyboard() {
+        return (keyBoardLayoutController != null && keyBoardLayoutController.close())
+                || ExternalDisplayControlActivity.closeFullKeyboard();
     }
 
     private void setPreferredOrientationForActivity() {
@@ -4542,6 +4544,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Back on the loading screen leaves, like the old spinner dialog did
         if (spinner != null && spinner.isShowing()) {
             finish();
+            return;
+        }
+        // Before Crown, which swallows Back in some of its modes
+        if (closeFullKeyboard()) {
             return;
         }
         // Crown's back-key mode only takes over the Back key; the floating button,

@@ -316,6 +316,36 @@ public class KeyBoardLayoutController {
         hide(false);
     }
 
+    /**
+     * For the Back key: puts the keyboard away and lets go of the modifiers a long press keeps down, or the
+     * PC would go on holding them with no key left on the screen. False when the keyboard isn't up.
+     */
+    public boolean close() {
+        if (!shown) {
+            return false;
+        }
+        releaseModifiers();
+        hide();
+        return true;
+    }
+
+    private void releaseModifiers() {
+        // A finger still on a modifier must not lock it after this; its key up comes with the finger
+        for (Runnable longClickRunnable : longClickRunnables.values()) {
+            handler.removeCallbacks(longClickRunnable);
+        }
+        for (int keyCode = modifierKeyStates.nextSetBit(0); keyCode >= 0; keyCode = modifierKeyStates.nextSetBit(keyCode + 1)) {
+            modifierKeyStates.clear(keyCode);
+            KeyEvent keyEvent = new KeyEvent(KeyEvent.ACTION_UP, keyCode);
+            keyEvent.setSource(0);
+            sendKeyEvent(keyEvent);
+            View key = keyboardView.findViewWithTag(String.valueOf(keyCode));
+            if (key != null) {
+                key.setBackgroundResource(restingBackground(keyCode));
+            }
+        }
+    }
+
     /** Slides the keyboard down off the screen while fading it, then hides it. */
     /** The hide animation is running: the view is still VISIBLE but on its way out. */
     private boolean leaving = false;

@@ -100,6 +100,11 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         }
     }
 
+    /** False when it isn't up. */
+    public static boolean closeFullKeyboard() {
+        return instance != null && instance.keyBoardLayoutController != null && instance.keyBoardLayoutController.close();
+    }
+
     public static void toggleGameMenu() {
         if (instance != null) {
             instance.showGameMenu();
@@ -317,11 +322,12 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
 
     @Override
     public void onBackPressed() {
-        if (Game.instance != null && Game.instance.isKeyboardLayoutVisible()) {
-            toggleFullKeyboard();
-        } else if (gameMenu != null && !gameMenu.isMenuOpen() && Game.instance != null)
+        if (closeFullKeyboard()) {
+            return;
+        }
+        if (gameMenu != null && !gameMenu.isMenuOpen() && Game.instance != null) {
             Game.instance.onBackPressed();
-        else {
+        } else {
             super.onBackPressed();
         }
     }
