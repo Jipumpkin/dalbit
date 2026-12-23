@@ -75,10 +75,16 @@ object Dock {
         dock.addView(grid, wide())
         for (line in tiles.chunked(if (tall) 3 else tiles.size)) {
             grid.addView(ui.line(gap).apply {
+                val labels = ArrayList<TextView>()
                 for (t in line) {
-                    val view = tile(ui, t)
+                    val view = tile(ui, t, labels)
                     if (ui.firstFocus == null) ui.firstFocus = view
                     addView(view, LinearLayout.LayoutParams(0, height, 1f))
+                }
+                // Where one label takes two lines, the others keep the same room, so the icons stay level
+                addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+                    if (labels.any { it.lineCount > 1 } && labels.any { it.minLines < 2 })
+                        view.post { for (label in labels) label.minLines = 2 }
                 }
             }, wide())
         }
@@ -105,15 +111,16 @@ object Dock {
         return pill
     }
 
-    private fun tile(ui: TintUi, t: DockTile): View {
+    private fun tile(ui: TintUi, t: DockTile, labels: MutableList<TextView>): View {
         val radius = 24f
         val words = ui.column(if (ui.compact) 6 else 8).apply {
             gravity = Gravity.CENTER
             setPadding(ui.dp(4), 0, ui.dp(4), 0)
             addView(ui.icon(t.icon, 24))
             addView(ui.text(t.label, if (ui.compact) 12f else 13f).apply {
-                gravity = Gravity.CENTER
+                gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
                 maxLines = 2
+                labels += this
             })
         }
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

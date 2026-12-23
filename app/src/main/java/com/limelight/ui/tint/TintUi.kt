@@ -233,7 +233,7 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
         card.background = TintDrawable.card(context, 26f)
         val pad = dp(6)
         card.setPadding(pad, pad, pad, pad)
-        if (!twoColumns) {
+        if (!twoColumns || rows.size == 1) {
             for (r in rows) card.addView(row(r))
             return card
         }

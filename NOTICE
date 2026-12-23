@@ -27,6 +27,10 @@ Based on
   contributors. GPL-3.0.
   Files taken from it carry a "Ported from Moonlight V+" header.
 
+- DELOS-android (the swipe that opens the quick menu, StreamMenuSwipe.kt)
+  https://github.com/DELOS-STREAM/DELOS-android, upstream commit eabc5b9b
+  Copyright (c) the DELOS-STREAM project and contributors. GPL-3.0.
+
 - VoidLink (design reference only, no code copied)
   https://github.com/The-Fried-Fish/VoidLink-previously-moonlight-zwm
   The virtual trackpad's stick output follows its velocity-based stick pad.
@@ -48,5 +52,7 @@ Made by Jipumpkin (https://github.com/Jipumpkin/dalbit), 2026-12-07 onward:
 - 2026-12-16: quick and advanced menus regrouped, mouse mode picker with
   descriptions, trackpad speed steps, Control Deck aim button / virtual
   trackpad / touch view, trackpad stick output.
+- 2026-12-23: the menus over the stream redrawn (loading screen, dock, menu
+  pages, performance display, Control Deck panel); swipe up for the quick menu.
 
 The full list of changes is in the git history of the repository above.
