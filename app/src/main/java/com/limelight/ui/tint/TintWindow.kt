@@ -11,7 +11,6 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -210,11 +209,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         view.animate().alpha(0f).setDuration(LEAVE_MS).withEndAction { root.overlay.remove(view) }.start()
     }
 
-    /** Lets the input go, runs [then], and fades away. */
-    fun close(then: Runnable? = null) = shut(then, 16 * context.resources.displayMetrics.density)
-
-    /** The page moves on to [slideTo] as it fades. */
-    private fun shut(then: Runnable?, slideTo: Float) {
+    /** Lets the input go, runs [then], and fades away. The dock and the side pages leave the way they came. */
+    fun close(then: Runnable? = null) {
         if (!isOpen) {
             then?.run()
             return
@@ -223,10 +219,13 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         shown?.animate()?.cancel()
         val away = page?.ground?.away ?: 0
+        val docked = page?.ground == TintGround.DOCK
+        val d = context.resources.displayMetrics.density
+        val time = if (docked) CLOSE_DOCK_MS else CLOSE_MS
         shown?.animate()?.apply {
-            if (away != 0) translationX(away * 48 * context.resources.displayMetrics.density) else translationY(slideTo)
-        }?.setInterpolator(null)?.setDuration(CLOSE_MS)?.start()
-        root.animate().alpha(0f).setDuration(CLOSE_MS).withEndAction { finishClosing() }.start()
+            if (away != 0) translationX(away * 48 * d) else translationY((if (docked) 48 else 16) * d)
+        }?.setInterpolator(if (docked) DOWN else null)?.setDuration(time)?.start()
+        root.animate().alpha(0f).setDuration(time).withEndAction { finishClosing() }.start()
         then?.run()
     }
 
@@ -286,40 +285,32 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
         }
 
-        // --- Pulling the dock back down ---
+        // --- Pulling the dock back down: like the swipe that opens it, it goes at once, not with the finger ---
 
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private var downX = 0f
         private var downY = 0f
-        private var dragging = false
-        private var tracker: VelocityTracker? = null
+        private var pulling = false
 
-        /** True once the finger clearly pulls down. */
+        /** True once the finger clearly goes down. */
         private fun pulls(ev: MotionEvent): Boolean {
             if (page?.ground != TintGround.DOCK || page?.cancelable != true || !isOpen) return false
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.x
                     downY = ev.y
-                    dragging = false
-                    tracker?.recycle()
-                    tracker = VelocityTracker.obtain()
+                    pulling = false
                 }
-                MotionEvent.ACTION_MOVE -> if (!dragging && ev.y - downY > slop && ev.y - downY > abs(ev.x - downX)) {
-                    dragging = true
-                    // From here, or the dock would jump by the slop
-                    downY = ev.y
-                }
+                MotionEvent.ACTION_MOVE -> if (ev.y - downY > slop && ev.y - downY > abs(ev.x - downX)) pulling = true
             }
-            tracker?.addMovement(ev)
-            return dragging
+            return pulling
         }
 
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = pulls(ev)
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(ev: MotionEvent): Boolean {
-            val was = dragging
+            val was = pulling
             if (!pulls(ev)) return super.onTouchEvent(ev)
             if (!was) {
                 // Not a tap outside any more
@@ -328,29 +319,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
                 super.onTouchEvent(cancel)
                 cancel.recycle()
             }
-            val view = shown ?: return true
-            val height = view.height.coerceAtLeast(1).toFloat()
-            val pulled = (ev.y - downY).coerceIn(0f, height)
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    view.animate().cancel()
-                    dock.animate().cancel()
-                    view.alpha = 1f
-                    view.translationY = pulled
-                    dock.alpha = 1f - pulled / height
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    dragging = false
-                    val speed = tracker?.let { it.computeCurrentVelocity(1000); it.yVelocity } ?: 0f
-                    val fast = 600 * resources.displayMetrics.density
-                    if (ev.actionMasked == MotionEvent.ACTION_UP && (speed > fast || (pulled > height * 0.3f && speed > -fast))) {
-                        shut(null, height)
-                    } else {
-                        view.animate().translationY(0f).setDuration(ENTER_MS).setInterpolator(UP).start()
-                        dock.animate().alpha(1f).setDuration(LEAVE_MS).start()
-                    }
-                }
-            }
+            if (ev.actionMasked != MotionEvent.ACTION_CANCEL && ev.y - downY > PULL_DP * resources.displayMetrics.density) cancelPage()
             return true
         }
 
@@ -403,6 +372,10 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         private val TintGround.away get() = when (this) { TintGround.RIGHT -> 1; TintGround.LEFT -> -1; else -> 0 }
         private const val LEAVE_MS = 130L
         private const val CLOSE_MS = 160L
+        private const val CLOSE_DOCK_MS = 220L
+        /** How far down closes the dock. Short: its tiles are close to the bottom edge. */
+        private const val PULL_DP = 32
         private val UP = PathInterpolator(0.3f, 1.3f, 0.5f, 1f)
+        private val DOWN = PathInterpolator(0.4f, 0f, 1f, 1f)
     }
 }
