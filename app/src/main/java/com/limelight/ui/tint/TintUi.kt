@@ -377,7 +377,7 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
             buttons.addView(b, if (sideBySide) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             // Not on an answer that ends something
-            if (firstFocus == null && a.style != TintAction.Style.DANGER) firstFocus = b
+            if (a.style == TintAction.Style.ACCENT || firstFocus == null && a.style != TintAction.Style.DANGER) firstFocus = b
         }
         content.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })

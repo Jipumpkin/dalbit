@@ -1165,4 +1165,18 @@
     <string name="dock_bitrate">%1$s Mbps</string>
     <string name="title_swipe_menu">Swipe up for the quick menu</string>
     <string name="summary_swipe_menu">A swipe up from the lower middle of the screen opens the quick menu while streaming. Turn it off if it gets in the way of a game.</string>
+    <string name="stream_lost">The connection to your PC was lost</string>
+    <string name="perf_details">Performance in detail</string>
+    <string name="perf_tap_to_fold">Tap to fold</string>
+    <string name="perf_chart_fps">Frames (FPS)</string>
+    <string name="perf_chart_network">Network latency</string>
+    <string name="perf_network">Latency</string>
+    <string name="perf_decode">Decoding</string>
+    <string name="perf_loss">Loss</string>
+    <string name="perf_decoder">Decoder</string>
+    <string name="perf_size">Video</string>
+    <string name="perf_frames">Frames received / shown</string>
+    <string name="perf_variance">Latency variance</string>
+    <string name="perf_host">Host least / most / average</string>
+    <string name="perf_ai">AI 3D</string>
 </resources>

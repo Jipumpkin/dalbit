@@ -1110,4 +1110,18 @@
     <string name="dock_bitrate">%1$s Mbps</string>
     <string name="title_swipe_menu">위로 밀어 빠른 메뉴 열기</string>
     <string name="summary_swipe_menu">스트리밍 중 화면 아래 가운데에서 위로 밀면 빠른 메뉴가 열립니다. 게임 조작과 겹치면 끄세요.</string>
+    <string name="stream_lost">PC와 연결이 끊겼습니다</string>
+    <string name="perf_details">성능 자세히</string>
+    <string name="perf_tap_to_fold">탭하면 접기</string>
+    <string name="perf_chart_fps">프레임 (FPS)</string>
+    <string name="perf_chart_network">네트워크 지연</string>
+    <string name="perf_network">지연</string>
+    <string name="perf_decode">디코딩</string>
+    <string name="perf_loss">손실</string>
+    <string name="perf_decoder">디코더</string>
+    <string name="perf_size">영상 크기</string>
+    <string name="perf_frames">받은 / 그린 프레임</string>
+    <string name="perf_variance">지연 편차</string>
+    <string name="perf_host">호스트 처리 최소 / 최대 / 평균</string>
+    <string name="perf_ai">AI 3D</string>
 </resources>

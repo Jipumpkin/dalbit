@@ -11,8 +11,10 @@ import android.graphics.Shader
 import android.view.Surface
 import androidx.preference.PreferenceManager
 import com.limelight.Game
+import com.limelight.binding.video.PerfSample
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
+import kotlin.math.roundToInt
 
 /**
  * A pretend PC for UI work without a host: its card opens a stream that walks the loading
@@ -58,6 +60,15 @@ object DebugStream {
     fun isDebugPc(uuid: String?): Boolean = uuid == PC_UUID
 
     @JvmStatic
+    fun perfSample(fps: Float, bitrateKbps: Int): PerfSample {
+        val t = System.currentTimeMillis() / 1000.0
+        val wave = (Math.sin(t * 0.7) * Math.cos(t * 0.31)).toFloat()
+        return PerfSample("c2.debug.hevc.decoder.low_latency", "2560 × 1600", fps + wave * 2 - 2, fps + wave * 2 - 2,
+            fps + wave * 3 - 3, if (wave > 0.8f) 0.4f else 0f, (9 + wave * 5).roundToInt(), 2, 2.1f + wave,
+            floatArrayOf(1.9f, 6.4f, 3.2f), bitrateKbps / 1000f * (0.75f + wave * 0.2f), null)
+    }
+
+    @JvmStatic
     fun startIntent(activity: Activity, appName: String, appId: Int): Intent =
         Intent(activity, Game::class.java).apply {
             putExtra(Game.EXTRA_DEBUG_STREAM, true)
@@ -67,7 +78,8 @@ object DebugStream {
             putExtra(Game.EXTRA_PC_UUID, PC_UUID)
             putExtra(Game.EXTRA_UNIQUEID, "0123456789ABCDEF")
             putExtra(Game.EXTRA_APP_ID, appId)
-            putStringArrayListExtra(Game.EXTRA_SERVER_COMMANDS, arrayListOf("Example command 1", "예시 명령 2", "Restart Explorer"))
+            putStringArrayListExtra(Game.EXTRA_SERVER_COMMANDS, arrayListOf("Example command 1", "예시 명령 2", "Restart Explorer",
+                "연결 끊김 보기", "연결 실패 보기"))
         }
 
     /** The pretend apps: enough to scroll the row, in varied colours (one bright), one without art. */

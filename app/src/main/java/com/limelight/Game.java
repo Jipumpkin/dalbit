@@ -224,11 +224,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean overlayToggleZoomButtonShown;
     private TextView notificationOverlayView;
     private int requestedNotificationOverlayVisibility = View.GONE;
-    private View performanceOverlayView;
+    private com.limelight.ui.PerfOverlayView performanceOverlayView;
 
-    private TextView performanceOverlayLite;
 
-    private TextView performanceOverlayBig;
 
     private MediaCodecDecoderRenderer decoderRenderer;
     private boolean reportedCrash;
@@ -327,15 +325,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean onExternelDisplay = false;
     private ImageButton floatingMenuButton;
     private ImageButton overlayToggleButton;
-    private float floatingButtonDX, floatingButtonDY;
-    private boolean isButtonMoving = false;
-    private static final float CLICK_ACTION_THRESHOLD = 5;
-    private float floatingButtonStartX, floatingButtonStartY;
 
     // Zoom button drag state
-    private float zoomButtonDX, zoomButtonDY;
-    private boolean isZoomButtonMoving = false;
-    private float zoomButtonStartX, zoomButtonStartY;
 
     // Queue for batching commitText payloads
     private static final int UTF8_CHUNK_SIZE = 512;
@@ -583,12 +574,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         notificationOverlayView = findViewById(R.id.notificationOverlay);
+        com.limelight.ui.StreamButton.paintNotice(notificationOverlayView);
 
         performanceOverlayView = findViewById(R.id.performanceOverlay);
 
-        performanceOverlayLite = findViewById(R.id.performanceOverlayLite);
 
-        performanceOverlayBig = findViewById(R.id.performanceOverlayBig);
 
         inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this, this);
 
@@ -703,22 +693,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         // Check if the user has enabled performance stats overlay
+        performanceOverlayView.setUp(!prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlayBottom,
+                prefConfig.fps, prefConfig.bitrate / 1000f, debugStream ? NetworkProfileDetector.PROFILE_LOCAL : networkProfile,
+                prefConfig.enablePerfOverlayLite && prefConfig.enablePerfOverlayLiteDialog ? () -> showGameMenu(null) : null,
+                // The menu swipe may begin on it
+                () -> touchOnStream = true);
         if (prefConfig.enablePerfOverlay) {
             performanceOverlayView.setVisibility(View.VISIBLE);
-            if (prefConfig.enablePerfOverlayLite) {
-                performanceOverlayLite.setVisibility(View.VISIBLE);
-                if(prefConfig.enablePerfOverlayLiteDialog){
-                    performanceOverlayLite.setOnClickListener(v -> showGameMenu(null));
-                }
-            } else {
-                performanceOverlayBig.setVisibility(View.VISIBLE);
-            }
-            if (prefConfig.enablePerfOverlayBottom) {
-                //performanceOverlayView.getLayoutParams().layout_gravity = Gravity.BOTTOM;
-                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) performanceOverlayView.getLayoutParams();
-                params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-                performanceOverlayView.setLayoutParams(params);
-            }
+        }
+        if (prefConfig.enablePerfOverlayBottom) {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) performanceOverlayView.getLayoutParams();
+            params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            performanceOverlayView.setLayoutParams(params);
         }
 
         decoderRenderer = new MediaCodecDecoderRenderer(
@@ -929,8 +915,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
 
             // If we can't find an AVC decoder, we can't proceed
-            Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title),
-                    "This device or ROM doesn't support hardware accelerated H.264 playback.", true);
+            showEndNotice(false, "This device or ROM doesn't support hardware accelerated H.264 playback.");
             return;
         }
 
@@ -1016,77 +1001,20 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         } catch (Throwable ignored) {}
     }
 
-    @SuppressLint("ClickableViewAccessibility")
     private void setupOverlayToggleButton() {
         if (overlayToggleButton != null) {
-            if (prefConfig.showOverlayZoomToggleButton) {
-                overlayToggleButton.setVisibility(View.VISIBLE);
-
-                // Set initial appearance based on current state
+            overlayToggleButton.setVisibility(prefConfig.showOverlayZoomToggleButton ? View.VISIBLE : View.GONE);
+            updateZoomButtonAppearance();
+            com.limelight.ui.StreamButton.setUp(overlayToggleButton, 1f, () -> {
+                toggleZoomMode();
                 updateZoomButtonAppearance();
-
-                // Touch listener for drag and click
-                overlayToggleButton.setOnTouchListener((view, event) -> {
-                    switch (event.getAction()) {
-                        case MotionEvent.ACTION_DOWN:
-                            zoomButtonStartX = event.getRawX();
-                            zoomButtonStartY = event.getRawY();
-                            zoomButtonDX = view.getX() - event.getRawX();
-                            zoomButtonDY = view.getY() - event.getRawY();
-                            isZoomButtonMoving = false;
-                            return true;
-                        case MotionEvent.ACTION_MOVE:
-                            float newX = event.getRawX() + zoomButtonDX;
-                            float newY = event.getRawY() + zoomButtonDY;
-
-                            // Check if it's a move or just a tap
-                            if (Math.abs(event.getRawX() - zoomButtonStartX) > CLICK_ACTION_THRESHOLD ||
-                                    Math.abs(event.getRawY() - zoomButtonStartY) > CLICK_ACTION_THRESHOLD) {
-                                isZoomButtonMoving = true;
-                            }
-
-                            // Ensure the button stays within screen bounds
-                            if (newX < 0) newX = 0;
-                            if (newY < 0) newY = 0;
-
-                            int maxOffsetX = getWindow().getDecorView().getWidth() - view.getWidth();
-                            if (newX > maxOffsetX) {
-                                newX = maxOffsetX;
-                            }
-
-                            int maxOffsetY = getWindow().getDecorView().getHeight() - view.getHeight();
-                            if (newY > maxOffsetY) {
-                                newY = maxOffsetY;
-                            }
-
-                            view.setX(newX);
-                            view.setY(newY);
-                            return true;
-                        case MotionEvent.ACTION_UP:
-                            if (!isZoomButtonMoving) {
-                                // It's a click event, toggle zoom mode
-                                toggleZoomMode();
-                                updateZoomButtonAppearance();
-                            }
-                            isZoomButtonMoving = false;
-                            return true;
-                        default:
-                            return false;
-                    }
-                });
-            } else {
-                overlayToggleButton.setVisibility(View.GONE);
-            }
+            });
         }
     }
 
     private void updateZoomButtonAppearance() {
         if (overlayToggleButton != null) {
-            // Change background based on pan/zoom mode state
-            overlayToggleButton.setBackgroundResource(isPanZoomMode ?
-                    R.drawable.floating_menu_button_active : R.drawable.floating_menu_button);
-            // No need for alpha changes since the color indicates the state
-            overlayToggleButton.setAlpha(1.0f);
+            com.limelight.ui.StreamButton.paint(overlayToggleButton, isPanZoomMode);
         }
     }
 
@@ -1116,67 +1044,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         closeExternalDisplayControl();
     }
 
-    @SuppressLint("ClickableViewAccessibility")
     private void initFloatingButton() {
-        // Touch listener for drag and click
         if (floatingMenuButton != null) {
-            final float idleAlpha = PreferenceManager.getDefaultSharedPreferences(this)
-                    .getInt("seekbar_floating_button_opacity", 70) / 100f;
-            floatingMenuButton.setAlpha(idleAlpha);
-            floatingMenuButton.setOnTouchListener((view, event) -> {
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_CANCEL:
-                        view.setAlpha(idleAlpha);
-                        isButtonMoving = false;
-                        return true;
-                    case MotionEvent.ACTION_DOWN:
-                        // Fully visible while touched
-                        view.setAlpha(1f);
-                        floatingButtonStartX = event.getRawX();
-                        floatingButtonStartY = event.getRawY();
-                        floatingButtonDX = view.getX() - event.getRawX();
-                        floatingButtonDY = view.getY() - event.getRawY();
-                        isButtonMoving = false;
-                        return true;
-                    case MotionEvent.ACTION_MOVE:
-                        float newX = event.getRawX() + floatingButtonDX;
-                        float newY = event.getRawY() + floatingButtonDY;
-
-                        // Check if it's a move or just a tap
-                        if (Math.abs(event.getRawX() - floatingButtonStartX) > CLICK_ACTION_THRESHOLD ||
-                                Math.abs(event.getRawY() - floatingButtonStartY) > CLICK_ACTION_THRESHOLD) {
-                            isButtonMoving = true;
-                        }
-
-                        // Ensure the button stays within screen bounds
-                        if (newX < 0) newX = 0;
-                        if (newY < 0) newY = 0;
-
-                        int maxOffsetX = getWindow().getDecorView().getWidth() - view.getWidth();
-                        if (newX > maxOffsetX) {
-                            newX = maxOffsetX;
-                        }
-
-                        int maxOffsetY = getWindow().getDecorView().getHeight() - view.getHeight();
-                        if (newY > maxOffsetY) {
-                            newY = maxOffsetY;
-                        }
-
-                        view.setX(newX);
-                        view.setY(newY);
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                        view.setAlpha(idleAlpha);
-                        if (!isButtonMoving) {
-                            // It's a click event, show menu
-                            showGameMenu(null);
-                        }
-                        isButtonMoving = false;
-                        return true;
-                    default:
-                        return false;
-                }
-            });
+            com.limelight.ui.StreamButton.paint(floatingMenuButton, false);
+            com.limelight.ui.StreamButton.setUp(floatingMenuButton, PreferenceManager.getDefaultSharedPreferences(this)
+                    .getInt("seekbar_floating_button_opacity", 70) / 100f, () -> showGameMenu(null));
         }
     }
 
@@ -3640,6 +3512,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     /** Walks the loading stages, then "connects" to a test picture. Nothing is sent. */
+    /** Made-up numbers for the performance display, every second. */
+    private void debugPerfNumbers() {
+        if (isFinishing()) return;
+        if (prefConfig.enablePerfOverlay) onPerfUpdate(com.limelight.utils.DebugStream.perfSample(prefConfig.fps, prefConfig.bitrate));
+        timerHandler.postDelayed(this::debugPerfNumbers, 1000);
+    }
+
     private void startDebugStream() {
         connecting = true;
         String[] stages = com.limelight.utils.DebugStream.STAGES;
@@ -3655,6 +3534,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             com.limelight.utils.DebugStream.drawTestPicture(streamContainer.getSurface());
             dismissLoadingNow();
             hideSystemUi(1000);
+            debugPerfNumbers();
         }, 550L * stages.length + 1400);
     }
 
@@ -3756,7 +3636,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         dialogText += "\n\n" + getResources().getString(R.string.nettest_text_blocked);
                     }
 
-                    Dialog.displayDialog(Game.this, getResources().getString(R.string.conn_error_title), dialogText, true);
+                    showEndNotice(false, dialogText);
                     finishSecondScreen();
                 }
             }
@@ -3851,8 +3731,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                     MoonBridge.stringifyPortFlags(portFlags, "\n");
                         }
 
-                        Dialog.displayDialog(Game.this, getResources().getString(R.string.conn_terminated_title),
-                                message, true);
+                        showEndNotice(true, message);
                     }
                     else {
                         finish();
@@ -3860,6 +3739,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
             }
         });
+    }
+
+    /** Says why there is no stream any more; every way out of the notice leaves this screen. */
+    private void showEndNotice(boolean wasConnected, String message) {
+        if (isFinishing()) return;
+        if (gameMenuCallbacks == null) {
+            gameMenuCallbacks = new GameMenu(this);
+        }
+        ((GameMenu) gameMenuCallbacks).showEndNotice(wasConnected, message);
     }
 
     /**
@@ -4479,17 +4367,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     @Override
-    public void onPerfUpdate(final String text) {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                if(prefConfig.enablePerfOverlayLite){
-                    performanceOverlayLite.setText(text);
-                }else{
-                    performanceOverlayBig.setText(text);
-                }
-            }
-        });
+    public void onPerfUpdate(com.limelight.binding.video.PerfSample sample) {
+        runOnUiThread(() -> performanceOverlayView.show(sample));
     }
 
     @Override
@@ -4561,7 +4440,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void sendExecServerCmd(int cmdId) {
         if (debugStream) {
             // Without a connection the native code falls over
-            Toast.makeText(this, "Server command " + cmdId, Toast.LENGTH_SHORT).show();
+            // The last two show what is said when the stream ends or can't start
+            if (cmdId == 3) new Thread(() -> connectionTerminated(-1)).start();
+            else if (cmdId == 4) new Thread(() -> stageFailed("video stream", 0, -408)).start();
+            else Toast.makeText(this, "Server command " + cmdId, Toast.LENGTH_SHORT).show();
             return;
         }
         conn.sendExecServerCmd(cmdId);
@@ -4731,16 +4613,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     public void toggleHUD() {
         prefConfig.enablePerfOverlay = !prefConfig.enablePerfOverlay;
-        if (prefConfig.enablePerfOverlay) {
-            performanceOverlayView.setVisibility(View.VISIBLE);
-            if(prefConfig.enablePerfOverlayLite){
-                performanceOverlayLite.setVisibility(View.VISIBLE);
-            }else{
-                performanceOverlayBig.setVisibility(View.VISIBLE);
-            }
-        } else {
-            performanceOverlayView.setVisibility(View.GONE);
-        }
+        performanceOverlayView.setVisibility(prefConfig.enablePerfOverlay ? View.VISIBLE : View.GONE);
     }
 
     //切换触控灵敏度开关

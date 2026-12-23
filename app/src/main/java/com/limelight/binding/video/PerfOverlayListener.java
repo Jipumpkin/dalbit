@@ -1,7 +1,7 @@
 package com.limelight.binding.video;
 
 public interface PerfOverlayListener {
-    void onPerfUpdate(final String text);
+    void onPerfUpdate(PerfSample sample);
 
     /** True when someone (Control Deck stream info buttons) wants stats without the overlay. */
     default boolean wantsPerfStats() {

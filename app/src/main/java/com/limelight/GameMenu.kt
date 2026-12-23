@@ -33,6 +33,7 @@ import com.limelight.ui.tint.TintSegments
 import com.limelight.ui.tint.TintUi
 import com.limelight.ui.tint.TintWindow
 import com.limelight.ui.tint.tintSlider
+import com.limelight.utils.HelpLauncher
 import com.limelight.utils.KeyConfigHelper
 import com.limelight.utils.KeyMapper
 import com.limelight.utils.NetworkProfileDetector
@@ -572,6 +573,24 @@ class GameMenu @JvmOverloads constructor(
             })
         }
         if (window.isShowing) afterwards = { handler.post(show) } else show()
+    }
+
+    /**
+     * Why there is no stream any more, or why it could not start. A tap beside it does nothing: it can
+     * come up in the middle of a game, under a finger.
+     */
+    fun showEndNotice(wasConnected: Boolean, message: String) {
+        afterwards = null
+        window.present(TintPage(TintGround.DARK, onBack = { game.finish() }, cancelable = false) { ui ->
+            ui.question(if (wasConnected) R.drawable.gl_ic_unlink else R.drawable.gl_ic_warn, Tint.WARN_TEXT, Tint.WARN_MARK,
+                str(if (wasConnected) R.string.stream_lost else R.string.conn_error_title), message, listOf(
+                    TintAction(str(R.string.help), TintAction.Style.PLAIN) {
+                        game.finish()
+                        HelpLauncher.launchTroubleshooting(game)
+                    },
+                    TintAction(game.getString(android.R.string.ok), TintAction.Style.ACCENT) { game.finish() },
+                ), sideBySide = true, maxWidthDp = 520)
+        })
     }
 
     companion object {
