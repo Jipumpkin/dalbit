@@ -270,7 +270,7 @@ fun Modifier.glass(
             { drawBackdrop ->
                 drawBackdrop()
                 luminance.layer.record { drawBackdrop() }
-                luminance.dirty = true
+                luminance.changed()
             }
         } else {
             { drawBackdrop -> drawBackdrop() }

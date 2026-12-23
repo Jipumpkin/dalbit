@@ -127,10 +127,14 @@ internal fun rememberScreenMotion(): ScreenMotion {
 /** The screens that are up, the front one last. Main thread only. */
 private val screens = ArrayList<ScreenMotion>()
 
-/** A new screen's first frames come late. A spring that starts in them has half its way behind it when it is first seen. */
+/**
+ * A new screen's first frames come late. A spring that starts in them has half its way behind it when it is first seen.
+ * Where every frame is late, waiting does not help: it goes on after a fifth of a second.
+ */
 internal suspend fun steadyFrames() {
-    var last = withFrameNanos { it }
-    repeat(10) {
+    val start = withFrameNanos { it }
+    var last = start
+    while (last - start < 200_000_000) {
         val now = withFrameNanos { it }
         if (now - last < 40_000_000) return
         last = now

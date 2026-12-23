@@ -1,10 +1,11 @@
 // After Kyant0/AndroidLiquidGlass, catalog AdaptiveLuminanceGlassContent (Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass). Changes: a reusable holder instead of one demo
-// screen, a pause between samples, no sample before the layer has been drawn, and the
-// pixel work off the main thread, and no sample or animation when nothing changed.
+// screen, no sample before the layer has been drawn, the pixel work off the main thread,
+// no sample or animation when nothing changed, and one sample at a time, only once the screen is still.
 package com.limelight.ui.glass
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -18,9 +19,11 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -28,18 +31,22 @@ import kotlin.math.abs
  * How bright the picture behind one glass surface is. Pass it to [glass] or [GlassPanel]: the glass
  * gets brighter and flatter over a light picture, and its text and icons turn black there.
  * Use it only where a light picture can sit behind (cover art); each one reads back a tiny copy
- * of its backdrop about once a second.
+ * of its backdrop after it has changed.
  */
 @Stable
 class GlassLuminance internal constructor(internal val layer: GraphicsLayer) {
     internal val luminance = Animatable(0f)
 
-    /**
-     * Set when the glass redraws what is behind it. Reading pixels back forces a frame, so a
-     * sample is taken only after a change: a still screen draws nothing.
-     */
+    private val changes = Channel<Unit>(Channel.CONFLATED)
     @Volatile
-    internal var dirty = true
+    private var changedAt = 0L
+
+    /** The glass has drawn what is behind it anew. Without a change nothing is read back, and a still screen draws nothing. */
+    internal fun changed() {
+        changedAt = SystemClock.uptimeMillis()
+        changes.trySend(Unit)
+    }
+
     private val content = Animatable(Color.White)
 
     /** White over dark pictures, black over light ones; animates over one second. */
@@ -48,13 +55,14 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer) {
     internal suspend fun follow() {
         val buffer = IntArray(25)
         kotlinx.coroutines.coroutineScope {
-            while (isActive) {
-                if (layer.size == IntSize.Zero || !dirty) {
-                    delay(250)
-                    continue
-                }
-                dirty = false
-                val image = layer.toImageBitmap()
+            for (change in changes) {
+                // A scroll or an opening panel redraws every card's glass on each frame, with the same picture behind it
+                while (true) delay((changedAt + SETTLED - SystemClock.uptimeMillis()).takeIf { it > 0 } ?: break)
+                changes.tryReceive()
+                if (layer.size == IntSize.Zero) continue
+                // Reading back holds the main thread until the render thread is done. All cards at once kept a panel
+                // from moving for a second (emulator, 2026-12-24), so they take turns and let a frame through in between
+                val image = reading.withLock { layer.toImageBitmap().also { delay(16) } }
                 // Scaling and reading pixels off the main thread, so sampling never costs a frame.
                 val average = withContext(Dispatchers.Default) {
                     // Copy out of the GPU first: scaling a hardware bitmap uploads the result back to it.
@@ -75,11 +83,14 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer) {
                 if (abs(luminance.targetValue - average.toFloat()) > 0.02f) {
                     luminance.animateTo(average.toFloat(), tween(1000))
                 }
-                delay(1000)
             }
         }
     }
 }
+
+/** How long nothing may have moved before a sample. */
+private const val SETTLED = 400L
+private val reading = Mutex()
 
 @Composable
 fun rememberGlassLuminance(): GlassLuminance {
