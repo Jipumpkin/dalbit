@@ -167,7 +167,6 @@
             android:exported="false"
             android:resizeableActivity="true"
             android:enableOnBackInvokedCallback="true"
-            android:screenOrientation="fullSensor"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme">
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
