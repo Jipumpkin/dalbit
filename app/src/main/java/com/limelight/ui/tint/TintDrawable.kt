@@ -2,11 +2,13 @@ package com.limelight.ui.tint
 
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
@@ -50,7 +52,7 @@ class TintDrawable(
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor; style = Paint.Style.FILL }
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = rimColor; style = Paint.Style.STROKE }
-    private val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = sheenColor; style = Paint.Style.STROKE }
+    private val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; style = Paint.Style.STROKE }
     private val path = Path()
     private var density = 1f
 
@@ -62,6 +64,7 @@ class TintDrawable(
         this.density = density
         rim.strokeWidth = 0.5f * density
         sheen.strokeWidth = 1f * density
+        path.reset()
         invalidateSelf()
     }
 
@@ -70,18 +73,21 @@ class TintDrawable(
         buildPath(bounds)
     }
 
-    private fun buildPath(b: Rect) = squircle(path, b.left.toFloat(), b.top.toFloat(),
-        b.right.toFloat(), b.bottom.toFloat(), radiusPx)
+    private fun buildPath(b: Rect) {
+        // Half a line in, so the rim is drawn whole
+        val i = rim.strokeWidth / 2f
+        squircle(path, b.left + i, b.top + i, b.right - i, b.bottom - i, if (radiusPx < 0f) radiusPx else maxOf(0f, radiusPx - i))
+        // The sheen is the rim's top part, fading out where the corners turn down
+        val fade = minOf(if (radiusPx < 0f) b.height() / 2f else radiusPx, 14f * density)
+        sheen.shader = if (fade > 0f) LinearGradient(0f, b.top.toFloat(), 0f, b.top + fade,
+            sheenColor, sheenColor and 0xFFFFFF, Shader.TileMode.CLAMP) else null
+    }
 
     override fun draw(canvas: Canvas) {
         if (path.isEmpty) buildPath(bounds)
         canvas.drawPath(path, fill)
-        canvas.drawPath(path, rim)
-        // The sheen: the rim's top part only.
-        val save = canvas.save()
-        canvas.clipRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.top + 6f * density)
-        canvas.drawPath(path, sheen)
-        canvas.restoreToCount(save)
+        if (rimColor != 0) canvas.drawPath(path, rim)
+        if (sheenColor != 0) canvas.drawPath(path, sheen)
     }
 
     override fun getOutline(outline: Outline) {

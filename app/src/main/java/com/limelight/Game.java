@@ -1971,7 +1971,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
-
+        hideGameMenu();
 
         if(keyBoardLayoutController!=null){
             keyBoardLayoutController.hide();
@@ -2163,16 +2163,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                     // Toggle cursor visibility
                     case KeyEvent.KEYCODE_C:
-                        if (!grabbedInput) {
-                            inputCaptureProvider.enableCapture();
-                            grabbedInput = true;
-                        }
-                        cursorVisible = !cursorVisible;
-                        if (cursorVisible) {
-                            inputCaptureProvider.showCursor();
-                        } else {
-                            inputCaptureProvider.hideCursor();
-                        }
+                        toggleLocalCursor();
                         break;
 
                     default:
@@ -4014,12 +4005,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
 
-        com.limelight.ui.DeckDialog.list(getDialogContext(), message, Arrays.asList(
-                new com.limelight.ui.DeckDialog.Item(getString(R.string.runtime_bitrate_lower_now, prefConfig.bitrate / 1000f, lowered / 1000f),
-                        () -> applyRuntimeBitrate(lowered, () -> Toast.makeText(Game.this,
-                                getString(R.string.runtime_bitrate_lowered, prefConfig.bitrate / 1000f),
-                                Toast.LENGTH_SHORT).show(), null)),
-                new com.limelight.ui.DeckDialog.Item(getString(R.string.network_preset_keep), null)), null).show();
+        // What happened first, then what can be done about it
+        String[] parts = message.split("\n", 2);
+        GameMenu menu = menuInUse();
+        if (menu == null) return;
+        menu.suggest(parts[0], getString(R.string.runtime_bitrate_lower_why),
+                getString(R.string.runtime_bitrate_lower_now, prefConfig.bitrate / 1000f, lowered / 1000f),
+                getString(R.string.network_preset_keep),
+                () -> applyRuntimeBitrate(lowered, () -> Toast.makeText(Game.this,
+                        getString(R.string.runtime_bitrate_lowered, prefConfig.bitrate / 1000f),
+                        Toast.LENGTH_SHORT).show(), null));
     }
 
     private void checkRuntimeBitrateSupport() {
@@ -4563,6 +4558,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public void sendExecServerCmd(int cmdId) {
+        if (debugStream) {
+            // Without a connection the native code falls over
+            Toast.makeText(this, "Server command " + cmdId, Toast.LENGTH_SHORT).show();
+            return;
+        }
         conn.sendExecServerCmd(cmdId);
     }
 
@@ -4672,43 +4672,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
      *
      * @param context The context to use to decide where to show the dialog.
      */
-    /** Mouse mode picker order: index into mouse_mode_names, its label and its description. */
-    private static final int[][] MOUSE_MODE_PICKER = {
-            {0, R.string.mouse_pick_multi_touch, R.string.mouse_pick_multi_touch_info},
-            {2, R.string.mouse_pick_trackpad_natural, R.string.mouse_pick_trackpad_natural_info},
-            {3, R.string.mouse_pick_trackpad_gaming, R.string.mouse_pick_trackpad_gaming_info},
-            {1, R.string.mouse_pick_absolute, R.string.mouse_pick_absolute_info},
-            {5, R.string.mouse_pick_absolute_swapped, R.string.mouse_pick_absolute_swapped_info},
-            {4, R.string.mouse_pick_off, R.string.mouse_pick_off_info},
-    };
-
-    /** The mouse mode picker. A pick, or ‹ [backLabel], returns to the menu that opened it via [back]. */
-    public void selectMouseMode(Context context, String backLabel, Runnable back){
-        List<com.limelight.ui.DeckDialog.Item> deckItems = new ArrayList<>();
-        for (int[] mode : MOUSE_MODE_PICKER) {
-            final int index = mode[0];
-            // An external display shows no touch on the stream: only the trackpads and off
-            if (isOnExternalDisplay() && index != 2 && index != 3 && index != 4) {
-                continue;
-            }
-            com.limelight.ui.DeckDialog.Item item = new com.limelight.ui.DeckDialog.Item(getString(mode[1]), () -> {
-                applyMouseMode(index);
-                if (prefConfig.rememberMouseMode) {
-                    // Also update the profile in use, or its own value would hide this one
-                    ProfilesManager.getInstance().rememberSetting(this,
-                            "mouse_mode_list", String.valueOf(index));
-                }
-                // Back to the menu, which shows the new mode, not straight to the stream
-                if (back != null) back.run();
-            }, null, false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.deck_ic_mouse);
-            item.setSelected(index == currentMouseMode);
-            item.setInfo(getString(mode[2]));
-            deckItems.add(item);
+    /** Applies a mouse mode picked in the menu and keeps it, if the settings say so. */
+    public void pickMouseMode(int mode) {
+        applyMouseMode(mode);
+        if (prefConfig.rememberMouseMode) {
+            // Also update the profile in use, or its own value would hide this one
+            ProfilesManager.getInstance().rememberSetting(this, "mouse_mode_list", String.valueOf(mode));
         }
-        deckItems.add(new com.limelight.ui.DeckDialog.Item(getString(R.string.game_menu_close), null, null,
-                false, com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_action_close));
-        com.limelight.ui.DeckDialog.list(context, getString(R.string.game_menu_select_mouse_mode), deckItems, null,
-                backLabel, back).show();
     }
 
     /** The mouse mode last applied, for the ✓ in the mouse mode picker; -1 before any. */
@@ -4790,6 +4760,29 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return prefConfig.enableTouchSensitivity;
     }
 
+    public boolean isLocalCursorShown() {
+        return cursorVisible;
+    }
+
+    /** Shows or hides this device's own cursor for a mouse connected to it. */
+    public void toggleLocalCursor() {
+        if (!grabbedInput) {
+            inputCaptureProvider.enableCapture();
+            grabbedInput = true;
+        }
+        cursorVisible = !cursorVisible;
+        if (cursorVisible) {
+            inputCaptureProvider.showCursor();
+        } else {
+            inputCaptureProvider.hideCursor();
+        }
+    }
+
+    /** The PC this stream comes from. */
+    public String getPcUuid() {
+        return getIntent().getStringExtra(EXTRA_PC_UUID);
+    }
+
     /** The mouse mode in use (index of mouse_mode_names), -1 before any. */
     public int getCurrentMouseMode() {
         return currentMouseMode;
@@ -4815,42 +4808,28 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         finish();
     }
 
-    public void quit() {
-        Context context;
-        if (isOnExternalDisplay() && ExternalDisplayControlActivity.instance != null) {
-            context = ExternalDisplayControlActivity.instance;
-        } else {
-            context = this;
-        }
-        com.limelight.ui.DeckDialog.confirm(context,
-                getString(R.string.game_dialog_title_quit_confirm),
-                getString(R.string.game_dialog_message_quit_confirm),
-                Arrays.asList(
-                        new com.limelight.ui.DeckDialog.Button(getString(R.string.cancel), false, null),
-                        new com.limelight.ui.DeckDialog.Button(getString(R.string.action_quit), true, () -> {
-                            quitOnStop = true;
-                            finish();
-                        }, false, true)),
-                null).show();
+    /** Disconnects and closes the app on the PC. */
+    public void endSession() {
+        quitOnStop = true;
+        finish();
     }
 
-    public void quitAndSleep() {
-        Context context;
+    /** Closes the app on the PC and puts the PC to sleep. */
+    public void endSessionAndSleep() {
+        sleepOnStop = true;
+        finish();
+    }
+
+    public String getAppName() {
+        return appName;
+    }
+
+    /** The menus on the screen the user is touching: the phone's, while the stream is on an external display. */
+    private GameMenu menuInUse() {
         if (isOnExternalDisplay() && ExternalDisplayControlActivity.instance != null) {
-            context = ExternalDisplayControlActivity.instance;
-        } else {
-            context = this;
+            return ExternalDisplayControlActivity.instance.getGameMenu();
         }
-        com.limelight.ui.DeckDialog.confirm(context,
-                getString(R.string.pc_sleep_confirm_title),
-                getString(R.string.pc_sleep_confirm_message_quit),
-                Arrays.asList(
-                        new com.limelight.ui.DeckDialog.Button(getString(R.string.cancel), false, null),
-                        new com.limelight.ui.DeckDialog.Button(getString(R.string.pc_sleep_confirm_button), true, () -> {
-                            sleepOnStop = true;
-                            finish();
-                        }, false, true)),
-                null).show();
+        return (GameMenu) gameMenuCallbacks;
     }
 
     @Override
@@ -4872,6 +4851,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private void updateFloatingButtonVisibility(boolean show) {
         floatingMenuButton.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    public boolean isFloatingButtonShown() {
+        return floatingMenuButton != null && floatingMenuButton.getVisibility() == View.VISIBLE;
     }
 
     public void toggleFloatingButtonVisibility() {
@@ -5122,18 +5105,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 pages.returnOperation();
             }
         });
-    }
-
-    /** Called when the Crown layout editor closes: reopen the game menu on the Crown page. */
-    public void reopenCrownGameMenu() {
-        if (isFinishing() || isDestroyed() || gameMenuCallbacks == null) {
-            return;
-        }
-        if (gameMenuCallbacks instanceof GameMenu) {
-            ((GameMenu) gameMenuCallbacks).showCrownMenu();
-        } else {
-            gameMenuCallbacks.showMenu(null);
-        }
     }
 
     @Override

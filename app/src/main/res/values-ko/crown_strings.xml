@@ -104,8 +104,8 @@
     <string name="gyro_menu_activation">작동: %1$s</string>
     <string name="gyro_activation_method">작동 조건</string>
     <string name="gyro_activation_always">항상</string>
-    <string name="gyro_activation_left_trigger">LT(L2) 누르는 동안</string>
-    <string name="gyro_activation_right_trigger">RT(R2) 누르는 동안</string>
+    <string name="gyro_activation_left_trigger">LT (L2)</string>
+    <string name="gyro_activation_right_trigger">RT (R2)</string>
     <string name="gyro_sensitivity">감도</string>
     <string name="gyro_sensitivity_format">감도 %.1f배</string>
     <string name="gyro_sensitivity_value">%.1f배</string>
@@ -580,4 +580,8 @@
     <string name="app_preset_unlinked">%1$s: 전역 설정을 따릅니다</string>
     <string name="profiles_overview_default">기본 프리셋: %1$s</string>
     <string name="preference_value_preset_holds">스트리밍에는 기본 프리셋(%1$s) 값이 우선합니다</string>
+    <string name="gyro_press">트리거 방식</string>
+    <string name="gyro_while_held">누르는 동안</string>
+    <string name="gyro_each_press">누를 때마다 전환</string>
+    <string name="summary_gyro_toggle">트리거를 한 번 누르면 자이로 조준이 켜지고, 다시 누르면 꺼집니다. 끄면 누르는 동안에만 조준합니다.</string>
 </resources>

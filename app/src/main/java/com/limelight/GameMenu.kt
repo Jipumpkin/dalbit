@@ -1,0 +1,549 @@
+// Pages after ui-prototype/build/src (Advanced, SendKeys, MouseMode, Gyro, ServerCmd, QuitConfirm);
+// what they offer is Artemis' game menu.
+package com.limelight
+
+import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.Toast
+import com.limelight.binding.input.GameInputDevice
+import com.limelight.binding.input.GyroAssistant
+import com.limelight.binding.input.KeyboardTranslator
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.ui.tint.Tint
+import com.limelight.ui.tint.TintAction
+import com.limelight.ui.tint.TintDrawable
+import com.limelight.ui.tint.TintGround
+import com.limelight.ui.tint.TintPage
+import com.limelight.ui.tint.TintRow
+import com.limelight.ui.tint.TintSegments
+import com.limelight.ui.tint.TintUi
+import com.limelight.ui.tint.TintWindow
+import com.limelight.ui.tint.tintSlider
+import com.limelight.utils.KeyConfigHelper
+import com.limelight.utils.KeyMapper
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * The menus over a running stream: the quick menu, the pages it leads to, and the questions asked
+ * before a session ends. [host] is the activity they appear on: the stream itself, or the phone's
+ * control screen while the stream is on an external display.
+ */
+class GameMenu @JvmOverloads constructor(
+    private val game: Game,
+    private val host: Context = game,
+) : Game.GameMenuCallbacks {
+
+    /** Something an input device adds to the advanced menu. */
+    class MenuOption(val label: String, val icon: Int, val on: Boolean, val onChange: Runnable)
+
+    private val window by lazy {
+        TintWindow(host).apply {
+            setOnDismissListener {
+                val next = afterwards
+                afterwards = null
+                next?.invoke()
+            }
+        }
+    }
+    private val handler = Handler(Looper.getMainLooper())
+    private var device: GameInputDevice? = null
+    /** A question that came up by itself while a menu was open; asked once that closes. */
+    private var afterwards: (() -> Unit)? = null
+
+    private val prefs: PreferenceConfiguration get() = game.prefConfig
+    private val onStream get() = host === game
+
+    private fun str(id: Int, vararg args: Any): String = host.getString(id, *args)
+
+    // --- Leaving the menu ---
+
+    /** Closes the menu and does [action] right away. */
+    private fun leave(action: () -> Unit) = window.close { action() }
+
+    /** Closes the menu and does [action] once the stream has the input again (keyboard, clipboard). */
+    private fun leaveFocused(action: () -> Unit) = window.close { whenFocused(action) }
+
+    private fun whenFocused(action: () -> Unit) {
+        if (game.isFinishing) return
+        if (onStream && !game.hasWindowFocus()) handler.postDelayed({ whenFocused(action) }, FOCUS_POLL)
+        else action()
+    }
+
+    override fun hideMenu() {
+        afterwards = null
+        if (window.isShowing) window.dismiss()
+    }
+
+    override fun isMenuOpen(): Boolean = window.isOpen
+
+    // --- Quick menu ---
+
+    override fun showMenu(device: GameInputDevice?) {
+        this.device = device
+        quick()
+    }
+
+    private fun quick(): Unit = window.present(TintPage(name = "quick") { ui ->
+        val rows = listOf(
+            TintRow(str(R.string.game_menu_disconnect)).apply { icon = R.drawable.gl_ic_unlink; onClick = { leave(game::disconnect) } },
+            TintRow(str(R.string.game_menu_quit_session)).apply { icon = R.drawable.gl_ic_power; chevron = true; onClick = { quit() } },
+            TintRow(str(R.string.game_menu_quit_and_sleep)).apply { icon = R.drawable.gl_ic_moon; chevron = true; onClick = { askSleep() } },
+            TintRow(str(R.string.game_menu_upload_clipboard)).apply { icon = R.drawable.gl_ic_clip_up; onClick = { leaveFocused { game.sendClipboard(true) } } },
+            TintRow(str(R.string.game_menu_fetch_clipboard)).apply { icon = R.drawable.gl_ic_clip_down; onClick = { leaveFocused { game.getClipboard(0) } } },
+            TintRow(str(R.string.game_menu_toggle_keyboard)).apply { icon = R.drawable.gl_ic_keyboard; onClick = { leaveFocused(game::toggleKeyboard) } },
+            TintRow(str(R.string.dock_zoom)).apply { icon = R.drawable.gl_ic_zoom; onClick = { leaveFocused(game::toggleZoomMode) } },
+            TintRow(str(R.string.mouse_page_title)).apply { icon = R.drawable.gl_ic_mouse; value = mouseModeName(); chevron = true; onClick = { mouse() } },
+            TintRow(str(R.string.gyro_menu_title)).apply { icon = R.drawable.gl_ic_gyro; chevron = true; onClick = { gyro() } },
+            TintRow(str(R.string.game_menu_server_cmd)).apply { icon = R.drawable.gl_ic_terminal; chevron = true; onClick = { serverCommands() } },
+            TintRow(str(R.string.game_menu_crown_function_title)).apply { icon = R.drawable.gl_ic_gamepad; onClick = { leave(game::openDeckPanel) } },
+            TintRow(str(R.string.game_menu_advanced)).apply { icon = R.drawable.gl_ic_more_h; chevron = true; onClick = { advanced() } },
+        )
+        ui.page(str(R.string.quick_menu_title), 560, null, null, ui.card(rows))
+    })
+
+    /** A page one step in from another. */
+    private fun page(title: String, width: Int, backTo: Int, back: () -> Unit, body: (TintUi) -> View): Unit =
+        window.present(TintPage(TintGround.SCRIM, onBack = { back() }, name = title) { ui ->
+            ui.page(title, width, str(backTo), back, body(ui))
+        })
+
+    // --- Advanced ---
+
+    private fun advanced(): Unit = page(str(R.string.game_menu_advanced), 560, R.string.quick_menu_title, ::quick) { ui ->
+        val rows = ArrayList<TintRow>()
+        if (onStream && game.allowChangeMouseMode) rows += TintRow(str(R.string.game_menu_rotate_screen)).apply {
+            icon = R.drawable.gl_ic_rotate
+            onClick = { leaveFocused(game::rotateScreen) }
+        }
+        rows += TintRow(str(R.string.menu_perf_overlay)).apply {
+            icon = R.drawable.gl_ic_chart
+            switchOn = prefs.enablePerfOverlay
+            onSwitch = { if (it != prefs.enablePerfOverlay) game.toggleHUD() }
+        }
+        if (onStream) rows += TintRow(str(R.string.menu_floating_button)).apply {
+            icon = R.drawable.gl_ic_grid
+            switchOn = game.isFloatingButtonShown
+            onSwitch = { if (it != game.isFloatingButtonShown) game.toggleFloatingButtonVisibility() }
+        }
+        rows += TintRow(str(R.string.menu_full_keyboard)).apply {
+            icon = R.drawable.gl_ic_keyboard
+            onClick = { leaveFocused(game::toggleFullKeyboard) }
+        }
+        rows += TintRow(str(R.string.game_menu_task_manager)).apply {
+            icon = R.drawable.gl_ic_monitor
+            onClick = { send(KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_ESCAPE) }
+        }
+        rows += TintRow(str(R.string.game_menu_send_keys)).apply {
+            icon = R.drawable.gl_ic_key
+            chevron = true
+            onClick = { keys() }
+        }
+        rows += touchSensitivity()
+        device?.gameMenuOptions?.forEach { option ->
+            rows += TintRow(option.label).apply {
+                icon = option.icon
+                switchOn = option.on
+                onSwitch = { option.onChange.run() }
+            }
+        }
+        ui.card(rows)
+    }
+
+    /**
+     * By mouse mode: multi-touch switches its camera sensitivity on and off, the trackpads open the
+     * cursor speed, the others show it dimmed.
+     */
+    private fun touchSensitivity(): TintRow = when (game.currentMouseMode) {
+        0 -> TintRow(str(R.string.touch_sens_menu_multitouch)).apply {
+            switchOn = game.isTouchSensitivityOn
+            onSwitch = { if (it != game.isTouchSensitivityOn) game.switchTouchSensitivity() }
+            detail = str(R.string.touch_sens_multitouch_info, prefs.touchSensitivityX, prefs.touchSensitivityY)
+        }
+        2, 3 -> TintRow(str(R.string.touch_sens_menu_trackpad)).apply {
+            value = str(R.string.trackpad_speed_step, trackpadStep() + 1)
+            chevron = true
+            onClick = { trackpadSpeed() }
+        }
+        else -> TintRow(str(R.string.touch_sens_menu_unavailable)).apply {
+            caption = str(R.string.touch_sens_unavailable_why)
+            enabled = false
+        }
+    }.apply { icon = R.drawable.gl_ic_hand }
+
+    /** The step nearest to the speed in use. */
+    private fun trackpadStep(): Int =
+        prefs.trackpadSpeedSteps.indices.minByOrNull { abs(prefs.trackpadSpeedSteps[it] - prefs.touchPadSensitivity) } ?: 0
+
+    /** Five steps over the speeds set in the settings; applies as it moves. */
+    private fun trackpadSpeed() {
+        val steps = prefs.trackpadSpeedSteps
+        val ratio = if (prefs.touchPadSensitivity > 0) prefs.touchPadYSensitity.toFloat() / prefs.touchPadSensitivity else 1f
+        page(str(R.string.touch_sens_menu_trackpad), 520, R.string.game_menu_advanced, ::advanced) { ui ->
+            val box = settings(ui)
+            fun value(step: Int) = str(R.string.trackpad_speed_value, step + 1, steps[step])
+            slider(ui, box, str(R.string.trackpad_speed_label), steps.size - 1, trackpadStep(), ::value) { step ->
+                val y = (steps[step] * ratio).roundToInt()
+                    .coerceIn(PreferenceConfiguration.TRACKPAD_SPEED_MIN, PreferenceConfiguration.TRACKPAD_SPEED_MAX)
+                game.setTrackpadSpeed(steps[step], y)
+            }
+            val ends = ui.line()
+            for (end in listOf(R.string.trackpad_speed_slow, R.string.trackpad_speed_fast)) {
+                ends.addView(ui.text(str(end), 13f, Tint.TEXT3).apply {
+                    gravity = if (end == R.string.trackpad_speed_slow) Gravity.START else Gravity.END
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            ends.setPadding(ui.dp(10), 0, ui.dp(10), 0)
+            box.addView(ends)
+            box
+        }
+    }
+
+    // --- Settings on a page ---
+
+    /** The card that switches, segments and sliders sit in. */
+    private fun settings(ui: TintUi): LinearLayout = ui.column(if (ui.compact) 6 else 10).apply {
+        background = TintDrawable.card(host, 26f)
+        val h = ui.dp(if (ui.compact) 14 else 18)
+        val v = ui.dp(if (ui.compact) 10 else 14)
+        setPadding(h, v, h, v)
+    }
+
+    /** A pick-one; under its label where the page is narrow. */
+    private fun segments(ui: TintUi, into: LinearLayout, label: String, choices: List<String>, selected: Int, onPick: (Int) -> Unit): View {
+        val narrow = ui.widthDp < 600f
+        val line = if (narrow) ui.column(8) else ui.line(12)
+        if (narrow) line.setPadding(0, ui.dp(4), 0, ui.dp(4))
+        line.addView(ui.text(label, 16f), if (narrow) matchWidth() else weighted())
+        val bar = TintSegments(host, choices, selected, narrow, onPick)
+        bar.contentDescription = label
+        line.addView(bar, LinearLayout.LayoutParams(
+            if (narrow) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(48)))
+        into.addView(line)
+        if (ui.firstFocus == null) ui.firstFocus = bar.selectedView
+        return line
+    }
+
+    private fun setUsable(view: View?, on: Boolean) {
+        if (view == null) return
+        fun each(v: View) {
+            v.isEnabled = on
+            if (v is ViewGroup) for (i in 0 until v.childCount) each(v.getChildAt(i))
+        }
+        each(view)
+        view.alpha = if (on) 1f else 0.38f
+    }
+
+    private fun slider(ui: TintUi, into: LinearLayout, label: String, max: Int, start: Int, value: (Int) -> String, onMove: (Int) -> Unit) {
+        val at = ui.text(value(start), 16f, bold = true)
+        into.addView(ui.line().apply {
+            minimumHeight = ui.dp(36)
+            addView(ui.text(label, 16f), weighted())
+            addView(at)
+        })
+        val bar = tintSlider(host, max, start) {
+            at.text = value(it)
+            onMove(it)
+        }
+        bar.contentDescription = label
+        into.addView(bar, matchWidth())
+        if (ui.firstFocus == null) ui.firstFocus = bar
+    }
+
+    private fun switch(ui: TintUi, into: LinearLayout, row: TintRow) {
+        // Out to the card's edge, so the words line up with the other settings
+        val view = ui.row(row)
+        into.addView(view, matchWidth().apply {
+            leftMargin = -view.paddingLeft
+            rightMargin = -view.paddingRight
+        })
+    }
+
+    private fun matchWidth() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun weighted() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+
+    // --- Sending keys ---
+
+    private class Key(val name: String, val note: Int, vararg codes: Int) {
+        val codes = ShortArray(codes.size) { codes[it].toShort() }
+    }
+
+    private fun send(vararg codes: Int) = leave { game.sendKeys(ShortArray(codes.size) { codes[it].toShort() }) }
+
+    private fun keys(): Unit = page(str(R.string.game_menu_send_keys), 700, R.string.game_menu_advanced, ::advanced) { ui ->
+        val tiles = ArrayList<View>()
+        fun tile(name: String, note: CharSequence?, codes: ShortArray) {
+            val tile = ui.column(2).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = ui.dp(if (ui.compact) 56 else 64)
+                setPadding(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(6))
+                addView(ui.text(name, 15f, bold = true))
+                if (note != null) addView(ui.text(note, 12f, Tint.TEXT3))
+            }
+            ui.pressable(tile, Tint.FILL, 22f, true) { leave { game.sendKeys(codes) } }
+            if (ui.firstFocus == null) ui.firstFocus = tile
+            tiles += tile
+        }
+        if (!PreferenceConfiguration.readPreferences(game).disableDefaultExtraKeys) {
+            for (k in KEYS) tile(k.name, if (k.note == 0) null else str(k.note), k.codes)
+        }
+        for ((name, codes) in customKeys()) tile(name, null, codes)
+
+        val body = ui.column(14)
+        val columns = if (ui.widthDp >= 600f) 3 else 2
+        if (tiles.isNotEmpty()) body.addView(grid(ui, tiles, columns, 10), matchWidth())
+        body.addView(ui.note(str(R.string.key_page_hint), R.drawable.gl_ic_edit), matchWidth())
+        body
+    }
+
+    private fun grid(ui: TintUi, views: List<View>, columns: Int, gap: Int): View {
+        val grid = ui.column(gap)
+        for (line in views.chunked(columns)) {
+            grid.addView(ui.line(gap).apply {
+                for (v in line) addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+                repeat(columns - line.size) { addView(View(host), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)) }
+            }, matchWidth())
+        }
+        return grid
+    }
+
+    /** The combinations imported in the settings. */
+    private fun customKeys(): List<Pair<String, ShortArray>> {
+        val json = game.getSharedPreferences(PREF_NAME, Activity.MODE_PRIVATE).getString(KEY_NAME, "")
+        if (json.isNullOrEmpty()) return emptyList()
+        return try {
+            KeyConfigHelper.parseShortcutFile(json)?.data.orEmpty().map { shortcut ->
+                shortcut.name.orEmpty() to ShortArray(shortcut.keys.size) { i ->
+                    val code = shortcut.keys[i]
+                    when {
+                        code.startsWith("0x") -> code.substring(2).toInt(16)
+                        code.startsWith("VK_") -> KeyMapper::class.java.getDeclaredField(code).getInt(null)
+                        else -> throw IllegalArgumentException("Unknown key code: $code")
+                    }.toShort()
+                }
+            }
+        } catch (e: Exception) {
+            LimeLog.warning("Custom keys can't be read: $e")
+            Toast.makeText(game, R.string.wrong_import_format, Toast.LENGTH_SHORT).show()
+            emptyList()
+        }
+    }
+
+    // --- Mouse mode ---
+
+    private class MouseMode(val index: Int, val name: Int, val note: Int, val info: Int)
+
+    private fun mouseModeName(): String? =
+        host.resources.getStringArray(R.array.mouse_mode_short_names).getOrNull(game.currentMouseMode)
+
+    private fun mouse(): Unit = page(str(R.string.mouse_page_title), 600, R.string.quick_menu_title, ::quick) { ui ->
+        // An external display shows no touch on the stream: only the trackpads and off
+        val modes = MOUSE_MODES.filter { onStream || it.index == 2 || it.index == 3 || it.index == 4 }
+        val body = ui.column(12)
+        body.addView(ui.card(modes.map { mode ->
+            TintRow(str(mode.name)).apply {
+                radio = mode.index == game.currentMouseMode
+                caption = str(mode.note)
+                detail = str(mode.info)
+                // Back to the menu, which shows the new mode, not straight to the stream
+                onClick = { game.pickMouseMode(mode.index); quick() }
+            }
+        }), matchWidth())
+        // For a mouse connected to this device, whichever the touch mode
+        if (onStream) body.addView(ui.card(listOf(TintRow(str(R.string.mouse_local_cursor)).apply {
+            icon = R.drawable.gl_ic_cursor
+            caption = str(R.string.mouse_local_cursor_note)
+            switchOn = game.isLocalCursorShown
+            onSwitch = { if (it != game.isLocalCursorShown) game.toggleLocalCursor() }
+        })), matchWidth())
+        body
+    }
+
+    // --- Gyro aiming ---
+
+    private fun gyro() {
+        val gyro: GyroAssistant = game.controllerHandler?.gyroAssistant ?: return
+        if (!gyro.hasGyroscope) {
+            Toast.makeText(host, R.string.gyro_no_sensor, Toast.LENGTH_LONG).show()
+            return
+        }
+        page(str(R.string.gyro_menu_title), 600, R.string.quick_menu_title, ::quick) { ui ->
+            val box = settings(ui)
+            val modes = listOf(GyroAssistant.Mode.OFF, GyroAssistant.Mode.MOUSE, GyroAssistant.Mode.RIGHT_STICK)
+            segments(ui, box, str(R.string.gyro_menu_mode_title),
+                listOf(R.string.gyro_mode_off, R.string.gyro_mode_mouse, R.string.gyro_mode_right_stick).map { str(it) },
+                modes.indexOf(gyro.mode)) { gyro.setMode(modes[it]) }
+            val whens = listOf(GyroAssistant.Activation.ALWAYS, GyroAssistant.Activation.LEFT_TRIGGER, GyroAssistant.Activation.RIGHT_TRIGGER)
+            var press: View? = null
+            // How it is pressed means nothing while no trigger is asked for
+            fun usable() = setUsable(press, gyro.activation != GyroAssistant.Activation.ALWAYS)
+            segments(ui, box, str(R.string.gyro_activation_method),
+                listOf(R.string.gyro_activation_always, R.string.gyro_activation_left_trigger, R.string.gyro_activation_right_trigger).map { str(it) },
+                whens.indexOf(gyro.activation)) { gyro.setActivation(whens[it]); usable() }
+            press = segments(ui, box, str(R.string.gyro_press),
+                listOf(R.string.gyro_while_held, R.string.gyro_each_press).map { str(it) },
+                if (gyro.toggles) 1 else 0) { gyro.setToggles(it == 1) }
+            usable()
+            // 0.5 to 10 in tenths
+            fun value(step: Int) = str(R.string.gyro_sensitivity_value, (step + 5) / 10f)
+            slider(ui, box, str(R.string.gyro_sensitivity), 95, (gyro.sensitivity * 10).roundToInt() - 5, ::value) {
+                gyro.setSensitivity((it + 5) / 10f)
+            }
+            switch(ui, box, TintRow(str(R.string.gyro_invert_x)).apply { switchOn = gyro.invertX; onSwitch = gyro::setInvertX })
+            switch(ui, box, TintRow(str(R.string.gyro_invert_y)).apply { switchOn = gyro.invertY; onSwitch = gyro::setInvertY })
+            switch(ui, box, TintRow(str(R.string.gyro_high_perf)).apply {
+                switchOn = gyro.highPerformance
+                onSwitch = gyro::setHighPerformance
+                detail = str(R.string.gyro_high_perf_info)
+            })
+            box
+        }
+    }
+
+    // --- Server commands ---
+
+    private fun serverCommands(): Unit = page(str(R.string.game_menu_server_cmd), 600, R.string.quick_menu_title, ::quick) { ui ->
+        val commands = game.serverCmds.orEmpty()
+        val body = ui.column(14)
+        if (commands.isEmpty()) {
+            body.addView(ui.line(12).apply {
+                background = TintDrawable.card(host, 26f, Tint.WARN_FILL)
+                setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
+                addView(ui.icon(R.drawable.gl_ic_lock, 18, Tint.WARN_TEXT))
+                addView(ui.text(str(R.string.server_cmd_none), 14f, Tint.TEXT2), weighted())
+            }, matchWidth())
+        } else {
+            body.addView(ui.note(str(R.string.server_cmd_intro)), matchWidth())
+            body.addView(ui.card(commands.mapIndexed { i, name ->
+                val run = { leave { game.sendExecServerCmd(i) } }
+                val badge = ui.badge(str(R.string.server_cmd_ask_first))
+                badge.visibility = if (name in askFirst()) View.VISIBLE else View.GONE
+                TintRow(name).apply {
+                    icon = R.drawable.gl_ic_terminal
+                    end = badge
+                    onClick = { if (name in askFirst()) askCommand(name, run) else run() }
+                    longClickLabel = str(R.string.server_cmd_ask_first)
+                    onLongClick = {
+                        val on = name !in askFirst()
+                        setAskFirst(name, on)
+                        badge.visibility = if (on) View.VISIBLE else View.GONE
+                    }
+                }
+            }), matchWidth())
+        }
+        body
+    }
+
+    /** The commands of this PC that ask before they run, by name: their order can change on the PC. */
+    private fun askFirst(): Set<String> =
+        host.getSharedPreferences(COMMAND_PREFS, Activity.MODE_PRIVATE).getStringSet(game.pcUuid, null).orEmpty()
+
+    private fun setAskFirst(name: String, on: Boolean) {
+        val names = askFirst().let { if (on) it + name else it - name }
+        host.getSharedPreferences(COMMAND_PREFS, Activity.MODE_PRIVATE).edit().putStringSet(game.pcUuid, names).apply()
+    }
+
+    private fun askCommand(name: String, run: () -> Unit) =
+        window.present(TintPage(TintGround.SCRIM, onBack = { serverCommands() }) { ui ->
+            ui.question(R.drawable.gl_ic_terminal, Tint.TEXT, Tint.FILL2, str(R.string.server_cmd_ask_title), name, listOf(
+                TintAction(str(R.string.server_cmd_run), TintAction.Style.ACCENT) { run() },
+                TintAction(str(R.string.cancel), TintAction.Style.GHOST) { serverCommands() },
+            ))
+        })
+
+    // --- Questions ---
+
+    /** Closes the app on the PC, asking first unless the settings say not to. */
+    private fun quit() = if (prefs.confirmQuit) askQuit() else leave(game::endSession)
+
+    /** Back returns to the menu if it was asked from there. */
+    private fun askQuit(): Unit = ask { ui ->
+        val app = game.appName
+        ui.question(R.drawable.gl_ic_power, Tint.DANGER_TEXT, Tint.DANGER_MARK,
+            str(R.string.game_dialog_title_quit_confirm),
+            if (app.isNullOrEmpty()) str(R.string.quit_confirm_message) else str(R.string.quit_confirm_message_app, app),
+            listOf(
+                TintAction(str(R.string.game_menu_quit_session), TintAction.Style.DANGER) { leave(game::endSession) },
+                TintAction(str(R.string.quit_confirm_keep)) { leave(game::disconnect) },
+                cancelAction(),
+            ))
+    }
+
+    private fun askSleep(): Unit = ask { ui ->
+        ui.question(R.drawable.gl_ic_moon, Tint.WARN_TEXT, Tint.WARN_MARK,
+            str(R.string.pc_sleep_ask_title), str(R.string.pc_sleep_confirm_message_quit),
+            listOf(
+                TintAction(str(R.string.pc_sleep_confirm_button), TintAction.Style.DANGER) { leave(game::endSessionAndSleep) },
+                cancelAction(),
+            ))
+    }
+
+    private fun ask(build: (TintUi) -> View) {
+        val back: Runnable? = if (window.isOpen) Runnable { quick() } else null
+        cancel = { if (back != null) back.run() else window.close() }
+        window.present(TintPage(TintGround.SCRIM, onBack = back, build = build))
+    }
+
+    private var cancel: () -> Unit = {}
+    private fun cancelAction() = TintAction(str(R.string.cancel), TintAction.Style.GHOST) { cancel() }
+
+    /** A question the stream asks by itself; it waits for an open menu to close. */
+    fun suggest(title: String, message: String?, yes: String, no: String, onYes: Runnable) {
+        val show = {
+            if (!game.isFinishing) window.present(TintPage { ui ->
+                ui.question(R.drawable.gl_ic_warn, Tint.WARN_TEXT, Tint.WARN_MARK, title, message, listOf(
+                    TintAction(yes, TintAction.Style.ACCENT) { leave { onYes.run() } },
+                    TintAction(no, TintAction.Style.GHOST) { window.close() },
+                ))
+            })
+        }
+        if (window.isShowing) afterwards = { handler.post(show) } else show()
+    }
+
+    companion object {
+        const val KEY_UP_DELAY = 25L
+        private const val FOCUS_POLL = 10L
+
+        /** Where the combinations imported in the settings are kept. */
+        const val PREF_NAME = "specialPrefs"
+        const val KEY_NAME = "special_key"
+        private const val COMMAND_PREFS = "server_commands_ask_first"
+
+        private val KEYS = listOf(
+            Key("Esc", 0, KeyboardTranslator.VK_ESCAPE),
+            Key("F11", R.string.key_note_fullscreen, KeyboardTranslator.VK_F11),
+            Key("Alt + F4", R.string.key_note_close, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_F4),
+            Key("Alt + Enter", R.string.key_note_fullscreen, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_RETURN),
+            Key("Ctrl + V", R.string.key_note_paste, KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_V),
+            Key("Win", R.string.key_note_start, KeyboardTranslator.VK_LWIN),
+            Key("Win + D", R.string.key_note_desktop, KeyboardTranslator.VK_LWIN, KeyboardTranslator.VK_D),
+            Key("Win + G", R.string.key_note_game_bar, KeyboardTranslator.VK_LWIN, KeyboardTranslator.VK_G),
+            Key("Ctrl + Alt + Tab", R.string.key_note_windows,
+                KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_TAB),
+            Key("Shift + Tab", R.string.key_note_steam, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_TAB),
+            Key("Win + Shift + ←", R.string.key_note_move_window,
+                KeyboardTranslator.VK_LWIN, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_LEFT),
+            Key("Ctrl + Alt + Shift + F1", R.string.key_note_monitor,
+                KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_F1),
+            Key("Ctrl + Alt + Shift + F12", R.string.key_note_monitor,
+                KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_LSHIFT, KeyboardTranslator.VK_F12),
+            Key("Win + Alt + B", R.string.key_note_hdr,
+                KeyboardTranslator.VK_LWIN, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_B),
+        )
+
+        private val MOUSE_MODES = listOf(
+            MouseMode(0, R.string.mouse_pick_multi_touch, R.string.mouse_note_multi_touch, R.string.mouse_pick_multi_touch_info),
+            MouseMode(2, R.string.mouse_pick_trackpad_natural, R.string.mouse_note_trackpad_natural, R.string.mouse_pick_trackpad_natural_info),
+            MouseMode(3, R.string.mouse_pick_trackpad_gaming, R.string.mouse_note_trackpad_gaming, R.string.mouse_pick_trackpad_gaming_info),
+            MouseMode(1, R.string.mouse_pick_absolute, R.string.mouse_note_absolute, R.string.mouse_pick_absolute_info),
+            MouseMode(5, R.string.mouse_pick_absolute_swapped, R.string.mouse_note_absolute_swapped, R.string.mouse_pick_absolute_swapped_info),
+            MouseMode(4, R.string.mouse_pick_off, R.string.mouse_note_off, R.string.mouse_pick_off_info),
+        )
+    }
+}

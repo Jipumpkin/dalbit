@@ -519,6 +519,10 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
 
     // --- Public methods to interact with the GameMenu instance ---
 
+    public GameMenu getGameMenu() {
+        return gameMenu;
+    }
+
     public void showGameMenu() {
         if (gameMenu != null) {
             gameMenu.showMenu(null);

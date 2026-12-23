@@ -91,8 +91,11 @@ class TintRadio(context: Context, private val on: Boolean) : View(context) {
     }
 }
 
-/** `.cap-bar` in the kit: a few choices side by side; a light capsule slides to the one in use. */
-class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, private val onPick: (Int) -> Unit) :
+/**
+ * `.cap-bar` in the kit: a few choices side by side; a light capsule slides to the one in use.
+ * With [fill] they share the width they are given.
+ */
+class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, fill: Boolean, private val onPick: (Int) -> Unit) :
     FrameLayout(context) {
 
     private val d = resources.displayMetrics.density
@@ -104,29 +107,34 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
     private var right = -1f
     private var sliding: ValueAnimator? = null
 
+    val selectedView: View? get() = items.getOrNull(index)
+
     init {
         setWillNotDraw(false)
         background = TintDrawable.card(context, -1f)
         row.orientation = LinearLayout.HORIZONTAL
         val gap = (4 * d).roundToInt()
         row.setPadding(gap, 0, gap, 0)
-        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        addView(row, LayoutParams(if (fill) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         items = labels.mapIndexed { i, label ->
             TextView(context).apply {
                 text = label
                 gravity = Gravity.CENTER
                 textSize = 14f
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(-1)
-                val pad = (16 * d).roundToInt()
-                setPadding(pad, 0, pad, 0)
                 background = TintPressDrawable(0, Tint.PRESS, -1f, d)
                     .let { android.graphics.drawable.InsetDrawable(it, 0, gap, 0, gap) }
+                // After the background, which brings a padding of its own
+                val pad = ((if (fill) 6 else 16) * d).roundToInt()
+                setPadding(pad, 0, pad, 0)
                 isClickable = true
                 isFocusable = true
                 if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
                 setOnClickListener { pick(i) }
-                row.addView(this, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+                row.addView(this, if (fill) LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+                    else LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
             }
         }
         mark()

@@ -35,6 +35,8 @@ class TintPage(
     val cancelable: Boolean = true,
     /** The window went away without a choice being made. */
     val onCancel: Runnable? = null,
+    /** Pages with a name take the focus back to where it was on them. */
+    val name: String? = null,
     val build: (TintUi) -> View,
 )
 
@@ -55,6 +57,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     private var page: TintPage? = null
     private var shown: View? = null
     private var closing = false
+    /** Which of a page's views had the focus, counted in order, by the page's name. */
+    private val lastFocus = HashMap<String, Int>()
 
     /** On show and taking input. */
     val isOpen: Boolean get() = isShowing && !closing
@@ -90,6 +94,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
     /** Shows [next], opening the window if it is not up. */
     fun present(next: TintPage) {
+        rememberFocus()
         page = next
         val wasOpen = isOpen
         if (!wasOpen) open()
@@ -141,6 +146,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     /** Puts the current page's view in, made for the window's size now. */
     private fun place(animate: Boolean) {
         val p = page ?: return
+        // The same page for another size: keep the place on it
+        if (!animate) rememberFocus()
         val d = context.resources.displayMetrics.density
         val ui = TintUi(context, this, (holder.width - holder.paddingLeft - holder.paddingRight) / d,
             (holder.height - holder.paddingTop - holder.paddingBottom) / d)
@@ -158,12 +165,21 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
                 .setDuration(ENTER_MS).setInterpolator(UP).start()
         }
-        val first = ui.firstFocus
+        val first = p.name?.let { lastFocus[it] }?.let { focusables(view).getOrNull(it) } ?: ui.firstFocus
         if (first != null) {
             if (Build.VERSION.SDK_INT >= 26) first.isFocusedByDefault = true
             // With a keyboard or gamepad in use, start where a choice is made, not on the back button
             view.post { if (!view.isInTouchMode && shown === view) first.requestFocus() }
         }
+    }
+
+    private fun focusables(view: View): List<View> = view.getFocusables(View.FOCUS_FORWARD)
+
+    private fun rememberFocus() {
+        val name = page?.name ?: return
+        val view = shown ?: return
+        val at = focusables(view).indexOf(view.findFocus() ?: return)
+        if (at >= 0) lastFocus[name] = at
     }
 
     /** The page before fades out over the new one's entrance, taking no more input. */
@@ -205,6 +221,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         closing = false
         page = null
         shown = null
+        lastFocus.clear()
         holder.removeAllViews()
         for (v in listOf(scrim, dark, dock)) { v.animate().cancel(); v.alpha = 0f }
     }

@@ -40,6 +40,8 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
     companion object {
         const val PREF_MODE = "gyro_assist_mode"
         const val PREF_ACTIVATION = "gyro_assist_activation"
+        /** Each pull of the trigger turns aiming on or off, instead of holding it on. */
+        const val PREF_TOGGLE = "gyro_assist_toggle"
         /** Before 20.2.6.5: a float. Read once and moved to [PREF_SENSITIVITY_X10]. */
         const val PREF_SENSITIVITY_OLD = "gyro_assist_sensitivity"
         /** Sensitivity × 10 as an int, so the Settings slider can store it. */
@@ -53,7 +55,6 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
         const val GYRO_PERIOD_US = 5_000
         /** High-performance mode: the sensor's fastest rate (needs HIGH_SAMPLING_RATE_SENSORS). */
         const val GYRO_PERIOD_FASTEST_US = 0
-        private const val TRIGGER_ACTIVATE_THRESHOLD = 0.2f
         private const val RAD_TO_DEG = 57.2957795f
     }
 
@@ -73,8 +74,7 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
     @Volatile var stickX: Short = 0; private set
     @Volatile var stickY: Short = 0; private set
 
-    private var leftTrigger = 0f
-    private var rightTrigger = 0f
+    private val trigger = AimTrigger().apply { toggles = prefs.getBoolean(PREF_TOGGLE, false) }
     private var running = false
     private var registered = false
     private var mouseRemainX = 0f
@@ -106,6 +106,15 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
     fun setActivation(newActivation: Activation) {
         activation = newActivation
         prefs.edit().putString(PREF_ACTIVATION, newActivation.prefValue).apply()
+        trigger.reset()
+        resetMotion()
+    }
+
+    val toggles: Boolean get() = trigger.toggles
+
+    fun setToggles(value: Boolean) {
+        trigger.toggles = value
+        prefs.edit().putBoolean(PREF_TOGGLE, value).apply()
         resetMotion()
     }
 
@@ -145,6 +154,7 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
     /** Stream paused or ended. */
     fun stop() {
         running = false
+        trigger.reset()
         updateRegistration()
         resetMotion()
     }
@@ -152,10 +162,9 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
     /** Controller 0's fused trigger values, reported by every controller packet. */
     fun onController0Triggers(left: Byte, right: Byte) {
         val wasHolding = isHoldActive()
-        leftTrigger = (left.toInt() and 0xFF) / 255f
-        rightTrigger = (right.toInt() and 0xFF) / 255f
+        trigger.update(((if (activation == Activation.RIGHT_TRIGGER) right else left).toInt() and 0xFF) / 255f)
         if (wasHolding && !isHoldActive()) {
-            // Released: drop the gyro deflection; the caller's packet carries the physical stick
+            // Aiming ended: drop the gyro deflection; the caller's packet carries the physical stick
             stickX = 0
             stickY = 0
             mouseRemainX = 0f
@@ -166,11 +175,7 @@ class GyroAssistant(private val activity: Activity, private val handler: Control
 
     fun isStickFusionActive(): Boolean = mode == Mode.RIGHT_STICK && isHoldActive()
 
-    private fun isHoldActive(): Boolean = when (activation) {
-        Activation.ALWAYS -> true
-        Activation.LEFT_TRIGGER -> leftTrigger >= TRIGGER_ACTIVATE_THRESHOLD
-        Activation.RIGHT_TRIGGER -> rightTrigger >= TRIGGER_ACTIVATE_THRESHOLD
-    }
+    private fun isHoldActive(): Boolean = activation == Activation.ALWAYS || trigger.isOn
 
     private fun updateRegistration() {
         val want = running && mode != Mode.OFF && gyroSensor != null

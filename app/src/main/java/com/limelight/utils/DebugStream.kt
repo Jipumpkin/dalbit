@@ -67,6 +67,7 @@ object DebugStream {
             putExtra(Game.EXTRA_PC_UUID, PC_UUID)
             putExtra(Game.EXTRA_UNIQUEID, "0123456789ABCDEF")
             putExtra(Game.EXTRA_APP_ID, appId)
+            putStringArrayListExtra(Game.EXTRA_SERVER_COMMANDS, arrayListOf("Example command 1", "예시 명령 2", "Restart Explorer"))
         }
 
     /** The pretend apps: enough to scroll the row, in varied colours (one bright), one without art. */

@@ -375,6 +375,7 @@ object SettingsRegistry {
             R.array.gyro_mode_setting_names, R.array.gyro_mode_setting_values, "off", requires = gyro)
         choice("gyro_assist_activation", R.string.title_gyro_activation, R.string.summary_gyro_activation,
             R.array.gyro_activation_setting_names, R.array.gyro_activation_setting_values, "l2", requires = gyro)
+        toggle("gyro_assist_toggle", R.string.gyro_each_press, R.string.summary_gyro_toggle, requires = gyro)
         slider("gyro_assist_sensitivity_x10", R.string.title_gyro_sensitivity, 0, 10,
             SliderRange(5, 100, divisor = 10, unitRes = R.string.suffix_gyro_sensitivity), requires = gyro)
         toggle("gyro_assist_invert_x", R.string.gyro_invert_x, R.string.summary_gyro_invert_x, requires = gyro)
@@ -439,6 +440,8 @@ object SettingsRegistry {
         toggle("checkbox_resume_without_confirm", R.string.title_checkbox_resume_without_confirm,
             R.string.summary_checkbox_resume_without_confirm)
         toggle("checkbox_enable_quit_dialog", R.string.title_quit_dialog, R.string.summary_quit_dialog,
+            default = true)
+        toggle("checkbox_confirm_quit", R.string.title_confirm_quit, R.string.summary_confirm_quit,
             default = true)
         toggle("checkbox_enable_floating_button", R.string.title_floating_button,
             R.string.summary_floating_button, dependency = "checkbox_enable_quit_dialog")

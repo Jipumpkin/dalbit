@@ -457,8 +457,8 @@
     <string name="gyro_menu_activation">Active: %1$s</string>
     <string name="gyro_activation_method">Activation</string>
     <string name="gyro_activation_always">Always</string>
-    <string name="gyro_activation_left_trigger">While LT (L2) is held</string>
-    <string name="gyro_activation_right_trigger">While RT (R2) is held</string>
+    <string name="gyro_activation_left_trigger">LT (L2)</string>
+    <string name="gyro_activation_right_trigger">RT (R2)</string>
     <string name="gyro_sensitivity">Sensitivity</string>
     <string name="gyro_sensitivity_format">Sensitivity %.1fx</string>
     <string name="gyro_sensitivity_value">%.1fx</string>
@@ -590,4 +590,8 @@
     <string name="app_preset_unlinked">%1$s: uses the global settings</string>
     <string name="profiles_overview_default">default preset: %1$s</string>
     <string name="preference_value_preset_holds">Streams use the default preset (%1$s) value</string>
+    <string name="gyro_press">Trigger</string>
+    <string name="gyro_while_held">While held</string>
+    <string name="gyro_each_press">Each press switches</string>
+    <string name="summary_gyro_toggle">One press of the trigger turns gyro aiming on, the next turns it off. Off: it aims only while the trigger is held.</string>
 </resources>

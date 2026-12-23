@@ -37,6 +37,7 @@ object Tint {
     const val DANGER_FILL = 0x33FF453A
     const val DANGER_MARK = 0x2EFF453A
     const val WARN_MARK = 0x2EFF9F0A
+    const val WARN_FILL = 0x1FFF9F0A
 }
 
 /** One line of a list on a tint page. Everything but the label is optional. */
@@ -55,7 +56,8 @@ class TintRow(val label: CharSequence) {
     var onSwitch: ((Boolean) -> Unit)? = null
     /** Not null: one of a pick-one list. */
     var radio: Boolean? = null
-    var badge: CharSequence? = null
+    /** Something else at the end, before the switch or chevron. */
+    var end: View? = null
     var enabled = true
     var onClick: (() -> Unit)? = null
     /** Also a right click. */
@@ -177,14 +179,13 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
     }
 
     /** `.dialog`: the panel in the middle of the screen, no wider than [maxWidthDp] and never past the edges. */
+    @SuppressLint("ClickableViewAccessibility")
     fun panel(maxWidthDp: Int, content: LinearLayout): View {
         val pad = dp(if (compact) 16 else 22)
         content.setPadding(pad, pad, pad, pad)
         content.background = TintDrawable.create(context, if (compact) 34f else 44f)
         // Swallows the taps that would otherwise count as outside
-        content.isClickable = true
-        content.isFocusable = false
-        content.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        content.setOnTouchListener { _, _ -> true }
         return FrameLayout(context).apply {
             val margin = dp(if (compact) 12 else 24)
             val room = dp(widthDp) - 2 * margin
@@ -234,14 +235,13 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
         rows.chunked(2).forEach { pair ->
             card.addView(line(6).apply {
                 for (r in pair) addView(row(r), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-                if (pair.size == 1) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                if (pair.size == 1) addView(View(context), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             })
         }
         return card
     }
 
     /** `.mi` in the kit. */
-    @SuppressLint("ClickableViewAccessibility")
     fun row(r: TintRow): View {
         val row = line(if (r.radio != null) 14 else 12)
         row.minimumHeight = dp(if (compact) 48 else 54)
@@ -258,20 +258,34 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
         texts.addView(caption)
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        r.badge?.let { row.addView(badge(it)) }
+        r.end?.let { row.addView(it) }
         r.value?.let {
             row.addView(text(it, 13f, Tint.TEXT3).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         }
         r.detail?.let { detail ->
             var open = false
-            row.addView(roundButton(R.drawable.gl_ic_info, context.getString(R.string.tint_more_about, r.label), 0) {
+            val info = roundButton(R.drawable.gl_ic_info, context.getString(R.string.tint_more_about, r.label), 0) {
                 open = !open
                 caption.text = if (open) detail else r.caption
                 caption.visibility = if (open || !r.caption.isNullOrEmpty()) View.VISIBLE else View.GONE
-            }.apply { (this as ImageView).imageTintList = ColorStateList.valueOf(Tint.TEXT3) })
+            }
+            (info as ImageView).imageTintList = ColorStateList.valueOf(Tint.TEXT3)
+            // The arrow keys don't find a button inside the row they are on by themselves
+            row.id = View.generateViewId()
+            info.id = View.generateViewId()
+            row.nextFocusRightId = info.id
+            info.nextFocusLeftId = row.id
+            // Taller than a line of text, but the row stays as high as the others
+            (info.layoutParams as LinearLayout.LayoutParams).apply { topMargin = -dp(6); bottomMargin = -dp(6) }
+            row.clipToPadding = false
+            row.addView(info)
+            // Its mark, not its round, lines up with what ends the other rows
+            if (r.switchOn == null && !r.chevron) row.setPadding(row.paddingLeft, row.paddingTop, dp(2), row.paddingBottom)
         }
         val toggle = r.switchOn?.let { on -> TintToggle(context).apply { set(on, false) }.also { row.addView(it) } }
-        if (r.chevron) row.addView(icon(R.drawable.gl_ic_chev, 16, Tint.TEXT3))
+        if (r.chevron) row.addView(icon(R.drawable.gl_ic_chev, 16, Tint.TEXT3).apply {
+            (layoutParams as LinearLayout.LayoutParams).rightMargin = -dp(4)
+        })
 
         val fill = if (r.radio == true) Tint.PRESS else 0
         if (!r.enabled) {
@@ -350,6 +364,8 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
         if (!message.isNullOrEmpty()) body.addView(text(message, 15f, Tint.TEXT2).apply {
             gravity = Gravity.CENTER
             setLineSpacing(0f, 1.25f)
+            // No last line of a single word
+            if (Build.VERSION.SDK_INT >= 23) breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED
         })
         content.addView(scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -362,7 +378,7 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
             if (firstFocus == null && a.style != TintAction.Style.DANGER) firstFocus = b
         }
         content.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT))
+            ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
         return panel(maxWidthDp, content)
     }
 }
