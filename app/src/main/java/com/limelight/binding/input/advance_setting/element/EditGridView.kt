@@ -9,6 +9,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.os.Build
 import android.view.MotionEvent
@@ -21,8 +22,8 @@ class EditGridView(context: Context) : View(context) {
 
     private val density = context.resources.displayMetrics.density
     private val paint = Paint().apply {
-        color = 0x26FFFFFF
-        strokeWidth = 1f
+        color = 0x1AFFFFFF
+        strokeWidth = density
     }
     private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiHelper.accentColor(context)
@@ -30,22 +31,11 @@ class EditGridView(context: Context) : View(context) {
         pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
     }
     private val safeFillPaint = Paint().apply {
-        color = 0x1EFF5252
+        color = 0x2EFF453A
         style = Paint.Style.FILL
     }
-    private val safeHatchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x38FF5252
-        strokeWidth = 1.2f * density
-        style = Paint.Style.STROKE
-    }
-    private val safeBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x66FF5252
-        strokeWidth = 1.2f * density
-        pathEffect = DashPathEffect(floatArrayOf(6f * density, 4f * density), 0f)
-        style = Paint.Style.STROKE
-    }
-    private val safeZoneRect = RectF()
-    private val hatchStepPx = (10f * density).coerceAtLeast(10f)
+    /** All the zones in one, so they are no darker where two meet. */
+    private val safeZones = Path()
     private val fallbackEdgePx = 14f * density
 
     private var editGridWidth = 1
@@ -73,7 +63,8 @@ class EditGridView(context: Context) : View(context) {
     private val marqueeRect = RectF()
 
     init {
-        alpha = 0.85f
+        // Tapping it only lets go of the selection; a keyboard or gamepad would get stuck on it
+        isFocusable = false
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -161,6 +152,7 @@ class EditGridView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
+        safeZones.rewind()
 
         var leftEdge = 0f
         var topEdge = 0f
@@ -176,8 +168,7 @@ class EditGridView(context: Context) : View(context) {
                 bottomEdge = cutout.safeInsetBottom.toFloat()
                 for (rect in cutout.boundingRects) {
                     if (rect.width() > 0 && rect.height() > 0) {
-                        drawHazardRect(
-                            canvas,
+                        addHazardRect(
                             rect.left.toFloat().coerceIn(0f, w),
                             rect.top.toFloat().coerceIn(0f, h),
                             rect.right.toFloat().coerceIn(0f, w),
@@ -204,33 +195,22 @@ class EditGridView(context: Context) : View(context) {
         }
 
         if (leftEdge > 2f) {
-            drawHazardRect(canvas, 0f, 0f, leftEdge.coerceAtMost(w * 0.25f), h)
+            addHazardRect(0f, 0f, leftEdge.coerceAtMost(w * 0.25f), h)
         }
         if (rightEdge > 2f) {
-            drawHazardRect(canvas, (w - rightEdge).coerceAtLeast(w * 0.75f), 0f, w, h)
+            addHazardRect((w - rightEdge).coerceAtLeast(w * 0.75f), 0f, w, h)
         }
         if (topEdge > 2f) {
-            drawHazardRect(canvas, 0f, 0f, w, topEdge.coerceAtMost(h * 0.2f))
+            addHazardRect(0f, 0f, w, topEdge.coerceAtMost(h * 0.2f))
         }
         if (bottomEdge > 2f) {
-            drawHazardRect(canvas, 0f, (h - bottomEdge).coerceAtLeast(h * 0.85f), w, h)
+            addHazardRect(0f, (h - bottomEdge).coerceAtLeast(h * 0.85f), w, h)
         }
+        canvas.drawPath(safeZones, safeFillPaint)
     }
 
-    private fun drawHazardRect(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) {
-        if (right <= left || bottom <= top) return
-        safeZoneRect.set(left, top, right, bottom)
-        canvas.drawRect(safeZoneRect, safeFillPaint)
-        canvas.save()
-        canvas.clipRect(safeZoneRect)
-        val span = bottom - top
-        var x = left - span
-        while (x < right) {
-            canvas.drawLine(x, bottom, x + span, top, safeHatchPaint)
-            x += hatchStepPx
-        }
-        canvas.restore()
-        canvas.drawRect(safeZoneRect, safeBorderPaint)
+    private fun addHazardRect(left: Float, top: Float, right: Float, bottom: Float) {
+        if (right > left && bottom > top) safeZones.addRect(left, top, right, bottom, Path.Direction.CW)
     }
 
     fun setSafeAreaEnabled(enabled: Boolean) {

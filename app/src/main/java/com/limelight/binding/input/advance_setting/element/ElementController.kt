@@ -22,6 +22,7 @@ import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -107,7 +108,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private val historyManager = CrownEditHistoryManager()
     private val multiSelection = LinkedHashSet<Element>()
     // Toolbars at the Control Deck scale (smaller on phones)
-    private val floatingToolbarController = CrownFloatingToolbarController(com.limelight.ui.DeckScale.context(context), this)
+    private val floatingToolbarController = CrownFloatingToolbarController(context, this)
 
     private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
     private var idleFadeEnabled: Boolean = CrownMaterialTheme.isIdleFadeEnabled(context)
@@ -724,8 +725,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         val pages = controllerManager.superPagesController!!
         if (closePanel) {
+            if (activeGame == null) {
+                // The offline editor goes with it
+                returnToGameMenu?.invoke()
+                return
+            }
             // open() above left the panel closed; just restore the Back key
-            activeGame?.setcurrentBackKeyMenu(
+            activeGame.setcurrentBackKeyMenu(
                 if (returnToGameMenu != null || activeGame.getCurrentBackKeyMenuMode() === Game.BackKeyMenuMode.NO_MENU)
                     Game.BackKeyMenuMode.GAME_MENU else Game.BackKeyMenuMode.CROWN_MODE)
             return
@@ -745,6 +751,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun dispose() {
         handler.removeCallbacksAndMessages(null)
+        game?.setLayoutEditing(false)
         removeAllElementsOnScreen()
     }
 
@@ -1118,6 +1125,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun isInfoPageVisible(): Boolean {
         val pages = controllerManager.superPagesController ?: return false
         return pages.pageNow !== pages.pageNull && pages.pageNow !== pageEdit
+    }
+
+    fun closeInfoPage() {
+        val pages = controllerManager.superPagesController ?: return
+        if (isInfoPageVisible()) pages.openNewPage(pages.pageNull)
     }
 
     fun toggleInfoPage(elementSettingPage: SuperPageLayout) {
@@ -2162,37 +2174,53 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
     }
 
+    private var veilTarget = 0
+    private var veilNow = 0
+    private var veilFade: android.animation.ValueAnimator? = null
+
     /**
-     * Lays a light veil over the stream (under the buttons) while the Control Deck panel is
-     * open or the layout is being edited, so the buttons stand out from a busy game picture.
+     * Lays a veil over the stream, under the buttons, so they stand out from a busy game picture: a dark one
+     * while the layout is edited, a faint one of the app theme's colour under the Control Deck panel.
      * Strength comes from the app settings (list_deck_veil); off during normal play.
      */
-    private var veilTarget = 0f
-
     fun updateDeckVeil() {
         val veil = (elementsLayout.parent as? ViewGroup)
             ?.findViewById<View>(R.id.control_deck_veil) ?: return
-        val strength = when (androidx.preference.PreferenceManager
-            .getDefaultSharedPreferences(context).getString("list_deck_veil", "weak")) {
-            "strong" -> 0.34f
-            "weak" -> 0.18f
+        val setting = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getString("list_deck_veil", "weak")
+        val editing = mode !== Mode.Normal
+        val strength = when (setting) {
+            "strong" -> if (editing) 0.55f else 0.34f
+            "weak" -> if (editing) 0.38f else 0.18f
             else -> 0f
         }
         val panelOpen = controllerManager.superPagesController?.visiblePanelSpan() != null || controllerManager.deckPanel.isOpen
-        val show = strength > 0f && (panelOpen || mode !== Mode.Normal)
-        // A white veil lifts the picture under dark panels; a black one sinks it under light panels
-        veil.setBackgroundColor(context.getColor(R.color.ui_deck_veil))
+        val show = strength > 0f && (panelOpen || editing)
+        val ground = if (editing) android.graphics.Color.BLACK else context.getColor(R.color.ui_deck_veil)
+        val target = if (show) androidx.core.graphics.ColorUtils.setAlphaComponent(ground, (strength * 255).roundToInt()) else 0
         if (show) fitVeilToStream(veil)
-        val target = if (show) strength else 0f
         // Compare with where the veil is heading, not where it is: a fade-out still running
         // when the panel comes back must be turned around
         if (veilTarget == target) return
         veilTarget = target
-        veil.animate().cancel()
+        veilFade?.cancel()
+        // Nothing yet, or nothing soon: only the strength changes, not the colour
+        if (veilNow ushr 24 == 0) veilNow = target and 0xFFFFFF
+        val to = if (show) target else veilNow and 0xFFFFFF
+        veil.alpha = 1f
         if (show) veil.visibility = View.VISIBLE
-        veil.animate().alpha(target).setDuration(180).withEndAction {
-            if (!show) veil.visibility = View.GONE
-        }.start()
+        veilFade = android.animation.ValueAnimator.ofArgb(veilNow, to).apply {
+            duration = 180
+            addUpdateListener {
+                veilNow = it.animatedValue as Int
+                veil.setBackgroundColor(veilNow)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (veilTarget == 0) veil.visibility = View.GONE
+                }
+            })
+            start()
+        }
     }
 
     /** Covers only the picture, not the black bars around a letterboxed stream. */
@@ -2224,6 +2252,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         this.mode = mode
         updateDeckVeil()
+        game?.setLayoutEditing(mode !== Mode.Normal)
         when (mode) {
             Mode.Normal -> {
                 selectedElement = null
@@ -2328,10 +2357,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return
         }
         if (armedStyle != null) {
-            armedStyle = null
-            editGridView.setMarqueeEnabled(multiSelectMode)
-            floatingToolbarController.refresh()
-            showToast(context.getString(R.string.crown_brush_cancelled))
+            disarmStyleBrush()
             return
         }
         val pages = controllerManager.superPagesController
@@ -2342,6 +2368,56 @@ class ElementController(private val controllerManager: ControllerManager, layout
             setSelectedElement(null)
         }
         floatingToolbarController.refresh()
+    }
+
+    private fun disarmStyleBrush() {
+        armedStyle = null
+        editGridView.setMarqueeEnabled(multiSelectMode)
+        floatingToolbarController.refresh()
+        showToast(context.getString(R.string.crown_brush_cancelled))
+    }
+
+    /** Back while the layout is edited: what was opened last closes; with nothing open, editing ends. */
+    fun editBack() {
+        val pages = controllerManager.superPagesController
+        when {
+            floatingToolbarController.hasOpenPopovers() -> {
+                floatingToolbarController.dismissPopovers()
+                floatingToolbarController.refresh()
+            }
+            pages != null && isInfoPageVisible() -> pages.returnOperation()
+            armedStyle != null -> disarmStyleBrush()
+            tapToBindMode -> toggleTapToBindMode()
+            multiSelectMode -> toggleMultiSelectMode()
+            else -> closeEditModeAndPanel()
+        }
+    }
+
+    private var backKeyDown = false
+
+    /**
+     * A key or gamepad button while the layout is edited, once the view it was for has left it. The rest
+     * goes on to Android, which moves the focus and presses what has it.
+     */
+    fun handleEditKey(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    backKeyDown = true
+                } else if (event.action == KeyEvent.ACTION_UP && backKeyDown) {
+                    backKeyDown = false
+                    if (!event.isCanceled) editBack()
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_TAB -> {
+                val pages = controllerManager.superPagesController!!
+                if (event.action != KeyEvent.ACTION_DOWN || floatingToolbarController.hasFocus() || pages.hasFocus()) return false
+                return pages.takeFocus() || floatingToolbarController.takeFocus()
+            }
+        }
+        return false
     }
 
     // --- Plan B Edit UX, History, Multi-select & Theme Integration ---

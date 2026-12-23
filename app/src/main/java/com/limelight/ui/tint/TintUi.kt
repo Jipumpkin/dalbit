@@ -78,9 +78,10 @@ class TintAction(val label: CharSequence, val style: Style = Style.PLAIN, val ic
 
 /**
  * Makes the views of a page for a window of [widthDp] × [heightDp] (without the camera cutout). Sizes are
- * the prototype's; a phone gets tighter spacing, never a target under 48dp.
+ * the prototype's; a phone gets tighter spacing, never a target under 48dp. The layout editor's own parts
+ * have no window: they lie right over the stream, so the buttons behind them can still be moved.
  */
-class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, val heightDp: Float) {
+class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, val heightDp: Float) {
     private val density = context.resources.displayMetrics.density
 
     /** A phone, or a window about as small. */
@@ -90,6 +91,16 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
 
     /** Where a keyboard or gamepad starts on this page. */
     var firstFocus: View? = null
+
+    /** What the × of [header] does. */
+    var onClose: () -> Unit = { window?.close() }
+
+    companion object {
+        /** For what is not in a [TintWindow] but lies on the screen itself. */
+        fun over(screen: Context): TintUi = screen.resources.configuration.let {
+            TintUi(screen, null, it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat())
+        }
+    }
 
     fun dp(v: Float) = (v * density).roundToInt()
     fun dp(v: Int) = (v * density).roundToInt()
@@ -211,7 +222,7 @@ class TintUi(val context: Context, val window: TintWindow, val widthDp: Float, v
             if (onBack == null) setPadding(dp(6), 0, 0, 0)
             if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(roundButton(R.drawable.gl_ic_x, context.getString(R.string.game_menu_close)) { window.close() })
+        addView(roundButton(R.drawable.gl_ic_x, context.getString(R.string.game_menu_close)) { onClose() })
     }
 
     /** A panel with a header, then [body], which scrolls when it is taller than the screen allows. */

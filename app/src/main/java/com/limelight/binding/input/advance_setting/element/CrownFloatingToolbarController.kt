@@ -9,6 +9,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.PointF
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -31,15 +33,19 @@ import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.doOnLayout
 import com.limelight.R
+import com.limelight.ui.DeckScale
 import com.limelight.ui.UiDismissKeyHandler
+import com.limelight.ui.tint.Tint
+import com.limelight.ui.tint.TintBar
+import com.limelight.ui.tint.TintUi
 import com.limelight.utils.AppSwitchStyle
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * Plan B floating toolbar layer for Crown Edit Mode:
- * 1) Top mini bar (+ Add, Multi, Quick Bind, Theme, Undo, Redo, Done)
- * 2) Contextual capsule floating near the selected element (Key, Size, Brush, Copy, Delete, More)
+ * What floats over the stream while the layout is edited:
+ * 1) The toolbar (panel, several, quick keys, grid, theme, undo, redo, done)
+ * 2) The bar at the selected button (key, size, icon, copy style, duplicate, delete, more)
  * 3) Compact Size / Aspect / Corner / Opacity popover
  * 4) Multi-select alignment / distribute / mirror / scale bar
  * 5) Material theme & canvas visuals popover (4 themes, Auto-Color, Idle Fade, Safe Area)
@@ -49,9 +55,13 @@ import kotlin.math.roundToInt
 private const val ICON_COLUMNS = 10
 
 class CrownFloatingToolbarController(
-    private val context: Context,
+    screen: Context,
     private val elementController: ElementController
 ) {
+    private val ui = TintUi.over(screen)
+    /** For the parts that are not made of the tint kit yet: all of it smaller on phones. */
+    private val context = DeckScale.context(screen)
+
     private data class QuickKeyChip(val label: String, val tag: String)
     private data class ElementEdit(
         val element: Element,
@@ -85,25 +95,28 @@ class CrownFloatingToolbarController(
         isFocusable = false
     }
 
-    // Top mini bar views
-    private lateinit var topMiniBar: LinearLayout
-    private lateinit var addChip: LinearLayout
-    private lateinit var multiChip: TextView
-    private lateinit var tapBindChip: TextView
-    private lateinit var themeChip: LinearLayout
-    private lateinit var gridChip: TextView
-    private lateinit var undoButton: ImageView
-    private lateinit var redoButton: ImageView
+    // The toolbar
+    private val topBar = TintBar(ui)
+    private lateinit var topGrip: TintBar.Item
+    private lateinit var panelItem: TintBar.Item
+    private lateinit var multiItem: TintBar.Item
+    private lateinit var tapBindItem: TintBar.Item
+    private lateinit var gridItem: TintBar.Item
+    private lateinit var themeItem: TintBar.Item
+    private lateinit var undoItem: TintBar.Item
+    private lateinit var redoItem: TintBar.Item
+    private var topBarFolded = false
+    /** Where the toolbar was dragged to, by the middle of its top edge; null: it goes where there is room. */
+    private var topBarPlace: PointF? = null
+    /** Where the toolbar is, or is on its way to. */
+    private val topBarAt = Rect()
 
-    // Contextual capsule views
-    private lateinit var contextualBar: LinearLayout
-    private lateinit var ctxKeyBtn: TextView
-    private lateinit var ctxSizeBtn: TextView
-    private lateinit var ctxIconBtn: TextView
-    private lateinit var ctxBrushBtn: TextView
-    private lateinit var ctxCopyBtn: TextView
-    private lateinit var ctxDeleteBtn: TextView
-    private lateinit var ctxMoreBtn: TextView
+    // The bar at the selected button
+    private val contextualBar = TintBar(ui)
+    private lateinit var ctxKey: TintBar.Item
+    private lateinit var ctxSize: TintBar.Item
+    private lateinit var ctxIcon: TintBar.Item
+    private lateinit var ctxBrush: TintBar.Item
 
     // Compact Size / Corner / Opacity popover
     private lateinit var sizePopover: LinearLayout
@@ -189,12 +202,6 @@ class CrownFloatingToolbarController(
     private var contextualOffsetY = 0f
     private var tapBindBottomDp = 12f
     private lateinit var tapBindParams: FrameLayout.LayoutParams
-    private lateinit var topBarScroller: HorizontalScrollView
-    private lateinit var topDoneButton: TextView
-    private lateinit var topHandle: TextView
-    private var topBarCollapsed = false
-    private var topBarOffsetX = 0f
-    private var topBarOffsetY = 0f
     private var multiBarOffsetX = 0f
     private var multiBarOffsetY = 0f
     /** The multi-select bar was faded out for an element drag; it fades back in rather than sliding. */
@@ -202,7 +209,7 @@ class CrownFloatingToolbarController(
     private var multiBarSliding = false
 
     init {
-        buildTopMiniBar()
+        buildTopBar()
         buildContextualBar()
         buildSizePopover()
         buildThemePopover()
@@ -232,30 +239,24 @@ class CrownFloatingToolbarController(
             contextualOffsetX = 0f
             contextualOffsetY = 0f
             tapBindBottomDp = 12f
-            topBarOffsetX = 0f
-            topBarOffsetY = 0f
-            topBarPinnedLeft = -1
+            topBarPlace = null
             multiBarOffsetX = 0f
             multiBarOffsetY = 0f
             if (::multiSelectScroller.isInitialized) {
                 multiSelectScroller.translationX = 0f
                 multiSelectScroller.translationY = 0f
             }
-            if (::topBarScroller.isInitialized) {
-                topBarScroller.translationX = 0f
-                topBarScroller.translationY = 0f
-            }
             if (::tapBindParams.isInitialized) {
                 tapBindParams.bottomMargin = dp(12)
                 tapBindBar.layoutParams = tapBindParams
             }
-            setTopBarCollapsed(false)
+            foldTopBar(false)
             refresh()
             dropInTopBar()
             overlayRoot.doOnLayout {
                 if (overlayRoot.isShown && !elementController.isInfoPageVisible() &&
                     activePopover == null && !overlayRoot.hasFocus()) {
-                    addChip.requestFocus()
+                    takeFocus()
                 }
             }
         } else {
@@ -266,10 +267,10 @@ class CrownFloatingToolbarController(
                 overlayRoot.animate().alpha(0f).setDuration(200).withEndAction {
                     overlayRoot.visibility = View.GONE
                     overlayRoot.alpha = 1f
-                    setTopBarCollapsed(false)
+                    foldTopBar(false)
                 }.start()
             } else {
-                setTopBarCollapsed(false)
+                foldTopBar(false)
                 overlayRoot.visibility = View.GONE
             }
         }
@@ -304,17 +305,37 @@ class CrownFloatingToolbarController(
         }.start()
     }
 
-    /** The floating menu drops in from above when the editor opens. */
+    /** The toolbar drops in from above when the editor opens. */
     private fun dropInTopBar() {
-        if (!::topBarScroller.isInitialized) return
-        val bar = topBarScroller
-        bar.animate().cancel()
-        bar.alpha = 0f
-        bar.post {
-            bar.translationY = -(bar.height + dp(16)).toFloat()
-            bar.animate().translationY(topBarOffsetY).alpha(1f).setDuration(280)
+        topBar.animate().cancel()
+        topBar.alpha = 0f
+        topBarAt.setEmpty()
+        overlayRoot.doOnLayout {
+            placeTopBar(false)
+            topBar.alpha = 0f
+            topBar.translationY = -(topBarAt.bottom + ui.dp(16)).toFloat()
+            topBar.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(280)
                 .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         }
+    }
+
+    /** Puts a keyboard's or gamepad's focus on the toolbar. */
+    fun takeFocus(): Boolean = topBar.firstItem?.requestFocus() == true
+
+    fun hasFocus(): Boolean = overlayRoot.hasFocus()
+
+    /** The screen without the open panel. */
+    private fun freeArea(): Rect {
+        val area = Rect(0, 0, overlayRoot.width, overlayRoot.height)
+        val panel = elementController.superPagesController.visiblePanelArea() ?: return area
+        when {
+            // A sheet across the screen
+            panel.width() > area.width() * 0.8f && panel.height() < area.height() * 0.8f ->
+                if (panel.centerY() >= area.centerY()) area.bottom = panel.top else area.top = panel.bottom
+            panel.centerX() >= area.centerX() -> area.right = panel.left
+            else -> area.left = panel.right
+        }
+        return area
     }
 
     /** The multi-select bar slides up from below the screen, like the top bar drops in. */
@@ -459,17 +480,7 @@ class CrownFloatingToolbarController(
     fun refresh() {
         if (elementController.getMode() != ElementController.Mode.Edit) return
         val inspectorOpen = elementController.isInfoPageVisible()
-        if (::topBarScroller.isInitialized) {
-            // The More panel takes over: the top menu fades out where it is, and drops in
-            // from above again when the panel closes
-            if (inspectorOpen) {
-                fadeHide(topBarScroller)
-            } else if (topBarScroller.visibility != View.VISIBLE || topBarScroller in fadingOut) {
-                fadingOut.remove(topBarScroller)
-                topBarScroller.visibility = View.VISIBLE
-                dropInTopBar()
-            }
-        }
+        placeTopBar(true)
         tapBindBar.animate().cancel()
         tapBindBar.alpha = 1f
         updateTopBarStates()
@@ -507,7 +518,7 @@ class CrownFloatingToolbarController(
         tapBindBar.visibility = if (tapBind && !multi && !inspectorOpen) View.VISIBLE else View.GONE
 
         if (selected != null && !multi && !tapBind && !isDraggingElement && !inspectorOpen &&
-            !sizePopoverVisible && !iconPopoverVisible) {
+            !sizePopoverVisible && !iconPopoverVisible && !themePopoverVisible) {
             // Another button picked while the bar shows: fade out here, fade in by the new one
             val switching = contextualBar.visibility == View.VISIBLE && contextualBar !in fadingOut &&
                 barElement != null && barElement !== selected
@@ -556,82 +567,69 @@ class CrownFloatingToolbarController(
     }
 
     private fun updateTopBarStates() {
-        // The panel chip is lit only while the layout editor panel is open
-        addChip.setBackgroundResource(
-            if (elementController.isEditPanelOpen()) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
-        )
-        multiChip.setBackgroundResource(
-            if (elementController.isMultiSelectMode()) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
-        )
-        tapBindChip.setBackgroundResource(
-            if (elementController.isTapToBindMode()) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
-        )
-        themeChip.setBackgroundResource(
-            if (themePopoverVisible) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
-        )
-        gridChip.setBackgroundResource(
-            if (elementController.isGridSnapVisible()) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
-        )
-        val canUndo = elementController.canUndo()
-        val canRedo = elementController.canRedo()
-        undoButton.isEnabled = canUndo
-        undoButton.alpha = if (canUndo) 1f else 0.35f
-        redoButton.isEnabled = canRedo
-        redoButton.alpha = if (canRedo) 1f else 0.35f
+        // The panel's button is lit only while the layout editor panel is open
+        panelItem.on = elementController.isEditPanelOpen()
+        multiItem.on = elementController.isMultiSelectMode()
+        tapBindItem.on = elementController.isTapToBindMode()
+        gridItem.on = elementController.isGridSnapVisible()
+        themeItem.on = themePopoverVisible
+        undoItem.enabled = elementController.canUndo()
+        redoItem.enabled = elementController.canRedo()
     }
 
     private fun bindContextualActions(element: Element) {
-        ctxKeyBtn.visibility = if (element.supportsPrimaryKeyBinding()) View.VISIBLE else View.GONE
-        ctxIconBtn.visibility = if (element.supportsCrownIcon()) View.VISIBLE else View.GONE
-        ctxBrushBtn.setBackgroundResource(
-            if (elementController.isStyleBrushArmed()) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
-        )
+        ctxKey.shown = element.supportsPrimaryKeyBinding()
+        ctxIcon.shown = element.supportsCrownIcon()
+        ctxBrush.on = elementController.isStyleBrushArmed()
     }
 
+    /** Over the selected button or, without room there, under it; never under the panel or the toolbar. */
     fun repositionContextualBar() {
         val selected = elementController.getSelectedElement() ?: return
         if (contextualBar.visibility != View.VISIBLE) return
-        val hostW = overlayRoot.width
-        val hostH = overlayRoot.height
-        if (hostW <= 0 || hostH <= 0) return
+        if (overlayRoot.width <= 0 || overlayRoot.height <= 0) return
+        val area = freeArea().apply { inset(ui.dp(12), ui.dp(12)) }
+        val (barW, barH) = measure(contextualBar, area.width())
+        // Past the handles round the button
+        val gap = ui.dp(20)
 
-        contextualBar.measure(
-            View.MeasureSpec.makeMeasureSpec(hostW - dp(24), View.MeasureSpec.AT_MOST),
-            View.MeasureSpec.makeMeasureSpec(hostH, View.MeasureSpec.AT_MOST)
-        )
-        val barW = contextualBar.measuredWidth
-        val barH = contextualBar.measuredHeight
-        val gap = dp(10)
-        val topSafe = topMiniBar.height.coerceAtLeast(dp(44)) + dp(16)
-        val bottomReserve = if (tapBindBar.visibility == View.VISIBLE || multiSelectScroller.visibility == View.VISIBLE) {
-            dp(86)
-        } else {
-            dp(14)
-        }
+        val baseLeft = (selected.x + selected.width * 0.5f - barW * 0.5f).roundToInt()
+        val left = (baseLeft + contextualOffsetX.roundToInt()).coerceIn(area.left, maxOf(area.left, area.right - barW))
+        // Not further than the bar can go, or it would hang back when it is dragged the other way
+        contextualOffsetX = (left - baseLeft).toFloat().takeIf { contextualOffsetX != 0f } ?: 0f
 
-        val elLeft = selected.x
-        val elTop = selected.y
-        val elRight = elLeft + selected.width
-        val elBottom = elTop + selected.height
-        val elCenterX = (elLeft + elRight) * 0.5f
+        val toolbar = Rect(topBarAt).apply { inset(-ui.dp(8), -ui.dp(8)) }
+        fun free(top: Int) = top >= area.top && top + barH <= area.bottom &&
+            !Rect.intersects(toolbar, Rect(left, top, left + barW, top + barH))
+        val above = (selected.y - barH - gap).roundToInt()
+        val below = (selected.y + selected.height + gap).roundToInt()
+        val baseTop = listOf(above, below, area.bottom - barH, area.top).firstOrNull(::free) ?: (area.bottom - barH)
+        val top = (baseTop + contextualOffsetY.roundToInt()).coerceIn(area.top, maxOf(area.top, area.bottom - barH))
+        contextualOffsetY = (top - baseTop).toFloat()
 
-        val targetLeft = (elCenterX - barW * 0.5f + contextualOffsetX)
-            .roundToInt()
-            .coerceIn(dp(12), (hostW - barW - dp(12)).coerceAtLeast(dp(12)))
-
-        val aboveY = (elTop - barH - gap + contextualOffsetY).roundToInt()
-        val belowY = (elBottom + gap + contextualOffsetY).roundToInt()
-        val targetTop = when {
-            aboveY >= topSafe -> aboveY
-            belowY + barH <= hostH - bottomReserve -> belowY
-            else -> (hostH - bottomReserve - barH).coerceAtLeast(topSafe)
-        }
-
-        val lp = contextualBar.layoutParams as FrameLayout.LayoutParams
-        lp.leftMargin = targetLeft
-        lp.topMargin = targetTop
-        contextualBar.layoutParams = lp
+        moveTo(contextualBar, left, top)
     }
+
+    /** By its margins: a keyboard's focus finds its way by those, and knows nothing of a translation. */
+    private fun moveTo(view: View, left: Int, top: Int) {
+        val lp = view.layoutParams as FrameLayout.LayoutParams
+        if (lp.leftMargin == left && lp.topMargin == top) return
+        lp.leftMargin = left
+        lp.topMargin = top
+        view.layoutParams = lp
+    }
+
+    /** The size [bar] takes with [room] to spare from side to side. */
+    private fun measure(bar: TintBar, room: Int): Pair<Int, Int> {
+        bar.maxWidthPx = room
+        bar.measure(View.MeasureSpec.makeMeasureSpec(maxOf(1, room), View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        return bar.measuredWidth to bar.measuredHeight
+    }
+
+    /** The highest a popover may start: clear of the toolbar where that is at the top, as it mostly is. */
+    private fun popoverTop(): Int =
+        if (topBarAt.top < ui.dp(24)) topBarAt.bottom + ui.dp(8) else ui.dp(12)
 
     private fun repositionSizePopover() {
         val selected = elementController.getSelectedElement() ?: return
@@ -645,7 +643,7 @@ class CrownFloatingToolbarController(
         )
         val popW = sizePopover.measuredWidth
         val popH = sizePopover.measuredHeight
-        val topSafe = topMiniBar.height.coerceAtLeast(dp(44)) + dp(14)
+        val topSafe = popoverTop()
 
         val elCenterX = selected.x + selected.width * 0.5f
         val leftSide = (selected.x - popW - dp(12)).roundToInt()
@@ -675,214 +673,150 @@ class CrownFloatingToolbarController(
 
     // --- UI Builders ---
 
-    private fun buildTopMiniBar() {
-        topMiniBar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.crown_floating_bar_bg)
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            elevation = dp(8).toFloat()
-        }
+    private fun str(id: Int) = context.getString(id)
 
-        addChip = createIconTextChip(R.drawable.deck_ic_panel, context.getString(R.string.crown_toolbar_add), false) {
+    private fun buildTopBar() {
+        topGrip = topBar.grip(str(R.string.crown_collapse_toolbar), { foldTopBar(!topBarFolded) }) { dx, dy ->
+            topBar.animate().cancel()
+            topBar.alpha = 1f
+            topBarPlace = PointF(topBarAt.exactCenterX() + dx, topBarAt.top + dy)
+            placeTopBar(false)
+            repositionContextualBar()
+            placeThemePopover()
+        }
+        panelItem = topBar.text(str(R.string.crown_toolbar_add), R.drawable.gl_ic_layers) {
             dismissPopovers()
             elementController.toggleAddDrawer()
         }
-        multiChip = createTextChip(context.getString(R.string.crown_toolbar_multiselect)) {
+        multiItem = topBar.text(str(R.string.crown_toolbar_multiselect)) {
             dismissPopovers()
+            elementController.closeInfoPage()
             elementController.toggleMultiSelectMode()
         }
-        tapBindChip = createTextChip(context.getString(R.string.crown_toolbar_tap_bind)) {
+        tapBindItem = topBar.text(str(R.string.crown_toolbar_tap_bind)) {
             dismissPopovers()
+            elementController.closeInfoPage()
             elementController.toggleTapToBindMode()
         }
-        gridChip = createTextChip(context.getString(R.string.crown_toolbar_grid)) {
+        gridItem = topBar.text(str(R.string.crown_toolbar_grid)) {
             dismissPopovers()
             elementController.toggleGridSnap()
         }
-        themeChip = createIconTextChip(R.drawable.phc_palette, context.getString(R.string.crown_toolbar_theme), false) {
-            toggleThemePopover()
-        }
-        undoButton = createSquareIconButton(R.drawable.phc_action_reset, context.getString(R.string.crown_toolbar_undo)) {
+        themeItem = topBar.text(str(R.string.crown_toolbar_theme), R.drawable.gl_ic_palette) { toggleThemePopover() }
+        undoItem = topBar.mark(R.drawable.gl_ic_undo, str(R.string.crown_toolbar_undo)) {
             dismissPopovers()
             elementController.undo()
         }
-        redoButton = createSquareIconButton(R.drawable.phc_action_reset, context.getString(R.string.crown_toolbar_redo)) {
+        redoItem = topBar.mark(R.drawable.gl_ic_redo, str(R.string.crown_toolbar_redo)) {
             dismissPopovers()
             elementController.redo()
-        }.apply {
-            scaleX = -1f
         }
-
-        topDoneButton = TextView(context).apply {
-            text = context.getString(R.string.crown_toolbar_done)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(color(R.color.crown_on_accent))
-            setBackgroundResource(R.drawable.crown_primary_button_bg)
-            setPadding(dp(14), dp(7), dp(14), dp(7))
-            setOnClickListener {
+        topBar.pinned {
+            topBar.text(str(R.string.crown_toolbar_done), accent = true) {
                 dismissPopovers()
                 elementController.finishEditModeFromToolbar()
             }
         }
-
-        topHandle = createDragHandle().apply {
-            isFocusable = true
-            contentDescription = context.getString(R.string.crown_collapse_toolbar)
-            setOnClickListener { setTopBarCollapsed(!topBarCollapsed) }
-        }
-        topMiniBar.addView(topHandle, chipMarginParams())
-        topMiniBar.addView(addChip, chipMarginParams())
-        topMiniBar.addView(multiChip, chipMarginParams())
-        topMiniBar.addView(tapBindChip, chipMarginParams())
-        topMiniBar.addView(gridChip, chipMarginParams())
-        topMiniBar.addView(themeChip, chipMarginParams())
-        topMiniBar.addView(undoButton, iconBtnParams())
-        topMiniBar.addView(redoButton, iconBtnParams())
-        topMiniBar.addView(topDoneButton, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = dp(4) })
-
-        topBarScroller = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(topMiniBar)
-        }
-        val params = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ).apply {
-            topMargin = dp(10)
-            leftMargin = dp(10)
-            rightMargin = dp(10)
-        }
-        overlayRoot.addView(topBarScroller, params)
-        attachBarDrag(
-            topHandle,
-            onTap = { topHandle.performClick() }
-        ) { dx, dy ->
-            topBarOffsetX += dx
-            topBarOffsetY += dy
-            clampTopBarPosition()
-        }
-        topBarScroller.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> clampTopBarPosition() }
-        // Keep the bar beside the deck panel, never under it (phones, 8-inch tablets)
-        overlayRoot.viewTreeObserver.addOnGlobalLayoutListener { fitTopBarBesidePanel() }
-    }
-
-    /** Once the bar has moved aside for the panel it stays there for this edit session (-1: not moved). */
-    private var topBarPinnedLeft = -1
-
-    private fun fitTopBarBesidePanel() {
-        val width = overlayRoot.width
-        if (width <= 0 || topMiniBar.measuredWidth <= 0) return
-        val margin = dp(10)
-        var freeLeft = 0
-        var freeRight = width
-        elementController.superPagesController.visiblePanelSpan()?.let { span ->
-            // The bar goes on the wider side of the panel
-            if (span.first >= width - span.last) freeRight = span.first else freeLeft = span.last + 1
-        }
-        val natural = topMiniBar.measuredWidth
-        // Closing the panel leaves the bar where it is, instead of jumping back to the middle
-        if (topBarPinnedLeft >= 0 && freeLeft == 0 && freeRight == width) freeLeft = topBarPinnedLeft - margin
-        val available = (freeRight - freeLeft - margin * 2).coerceAtLeast(dp(120))
-        val barWidth = minOf(natural, available)
-        val centered = topBarPinnedLeft < 0 &&
-            (width - barWidth) / 2 >= freeLeft + margin && (width + barWidth) / 2 <= freeRight - margin
-        val lp = topBarScroller.layoutParams as FrameLayout.LayoutParams
-        val gravity = Gravity.TOP or if (centered) Gravity.CENTER_HORIZONTAL else Gravity.START
-        val left = if (centered) margin else freeLeft + margin
-        if (!centered) topBarPinnedLeft = left
-        val newWidth = if (natural > available) available else ViewGroup.LayoutParams.WRAP_CONTENT
-        if (lp.gravity != gravity || lp.leftMargin != left || lp.width != newWidth) {
-            lp.gravity = gravity
-            lp.leftMargin = left
-            lp.width = newWidth
-            topBarScroller.layoutParams = lp
+        topBar.elevation = ui.dp(8).toFloat()
+        overlayRoot.addView(topBar, wrap())
+        // The screen turned or was resized, or the bar was folded
+        overlayRoot.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) overlayRoot.post {
+                placeTopBar(false)
+                repositionContextualBar()
+                placeThemePopover()
+            }
         }
     }
 
-    private fun clampTopBarPosition() {
-        if (overlayRoot.width <= 0 || overlayRoot.height <= 0) return
-        topBarOffsetX = topBarOffsetX.coerceIn(
-            -topBarScroller.left.toFloat(), (overlayRoot.width - topBarScroller.right).coerceAtLeast(0).toFloat()
-        )
-        topBarOffsetY = topBarOffsetY.coerceIn(
-            -topBarScroller.top.toFloat(), (overlayRoot.height - topBarScroller.bottom).coerceAtLeast(0).toFloat()
-        )
-        topBarScroller.translationX = topBarOffsetX
-        topBarScroller.translationY = topBarOffsetY
+    private fun wrap() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.LEFT)
+
+    /**
+     * The toolbar's place: the middle of the top edge, or the top corner away from an open panel. Dragged
+     * somewhere else it stays there until editing ends, only never under the panel.
+     */
+    private fun placeTopBar(animate: Boolean) {
+        val whole = overlayRoot.width
+        if (whole <= 0 || overlayRoot.height <= 0) return
+        val area = freeArea()
+        val margin = ui.dp(12)
+        val edge = ui.dp(if (ui.compact) 12 else 24)
+        val (w, h) = measure(topBar, area.width() - 2 * margin)
+        val place = topBarPlace
+        val x = when {
+            place != null -> (place.x - w / 2f).roundToInt()
+            area.right < whole -> area.left + edge
+            area.left > 0 -> area.right - edge - w
+            else -> area.centerX() - w / 2
+        }.coerceIn(area.left + margin, maxOf(area.left + margin, area.right - margin - w))
+        val y = when {
+            place != null -> place.y.roundToInt()
+            // The panel is a sheet at the top
+            area.top > 0 -> area.bottom - margin - h
+            else -> margin
+        }.coerceIn(area.top + ui.dp(4), maxOf(area.top + ui.dp(4), area.bottom - ui.dp(4) - h))
+        val same = topBarAt.left == x && topBarAt.top == y
+        val first = topBarAt.isEmpty
+        topBarAt.set(x, y, x + w, y + h)
+        if (animate && same) return
+        val lp = topBar.layoutParams as FrameLayout.LayoutParams
+        val fromX = lp.leftMargin + topBar.translationX - x
+        val fromY = lp.topMargin + topBar.translationY - y
+        moveTo(topBar, x, y)
+        topBar.animate().cancel()
+        if (animate && !first) {
+            topBar.translationX = fromX
+            topBar.translationY = fromY
+            topBar.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(280)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        } else {
+            topBar.alpha = 1f
+            topBar.translationX = 0f
+            topBar.translationY = 0f
+        }
+    }
+
+    private fun foldTopBar(folded: Boolean) {
+        topBarFolded = folded
+        topGrip.view.contentDescription = str(if (folded) R.string.crown_expand_toolbar else R.string.crown_collapse_toolbar)
+        topBar.fold(folded)
+        // Folded or not, the dots stay under the finger that pressed them
+        val left = topBarAt.left
+        if (topBarPlace != null) {
+            val (w, _) = measure(topBar, freeArea().width() - 2 * ui.dp(12))
+            topBarPlace!!.x = left + w / 2f
+        }
+        placeTopBar(false)
     }
 
     private fun buildContextualBar() {
-        contextualBar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.crown_floating_bar_bg)
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            elevation = dp(10).toFloat()
-            visibility = View.GONE
+        fun withSelected(action: (Element) -> Unit): () -> Unit = {
+            elementController.getSelectedElement()?.let {
+                dismissPopovers()
+                action(it)
+            }
         }
-
-        ctxKeyBtn = createTextChip(context.getString(R.string.crown_ctx_bind)) {
-            val selected = elementController.getSelectedElement() ?: return@createTextChip
-            dismissPopovers()
-            elementController.openQuickKeyPicker(selected)
-        }
-        ctxSizeBtn = createTextChip(context.getString(R.string.crown_ctx_size)) {
-            toggleSizePopover()
-        }
-        ctxIconBtn = createTextChip(context.getString(R.string.crown_ctx_icon)) {
-            toggleIconPopover()
-        }
-        ctxBrushBtn = createTextChip(context.getString(R.string.crown_ctx_brush)) {
-            val selected = elementController.getSelectedElement() ?: return@createTextChip
-            dismissPopovers()
-            elementController.toggleStyleBrushFrom(selected)
-        }
-        ctxCopyBtn = createTextChip(context.getString(R.string.crown_ctx_copy)) {
-            val selected = elementController.getSelectedElement() ?: return@createTextChip
-            dismissPopovers()
-            elementController.duplicateElement(selected)
-        }
-        ctxDeleteBtn = createTextChip(context.getString(R.string.crown_ctx_delete)) {
-            val selected = elementController.getSelectedElement() ?: return@createTextChip
-            dismissPopovers()
-            elementController.deleteElementWithHistory(selected)
-        }.apply {
-            setTextColor(color(R.color.app_action_sheet_danger))
-        }
-        ctxMoreBtn = createTextChip(context.getString(R.string.crown_ctx_more)) {
-            val selected = elementController.getSelectedElement() ?: return@createTextChip
-            dismissPopovers()
-            elementController.toggleInfoPage(selected.getInfoPage())
-        }
-
-        val contextDragHandle = createDragHandle()
-        attachBarDrag(contextDragHandle) { dx, dy ->
+        contextualBar.grip(str(R.string.crown_move_bar), null) { dx, dy ->
             contextualOffsetX += dx
             contextualOffsetY += dy
             repositionContextualBar()
         }
-        contextualBar.addView(contextDragHandle, chipMarginParams())
-        contextualBar.addView(ctxKeyBtn, chipMarginParams())
-        contextualBar.addView(ctxSizeBtn, chipMarginParams())
-        contextualBar.addView(ctxIconBtn, chipMarginParams())
-        contextualBar.addView(ctxBrushBtn, chipMarginParams())
-        contextualBar.addView(ctxCopyBtn, chipMarginParams())
-        contextualBar.addView(ctxDeleteBtn, chipMarginParams())
-        contextualBar.addView(ctxMoreBtn, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-
-        val params = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.START
-        )
-        overlayRoot.addView(contextualBar, params)
+        ctxKey = contextualBar.text(str(R.string.crown_ctx_bind), R.drawable.gl_ic_key,
+            onClick = withSelected { elementController.openQuickKeyPicker(it) })
+        ctxSize = contextualBar.text(str(R.string.crown_ctx_size)) { toggleSizePopover() }
+        ctxIcon = contextualBar.text(str(R.string.crown_ctx_icon)) { toggleIconPopover() }
+        ctxBrush = contextualBar.text(str(R.string.crown_ctx_brush),
+            onClick = withSelected { elementController.toggleStyleBrushFrom(it) })
+        contextualBar.text(str(R.string.crown_ctx_copy), R.drawable.gl_ic_copy,
+            onClick = withSelected { elementController.duplicateElement(it) })
+        contextualBar.text(str(R.string.crown_ctx_delete), R.drawable.gl_ic_trash, Tint.DANGER_TEXT,
+            onClick = withSelected { elementController.deleteElementWithHistory(it) })
+        contextualBar.mark(R.drawable.gl_ic_more_h, str(R.string.crown_ctx_more),
+            onClick = withSelected { elementController.toggleInfoPage(it.getInfoPage()) })
+        contextualBar.elevation = ui.dp(8).toFloat()
+        contextualBar.visibility = View.GONE
+        overlayRoot.addView(contextualBar, wrap())
     }
 
     private fun buildSizePopover() {
@@ -1097,7 +1031,7 @@ class CrownFloatingToolbarController(
 
             sizePopover.visibility = View.VISIBLE
             contextualBar.visibility = View.GONE
-            focusPopover(sizePopover, ctxSizeBtn)
+            focusPopover(sizePopover, ctxSize.view)
             overlayRoot.post { repositionSizePopover() }
         }
         updateTopBarStates()
@@ -1204,16 +1138,8 @@ class CrownFloatingToolbarController(
             outlineProvider = null
             addView(themePopover)
         }
-        val availableHeight = context.resources.displayMetrics.heightPixels - dp(90)
-        val popoverHeight = maxOf(dp(200), minOf(availableHeight, dp(380)))
-        val params = FrameLayout.LayoutParams(
-            dp(268),
-            popoverHeight,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ).apply {
-            topMargin = dp(76)
-        }
-        overlayRoot.addView(themePopoverScroll, params)
+        overlayRoot.addView(themePopoverScroll, FrameLayout.LayoutParams(dp(268),
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.LEFT))
     }
 
     private fun buildIconPopover() {
@@ -1337,7 +1263,7 @@ class CrownFloatingToolbarController(
         )
         val popW = iconPopover.measuredWidth
         val popH = iconPopover.measuredHeight
-        val topSafe = topMiniBar.height.coerceAtLeast(dp(44)) + dp(16)
+        val topSafe = popoverTop()
         val elCenterX = selected.x + selected.width * 0.5f
         val leftSide = (selected.x - popW - dp(12)).roundToInt()
         val rightSide = (selected.x + selected.width + dp(12)).roundToInt()
@@ -1376,7 +1302,7 @@ class CrownFloatingToolbarController(
     private fun toggleIconPopover() {
         val selected = elementController.getSelectedElement() ?: return
         val opener = overlayRoot.rootView.findFocus()?.takeIf { elementController.isInfoPageVisible() }
-            ?: ctxIconBtn
+            ?: ctxIcon.view
         val show = !iconPopoverVisible
         dismissPopovers()
         if (show) {
@@ -1438,9 +1364,41 @@ class CrownFloatingToolbarController(
             themePopoverVisible = true
             syncThemePopover()
             themePopoverScroll.visibility = View.VISIBLE
-            focusPopover(themePopoverScroll, themeChip)
+            placeThemePopover()
+            fadeHide(contextualBar)
+            focusPopover(themePopoverScroll, themeItem.view)
         }
         updateTopBarStates()
+    }
+
+    /** Under the toolbar's theme button, or over it where there is more room. */
+    private fun placeThemePopover() {
+        if (themePopoverVisible) placeByToolbar(themePopoverScroll, themeItem.view)
+    }
+
+    private fun placeByToolbar(popover: View, item: View) {
+        val area = freeArea()
+        if (area.width() <= 0 || area.height() <= 0) return
+        val margin = ui.dp(12)
+        val gap = ui.dp(8)
+        val under = area.bottom - margin - topBarAt.bottom - gap
+        val over = topBarAt.top - gap - area.top - margin
+        val lp = popover.layoutParams as FrameLayout.LayoutParams
+        popover.measure(View.MeasureSpec.makeMeasureSpec(if (lp.width > 0) minOf(lp.width, area.width() - 2 * margin) else area.width() - 2 * margin,
+            if (lp.width > 0) View.MeasureSpec.EXACTLY else View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val w = popover.measuredWidth
+        val below = under >= popover.measuredHeight || under >= over
+        val h = minOf(popover.measuredHeight, maxOf(under, over))
+        if (lp.height != h) {
+            lp.height = h
+            popover.layoutParams = lp
+        }
+        val at = Rect(0, 0, item.width, item.height)
+        overlayRoot.offsetDescendantRectToMyCoords(item, at)
+        val center = at.centerX()
+        moveTo(popover, (center - w / 2).coerceIn(area.left + margin, maxOf(area.left + margin, area.right - margin - w)),
+            if (below) topBarAt.bottom + gap else topBarAt.top - gap - h)
     }
 
     private fun syncThemePopover() {
@@ -1898,19 +1856,6 @@ class CrownFloatingToolbarController(
         }
     }
 
-    private fun setTopBarCollapsed(collapsed: Boolean) {
-        topHandle.contentDescription = context.getString(
-            if (collapsed) R.string.crown_expand_toolbar else R.string.crown_collapse_toolbar
-        )
-        topBarCollapsed = collapsed
-        if (!::topMiniBar.isInitialized || !::topDoneButton.isInitialized) return
-        for (i in 0 until topMiniBar.childCount) {
-            val child = topMiniBar.getChildAt(i)
-            val keep = i == 0 || child === topDoneButton
-            child.visibility = if (collapsed && !keep) View.GONE else View.VISIBLE
-        }
-    }
-
     // --- Small view factory helpers ---
 
     private fun createTextChip(label: String, onClick: () -> Unit): TextView {
@@ -1961,20 +1906,6 @@ class CrownFloatingToolbarController(
         }
     }
 
-    private fun createSquareIconButton(iconRes: Int, desc: String, onClick: () -> Unit): ImageView {
-        return ImageView(context).apply {
-            setImageResource(iconRes)
-            setColorFilter(color(R.color.crown_text_primary))
-            setBackgroundResource(R.drawable.crown_chip_bg)
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-            contentDescription = desc
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { onClick() }
-        }
-    }
-
     private fun createToggleRow(label: String, toggle: SwitchCompat): LinearLayout {
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1998,10 +1929,6 @@ class CrownFloatingToolbarController(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { marginEnd = dp(5) }
-    }
-
-    private fun iconBtnParams(): LinearLayout.LayoutParams {
-        return LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(5) }
     }
 
     private fun color(resId: Int): Int {

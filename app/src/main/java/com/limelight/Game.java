@@ -2113,6 +2113,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return false;
         }
 
+        if (editingLayout) {
+            return handleEditingKey(event);
+        }
+
         int deviceId = event.getDeviceId();
         if (prefConfig.ignoreSynthEvents && deviceId <= 0) {
             return false;
@@ -2192,6 +2196,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return true;
     }
 
+    private boolean handleEditingKey(KeyEvent event) {
+        // The Back that some Android versions make up for a right click
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+            return true;
+        }
+        return controllerManager != null && controllerManager.getElementController() != null
+                && controllerManager.getElementController().handleEditKey(event);
+    }
+
     @Override
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         return handleKeyUp(event) || super.onKeyUp(keyCode, event);
@@ -2202,6 +2215,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
+        }
+
+        if (editingLayout) {
+            return handleEditingKey(event);
         }
 
         int deviceId = event.getDeviceId();
@@ -2279,7 +2296,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         //
         // For other cases of ACTION_MULTIPLE, we will not report those as handled so hopefully
         // they will be passed to us again as regular singular key events.
-        if (event.getKeyCode() != KeyEvent.KEYCODE_UNKNOWN || event.getCharacters() == null) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_UNKNOWN || event.getCharacters() == null || editingLayout) {
             return false;
         }
 
@@ -4961,10 +4978,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (controllerManager == null || !prefConfig.enableCrownFeatures) {
             return false;
         }
-        // Back while editing the layout ends editing and closes the panel and toolbars together
-        if (controllerManager.getElementController() != null
-                && controllerManager.getElementController().isEditing()) {
-            controllerManager.getElementController().closeEditModeAndPanel();
+        if (editingLayout) {
+            controllerManager.getElementController().editBack();
             return true;
         }
         switch (crownBackKeyMenuMode) {
@@ -5035,10 +5050,35 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     /** The current touch began on the picture, not on a button, the full keyboard or Control Deck. */
     private boolean touchOnStream;
 
+    private boolean editingLayout;
+    private boolean grabbedBeforeEditing;
+
+    /** While the layout is edited the mouse, keyboard and gamepad work the editor, and none of it goes to the PC. */
+    public void setLayoutEditing(boolean editing) {
+        if (editing == editingLayout) return;
+        editingLayout = editing;
+        hideStreamButtons(editing);
+        if (editing) {
+            grabbedBeforeEditing = grabbedInput;
+            if (grabbedInput) setInputGrabState(false);
+            // As wide as the screen, it is the next stop from anywhere
+            streamContainer.setFocusable(false);
+        } else {
+            streamContainer.setFocusable(true);
+            streamContainer.setFocusableInTouchMode(true);
+            streamContainer.requestFocus();
+            if (grabbedBeforeEditing) setInputGrabState(true);
+        }
+    }
+
     /** The buttons over the stream step aside for a panel that opens where they are. */
     public void hideStreamButtons(boolean hide) {
         for (View button : new View[]{floatingMenuButton, overlayToggleButton}) {
             if (button != null) {
+                // Shrunk to nothing it would still take touches
+                button.setEnabled(!hide);
+                button.setClickable(!hide);
+                button.setFocusable(!hide);
                 // Their alpha says whether they are in use
                 button.animate().scaleX(hide ? 0f : 1f).scaleY(hide ? 0f : 1f).setDuration(180).start();
             }

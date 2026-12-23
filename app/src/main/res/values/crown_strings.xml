@@ -95,6 +95,7 @@
     <string name="crown_fill_abxy">A-B-X-Y</string>
     <string name="crown_bind_hint">Tap a canvas button, then tap a key below</string>
     <string name="crown_bind_full_keyboard">All Keys…</string>
+    <string name="crown_move_bar">Move the bar</string>
     <string name="crown_expand_toolbar">Expand editing toolbar</string>
     <string name="crown_theme_frosted">Frosted Glass</string>
     <string name="crown_theme_stealth">Stealth Outline</string>
@@ -537,7 +538,7 @@
     <string name="movable_stick_min_value">Minimum tilt: %1$d%%</string>
     <string name="movable_stick_min_hint">Raise this if slow drags do nothing. It skips past the game\'s stick dead zone.</string>
     <string name="deck_veil_title">Adjust the picture behind panels</string>
-    <string name="deck_veil_summary">While the Control Deck panel or layout editing is open, a veil covers the game picture so the buttons stand out: light in the dark theme, dark in the light theme. Normal play is not affected.</string>
+    <string name="deck_veil_summary">While the Control Deck panel or layout editing is open, a veil covers the game picture so the buttons stand out: a dark one while the layout is edited; under the panel, a light one in the dark theme and a dark one in the light theme. Normal play is not affected.</string>
     <string-array name="deck_veil_names">
         <item>Off</item>
         <item>Light</item>

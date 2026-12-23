@@ -201,8 +201,8 @@ class WheelPad(attributesMap: Map<String, Any>,
         paintText.textSize = 30f
         paintText.textAlign = Paint.Align.CENTER
         paintEdit.style = Paint.Style.STROKE
-        paintEdit.strokeWidth = 3f
-        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 16f), 0f)
+        paintEdit.strokeWidth = EDIT_OUTLINE_WIDTH_DP * resources.displayMetrics.density
+        paintEdit.pathEffect = DashPathEffect(FloatArray(2) { EDIT_OUTLINE_DASH_DP * resources.displayMetrics.density }, 0f)
         paintCenterText.setColor(0xFFFFFFFF.toInt())
         paintCenterText.textSize = 60f
         paintCenterText.textAlign = Paint.Align.CENTER
@@ -446,7 +446,7 @@ class WheelPad(attributesMap: Map<String, Any>,
             rect.top = inset
             rect.right = width - inset
             rect.bottom = height - inset
-            paintEdit.setColor(if (currentMode === ElementController.Mode.Edit) 0x55FFFFFF else editColor)
+            paintEdit.setColor(if (currentMode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor)
             val corner = minOf(width, height) * 0.5f
             canvas.drawRoundRect(rect, corner, corner, paintEdit)
         }

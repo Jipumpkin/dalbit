@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -60,14 +61,16 @@ class ControlDeckEditorActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        val pages = controllerManager?.superPagesController
-        if (pages != null) {
-            // Same as the in-stream Crown behavior: back navigates the side pages only.
-            pages.returnOperation()
-            return
-        }
-        super.onBackPressed()
+        // As in the stream: what is open closes first, then the editor
+        val editor = controllerManager?.elementController
+        if (editor != null && editor.isEditing()) editor.editBack() else super.onBackPressed()
     }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        controllerManager?.elementController?.handleEditKey(event) == true || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        controllerManager?.elementController?.handleEditKey(event) == true || super.onKeyUp(keyCode, event)
 
     override fun onDestroy() {
         controllerManager?.elementController?.dispose()

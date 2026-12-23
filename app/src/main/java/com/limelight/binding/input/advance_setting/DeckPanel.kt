@@ -121,7 +121,8 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
 
     private fun onOpen(open: Boolean) {
         manager.elementController?.updateDeckVeil()
-        game?.hideStreamButtons(open)
+        // The layout editor may have begun while this was closing; it keeps them away
+        game?.hideStreamButtons(open || manager.elementController?.isEditing() == true)
     }
 
     /** Two fingers swept sideways: the panel goes to that side of the screen. */

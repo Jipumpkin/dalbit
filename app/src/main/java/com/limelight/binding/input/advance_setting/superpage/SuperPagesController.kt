@@ -8,7 +8,9 @@ package com.limelight.binding.input.advance_setting.superpage
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.content.Context
+import android.graphics.Rect
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 
@@ -83,6 +85,7 @@ class SuperPagesController(
                 openingPage = null
             }
         })
+        onPageChanged?.invoke()
     }
 
     fun openNewPage(pageNew: SuperPageLayout) {
@@ -162,11 +165,21 @@ class SuperPagesController(
     }
 
     /** Where the open panel sits once it has slid in (box coordinates), or null when none is open. */
-    fun visiblePanelSpan(): IntRange? {
+    fun visiblePanelSpan(): IntRange? = visiblePanelArea()?.let { it.left until it.right }
+
+    fun visiblePanelArea(): Rect? {
         if (pageNow === pageNull || pageNow.parent !== superPagesBox) return null
         val x = getVisiblePosition(pageNow)
-        return x until x + pageWidth(pageNow)
+        val margin = dpToPx(20)
+        return Rect(x, margin, x + pageWidth(pageNow), superPagesBox.height - margin)
     }
+
+    /** A keyboard or gamepad is somewhere in the open panel. */
+    fun hasFocus(): Boolean = superPagesBox.hasFocus()
+
+    /** Puts a keyboard or gamepad on the first thing in the open panel. */
+    fun takeFocus(): Boolean = pageNow !== pageNull &&
+        pageNow.getFocusables(View.FOCUS_FORWARD).firstOrNull()?.requestFocus() == true
 
     fun returnOperation() {
         pageNow.pageReturn()

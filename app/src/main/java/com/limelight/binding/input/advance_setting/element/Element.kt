@@ -78,6 +78,12 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK = 33
         const val ELEMENT_TYPE_SIMPLIFY_PERFORMANCE = 50
         const val EDIT_COLOR_EDIT = 0xf0ece8e1.toInt()
+        /** The dashed outline every button gets while the layout is edited (`Editor.html` in the prototype). */
+        const val EDIT_OUTLINE = 0x8CFFFFFF.toInt()
+        const val EDIT_OUTLINE_WIDTH_DP = 1.5f
+        const val EDIT_OUTLINE_DASH_DP = 4.5f
+        /** The frame round a selected button: `--accent-2` in the kit. */
+        private const val SELECTION = 0xFF64AFFF.toInt()
         const val EDIT_COLOR_SELECT = 0xfffe9900.toInt()
         const val EDIT_COLOR_SELECTED = 0xff0112ff.toInt()
         const val ELEMENT_TYPE_WHEEL_PAD = 54
@@ -661,21 +667,20 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val inHazard = elementController.isElementInSafeHazard(this)
         val accent = when {
             inHazard -> 0xFFFF5252.toInt()
-            isPrimary -> resources.getColor(R.color.ui_shell_accent)
-            else -> 0xFF64B5F6.toInt()
+            else -> SELECTION
         }
         val selection = editSelectionPaint
         selection.reset()
         selection.isAntiAlias = true
         selection.style = Paint.Style.STROKE
-        selection.strokeWidth = 1.4f * density
+        selection.strokeWidth = 1.5f * density
         selection.color = accent
         rect.set(-expand, -expand, width + expand, height + expand)
-        canvas.drawRoundRect(rect, 8f * density, 8f * density, selection)
+        canvas.drawRoundRect(rect, 4f * density, 4f * density, selection)
 
         if (isPrimary && !elementController.isMultiSelectMode()) {
-            val handleRadius = 5f * density
-            val glowRadius = 9f * density
+            val handleRadius = 6f * density
+            val ring = 2f * density
             val corners = arrayOf(
                 floatArrayOf(-expand, -expand),
                 floatArrayOf(width + expand, -expand),
@@ -684,14 +689,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             )
             for (pt in corners) {
                 selection.style = Paint.Style.FILL
-                selection.color = (accent and 0x00FFFFFF) or 0x2A000000
-                canvas.drawCircle(pt[0], pt[1], glowRadius, selection)
-                selection.color = 0xF00B0F17.toInt()
+                selection.color = accent
                 canvas.drawCircle(pt[0], pt[1], handleRadius, selection)
-                selection.style = Paint.Style.STROKE
-                selection.strokeWidth = 1.8f * density
-                selection.color = 0xFFF2F6FF.toInt()
-                canvas.drawCircle(pt[0], pt[1], handleRadius, selection)
+                selection.color = 0xFFFFFFFF.toInt()
+                canvas.drawCircle(pt[0], pt[1], handleRadius - ring, selection)
             }
         }
 

@@ -135,8 +135,8 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         heightMin = 0
 
         paintEdit.style = Paint.Style.STROKE
-        paintEdit.strokeWidth = 3f
-        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 16f), 0f)
+        paintEdit.strokeWidth = EDIT_OUTLINE_WIDTH_DP * resources.displayMetrics.density
+        paintEdit.pathEffect = DashPathEffect(FloatArray(2) { EDIT_OUTLINE_DASH_DP * resources.displayMetrics.density }, 0f)
         paintText.textAlign = Paint.Align.LEFT
         paintBackground.style = Paint.Style.FILL
 
@@ -254,7 +254,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
                 !elementController.isInMultiSelection(this))) {
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
-            paintEdit.color = if (mode === ElementController.Mode.Edit) 0x55FFFFFF else editColor
+            paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
             canvas.drawRoundRect(rect, r.coerceAtLeast(4f * density), r.coerceAtLeast(4f * density), paintEdit)
         }
     }
