@@ -441,6 +441,8 @@ object SettingsRegistry {
             R.string.summary_checkbox_resume_without_confirm)
         toggle("checkbox_enable_quit_dialog", R.string.title_quit_dialog, R.string.summary_quit_dialog,
             default = true)
+        toggle("checkbox_swipe_menu", R.string.title_swipe_menu, R.string.summary_swipe_menu,
+            default = true, dependency = "checkbox_enable_quit_dialog")
         toggle("checkbox_confirm_quit", R.string.title_confirm_quit, R.string.summary_confirm_quit,
             default = true)
         toggle("checkbox_enable_floating_button", R.string.title_floating_button,

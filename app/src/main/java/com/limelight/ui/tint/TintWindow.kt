@@ -10,7 +10,10 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -19,6 +22,7 @@ import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import com.limelight.R
 import com.limelight.ui.UiDismissKeyHandler
+import kotlin.math.abs
 
 /** What lies between the stream and a page. */
 enum class TintGround { SCRIM, DARK, DOCK }
@@ -190,16 +194,18 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     }
 
     /** Lets the input go, runs [then], and fades away. */
-    fun close(then: Runnable? = null) {
+    fun close(then: Runnable? = null) = shut(then, 16 * context.resources.displayMetrics.density)
+
+    /** The page moves on to [slideTo] as it fades. */
+    private fun shut(then: Runnable?, slideTo: Float) {
         if (!isOpen) {
             then?.run()
             return
         }
         closing = true
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        val d = context.resources.displayMetrics.density
         shown?.animate()?.cancel()
-        shown?.animate()?.translationY(16 * d)?.setInterpolator(null)?.setDuration(CLOSE_MS)?.start()
+        shown?.animate()?.translationY(slideTo)?.setInterpolator(null)?.setDuration(CLOSE_MS)?.start()
         root.animate().alpha(0f).setDuration(CLOSE_MS).withEndAction { finishClosing() }.start()
         then?.run()
     }
@@ -258,6 +264,74 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             isFocusable = false
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
+        }
+
+        // --- Pulling the dock back down ---
+
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var dragging = false
+        private var tracker: VelocityTracker? = null
+
+        /** True once the finger clearly pulls down. */
+        private fun pulls(ev: MotionEvent): Boolean {
+            if (page?.ground != TintGround.DOCK || page?.cancelable != true || !isOpen) return false
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = ev.x
+                    downY = ev.y
+                    dragging = false
+                    tracker?.recycle()
+                    tracker = VelocityTracker.obtain()
+                }
+                MotionEvent.ACTION_MOVE -> if (!dragging && ev.y - downY > slop && ev.y - downY > abs(ev.x - downX)) {
+                    dragging = true
+                    // From here, or the dock would jump by the slop
+                    downY = ev.y
+                }
+            }
+            tracker?.addMovement(ev)
+            return dragging
+        }
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = pulls(ev)
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            val was = dragging
+            if (!pulls(ev)) return super.onTouchEvent(ev)
+            if (!was) {
+                // Not a tap outside any more
+                val cancel = MotionEvent.obtain(ev)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                super.onTouchEvent(cancel)
+                cancel.recycle()
+            }
+            val view = shown ?: return true
+            val height = view.height.coerceAtLeast(1).toFloat()
+            val pulled = (ev.y - downY).coerceIn(0f, height)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    view.animate().cancel()
+                    dock.animate().cancel()
+                    view.alpha = 1f
+                    view.translationY = pulled
+                    dock.alpha = 1f - pulled / height
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    dragging = false
+                    val speed = tracker?.let { it.computeCurrentVelocity(1000); it.yVelocity } ?: 0f
+                    val fast = 600 * resources.displayMetrics.density
+                    if (ev.actionMasked == MotionEvent.ACTION_UP && (speed > fast || (pulled > height * 0.3f && speed > -fast))) {
+                        shut(null, height)
+                    } else {
+                        view.animate().translationY(0f).setDuration(ENTER_MS).setInterpolator(UP).start()
+                        dock.animate().alpha(1f).setDuration(LEAVE_MS).start()
+                    }
+                }
+            }
+            return true
         }
 
         override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {

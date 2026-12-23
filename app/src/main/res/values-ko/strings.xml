@@ -1108,4 +1108,6 @@
     <string name="summary_confirm_quit">끄면 빠른 메뉴의 세션 종료를 누르자마자 PC의 앱이 종료됩니다. 절전은 항상 확인합니다.</string>
     <string name="dock_keyboard">키보드</string>
     <string name="dock_bitrate">%1$s Mbps</string>
+    <string name="title_swipe_menu">위로 밀어 빠른 메뉴 열기</string>
+    <string name="summary_swipe_menu">스트리밍 중 화면 아래 가운데에서 위로 밀면 빠른 메뉴가 열립니다. 게임 조작과 겹치면 끄세요.</string>
 </resources>

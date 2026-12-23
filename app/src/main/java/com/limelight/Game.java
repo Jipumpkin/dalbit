@@ -3612,6 +3612,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     @Override
     public boolean onTouch(View view, MotionEvent event) {
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            touchOnStream = true;
             // Tell the OS not to buffer input events for us
             //
             // NB: This is still needed even when we call the newer requestUnbufferedDispatch()!
@@ -5131,8 +5132,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        if (takeMenuSwipe(event)) {
+            return true;
+        }
         if (controllerManager == null || controllerManager.getElementController() == null) {
-            return super.dispatchTouchEvent(event);
+            boolean handled = super.dispatchTouchEvent(event);
+            forgetMenuSwipe(event);
+            return handled;
         }
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             controllerManager.getElementController().cancelDirectConfigSwitch();
@@ -5140,11 +5146,74 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         try {
             return super.dispatchTouchEvent(event);
         } finally {
+            forgetMenuSwipe(event);
             // The final UP reaches all old input receivers before a Crown layout is replaced
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 controllerManager.getElementController().finishStreamTouch(action);
             }
+        }
+    }
+
+    private final com.limelight.ui.StreamMenuSwipeGesture menuSwipe = new com.limelight.ui.StreamMenuSwipeGesture();
+    /** The current touch began on the picture, not on a button, the full keyboard or Control Deck. */
+    private boolean touchOnStream;
+
+    private boolean canSwipeToMenu(MotionEvent event) {
+        return prefConfig.enableBackMenu && prefConfig.swipeOpensMenu && !isPanZoomMode && !isOnExternalDisplay()
+                && (spinner == null || !spinner.isShowing())
+                && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
+                && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN);
+    }
+
+    /**
+     * Watches for the swipe up from the lower middle that opens the quick menu. Its start still goes to
+     * the PC, since it could be anything; once it is clear, that touch is cancelled there.
+     */
+    private boolean takeMenuSwipe(MotionEvent event) {
+        View window = getWindow().getDecorView();
+        com.limelight.ui.StreamMenuSwipeGesture.Decision decision;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                touchOnStream = false;
+                int inset = 0;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && window.getRootWindowInsets() != null) {
+                    inset = window.getRootWindowInsets().getSystemGestureInsets().bottom;
+                }
+                menuSwipe.down(com.limelight.ui.StreamMenuSwipe.INSTANCE.zone(window.getWidth(), window.getHeight(), inset,
+                        (int) UiHelper.dpToPx(this, com.limelight.ui.StreamMenuSwipe.MIN_DEAD_EDGE_DP)), event.getX(), event.getY());
+                if (!canSwipeToMenu(event)) {
+                    menuSwipe.dismiss();
+                }
+                return false;
+            case MotionEvent.ACTION_MOVE:
+                decision = menuSwipe.move(event.getX(), event.getY(), window.getHeight());
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_POINTER_UP:
+                decision = menuSwipe.dismiss();
+                break;
+            default:
+                decision = menuSwipe.end();
+                break;
+        }
+        if (decision == com.limelight.ui.StreamMenuSwipeGesture.Decision.CAPTURE) {
+            MotionEvent cancel = MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            if (controllerManager != null && controllerManager.getElementController() != null) {
+                controllerManager.getElementController().finishStreamTouch(MotionEvent.ACTION_CANCEL);
+            }
+            showGameMenu(null);
+        }
+        return decision != com.limelight.ui.StreamMenuSwipeGesture.Decision.PASS;
+    }
+
+    /** After the first touch has been handed out: only one that reached the picture can be the swipe. */
+    private void forgetMenuSwipe(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !touchOnStream) {
+            menuSwipe.dismiss();
         }
     }
 

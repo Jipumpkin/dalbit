@@ -480,7 +480,7 @@
     <string name="title_floating_button_opacity">Floating button opacity</string>
     <string name="summary_floating_button_opacity">How see-through the floating menu button is while you are not touching it</string>
     <string-array name="stream_loading_tips">
-        <item>Five-finger tap or the floating button opens the quick menu.</item>
+        <item>Swipe up from the lower middle of the screen, or tap the floating button, for the quick menu.</item>
         <item>Control Deck lets you place gamepad, keyboard and mouse buttons anywhere on screen.</item>
         <item>Each Control Deck profile keeps its own layout, touch and vibration settings.</item>
         <item>On 5 GHz Wi-Fi or a wired host, streams stay smoother.</item>

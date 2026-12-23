@@ -1163,4 +1163,6 @@
     <string name="summary_confirm_quit">Off: \"End session\" in the quick menu closes the app on the PC right away. Sleep always asks.</string>
     <string name="dock_keyboard">Keyboard</string>
     <string name="dock_bitrate">%1$s Mbps</string>
+    <string name="title_swipe_menu">Swipe up for the quick menu</string>
+    <string name="summary_swipe_menu">A swipe up from the lower middle of the screen opens the quick menu while streaming. Turn it off if it gets in the way of a game.</string>
 </resources>
