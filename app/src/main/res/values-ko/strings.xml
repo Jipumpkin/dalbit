@@ -414,7 +414,6 @@
     <string name="game_menu_toggle_mouse_on">컨트롤러 마우스 에뮬레이션 켜기</string>
     <string name="game_menu_toggle_mouse_off">컨트롤러 마우스 에뮬레이션 끄기</string>
     <string name="game_menu_disconnect">연결 끊기</string>
-    <string name="game_menu_cancel">취소</string>
     <string name="game_menu_task_manager">작업 관리자 열기</string>
     <string name="game_menu_send_keys">특수 키 보내기</string>
     <string name="game_menu_send_keys_win">Win (Meta) 키</string>
@@ -844,7 +843,6 @@
     <string name="summary_network_preset_remote">밖에서 외부망(VPN 포함)으로 연결할 때 쓸 프리셋입니다.</string>
     <string name="summary_network_preset_metered">모바일 데이터나 데이터 요금제 Wi-Fi로 연결할 때 쓸 프리셋입니다.</string>
     <string name="network_preset_assign_default_name">%1$s (기본)</string>
-    <string name="profile_manager_drag">끌어서 순서 바꾸기</string>
     <string name="metered_bitrate_quarter">위 비트레이트의 ¼ (%1$s)</string>
     <string name="network_preset_assign_forced">강제 적용 중인 %1$s 프리셋이 쓰여 지금은 사용되지 않습니다</string>
     <string name="preference_value_metered_forced">강제 적용 중인 %1$s 프리셋이 쓰입니다 · 해제하면: %2$s</string>
@@ -855,7 +853,6 @@
     <string name="profiles_forced_set">모든 네트워크에서 %1$s 프리셋을 사용합니다</string>
     <string name="profiles_forced_cleared">강제 적용을 해제했습니다</string>
     <string name="profiles_status_override">강제 적용 중: %1$s 프리셋이 모든 네트워크에서 쓰입니다.\n네트워크별 구역은 사용되지 않습니다.</string>
-    <string name="profile_manager_more">더보기</string>
     <string name="profiles_menu_override">강제 적용</string>
     <string name="profiles_menu_override_off">강제 적용 해제</string>
     <string name="network_tags_use_override">강제 적용</string>
@@ -891,8 +888,6 @@
     <string name="action_delete">삭제</string>
     <string name="deck_profile_delete_title">프로필을 삭제할까요\?</string>
     <string name="deck_profile_delete_message">%1$s 프로필과 버튼 배치가 삭제됩니다. 되돌릴 수 없습니다.</string>
-    <string name="crown_profile_save">저장</string>
-    <string name="crown_profile_new_name">새 프로필 이름</string>
     <string name="crown_profile_rename">이름 변경</string>
     <string name="crown_profile_count">프로필 %1$d개</string>
     <string name="crown_profile_list_hint">누르면 바로 바뀝니다. 터치와 진동 설정도 함께 바뀝니다.</string>

@@ -355,7 +355,6 @@
     <string name="game_menu_toggle_mouse_on">Bật mô phỏng chuột bằng bộ điều khiển</string>
     <string name="game_menu_toggle_mouse_off">Tắt mô phỏng chuột bằng bộ điều khiển</string>
     <string name="game_menu_disconnect">Ngắt kết nối</string>
-    <string name="game_menu_cancel">Hủy</string>
     <string name="game_menu_task_manager">Mở Trình quản lý tác vụ</string>
     <string name="game_menu_send_keys">Gửi phím đặc biệt</string>
     <string name="game_menu_send_keys_esc">ESC</string>

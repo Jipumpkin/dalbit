@@ -11,7 +11,6 @@
     <color name="ui_shell_accent_pressed">#FF0A6FD6</color>
     <color name="crown_keyboard_single_border">@color/ui_shell_accent</color>
     <color name="crown_input_border">@color/ui_shell_outline</color>
-    <color name="app_action_sheet_danger">#FFFF453A</color>
     <color name="game_menu_list_item_border">#14FFFFFF</color>
     <color name="app_dialog_title_color">@color/app_dialog_text_primary</color>
     <color name="app_dialog_text_primary">#FFFFFFFF</color>
@@ -21,7 +20,6 @@
     <color name="crown_section_background">@color/ui_shell_surface</color>
     <color name="crown_section_border">@color/ui_shell_outline</color>
     <color name="crown_input_background">@color/ui_shell_surface_pressed</color>
-    <color name="app_dialog_subtitle_color">@color/app_dialog_text_secondary</color>
     <color name="app_dialog_outline">#5C545458</color>
     <color name="ui_shell_accent_soft">#330A84FF</color>
     <color name="ui_shell_accent_focus">#660A84FF</color>
@@ -33,8 +31,6 @@
     <color name="crown_keyboard_popup_text">@color/ui_shell_text_primary</color>
     <color name="ui_shell_outline">#5C545458</color>
     <color name="crown_surface_raised">#FF3A3A3C</color>
-    <color name="crown_button_focused">@color/ui_shell_surface_pressed</color>
-    <color name="configuration_line">#FF38383A</color>
     <color name="ui_control_thumb_outline">#26585B63</color>
     <color name="app_dialog_surface_gradient_start">#F71C1C1E</color>
     <color name="app_dialog_surface_gradient_center">#F71C1C1E</color>
@@ -372,12 +368,9 @@
     <color name="crown_section_label">#FF8D8D93</color>
     <color name="app_action_sheet_danger_soft">#1FFF453A</color>
     <color name="app_action_sheet_danger_border">#4DFF453A</color>
-    <color name="theme_blue_primary">#3CA4E0</color>
-    <color name="crown_preview_border">#1AFFFFFF</color>
     <!-- Artemis KR: dark tone for the whole app -->
     <color name="ui_shell_surface_pressed">#1FFFFFFF</color>
     <color name="appview_panel_surface">#F71C1C1E</color>
-    <color name="crown_panel_footer_solid">#FF1C1C1E</color>
     <!-- Dalbit: page ground and plain control tint (white in dark; ink in light) -->
     <color name="ui_shell_ground">#FF000000</color>
     <color name="ui_control_tint">#FF0A84FF</color>
@@ -394,7 +387,6 @@
     <color name="deck_tone_danger_ink">#FFFF453A</color>
     <color name="deck_tone_sleep_ink">#FF7D7AFF</color>
     <color name="ui_switch_track_off">#FF39393D</color>
-    <color name="ui_segment_track">#FF2C2C2E</color>
     <!-- Selected segment (iOS segmented control) -->
     <color name="ui_segment_selected">#FF636366</color>
     <color name="ui_deck_veil">#FFFFFFFF</color>

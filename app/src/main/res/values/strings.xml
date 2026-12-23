@@ -429,7 +429,6 @@
     <string name="game_menu_toggle_mouse_on">Enable Controller Mouse Emulation</string>
     <string name="game_menu_toggle_mouse_off">Disable Controller Mouse Emulation</string>
     <string name="game_menu_disconnect">Disconnect</string>
-    <string name="game_menu_cancel">Cancel</string>
     <string name="game_menu_task_manager">Open Task Manager</string>
     <string name="game_menu_send_keys">Send special keys</string>
     <string name="game_menu_send_keys_esc">ESC</string>
@@ -899,7 +898,6 @@
     <string name="summary_network_preset_remote">Presets used when connecting from outside (WAN, VPN).</string>
     <string name="summary_network_preset_metered">Presets used on mobile data or metered Wi-Fi.</string>
     <string name="network_preset_assign_default_name">%1$s (default)</string>
-    <string name="profile_manager_drag">Drag to reorder</string>
     <string name="metered_bitrate_quarter">¼ of the bitrate above (%1$s)</string>
     <string name="network_preset_assign_forced">Not used: %1$s is used as the override</string>
     <string name="preference_value_metered_forced">The override preset %1$s is used · without it: %2$s</string>
@@ -910,7 +908,6 @@
     <string name="profiles_forced_set">%1$s is now used on every network</string>
     <string name="profiles_forced_cleared">Override cleared</string>
     <string name="profiles_status_override">Override on: %1$s is used on every network.\nThe network groups are not used.</string>
-    <string name="profile_manager_more">More options</string>
     <string name="profiles_menu_override">Use as override</string>
     <string name="profiles_menu_override_off">Stop overriding</string>
     <string name="network_tags_use_override">Override</string>
@@ -946,8 +943,6 @@
     <string name="action_delete">Delete</string>
     <string name="deck_profile_delete_title">Delete this profile\?</string>
     <string name="deck_profile_delete_message">The profile %1$s and its button layout will be deleted. This cannot be undone.</string>
-    <string name="crown_profile_save">Save</string>
-    <string name="crown_profile_new_name">New profile name</string>
     <string name="crown_profile_rename">Rename</string>
     <string name="crown_profile_count">%1$d profiles</string>
     <string name="crown_profile_list_hint">Tap to switch. Touch and vibration settings switch too.</string>

@@ -384,7 +384,6 @@
 	<string name="game_menu_toggle_mouse_on">啟用手把滑鼠控制</string>
 	<string name="game_menu_toggle_mouse_off">停用手把滑鼠控制</string>
 	<string name="game_menu_disconnect">中斷連線</string>
-	<string name="game_menu_cancel">取消</string>
 	<string name="game_menu_task_manager">開啟工作管理員</string>
 	<string name="game_menu_send_keys">傳送特殊按鍵</string>
 	<string name="game_menu_send_keys_esc">ESC</string>

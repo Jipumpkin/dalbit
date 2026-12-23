@@ -345,7 +345,6 @@
     <string name="game_menu_toggle_mouse_on">Activer l\'émulation de la souris par la manette</string>
     <string name="game_menu_toggle_mouse_off">Désactiver l\'émulation de la souris par la manette</string>
     <string name="game_menu_disconnect">Déconnecter</string>
-    <string name="game_menu_cancel">Annuler</string>
     <string name="game_menu_task_manager">Ouvrir le gestionnaire des tâches</string>
     <string name="game_menu_send_keys">Envoyer des touches spéciales</string>
     <string name="game_menu_send_keys_esc">ÉCHAP</string>

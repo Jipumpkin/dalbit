@@ -358,7 +358,6 @@
     <string name="game_menu_toggle_mouse_on">Включить эмуляцию мыши контроллером</string>
     <string name="game_menu_toggle_mouse_off">Отключить эмуляцию мыши контроллером</string>
     <string name="game_menu_disconnect">Отключиться</string>
-    <string name="game_menu_cancel">Отмена</string>
     <string name="game_menu_task_manager">Открыть диспетчер задач</string>
     <string name="game_menu_send_keys">Отправить спец-клавиши</string>
     <string name="game_menu_send_keys_shift_tab">Shift + Tab (панель Steam)</string>
