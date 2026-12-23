@@ -7,11 +7,17 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -109,6 +115,10 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     var onClose: () -> Unit = { window?.close() }
 
     companion object {
+        /** The ground of what can be typed in, or looks like it. */
+        const val FIELD = 0x17FFFFFF
+        const val FIELD_RADIUS = 16f
+
         /** For what is not in a [TintWindow] but lies on the screen itself. */
         fun over(screen: Context): TintUi = screen.resources.configuration.let {
             TintUi(screen, null, it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat())
@@ -291,27 +301,41 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
 
     /**
      * A slider for the whole numbers from [min] to [max] with its name and value over it or, [inline], beside it.
-     * [onRest] comes once the finger is off, or after a step with the keys.
+     * [onRest] comes once the finger is off, or after a step with the keys. [onType]: asks for the number to be
+     * typed instead, after a tap on it or a press of Enter or A on the bar.
      */
-    fun slider(label: CharSequence, min: Int, max: () -> Int, get: () -> Int, say: (Int) -> CharSequence, inline: Boolean = false,
-               onRest: (Int) -> Unit = {}, onMove: (Int) -> Unit): View {
+    fun slider(label: CharSequence, min: () -> Int, max: () -> Int, get: () -> Int, say: (Int) -> CharSequence, inline: Boolean = false,
+               onRest: (Int) -> Unit = {}, onType: (() -> Unit)? = null, onMove: (Int) -> Unit): View {
         val value = text("", 13f, if (inline) Tint.TEXT2 else Tint.TEXT, bold = !inline)
-        val bar = tintSlider(context, 1, 0, { onRest(min + it); value.text = say(get()) }) {
-            onMove(min + it)
+        val bar = tintSlider(context, 1, 0, { onRest(min() + it); value.text = say(get()) }) {
+            onMove(min() + it)
             value.text = say(get())
         }
         bar.contentDescription = label
         keep {
             if (!bar.isPressed) {
-                bar.max = maxOf(1, max() - min)
-                bar.progress = get() - min
+                bar.max = maxOf(1, max() - min())
+                // Android's own step is a twentieth of the way
+                bar.keyProgressIncrement = maxOf(1, bar.max / 100)
+                bar.progress = get() - min()
             }
             value.text = say(get())
         }
-        if (inline) return line(10).apply {
-            addView(text(label, 14f), LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT))
+        if (onType != null) {
+            pressable(value, 0, 14f, true, onType)
+            // Right of the bar, which has the arrow keys to itself
+            value.isFocusable = false
+            bar.setOnClickListener { onType() }
+        }
+        if (inline) return line(if (onType != null) 4 else 10).apply {
+            addView(text(label, 14f), LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(bar, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(value.apply { gravity = Gravity.END; minWidth = dp(40); maxLines = 1 })
+            addView(value.apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                minWidth = dp(if (onType != null) 48 else 40)
+                if (onType != null) minHeight = dp(48)
+                maxLines = 1
+            })
         }
         return column().apply {
             addView(line(12).apply {
@@ -320,6 +344,46 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             })
             addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         }
+    }
+
+    /** `.field` in the kit. More than one of [lines]: it grows with what is typed. */
+    fun field(lines: Int = 1): EditText = EditText(context).apply {
+        background = TintPressDrawable(FIELD, 0, dp(FIELD_RADIUS).toFloat(), density)
+        // After the background, which brings a padding of its own
+        val side = dp(14)
+        setPadding(side, dp(10), side, dp(10))
+        minimumHeight = dp(48)
+        gravity = Gravity.CENTER_VERTICAL
+        textSize = 15f
+        setTextColor(Tint.TEXT)
+        setHintTextColor(Tint.TEXT3)
+        highlightColor = 0x660A84FF
+        if (Build.VERSION.SDK_INT >= 29) textCursorDrawable = GradientDrawable().apply {
+            setColor(Tint.ACCENT)
+            setSize(dp(2), 0)
+        }
+        if (Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false
+        inputType = InputType.TYPE_CLASS_TEXT or if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
+        if (lines > 1) maxLines = lines
+        // A phone on its side has room for nothing else beside a keyboard, so there Android shows the field large
+        imeOptions = (if (lines > 1) 0 else EditorInfo.IME_ACTION_DONE) or if (heightDp >= 600f) EditorInfo.IME_FLAG_NO_EXTRACT_UI else 0
+    }
+
+    /** Puts the cursor in [field] and the keyboard on screen once the page's window takes input. */
+    fun typeInto(field: EditText) {
+        firstFocus = field
+        field.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            private val focus = ViewTreeObserver.OnWindowFocusChangeListener { if (it) open() }
+            private fun open() {
+                field.requestFocus()
+                field.post { (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field, 0) }
+            }
+            override fun onViewAttachedToWindow(v: View) {
+                v.viewTreeObserver.addOnWindowFocusChangeListener(focus)
+                if (v.hasWindowFocus()) open()
+            }
+            override fun onViewDetachedFromWindow(v: View) = v.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
+        })
     }
 
     /** A word that says what a tap on its row does; for [TintRow.end]. */

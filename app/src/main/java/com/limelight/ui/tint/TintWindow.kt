@@ -94,6 +94,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             }
         }
         if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false)
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
     /** Shows [next], opening the window if it is not up. */
@@ -165,8 +166,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         // The same page for another size: keep the place on it
         if (!animate) rememberFocus()
         val d = context.resources.displayMetrics.density
-        val ui = TintUi(context, this, (holder.width - holder.paddingLeft - holder.paddingRight) / d,
-            (holder.height - holder.paddingTop - holder.paddingBottom) / d)
+        val ui = TintUi(context, this, (root.width - holder.paddingLeft - holder.paddingRight) / d,
+            (root.height - holder.paddingTop - holder.paddingBottom) / d)
         val view = p.build(ui)
         holder.removeAllViews()
         holder.addView(view)
@@ -324,6 +325,13 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         }
 
         override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+            // The page moves into what the keyboard leaves free
+            val typing = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.ime()).bottom else 0
+            val place = holder.layoutParams as LayoutParams
+            if (place.bottomMargin != typing) {
+                place.bottomMargin = typing
+                holder.layoutParams = place
+            }
             if (Build.VERSION.SDK_INT >= 28) {
                 val c = insets.displayCutout
                 val l = c?.safeInsetLeft ?: 0

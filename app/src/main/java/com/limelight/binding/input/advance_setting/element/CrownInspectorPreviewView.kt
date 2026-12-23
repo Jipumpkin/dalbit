@@ -26,15 +26,26 @@ class CrownInspectorPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
+    // Whenever the element is drawn anew, so is this
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        element?.mirror = this
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (element?.mirror === this) element?.mirror = null
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val density = resources.displayMetrics.density
         val inset = 6f * density
 
         val value = element ?: return
-        val params = value.layoutParams
-        val sourceWidth = (params?.width ?: value.width).coerceAtLeast(1)
-        val sourceHeight = (params?.height ?: value.height).coerceAtLeast(1)
+        // Its size once it was laid out, by which it draws itself
+        val sourceWidth = value.width.coerceAtLeast(1)
+        val sourceHeight = value.height.coerceAtLeast(1)
         val targetWidth = (width - inset * 2f).coerceAtLeast(1f)
         val targetHeight = (height - inset * 2f).coerceAtLeast(1f)
         val scale = minOf(targetWidth / sourceWidth, targetHeight / sourceHeight)
@@ -45,7 +56,7 @@ class CrownInspectorPreviewView @JvmOverloads constructor(
         canvas.clipRect(inset, inset, width - inset, height - inset)
         canvas.translate(left, top)
         canvas.scale(scale, scale)
-        value.draw(canvas)
+        value.onElementDraw(canvas)
         canvas.restore()
     }
 }

@@ -70,7 +70,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
 
     fun size(element: Element, close: () -> Unit): Window = window(R.string.deck_size_title, 340, close) { ui ->
         val edits = ElementEdits(editor, element)
-        addView(ui.slider(str(R.string.crown_ctx_size), LEAST_SIZE,
+        addView(ui.slider(str(R.string.crown_ctx_size), { LEAST_SIZE },
             // As far as a button mostly goes, so a finger can hit a size; the handles take it further
             { minOf(element.getSliderWidthLimit(element.getElementWidth(), element.getElementHeight()), maxOf(ui.dp(320), element.getElementWidth())) },
             { element.getElementWidth() }, { "${element.getElementWidth()} × ${element.getElementHeight()}" }, onRest = { edits.rest() }) {
@@ -85,7 +85,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
             addView(segments(ui, CORNERS, { cornersOf(element) }) { edits.once { element.setRoundedPreset(it) } })
         }, wide())
         if (element.getOverallOpacityPercent() != null) {
-            addView(ui.slider(str(R.string.crown_popover_opacity), 10, { 100 }, { element.getOverallOpacityPercent() ?: 100 },
+            addView(ui.slider(str(R.string.crown_popover_opacity), { 10 }, { 100 }, { element.getOverallOpacityPercent() ?: 100 },
                 { "$it%" }, onRest = { edits.rest() }) { edits.during { element.setOverallOpacityPercent(it) } }, wide())
         }
     }
@@ -116,7 +116,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
 
     fun theme(close: () -> Unit): Window = window(R.string.deck_theme_title, 400, close) { ui ->
         addView(themes(ui, { editor.materialTheme }) { editor.applyMaterialThemeToAll(it) }, wide())
-        val opacity = ui.slider(str(R.string.crown_popover_opacity), 10, { 100 }, { editor.opacityOfAll() }, { "$it%" },
+        val opacity = ui.slider(str(R.string.crown_popover_opacity), { 10 }, { 100 }, { editor.opacityOfAll() }, { "$it%" },
             onRest = { editor.commitOpacityOfAll() }) { editor.previewOpacityOfAll(it) }
         addView(opacity, wide())
         ui.keep { ui.usable(opacity, editor.hasElements()) }
@@ -165,7 +165,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
 
     fun look(close: () -> Unit): Window = window(R.string.crown_multi_popup_appearance, 400, close) { ui ->
         // What shows as chosen is what the button picked last has
-        addView(ui.slider(str(R.string.crown_popover_opacity), 10, { 100 }, { editor.multiSelectionOpacityPercent() }, { "$it%" },
+        addView(ui.slider(str(R.string.crown_popover_opacity), { 10 }, { 100 }, { editor.multiSelectionOpacityPercent() }, { "$it%" },
             onRest = { editor.commitOpacityOfSelection() }) { editor.previewOpacityOfSelection(it) }, wide())
         val corners = ui.column(8).apply {
             addView(label(ui, R.string.crown_popover_radius))

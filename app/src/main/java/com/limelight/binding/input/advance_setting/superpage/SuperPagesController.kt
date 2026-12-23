@@ -12,6 +12,9 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.EditText
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.core.view.doOnNextLayout
 import com.limelight.R
@@ -37,6 +40,9 @@ class SuperPagesController(
     var pageNow: SuperPageLayout = pageNull
         private set
 
+    /** The side pages open on, while [boxPosition] is what the open one asked for ([openNewPage]). */
+    private var home: BoxPosition? = null
+
     /** Called after a page opens or closes, e.g. to restyle the editor toolbar. */
     var onPageChanged: (() -> Unit)? = null
 
@@ -53,7 +59,19 @@ class SuperPagesController(
     /** What a keyboard or gamepad was on when a page opened over the empty one. */
     private var opener: View? = null
 
+    /** How much of the screen's height the keyboard takes that types into the open page. */
+    private var typing = 0
+
     init {
+        if (Build.VERSION.SDK_INT >= 30) superPagesBox.setOnApplyWindowInsetsListener { box, insets ->
+            // A window over this one, with a field of its own, has nothing to do with the page
+            val now = if (box.hasWindowFocus() && box.findFocus() is EditText) insets.getInsets(WindowInsets.Type.ime()).bottom else 0
+            if (now != typing) {
+                typing = now
+                box.post { makeRoom() }
+            }
+            insets
+        }
         superPagesBox.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if ((right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) && pageNow !== pageNull) {
                 superPagesBox.post {
@@ -78,6 +96,15 @@ class SuperPagesController(
         host.addView(ground, host.indexOfChild(under) + 1, FrameLayout.LayoutParams(0, 0))
     }
 
+    /** Keeps the open page clear of the keyboard: a sheet goes up as it is, a page at the side gets shorter. */
+    private fun makeRoom() {
+        val page = pageNow as? DeckPage
+        val up = if (page != null && page.sheet && page.side == BoxPosition.Right) -typing.toFloat() else 0f
+        if (superPagesBox.translationY != up) superPagesBox.animate().translationY(up).setDuration(200)
+            .setUpdateListener { ground.translationY = superPagesBox.translationY }.start()
+        if (page != null && !page.sheet && page.parent === superPagesBox) settle(page)
+    }
+
     /** Moves the open page, and those opened after it, to that side. */
     fun setPosition(position: BoxPosition) {
         if (position == boxPosition) return
@@ -95,9 +122,37 @@ class SuperPagesController(
         onPageChanged?.invoke()
     }
 
-    /** Only for pages opened from now on; the open one stays and leaves where it is. */
-    fun setNextPosition(position: BoxPosition) {
+    /** Opens [pageNew] on that side, whichever the others are on. */
+    fun openNewPage(pageNew: SuperPageLayout, position: BoxPosition) {
+        if (pageNew === pageNow) return
+        if (home == null) home = boxPosition
         boxPosition = position
+        openNewPage(pageNew)
+    }
+
+    /** Opens [page] on the side pages open on, whichever side the open one asked for. */
+    fun openAtHome(page: SuperPageLayout) {
+        home?.let { boxPosition = it }
+        home = null
+        openNewPage(page)
+    }
+
+    /** Puts [page] where the open one is, as if only what is on that had changed. */
+    fun swap(page: SuperPageLayout) {
+        val old = pageNow
+        if (old === page) return
+        if (old === pageNull) return openNewPage(page)
+        val byKeys = old.hasFocus() && !superPagesBox.isInTouchMode
+        stopTyping(old)
+        old.endAnimatorQuietly()
+        superPagesBox.removeView(old)
+        page.lastPage = old.lastPage
+        pageNow = page
+        put(page, old.fitToViewport)
+        page.translationX = 0f
+        page.translationY = 0f
+        onPageChanged?.invoke()
+        if (byKeys) takeFocus()
     }
 
     fun openNewPage(pageNew: SuperPageLayout) {
@@ -119,6 +174,10 @@ class SuperPagesController(
 
         // A page coming back while it still slides out jumps to its end first
         if (pageNew in closingPages) pageNew.endAnimator()
+        if (pageNew === pageNull) {
+            home?.let { boxPosition = it }
+            home = null
+        }
         val leaving = pageNow
         val byKeys = !superPagesBox.isInTouchMode
         if (leaving === pageNull) opener = if (byKeys) superPagesBox.rootView.findFocus() else null
@@ -138,6 +197,7 @@ class SuperPagesController(
         // From where it is, even halfway in
         page.endAnimatorQuietly()
         closingPages.add(page)
+        stopTyping(page)
         page.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         page.slide(if (page.sheet) page.translationY else page.translationX, away(page)) {
             closingPages.remove(page)
@@ -145,14 +205,25 @@ class SuperPagesController(
         }
     }
 
+    /** Takes the keyboard on screen away with [page]. */
+    private fun stopTyping(page: SuperPageLayout) {
+        if (page.findFocus() !is EditText) return
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(page.windowToken, 0)
+        page.clearFocus()
+    }
+
     private fun enter(page: SuperPageLayout, fitToViewport: Boolean) {
+        put(page, fitToViewport)
+        page.slide(away(page), 0f) {}
+    }
+
+    private fun put(page: SuperPageLayout, fitToViewport: Boolean) {
         page.fitToViewport = fitToViewport
         page.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         page.onTwoFingerSwipe = { setPosition(if (it) BoxPosition.Left else BoxPosition.Right) }
         settle(page)
         // Long row descriptions go behind an ⓘ (compact on small screens)
         if (page !is DeckPage) com.limelight.ui.DeckInfoCollapser.attach(page)
-        page.slide(away(page), 0f) {}
     }
 
     /** Puts [page] in its place in the layout for the side in use and the shape of the screen. */
@@ -177,7 +248,7 @@ class SuperPagesController(
                 val end = edge + hole.right
                 params = FrameLayout.LayoutParams(minOf(page.ui.dp(DeckPage.WIDTH), w - left - end),
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or if (right) Gravity.RIGHT else Gravity.LEFT)
-                params.setMargins(left, ends + hole.top, end, ends)
+                params.setMargins(left, ends + hole.top, end, maxOf(ends, typing))
             }
         } else {
             params = FrameLayout.LayoutParams(resolvePageWidth(page, page.fitToViewport),

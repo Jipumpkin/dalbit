@@ -56,6 +56,7 @@ import com.limelight.binding.input.advance_setting.DirectConfigSwitchState
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
+import com.limelight.binding.input.advance_setting.superpage.DeckPage
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
 
@@ -120,6 +121,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var multiDragBeforeSnapshot: List<ContentValues>? = null
     private var multiBatchBeforeSnapshot: List<ContentValues>? = null
     private var armedStyle: CrownElementStyle? = null
+    private var lastInspector: Inspector? = null
+
+    /** Whether the rows a button's settings fold away are out. */
+    var inspectorUnfolded = false
+    val prompts = EditPrompts(context)
     private var tapToBindMode = false
 
     private var lastTapElement: Element? = null
@@ -136,6 +142,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     init {
         controllerManager.superPagesController?.onPageChanged = {
+            val now = openInspector()
+            if (now !== lastInspector) lastInspector?.flush()
+            lastInspector = now
             if (mode === Mode.Edit) floatingToolbarController.refresh()
             updateDeckVeil()
         }
@@ -222,6 +231,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     companion object {
+        private val KEYBOARD_KEY = Regex("k\\d+")
+        private val MOUSE_KEY = Regex("m\\d|SU|SD")
+        private val GAMEPAD_KEY = Regex("g\\d+|lt|rt|LS|RS")
+
         // 空按键
         private const val SPECIAL_KEY_NULL = "null"
         // 手柄左摇杆
@@ -558,6 +571,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun dispose() {
+        lastInspector?.flush()
+        prompts.dismiss()
         handler.removeCallbacksAndMessages(null)
         game?.setLayoutEditing(false)
         removeAllElementsOnScreen()
@@ -712,7 +727,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
         return element
     }
 
-    fun updateElement(elementId: Long, contentValues: ContentValues) {
+    /** Saves a button as it is; its place only if it was meant for this shape of screen ([Element.withoutBorrowedPlace]). */
+    fun updateElement(elementId: Long, contentValues: ContentValues) =
+        storeElement(elementId, findElementById(elementId)?.withoutBorrowedPlace(contentValues) ?: contentValues)
+
+    internal fun storeElement(elementId: Long, contentValues: ContentValues) {
         controllerManager.superConfigDatabaseHelper!!.updateElement(currentConfigId, elementId, contentValues)
     }
 
@@ -940,7 +959,91 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (isInfoPageVisible()) pages.openNewPage(pages.pageNull)
     }
 
+    /** The settings of a button that are open now. */
+    private fun openInspector(): Inspector? = (controllerManager.superPagesController?.pageNow as? DeckPage)?.tag as? Inspector
+
+    /** The side of the screen [element] isn't on. With settings open already it is theirs, unless they'd cover it. */
+    private fun sideFor(element: Element): SuperPagesController.BoxPosition {
+        val pages = controllerManager.superPagesController!!
+        val w = elementsLayout.width
+        val h = elementsLayout.height
+        val x = element.getElementCentralX()
+        val y = element.getElementCentralY()
+        if (openInspector() != null) {
+            val halfW = element.getElementWidth() / 2
+            val halfH = element.getElementHeight() / 2
+            val area = pages.visiblePanelArea()
+            if (area == null || !area.intersects(x - halfW, y - halfH, x + halfW, y + halfH)) return pages.boxPosition
+        }
+        val far = if (h > w) y > h / 2 else x > w / 2
+        return if (far) SuperPagesController.BoxPosition.Left else SuperPagesController.BoxPosition.Right
+    }
+
+    private fun openInspector(inspector: Inspector) {
+        val pages = controllerManager.superPagesController!!
+        val side = sideFor(inspector.element)
+        floatingToolbarController.dismissPopovers()
+        inspector.page.setPageReturnListener(object : SuperPageLayout.ReturnListener {
+            override fun returnCallBack() = closeInfoPage()
+        })
+        if (openInspector() != null && side == pages.boxPosition) pages.swap(inspector.page) else pages.openNewPage(inspector.page, side)
+        floatingToolbarController.refresh()
+    }
+
+    fun keyName(value: String?): String = pageDeviceController.getKeyNameByValue(value)
+
+    /** The key's name and what it is on, for an A can be two things. */
+    fun keyTitle(value: String?): String {
+        val device = when {
+            value == null -> 0
+            KEYBOARD_KEY.matches(value) -> R.string.crown_device_keyboard
+            MOUSE_KEY.matches(value) -> R.string.crown_device_mouse
+            GAMEPAD_KEY.matches(value) -> R.string.crown_device_gamepad
+            else -> 0
+        }
+        return if (device == 0) keyName(value) else "${context.getString(device)} ${keyName(value)}"
+    }
+
+    /** Lets the player pick a key; what was open before comes back then. */
+    fun pickKey(onPick: (value: String, name: String) -> Unit) {
+        pageDeviceController.open({ key ->
+            val value = key.tag?.toString()
+            if (value != null) onPick(value, key.text?.toString() ?: keyName(value))
+        }, View.VISIBLE, View.VISIBLE, View.VISIBLE)
+    }
+
+    /** Part of a change to [element] that somebody else saves: the key, its name, and an icon that goes with it. */
+    fun bindKey(element: Element, value: String, name: String) {
+        element.bindPrimaryKey(value, name)
+        applySmartBindIcon(element, value, name)
+    }
+
+    fun openIconWindow(element: Element) {
+        setSelectedElement(element)
+        floatingToolbarController.showIconPicker()
+    }
+
+    /** Colours for [element] taken from what the PC shows now. */
+    fun applyScreenColors(element: Element) {
+        val game = context as? Game ?: return showToast(context.getString(R.string.crown_auto_color_no_frame))
+        CrownScreenColorSampler.sample(game, object : CrownScreenColorSampler.Callback {
+            override fun onPalette(palette: CrownAutoColorPalette) {
+                val before = captureSnapshot(element) ?: return
+                if (!element.applyCrownAutoColors(palette, null)) return showToast(context.getString(R.string.crown_auto_color_failed))
+                element.save()
+                commitElementChange(element, before)
+                showToast(context.getString(R.string.crown_auto_color_done))
+            }
+
+            override fun onError(message: String) = showToast(message)
+        })
+    }
+
     fun toggleInfoPage(elementSettingPage: SuperPageLayout) {
+        ((elementSettingPage as? DeckPage)?.tag as? Inspector)?.let {
+            if (it === openInspector()) closeInfoPage() else openInspector(it)
+            return
+        }
         if (elementSettingPage !== controllerManager.superPagesController!!.pageNull) {
             selectedElement?.let { owner ->
                 elementSettingPage.setTag(R.id.crown_auto_color_owner, owner)
@@ -956,8 +1059,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
             compactCrownInspector(elementSettingPage)
             promoteCrownDetailActions(elementSettingPage)
             floatingToolbarController.dismissPopovers()
-            positionCrownDetailPageAwayFromOwner(elementSettingPage)
-            controllerManager.superPagesController!!.openNewPage(elementSettingPage)
+            val pages = controllerManager.superPagesController!!
+            val owner = getCrownAutoColorOwner(elementSettingPage)
+            if (owner != null) pages.openNewPage(elementSettingPage, sideFor(owner)) else pages.openNewPage(elementSettingPage)
             floatingToolbarController.refresh()
             elementSettingPage.setPageReturnListener(object : SuperPageLayout.ReturnListener {
                 override fun returnCallBack() {
@@ -1530,23 +1634,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
             }
             i++
         }
-    }
-
-    private fun positionCrownDetailPageAwayFromOwner(page: SuperPageLayout) {
-        val owner = getCrownAutoColorOwner(page) ?: return
-        if (owner.width <= 0) {
-            return
-        }
-
-        val location = IntArray(2)
-        owner.getLocationOnScreen(location)
-        val ownerCenterX = location[0] + owner.width / 2f
-        val screenWidth = context.resources.displayMetrics.widthPixels
-        val targetPosition = if (ownerCenterX > screenWidth / 2f)
-            SuperPagesController.BoxPosition.Left
-        else
-            SuperPagesController.BoxPosition.Right
-        controllerManager.superPagesController!!.setNextPosition(targetPosition)
     }
 
     private fun promoteCrownDetailActions(page: SuperPageLayout) {
@@ -2237,6 +2324,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (element !in elementList) return
         val after = captureSnapshot(element)
         historyManager.commitSingleElement(element.elementId, before, after)
+        element.openedInspector?.sync()
         if (mode === Mode.Edit) {
             floatingToolbarController.refresh()
         }
@@ -2247,12 +2335,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun canRedo(): Boolean = historyManager.canRedo()
 
     fun undo() {
+        openInspector()?.flush()
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val result = historyManager.undo(db, currentConfigId) ?: return
         replayHistoryResult(result)
     }
 
     fun redo() {
+        openInspector()?.flush()
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val result = historyManager.redo(db, currentConfigId) ?: return
         replayHistoryResult(result)
@@ -2260,6 +2350,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun replayHistoryResult(result: CrownEditHistoryManager.ReplayResult) {
         val selectedIds = multiSelection.mapNotNull { it.elementId }.toSet()
+        val inspected = openInspector()
         result.theme?.let { id ->
             materialTheme = CrownMaterialTheme.fromId(id)
             CrownMaterialTheme.setCurrent(context, materialTheme)
@@ -2283,12 +2374,18 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 }
             }
         }
+        val focus = result.focusElementId?.let { findElementById(it) } ?: inspected?.element?.elementId?.let { findElementById(it) }
         controllerManager.superPagesController?.let { pages ->
-            if (pages.pageNow !== pages.pageNull && pages.pageNow !== pageEdit) {
+            // The buttons are new ones now; the settings stay open with what became of theirs
+            val page = if (inspected == null) null else focus?.getInfoPage()
+            if (page is DeckPage) {
+                val place = inspected!!.scrollY
+                pages.swap(page)
+                openInspector()?.scrollY = if (focus!!.elementId == inspected.element.elementId) place else 0
+            } else if (pages.pageNow !== pages.pageNull && pages.pageNow !== pageEdit) {
                 pages.openNewPage(pages.pageNull)
             }
         }
-        val focus = result.focusElementId?.let { findElementById(it) }
         selectedElement = focus
         focus?.invalidate()
         floatingToolbarController.refresh()
@@ -2301,7 +2398,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (pages.pageNow === pageEdit) {
             pages.openNewPage(pages.pageNull)
         } else {
-            pages.openNewPage(pageEdit)
+            pages.openAtHome(pageEdit)
         }
     }
 
@@ -2516,6 +2613,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun onBeginElementDrag(element: Element) {
+        openInspector()?.flush()
         val isBatch = multiSelectMode && element in multiSelection
         val moving = linkedSetOf<Element>()
         fun collect(el: Element) {
@@ -2669,8 +2767,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return
         }
         val before = captureSnapshot(target)
-        target.bindPrimaryKey(valueTag, label)
-        applySmartBindIcon(target, valueTag, label)
+        bindKey(target, valueTag, label)
         target.updatePage()
         target.save()
         commitElementChange(target, before)
@@ -2741,10 +2838,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
             element.getElementCentralX() - shift
         }
         snapshot.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, candidateX.coerceIn(elW / 2, (canvasW - elW / 2).coerceAtLeast(elW / 2)))
+        val open = openInspector() != null
         val created = addElement(snapshot)
         val after = historyManager.captureConfigSnapshot(db, currentConfigId)
         historyManager.commitFullConfig(before, after, created.elementId)
         setSelectedElement(created)
+        if (open) created.getInfoPage().let { if (it is DeckPage) toggleInfoPage(it) }
         floatingToolbarController.refresh()
     }
 

@@ -270,14 +270,39 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         else -> false
     }
 
+    /** Saves where the button is and how big, as something that was meant for the screen as it is now. */
     fun persistCrownLayoutExtras() {
+        val id = elementId ?: return
         val parentView = parent as? View ?: return
         val canvasW = parentView.width
         val canvasH = parentView.height
         if (canvasW <= 0 || canvasH <= 0) return
         updateCrownBaseline()
         recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
-        persistCrownExtras()
+        val values = ContentValues()
+        values.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
+        values.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
+        values.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
+        values.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
+        values.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
+        elementController.storeElement(id, values)
+    }
+
+    /**
+     * On a screen of another shape than the button was placed on, it is where that was worked out to be. Saving
+     * its look must not put that over its own place, which goes with the shape it was placed on.
+     */
+    internal fun withoutBorrowedPlace(values: ContentValues): ContentValues {
+        val canvas = parent as? View ?: return values
+        val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH)
+        val refH = crownExtraInt(CROWN_EXTRA_REF_HEIGHT)
+        if (refW <= 0 || refH <= 0 || canvas.width <= 0 || (refW == canvas.width && refH == canvas.height)) return values
+        return ContentValues(values).apply {
+            remove(COLUMN_INT_ELEMENT_CENTRAL_X)
+            remove(COLUMN_INT_ELEMENT_CENTRAL_Y)
+            remove(COLUMN_INT_ELEMENT_WIDTH)
+            remove(COLUMN_INT_ELEMENT_HEIGHT)
+        }
     }
 
     internal fun writeCrownLayoutExtras(values: ContentValues) {
@@ -584,10 +609,14 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         }
     }
 
+    /** A picture of it elsewhere, drawn along with it. */
+    internal var mirror: View? = null
+
     override fun onDraw(canvas: Canvas) {
         updatePressAnimation()
         onElementDraw(canvas)
         val mode = elementController.getMode()
+        mirror?.invalidate()
         if (mode === ElementController.Mode.Edit) {
             val isPrimary = elementController.isSelectedElement(this)
             val isMultiSelected = elementController.isInMultiSelection(this)
@@ -1002,6 +1031,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     fun getMaxWidthLimit(): Int = widthMax
 
+    val widthRange: IntRange get() = maxOf(widthMin, 36)..widthMax
+    val heightRange: IntRange get() = maxOf(heightMin, 36)..heightMax
+
     fun getSliderWidthLimit(startWidth: Int, startHeight: Int): Int {
         if (!isAspectRatioLocked() || startWidth <= 0 || startHeight <= 0) return widthMax
         return minOf(widthMax, (heightMax.toLong() * startWidth / startHeight).toInt())
@@ -1052,13 +1084,30 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     open fun getPrimaryKeyValue(): String? = null
 
-    abstract fun getInfoPage(): SuperPageLayout
+    private var inspector: Inspector? = null
+
+    /** Its settings, if they were ever opened. */
+    internal val openedInspector: Inspector? get() = inspector
+
+    open fun getInfoPage(): SuperPageLayout = (inspector ?: Inspector(context, elementController, this).also { inspector = it }).page
+
+    /** What kind of button it is, for the head of its settings. */
+    internal open fun kind(): Inspector.Kind = Inspector.Kind(R.string.deck_add_button, R.drawable.gl_ic_key)
+
+    /** Puts its settings on the page. */
+    internal open fun Inspector.describe() {}
+
+    /** Delete was pressed in its settings. */
+    open fun askToDelete() = elementController.deleteElementWithHistory(this)
 
     open fun getCrownInspectorTitle(): String {
         return ""
     }
 
-    abstract fun updatePage()
+    /** Something about it changed; its settings, if they are open, show it. */
+    open fun updatePage() {
+        inspector?.sync()
+    }
 
     abstract fun save()
 

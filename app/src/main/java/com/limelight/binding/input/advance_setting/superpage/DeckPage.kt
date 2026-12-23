@@ -32,7 +32,7 @@ class DeckPage(context: Context, private val make: (ui: TintUi, wide: Boolean) -
     /** Builds the page for this shape of screen, unless it already is. */
     internal fun fit(sheet: Boolean) {
         val now = TintUi.over(context)
-        if (built && sheet == this.sheet && now.widthDp == ui.widthDp && now.heightDp == ui.heightDp) return
+        if (built && sheet == this.sheet && now.widthDp == ui.widthDp && now.heightDp == ui.heightDp) return ui.sync()
         this.sheet = sheet
         rebuild()
     }

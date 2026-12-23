@@ -17,6 +17,8 @@ class ElementEdits(private val editor: ElementController, val element: Element) 
         private set
     var startHeight = 0
         private set
+    private var startX = 0
+    private var startY = 0
 
     /** Part of a change that goes on until [rest]. */
     fun during(change: () -> Unit) {
@@ -25,6 +27,8 @@ class ElementEdits(private val editor: ElementController, val element: Element) 
             before = editor.captureSnapshot(element)
             startWidth = element.getElementWidth()
             startHeight = element.getElementHeight()
+            startX = element.getElementCentralX()
+            startY = element.getElementCentralY()
         }
         change()
     }
@@ -34,7 +38,8 @@ class ElementEdits(private val editor: ElementController, val element: Element) 
         if (!going) return
         going = false
         element.save()
-        element.persistCrownLayoutExtras()
+        if (element.getElementWidth() != startWidth || element.getElementHeight() != startHeight ||
+            element.getElementCentralX() != startX || element.getElementCentralY() != startY) element.persistCrownLayoutExtras()
         editor.commitElementChange(element, before)
         before = null
     }

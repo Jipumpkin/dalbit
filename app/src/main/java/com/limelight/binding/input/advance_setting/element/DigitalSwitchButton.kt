@@ -13,20 +13,12 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.RectF
-import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.view.View
 import kotlin.math.roundToInt
-import android.widget.Button
-import android.widget.SeekBar
-import android.widget.TextView
 
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 
 /**
  * This is a digital button on screen element. It is used to get click and double click user input.
@@ -74,9 +66,6 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
     private var pressedTextColor: Int
     private var textSizePercent: Int
 
-    private var digitalSwitchButtonPage: SuperPageLayout? = null
-    private var centralXNumberSeekbar: NumberSeekbar? = null
-    private var centralYNumberSeekbar: NumberSeekbar? = null
 
     private var timerLongClickTimeout = 3000L
     private val longClickRunnable: Runnable = object : Runnable {
@@ -269,229 +258,30 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
         elementController.updateElement(elementId!!, contentValues)
     }
 
-    override fun updatePage() {
-        if (digitalSwitchButtonPage != null) {
-            centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-            centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
+    override fun kind() = Inspector.Kind(R.string.deck_add_toggle, R.drawable.gl_ic_lock)
+
+    override fun Inspector.describe() {
+        basics({ text }, { setElementText(it) }, { value })
+        card(R.string.deck_size_title, beside = true) {
+            size()
+            corners({ radius }) { setElementRadius(it) }
+            textSize({ textSizePercent }) { setElementTextSizePercent(it) }
+            opacity()
+            keepRatio()
         }
-    }
-
-    override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_digital_switch_button_text_a96b6)
-    }
-
-    override fun getInfoPage(): SuperPageLayout {
-        if (digitalSwitchButtonPage == null) {
-            digitalSwitchButtonPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_digital_switch_button_clean, null) as SuperPageLayout
-            centralXNumberSeekbar = digitalSwitchButtonPage!!.findViewById(R.id.page_digital_switch_button_central_x)
-            centralYNumberSeekbar = digitalSwitchButtonPage!!.findViewById(R.id.page_digital_switch_button_central_y)
+        advanced {
+            position()
+            border({ thick }) { setElementThick(it) }
+            layer()
+            colors(
+                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
+                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
+                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
+                Inspector.Tone(R.string.deck_in_color_text, { normalTextColor }) { setElementNormalTextColor(it) },
+                Inspector.Tone(R.string.deck_in_color_text_pressed, { pressedTextColor }) { setElementPressedTextColor(it) },
+            )
+            styles()
         }
-
-        val digitalSwitchButtonPage = digitalSwitchButtonPage!!
-        val widthNumberSeekbar = digitalSwitchButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_switch_button_width)
-        val heightNumberSeekbar = digitalSwitchButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_switch_button_height)
-        val radiusNumberSeekbar = digitalSwitchButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_switch_button_radius)
-        val textElementEditText = digitalSwitchButtonPage.findViewById<ElementEditText>(R.id.page_digital_switch_button_text)
-        val valueTextView = digitalSwitchButtonPage.findViewById<TextView>(R.id.page_digital_switch_button_value)
-        val thickNumberSeekbar = digitalSwitchButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_switch_button_thick)
-        val layerNumberSeekbar = digitalSwitchButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_switch_button_layer)
-        val normalColorElementEditText = digitalSwitchButtonPage.findViewById<ElementEditText>(R.id.page_digital_switch_button_normal_color)
-        val pressedColorElementEditText = digitalSwitchButtonPage.findViewById<ElementEditText>(R.id.page_digital_switch_button_pressed_color)
-        val backgroundColorElementEditText = digitalSwitchButtonPage.findViewById<ElementEditText>(R.id.page_digital_switch_button_background_color)
-        // Find new views for text properties (assuming these IDs exist in the XML layout)
-        val textSizeNumberSeekbar = digitalSwitchButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_switch_button_text_size)
-        val normalTextColorElementEditText = digitalSwitchButtonPage.findViewById<ElementEditText>(R.id.page_digital_switch_button_normal_text_color)
-        val pressedTextColorElementEditText = digitalSwitchButtonPage.findViewById<ElementEditText>(R.id.page_digital_switch_button_pressed_text_color)
-        val copyButton = digitalSwitchButtonPage.findViewById<Button>(R.id.page_digital_switch_button_copy)
-        val deleteButton = digitalSwitchButtonPage.findViewById<Button>(R.id.page_digital_switch_button_delete)
-
-        textElementEditText.setTextWithNoTextChangedCallBack(text!!)
-        textElementEditText.setOnTextChangedListener(object : ElementEditText.OnTextChangedListener {
-            override fun textChanged(text: String) {
-                setElementText(text)
-                save()
-            }
-        })
-
-        valueTextView.text = pageDeviceController!!.getKeyNameByValue(value)
-        valueTextView.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                    val text = key.text
-                    // page页设置值文本
-                    (v as TextView).text = text
-                    // element text 设置文本
-                    textElementEditText.setText(text)
-                    setElementValue(key.tag.toString())
-                    save()
-                }
-                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-            }
-        })
-
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralX(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralY(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        widthNumberSeekbar.setProgressMax(widthMax)
-        widthNumberSeekbar.setProgressMin(widthMin)
-        widthNumberSeekbar.setValueWithNoCallBack(getElementWidth())
-        widthNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementWidth(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-                save()
-            }
-        })
-
-        heightNumberSeekbar.setProgressMax(heightMax)
-        heightNumberSeekbar.setProgressMin(heightMin)
-        heightNumberSeekbar.setValueWithNoCallBack(getElementHeight())
-        heightNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementHeight(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-                save()
-            }
-        })
-
-        radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-        radiusNumberSeekbar.setValueWithNoCallBack(radius)
-        radiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        thickNumberSeekbar.setValueWithNoCallBack(thick)
-        thickNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementThick(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layerNumberSeekbar.value)
-                save()
-            }
-        })
-
-        // Setup for new text size seekbar
-        textSizeNumberSeekbar.setProgressMin(10) // 10%
-        textSizeNumberSeekbar.setProgressMax(150) // 150%
-        textSizeNumberSeekbar.setValueWithNoCallBack(textSizePercent)
-        textSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementTextSizePercent(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        // Refactored setup for all color pickers
-        CrownColorPickerBinder.bind(this, normalColorElementEditText, { this.normalColor }, this::setElementNormalColor)
-        CrownColorPickerBinder.bind(this, pressedColorElementEditText, { this.pressedColor }, this::setElementPressedColor)
-        CrownColorPickerBinder.bind(this, backgroundColorElementEditText, { this.backgroundColor }, this::setElementBackgroundColor)
-        CrownColorPickerBinder.bind(this, normalTextColorElementEditText, { this.normalTextColor }, this::setElementNormalTextColor)
-        CrownColorPickerBinder.bind(this, pressedTextColorElementEditText, { this.pressedTextColor }, this::setElementPressedTextColor)
-
-        copyButton.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                val contentValues = ContentValues()
-                contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON)
-                contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
-                contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
-                contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-                contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-                contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-                contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, Math.max(Math.min(getElementCentralX() + getElementWidth(), centralXMax), centralXMin))
-                contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-                contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
-                contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-                contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-                contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-                contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-                contentValues.put(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, normalTextColor)
-                contentValues.put(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, pressedTextColor)
-                contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, textSizePercent)
-                elementController.addElement(contentValues)
-            }
-        })
-
-        deleteButton.setOnClickListener(object : OnClickListener {
-            override fun onClick(v: View) {
-                elementController.toggleInfoPage(digitalSwitchButtonPage)
-                elementController.deleteElement(digitalSwitchButton!!)
-            }
-        })
-
-        return digitalSwitchButtonPage
     }
 
     protected fun setElementText(text: String?) {

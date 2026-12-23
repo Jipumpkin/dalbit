@@ -15,14 +15,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
-import android.view.LayoutInflater
 import android.view.MotionEvent
-import android.view.View
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.SeekBar
-import android.widget.TextView
-import androidx.appcompat.widget.SwitchCompat
 
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -31,9 +24,6 @@ import com.limelight.Game
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.TouchController
-import com.limelight.binding.input.advance_setting.superpage.ElementEditText
-import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 
 import java.lang.reflect.Type
 import java.util.HashMap
@@ -185,14 +175,9 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     private var stickPendingDy = 0f
     private val stickIdleRunnable = Runnable { centerStick() }
 
-    // --- 用于在触控板模式下临时存储原始键值 ---
-    private var valueBeforeTrackpad: String? = null
 
     private var sense: Int
 
-    private var digitalMovableButtonPage: SuperPageLayout? = null
-    private var centralXNumberSeekbar: NumberSeekbar? = null
-    private var centralYNumberSeekbar: NumberSeekbar? = null
 
     private var lastX = 0f
     private var lastY = 0f
@@ -629,259 +614,60 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         elementController.updateElement(elementId!!, contentValues)
     }
 
-    override fun updatePage() {
-        if (digitalMovableButtonPage != null) {
-            centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-            centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        }
+    override fun kind() = when (currentMode()) {
+        MODE_TRACKPAD -> Inspector.Kind(R.string.deck_add_trackpad, R.drawable.gl_ic_hand)
+        MODE_TOUCH_VIEW -> Inspector.Kind(R.string.deck_add_touch_view, R.drawable.gl_ic_eye)
+        else -> Inspector.Kind(R.string.deck_add_aim, R.drawable.gl_ic_move)
     }
 
-    override fun getCrownInspectorTitle(): String {
-        return context.getString(when (currentMode()) {
-            MODE_TRACKPAD -> R.string.movable_title_trackpad
-            MODE_TOUCH_VIEW -> R.string.movable_title_touch_view
-            else -> R.string.movable_title_aim
-        })
-    }
-
-    override fun getInfoPage(): SuperPageLayout {
-        if (digitalMovableButtonPage == null) {
-            digitalMovableButtonPage = com.limelight.ui.DeckScale.inflater(context).inflate(R.layout.page_digital_movable_button_clean, null) as SuperPageLayout
-            centralXNumberSeekbar = digitalMovableButtonPage!!.findViewById(R.id.page_digital_movable_button_central_x)
-            centralYNumberSeekbar = digitalMovableButtonPage!!.findViewById(R.id.page_digital_movable_button_central_y)
+    override fun Inspector.describe() {
+        // A mouse trackpad always taps the left button, so its key can't be changed
+        basics({ text }, { setElementText(it) }, ::effectiveValue, ::supportsPrimaryKeyBinding)
+        card(R.string.movable_mode_label) {
+            // In the order of MODE_* and OUTPUT_*
+            pick(0, listOf(R.string.movable_mode_aim, R.string.movable_mode_trackpad, R.string.movable_mode_touch_view), ::currentMode, ::setMode)
+            note {
+                context.getString(when (currentMode()) {
+                    MODE_TRACKPAD -> R.string.movable_mode_trackpad_hint
+                    MODE_TOUCH_VIEW -> R.string.movable_mode_touch_view_hint
+                    else -> R.string.movable_mode_aim_hint
+                })
+            }
+            whenever({ isTrackpadMode }) {
+                pick(R.string.movable_output_label, listOf(R.string.movable_output_mouse, R.string.movable_output_right_stick,
+                    R.string.movable_output_left_stick), { trackpadOutput }) {
+                    trackpadOutput = it
+                    refreshSendHandlers()
+                    invalidate()
+                }
+            }
+            whenever({ isTrackpadMode && trackpadOutput != OUTPUT_MOUSE }) {
+                note { context.getString(R.string.movable_output_stick_hint) }
+                number(R.string.deck_in_min_tilt, 0..MAX_STICK_MIN_PERCENT, { stickMinPercent }, { "$it%" }) { stickMinPercent = it }
+                note { context.getString(R.string.movable_stick_min_hint) }
+            }
+            number(R.string.deck_in_sense, 0..500, { sense }) { setElementSense(it) }
         }
-
-        val digitalMovableButtonPage = digitalMovableButtonPage!!
-        val modeHost = digitalMovableButtonPage.findViewById<LinearLayout>(R.id.page_digital_movable_button_mode_host)
-        val valueTextView = digitalMovableButtonPage.findViewById<TextView>(R.id.page_digital_movable_button_value)
-
-        val updateValueViewState = Runnable {
-            // A mouse trackpad always taps the left button, so its key can't be changed
-            val locked = isTrackpadMode && trackpadOutput == OUTPUT_MOUSE
-            valueTextView.text = pageDeviceController!!.getKeyNameByValue(effectiveValue())
-            valueTextView.isEnabled = !locked
-            valueTextView.alpha = if (locked) 0.5f else 1.0f
+        card(R.string.deck_size_title, beside = true) {
+            size()
+            corners({ radius }) { setElementRadius(it) }
+            textSize({ textSizePercent }) { setElementTextSizePercent(it) }
+            opacity()
+            keepRatio()
         }
-        updateValueViewState.run()
-        buildModeControls(modeHost, updateValueViewState)
-
-        val widthNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_width)
-        val heightNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_height)
-        val radiusNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_radius)
-        val textElementEditText = digitalMovableButtonPage.findViewById<ElementEditText>(R.id.page_digital_movable_button_text)
-        val senseNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_sense)
-        val thickNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_thick)
-        val layerNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_layer)
-        val normalColorElementEditText = digitalMovableButtonPage.findViewById<ElementEditText>(R.id.page_digital_movable_button_normal_color)
-        val pressedColorElementEditText = digitalMovableButtonPage.findViewById<ElementEditText>(R.id.page_digital_movable_button_pressed_color)
-        val backgroundColorElementEditText = digitalMovableButtonPage.findViewById<ElementEditText>(R.id.page_digital_movable_button_background_color)
-        val copyButton = digitalMovableButtonPage.findViewById<Button>(R.id.page_digital_movable_button_copy)
-        val deleteButton = digitalMovableButtonPage.findViewById<Button>(R.id.page_digital_movable_button_delete)
-        val textSizeNumberSeekbar = digitalMovableButtonPage.findViewById<NumberSeekbar>(R.id.page_digital_movable_button_text_size)
-        val normalTextColorElementEditText = digitalMovableButtonPage.findViewById<ElementEditText>(R.id.page_digital_movable_button_normal_text_color)
-        val pressedTextColorElementEditText = digitalMovableButtonPage.findViewById<ElementEditText>(R.id.page_digital_movable_button_pressed_text_color)
-
-        textElementEditText.setTextWithNoTextChangedCallBack(text!!)
-        textElementEditText.setOnTextChangedListener { text ->
-            setElementText(text)
-            save()
+        advanced {
+            position()
+            border({ thick }) { setElementThick(it) }
+            layer()
+            colors(
+                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
+                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
+                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
+                Inspector.Tone(R.string.deck_in_color_text, { normalTextColor }) { setElementNormalTextColor(it) },
+                Inspector.Tone(R.string.deck_in_color_text_pressed, { pressedTextColor }) { setElementPressedTextColor(it) },
+            )
+            styles()
         }
-
-        valueTextView.setOnClickListener { v ->
-            val deviceCallBack = PageDeviceController.DeviceCallBack { key ->
-                val text = key.text
-                (v as TextView).text = text
-                textElementEditText.setText(text)
-                setElementValue(key.tag.toString())
-                // 当用户手动选择一个键值后，清除临时的“恢复值”
-                valueBeforeTrackpad = null
-                save()
-            }
-            pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
-        }
-
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralX(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralY(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        widthNumberSeekbar.setProgressMax(widthMax)
-        widthNumberSeekbar.setProgressMin(widthMin)
-        widthNumberSeekbar.setValueWithNoCallBack(getElementWidth())
-        widthNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementWidth(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-                save()
-            }
-        })
-
-        heightNumberSeekbar.setProgressMax(heightMax)
-        heightNumberSeekbar.setProgressMin(heightMin)
-        heightNumberSeekbar.setValueWithNoCallBack(getElementHeight())
-        heightNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementHeight(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-                save()
-            }
-        })
-
-        senseNumberSeekbar.setValueWithNoCallBack(sense)
-        senseNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementSense(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-        radiusNumberSeekbar.setValueWithNoCallBack(radius)
-        radiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        thickNumberSeekbar.setValueWithNoCallBack(thick)
-        thickNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementThick(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layerNumberSeekbar.value)
-                save()
-            }
-        })
-
-        // Setup for new text size seekbar
-        textSizeNumberSeekbar.setProgressMin(10) // 10%
-        textSizeNumberSeekbar.setProgressMax(150) // 150%
-        textSizeNumberSeekbar.setValueWithNoCallBack(textSizePercent)
-        textSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementTextSizePercent(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        // Setup for all color pickers
-        CrownColorPickerBinder.bind(this, normalColorElementEditText, { this.normalColor }, this::setElementNormalColor)
-        CrownColorPickerBinder.bind(this, pressedColorElementEditText, { this.pressedColor }, this::setElementPressedColor)
-        CrownColorPickerBinder.bind(this, backgroundColorElementEditText, { this.backgroundColor }, this::setElementBackgroundColor)
-        CrownColorPickerBinder.bind(this, normalTextColorElementEditText, { this.normalTextColor }, this::setElementNormalTextColor)
-        CrownColorPickerBinder.bind(this, pressedTextColorElementEditText, { this.pressedTextColor }, this::setElementPressedTextColor)
-
-        copyButton.setOnClickListener {
-            val contentValues = ContentValues()
-            contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON)
-            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
-            contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
-            contentValues.put(COLUMN_INT_ELEMENT_MODE, enableTouch)
-            val copyExtraAttrs = crownExtrasSnapshot()
-            copyExtraAttrs["isTrackpadMode"] = isTrackpadMode
-            copyExtraAttrs[EXTRA_TRACKPAD_OUTPUT] = trackpadOutput
-            copyExtraAttrs[EXTRA_STICK_MIN_PERCENT] = stickMinPercent
-            contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(copyExtraAttrs))
-            contentValues.put(COLUMN_INT_ELEMENT_SENSE, sense)
-            contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-            contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-            contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-            contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, Math.max(Math.min(getElementCentralX() + getElementWidth(), centralXMax), centralXMin))
-            contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-            contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
-            contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-            // Add new properties for copy
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, normalTextColor)
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, pressedTextColor)
-            contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, textSizePercent)
-            elementController.addElement(contentValues)
-        }
-
-        deleteButton.setOnClickListener {
-            elementController.toggleInfoPage(digitalMovableButtonPage)
-            elementController.deleteElement(digitalMovableButton!!)
-        }
-
-        return digitalMovableButtonPage
     }
 
     protected fun setElementText(text: String?) {
@@ -899,101 +685,6 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         enableTouch = if (mode == MODE_TOUCH_VIEW) 1 else 0
         refreshSendHandlers()
         invalidate()
-        save()
-    }
-
-    /** The inspector's "how it works" choices, rebuilt whenever one changes. */
-    private fun buildModeControls(host: LinearLayout, onChanged: Runnable) {
-        host.removeAllViews()
-        val ctx = host.context
-        val density = ctx.resources.displayMetrics.density
-        fun px(v: Int) = (v * density).toInt()
-        fun label(res: Int, top: Int) = TextView(ctx).apply {
-            setText(res)
-            textSize = 12f
-            setTextColor(ctx.resources.getColor(R.color.crown_text_secondary))
-            setPadding(0, px(top), 0, px(6))
-        }
-        fun hint(text: String) = TextView(ctx).apply {
-            this.text = text
-            textSize = 12f
-            setLineSpacing(px(2).toFloat(), 1f)
-            setTextColor(ctx.resources.getColor(R.color.crown_text_secondary))
-            setPadding(0, px(6), 0, 0)
-            // Break Korean between phrases, not in the middle of a word.
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
-                lineBreakWordStyle = android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE
-            }
-        }
-        fun chips(labels: List<Int>, selected: Int, onPick: (Int) -> Unit) = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            labels.forEachIndexed { index, res ->
-                val on = index == selected
-                addView(TextView(ctx).apply {
-                    setText(res)
-                    textSize = 12.5f
-                    gravity = android.view.Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setTypeface(typeface, if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-                    setTextColor(ctx.resources.getColor(if (on) R.color.crown_text_primary else R.color.crown_text_secondary))
-                    setBackgroundResource(if (on) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg)
-                    setPadding(px(4), 0, px(4), 0)
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { if (!on) onPick(index) }
-                }, LinearLayout.LayoutParams(0, px(36), 1f).apply { if (index > 0) marginStart = px(6) })
-            }
-        }
-        val rebuild = { onChanged.run(); buildModeControls(host, onChanged) }
-
-        val mode = currentMode()
-        host.addView(label(R.string.movable_mode_label, 0))
-        host.addView(chips(listOf(R.string.movable_mode_aim, R.string.movable_mode_trackpad,
-            R.string.movable_mode_touch_view), mode) { setMode(it); rebuild() })
-        host.addView(hint(ctx.getString(when (mode) {
-            MODE_TRACKPAD -> R.string.movable_mode_trackpad_hint
-            MODE_TOUCH_VIEW -> R.string.movable_mode_touch_view_hint
-            else -> R.string.movable_mode_aim_hint
-        })))
-        if (mode != MODE_TRACKPAD) return
-
-        host.addView(label(R.string.movable_output_label, 14))
-        host.addView(chips(listOf(R.string.movable_output_mouse, R.string.movable_output_right_stick,
-            R.string.movable_output_left_stick), trackpadOutput) {
-            trackpadOutput = it
-            refreshSendHandlers()
-            invalidate()
-            save()
-            rebuild()
-        })
-        if (trackpadOutput == OUTPUT_MOUSE) return
-
-        host.addView(hint(ctx.getString(R.string.movable_output_stick_hint)))
-        val minLabel = TextView(ctx).apply {
-            textSize = 12f
-            setTextColor(ctx.resources.getColor(R.color.crown_text_primary))
-            setPadding(0, px(12), 0, 0)
-            text = ctx.getString(R.string.movable_stick_min_value, stickMinPercent)
-        }
-        host.addView(minLabel)
-        host.addView(SeekBar(ctx).apply {
-            max = MAX_STICK_MIN_PERCENT
-            progress = stickMinPercent
-            val accent = android.content.res.ColorStateList.valueOf(ctx.resources.getColor(R.color.ui_shell_accent))
-            progressTintList = accent
-            thumbTintList = accent
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (!fromUser) return
-                    stickMinPercent = progress
-                    minLabel.text = ctx.getString(R.string.movable_stick_min_value, progress)
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar) { save() }
-            })
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(36)))
-        host.addView(hint(ctx.getString(R.string.movable_stick_min_hint)))
     }
 
     protected fun setElementSense(sense: Int) {
