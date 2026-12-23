@@ -4,8 +4,9 @@
 // - lying flat (little gravity in the screen plane) the light eases back to the default 45°,
 //   instead of spinning on sensor noise;
 // - smoothing takes the short way round ±180°;
-// - the state changes only when the angle moves by half a degree, so glass is not redrawn
-//   for sensor noise while the tablet is still.
+// - the light stands still on sensor noise while the tablet is still ([SteadyAngle]), so glass is
+//   not redrawn. Half a degree alone was not enough: lying at a low angle a tablet's ordinary noise
+//   (0.03 m/s²) drew two or three frames a second (bench on the emulator, 2026-12-24).
 package com.limelight.ui.glass.liquid
 
 import android.content.Context
@@ -49,12 +50,53 @@ fun rememberUISensor(): UISensor {
 
 private const val DefaultAngle = 45f
 
+/** The signed difference to [to] from [from] in degrees, taking the short way round. */
+private fun shortest(from: Float, to: Float): Float {
+    var d = (to - from) % 360f
+    if (d > 180f) d -= 360f
+    if (d < -180f) d += 360f
+    return d
+}
+
+/** Follows an angle while it really turns: from 3 degrees on, until it has stayed within 3 degrees for two seconds. */
+internal class SteadyAngle(start: Float) {
+    var value = start
+        private set
+    /** The readings with their noise evened out. */
+    private var mean = start
+    private var around = start
+    private var since = 0L
+    private var still = true
+
+    /** Takes the reading [angle] of the time [now] in nanoseconds. True when [value] changed. */
+    fun follow(angle: Float, now: Long): Boolean {
+        mean += shortest(mean, angle) * 0.1f
+        if (still) {
+            if (abs(shortest(value, mean)) < 3f) return false
+            still = false
+            around = angle
+            since = now
+        } else if (abs(shortest(around, angle)) >= 3f) {
+            around = angle
+            since = now
+        } else if (now - since > 2_000_000_000L) {
+            still = true
+            value = mean
+            return true
+        }
+        if (abs(shortest(value, angle)) < 0.5f) return false
+        value = angle
+        return true
+    }
+}
+
 private class UISensorImpl(context: Context, private val view: View) : UISensor {
 
     override var gravityAngle: Float by mutableFloatStateOf(DefaultAngle)
         private set
 
     private var smoothed = DefaultAngle
+    private val steady = SteadyAngle(DefaultAngle)
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -79,18 +121,10 @@ private class UISensorImpl(context: Context, private val view: View) : UISensor 
 
             val alpha = 0.5f
             smoothed += shortest(smoothed, target) * alpha
-            if (abs(shortest(gravityAngle, smoothed)) >= 0.5f) gravityAngle = smoothed
+            if (steady.follow(smoothed, event.timestamp)) gravityAngle = steady.value
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-    }
-
-    /** The signed difference to [to] from [from], taking the short way round. */
-    private fun shortest(from: Float, to: Float): Float {
-        var d = (to - from) % 360f
-        if (d > 180f) d -= 360f
-        if (d < -180f) d += 360f
-        return d
     }
 
     fun start() {

@@ -170,14 +170,16 @@ class LayoutCheck : BroadcastReceiver() {
                 if (t.at.width() >= least && t.at.height() >= least) continue
                 // Compose stretches a small target to 48dp, up to its neighbours: only what is left counts
                 val room = Rect(if (t.view) t.at else t.touch)
+                val by = mutableSetOf<String>()
                 if (!t.view) for (o in taps) {
                     if (o === t || o.path.startsWith(t.path) || t.path.startsWith(o.path) || !Rect.intersects(room, o.seen)) continue
+                    by += o.label
                     if (o.at.top >= t.at.bottom) room.bottom = min(room.bottom, (o.at.top + t.at.bottom) / 2)
                     else if (o.at.bottom <= t.at.top) room.top = max(room.top, (o.at.bottom + t.at.top) / 2)
                     else if (o.at.left >= t.at.right) room.right = min(room.right, (o.at.left + t.at.right) / 2)
                     else if (o.at.right <= t.at.left) room.left = max(room.left, (o.at.right + t.at.left) / 2)
                 }
-                if (room.width() < least || room.height() < least) out += "작음 ${(room.width() / dp).roundToInt()}×${(room.height() / dp).roundToInt()} \"${t.label}\" ${t.at.dp(dp)}"
+                if (room.width() < least || room.height() < least) out += "작음 ${(room.width() / dp).roundToInt()}×${(room.height() / dp).roundToInt()} \"${t.label}\" ${t.at.dp(dp)}" + if (by.isEmpty()) "" else " 옆 $by"
             }
             if (overlap) for (i in texts.indices) for (j in i + 1 until texts.size) {
                 val both = Rect()
