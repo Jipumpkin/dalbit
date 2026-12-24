@@ -24,6 +24,9 @@ import kotlin.math.roundToInt
  * `am start -n <package>/com.limelight.PcView --ez dalbit_debug_pc true`
  * With `--ei dalbit_debug_running <app id>` an app already runs on it, and with
  * `--es dalbit_debug_status good` (or `poor`) the status panel shows a pretend device and network.
+ * `--es dalbit_debug_state unknown` (or `offline`, `unpaired`, `online`) is what the PC list knows of it, and with
+ * `--ez dalbit_debug_full true` its card has all the buttons of a real PC, which do nothing. With `--activity-single-top` both
+ * also change a list that is up.
  * `--ei dalbit_debug_glass 0` draws the screens as Android 11 and older do, 1 as Android 12, 2 as this device can.
  */
 object DebugStream {
@@ -39,6 +42,13 @@ object DebugStream {
     @JvmField
     var running = 0
 
+    /** Null: online. */
+    private var state: String? = null
+
+    /** All the buttons of a real PC on its card. */
+    @JvmField
+    var full = false
+
     /** "good" or "poor": what the status panel shows instead of this device, null for the real values. */
     @Volatile
     var sample: String? = null
@@ -52,6 +62,8 @@ object DebugStream {
     fun applyIntent(context: Context, intent: Intent?): Boolean {
         if (intent != null && intent.hasExtra("dalbit_debug_running")) running = intent.getIntExtra("dalbit_debug_running", 0)
         if (intent != null && intent.hasExtra("dalbit_debug_status")) sample = intent.getStringExtra("dalbit_debug_status")
+        if (intent != null && intent.hasExtra("dalbit_debug_state")) state = intent.getStringExtra("dalbit_debug_state")
+        if (intent != null && intent.hasExtra("dalbit_debug_full")) full = intent.getBooleanExtra("dalbit_debug_full", false)
         if (intent != null && intent.hasExtra("dalbit_debug_glass")) GlassSupport.most = intent.getIntExtra("dalbit_debug_glass", 2)
         if (intent == null || !intent.hasExtra(EXTRA_ENABLE)) return false
         val on = intent.getBooleanExtra(EXTRA_ENABLE, false)
@@ -70,8 +82,12 @@ object DebugStream {
     fun pcDetails(): ComputerDetails = ComputerDetails().apply {
         uuid = PC_UUID
         name = "Debug PC"
-        state = ComputerDetails.State.ONLINE
-        pairState = PairingManager.PairState.PAIRED
+        state = when (this@DebugStream.state) {
+            "unknown" -> ComputerDetails.State.UNKNOWN
+            "offline" -> ComputerDetails.State.OFFLINE
+            else -> ComputerDetails.State.ONLINE
+        }
+        pairState = if (this@DebugStream.state == "unpaired") PairingManager.PairState.NOT_PAIRED else PairingManager.PairState.PAIRED
         runningGameId = running
     }
 

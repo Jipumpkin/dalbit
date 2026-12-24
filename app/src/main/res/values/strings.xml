@@ -833,6 +833,7 @@
     <string name="topbar_transport_ethernet">Ethernet</string>
     <string name="topbar_transport_cellular">Mobile data</string>
     <string name="topbar_transport_none">No connection</string>
+    <string name="topbar_network_unknown">Unknown network</string>
     <!-- Status panel. The first: link and time to the PC, "5GHz · 4ms" -->
     <string name="topbar_panel">Status</string>
     <string name="topbar_link_latency">%1$s · %2$d ms</string>

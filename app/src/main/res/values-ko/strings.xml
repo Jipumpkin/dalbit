@@ -788,6 +788,7 @@
     <string name="topbar_transport_ethernet">이더넷</string>
     <string name="topbar_transport_cellular">모바일 데이터</string>
     <string name="topbar_transport_none">연결 없음</string>
+    <string name="topbar_network_unknown">알 수 없는 망</string>
     <!-- 상태 판. 첫째는 연결 종류와 PC까지의 시간이다: "5GHz · 4ms" -->
     <string name="topbar_panel">상태</string>
     <string name="topbar_link_latency">%1$s · %2$dms</string>

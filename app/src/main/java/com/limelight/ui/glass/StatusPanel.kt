@@ -61,6 +61,7 @@ import com.limelight.ui.status.DeviceStatus
 import com.limelight.ui.status.Latency
 import com.limelight.ui.status.StatusPcs
 import com.limelight.utils.NetworkPresetPicker
+import com.limelight.utils.NetworkProfileDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -202,20 +203,28 @@ private fun NetworkPiece(status: DalbitStatus, s: Float, drop: Drop) {
         Transport.None -> "–"
     }
     val mean = Latency.of(status.latency)?.mean
+    val unknown = !none && status.network == NetworkProfileDetector.PROFILE_UNKNOWN
     Capsule(
         Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 0, 2, 1), shade = drop.shade).semantics(mergeDescendants = true) {}, s,
         icon = {
             Box(Modifier.size(52.dp * s).clip(GlassShapes.Pill).background(Color.White), contentAlignment = Alignment.Center) {
-                GlassIcon(status.transport.icon(), 26.dp * s, status.netColor().onWhite())
+                GlassIcon(status.transport.icon(), 26.dp * s, Color.White, Modifier.inked(if (unknown) UnknownOnWhite else status.netColor().onWhite()) { netOrigin() })
             }
         },
-        name = if (none) stringResource(R.string.topbar_transport_none) else NetworkPresetPicker.getNetworkName(context, status.network),
+        name = when {
+            none -> stringResource(R.string.topbar_transport_none)
+            unknown -> stringResource(R.string.topbar_network_unknown)
+            else -> NetworkPresetPicker.getNetworkName(context, status.network)
+        },
         detail = if (none || mean == null) link else stringResource(R.string.topbar_link_latency, link, mean),
     )
 }
 
 /** The network colours are made for dark ground; on the white disc they are taken a third darker (prototype #1E9E43). */
 private fun Color.onWhite() = Color(red * 0.72f, green * 0.72f, blue * 0.82f, 1f)
+
+/** White says that the network is not known; on the white disc that is grey. */
+private val UnknownOnWhite = Color(0xFF7C7C82)
 
 @Composable
 private fun TestPiece(onClick: () -> Unit, enabled: Boolean, s: Float, drop: Drop) {

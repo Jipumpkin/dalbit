@@ -43,13 +43,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -57,6 +59,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -88,12 +91,17 @@ import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.LimitTextScale
+import com.limelight.ui.glass.MorphPill
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
+import com.limelight.ui.glass.SideButton
 import com.limelight.ui.glass.StatusDot
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
+import com.limelight.ui.glass.leaving
+import com.limelight.ui.glass.melt
+import com.limelight.ui.glass.rememberCalm
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.liquid.InCard
 import com.limelight.ui.glass.liquid.cardClickable
@@ -233,7 +241,8 @@ private fun PcRow(
 ) {
     val d = card.details
     val online = d.state == ComputerDetails.State.ONLINE
-    val dim = if (online) 1f else 0.6f
+    val light = rememberCalm(if (online) 1f else 0.6f)
+    val dim = { light.value }
     val press = rememberCardPress()
     val shell = modifier
         .fillMaxWidth()
@@ -248,8 +257,7 @@ private fun PcRow(
                 }
                 SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(card, actions)
-                    SleepButton(card, actions)
+                    PowerButtons(card, actions)
                     PcSettingsButton(card, actions)
                     Box(Modifier.weight(1f))
                     MenuButton(card, onMenu, menu)
@@ -263,10 +271,10 @@ private fun PcRow(
             ) {
                 PcIcon(84.dp, RowInsetWide, dim)
                 NameAndStatus(card, Modifier.width(nameWidth), dim)
-                SettingsAndLast(card, Modifier.weight(1f), dim)
+                val spare = remember { mutableIntStateOf(0) }
+                SettingsAndLast(card, Modifier.weight(1f).leaving(spare), dim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(card, actions)
-                    SleepButton(card, actions)
+                    PowerButtons(card, actions, spare)
                     PcSettingsButton(card, actions)
                     MenuButton(card, onMenu, menu)
                 }
@@ -276,15 +284,15 @@ private fun PcRow(
 }
 
 @Composable
-private fun PcIcon(size: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp, dim: Float) {
+private fun PcIcon(size: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp, dim: () -> Float) {
     Box(
-        Modifier.size(size).alpha(dim).clip(RowShape.inner(inset)).background(GlassColors.Fill2),
+        Modifier.size(size).graphicsLayer { alpha = dim() }.clip(RowShape.inner(inset)).background(GlassColors.Fill2),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(R.drawable.gl_ic_monitor, if (size > 70.dp) 46.dp else 34.dp) }
 }
 
 @Composable
-private fun NameAndStatus(card: PcCard, modifier: Modifier, dim: Float) {
+private fun NameAndStatus(card: PcCard, modifier: Modifier, dim: () -> Float) {
     val d = card.details
     val tone = when (d.state) {
         ComputerDetails.State.ONLINE -> DotTone.Online
@@ -303,20 +311,22 @@ private fun NameAndStatus(card: PcCard, modifier: Modifier, dim: Float) {
         d.state == ComputerDetails.State.ONLINE && d.runningGameId != 0 -> stringResource(R.string.pcs_status_running)
         else -> null
     }
-    Column(modifier.alpha(dim), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val state = if (extra != null) "$stateText · $extra" else stateText
+    Column(modifier.graphicsLayer { alpha = dim() }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GlassText(d.name, GlassType.H1.copy(fontSize = 24.sp), maxLines = 1)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatusDot(tone)
-            GlassText(
-                if (extra != null) "$stateText · $extra" else stateText,
-                GlassType.Small.copy(fontSize = 14.sp), maxLines = 1, color = Color.White.copy(alpha = 0.82f),
-            )
+        Box(Modifier.fillMaxWidth().melt(state)) {
+            key(state) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusDot(tone)
+                    GlassText(state, GlassType.Small.copy(fontSize = 14.sp), maxLines = 1, color = Color.White.copy(alpha = 0.82f))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: Float) {
+private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: () -> Float) {
     val context = LocalContext.current
     val last = when {
         card.lastConnect <= 0L -> stringResource(R.string.pcs_last_never)
@@ -327,7 +337,7 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: Float) {
     }
     // One line at the usual text size; what does not fit goes below
     FlowRow(
-        modifier.alpha(dim),
+        modifier.graphicsLayer { alpha = dim() },
         horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -353,31 +363,29 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: Float) {
     }
 }
 
+/** What to do with the PC, and the sleep button beside it. One element whatever the state is, so that one look turns into the next. */
 @Composable
-private fun PrimaryButton(card: PcCard, actions: PcScreenActions) {
-    val d = card.details
-    when (card.powerMode) {
-        PowerMode.WAKE -> GlassPill(
-            stringResource(R.string.pcs_btn_wake), { actions.primary(card) },
-            icon = R.drawable.gl_ic_power, tone = ButtonTone.Ok, large = true,
-        )
-        PowerMode.PAIR -> GlassPill(
-            stringResource(R.string.pcs_btn_pair), { actions.primary(card) },
-            icon = R.drawable.gl_ic_link, tone = ButtonTone.Accent, large = true,
-        )
-        else -> GlassPill(
-            stringResource(if (d.runningGameId != 0) R.string.pcs_btn_resume else R.string.pcs_btn_open),
-            { actions.primary(card) }, icon = R.drawable.gl_ic_play, tone = ButtonTone.Accent, large = true,
-        )
-    }
-}
-
-@Composable
-private fun SleepButton(card: PcCard, actions: PcScreenActions) {
-    if (card.powerMode != PowerMode.SLEEP || actions.isDebug(card)) return
-    GlassIconButton(
-        R.drawable.gl_ic_moon, stringResource(R.string.pcview_menu_sleep_pc), { actions.power(card) },
-        size = 52.dp, tone = ButtonTone.Warn,
+private fun PowerButtons(card: PcCard, actions: PcScreenActions, spare: MutableIntState? = null) {
+    val mode = card.powerMode
+    MorphPill(
+        text = stringResource(
+            when {
+                mode == PowerMode.WAKE -> R.string.pcs_btn_wake
+                mode == PowerMode.PAIR -> R.string.pcs_btn_pair
+                card.details.runningGameId != 0 -> R.string.pcs_btn_resume
+                else -> R.string.pcs_btn_open
+            },
+        ),
+        icon = when (mode) {
+            PowerMode.WAKE -> R.drawable.gl_ic_power
+            PowerMode.PAIR -> R.drawable.gl_ic_link
+            else -> R.drawable.gl_ic_play
+        },
+        tone = if (mode == PowerMode.WAKE) ButtonTone.Ok else ButtonTone.Accent,
+        onClick = { actions.primary(card) },
+        side = if (mode != PowerMode.SLEEP || actions.isDebug(card)) null
+        else SideButton(R.drawable.gl_ic_moon, stringResource(R.string.pcview_menu_sleep_pc), ButtonTone.Warn) { actions.power(card) },
+        spare = spare,
     )
 }
 

@@ -34,24 +34,37 @@ object LastConnect {
 /** What the power button of a card does. */
 enum class PowerMode { WAKE, PAIR, SLEEP, NONE }
 
+/** What a card and its menu show of a PC. */
+private data class Seen(
+    val name: String?, val state: ComputerDetails.State?, val paired: PairState?, val running: Int, val mac: String?, val nvidia: Boolean,
+) {
+    constructor(d: ComputerDetails) : this(d.name, d.state, d.pairState, d.runningGameId, d.macAddress, d.nvidiaServer)
+}
+
 /** One PC of the list. The screen reads the state fields; PcView writes them. */
 @Stable
 class PcCard(details: ComputerDetails) {
-    var details by mutableStateOf(details)
-        private set
+    private var live = details
+    private var seen by mutableStateOf(Seen(details))
+    /**
+     * As the computer service last gave it. The service hands over the same object each time and writes in it, so Compose
+     * cannot tell a change by it: who reads this is told by [seen], and only when something changed that the card shows.
+     */
+    val details: ComputerDetails get() = seen.let { live }
     /** Settings changed for this PC only (its settings layer). */
     var custom by mutableIntStateOf(0)
     var presetsOn by mutableStateOf(true)
     /** Epoch millis, 0 if never. */
     var lastConnect by mutableLongStateOf(0L)
 
-    val uuid: String get() = details.uuid
+    val uuid: String get() = live.uuid
     var powerMode by mutableStateOf(modeOf(details))
         private set
     private var modeSince = SystemClock.uptimeMillis()
 
     fun update(d: ComputerDetails) {
-        details = d
+        live = d
+        seen = Seen(d)
         val m = modeOf(d)
         if (m != powerMode) {
             powerMode = m

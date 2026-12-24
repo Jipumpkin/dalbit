@@ -31,6 +31,7 @@ public class NetworkProfileDetector {
     public static final int PROFILE_LOCAL = 0;   // LAN
     public static final int PROFILE_REMOTE = 1;  // WAN / VPN (not metered)
     public static final int PROFILE_METERED = 2; // Mobile data / metered network
+    public static final int PROFILE_UNKNOWN = -1; // Only from classify(): the host's address is not known
 
     private static final long DNS_TIMEOUT_MS = 2000;
 
@@ -84,7 +85,14 @@ public class NetworkProfileDetector {
         return false;
     }
 
+    /** Like classify(), but an unknown address counts as WAN, to be safe. */
     public static int detect(Context context, String host) {
+        int profile = classify(context, host);
+        return profile == PROFILE_UNKNOWN ? PROFILE_REMOTE : profile;
+    }
+
+    /** One of PROFILE_*; PROFILE_UNKNOWN when only the host's address could tell, and there is none. */
+    public static int classify(Context context, String host) {
         ConnectivityManager connMgr = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
 
         Network activeNetwork = null;
@@ -114,8 +122,7 @@ public class NetworkProfileDetector {
 
         InetAddress address = resolve(host);
         if (address == null) {
-            // Unknown address: assume WAN to be safe
-            return PROFILE_REMOTE;
+            return PROFILE_UNKNOWN;
         }
 
         if (activeNetwork != null) {

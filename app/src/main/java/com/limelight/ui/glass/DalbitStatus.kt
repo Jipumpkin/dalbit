@@ -69,10 +69,14 @@ class DalbitStatus internal constructor(private val context: Context) {
         private set
     var batteryStatus by mutableIntStateOf(BatteryManager.BATTERY_STATUS_UNKNOWN)
         private set
-    var transport by mutableStateOf(Transport.None)
+    // Asked for at once: a screen would begin with "no connection" otherwise
+    var transport by mutableStateOf(currentTransport())
         private set
-    /** NetworkProfileDetector.PROFILE_*: towards the PC when the screen knows one. */
-    var network by mutableIntStateOf(NetworkProfileDetector.PROFILE_REMOTE)
+    /**
+     * NetworkProfileDetector.PROFILE_*: towards the PC when the screen knows one. PROFILE_UNKNOWN until it is worked out.
+     * A new screen goes on from what the last one found, as long as the device is still in the same network.
+     */
+    var network by mutableIntStateOf(last?.takeIf { it.first == activeNetwork() }?.second ?: NetworkProfileDetector.PROFILE_UNKNOWN)
         private set
 
     var device by mutableStateOf(DeviceStatus())
@@ -119,10 +123,15 @@ class DalbitStatus internal constructor(private val context: Context) {
         val w = worker ?: return
         val host = pc?.target?.first
         w.execute {
+            val on = activeNetwork()
             val t = currentTransport()
-            val n = if (t == Transport.None) NetworkProfileDetector.PROFILE_REMOTE
-            else NetworkProfileDetector.detect(context, host)
-            main.post { transport = t; network = n }
+            val n = if (t == Transport.None) NetworkProfileDetector.PROFILE_UNKNOWN
+            else NetworkProfileDetector.classify(context, host)
+            main.post {
+                transport = t
+                network = n
+                last = if (n == NetworkProfileDetector.PROFILE_UNKNOWN) null else on to n
+            }
         }
     }
 
@@ -205,6 +214,8 @@ class DalbitStatus internal constructor(private val context: Context) {
         }
     }
 
+    private fun activeNetwork(): Network? = (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.activeNetwork
+
     private fun currentTransport(): Transport {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return Transport.None
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } ?: return Transport.None
@@ -220,6 +231,8 @@ class DalbitStatus internal constructor(private val context: Context) {
     companion object {
         const val SAMPLES = 20
         private const val SAMPLE_MS = 500L
+        /** The last network that could be told, and what it is. Main thread only. */
+        private var last: Pair<Network?, Int>? = null
     }
 }
 
@@ -230,7 +243,12 @@ class DalbitStatus internal constructor(private val context: Context) {
 @Composable
 fun rememberDalbitStatus(pcUuid: String? = null): DalbitStatus {
     val context = LocalContext.current.applicationContext
-    val status = remember { DalbitStatus(context) }
+    val status = remember {
+        DalbitStatus(context).also {
+            // Known for the first frame: the network's icon would jump aside when the battery comes
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(it::onIntent)
+        }
+    }
     val uuid by rememberUpdatedState(pcUuid)
     status.pcOf = { uuid.let { if (it != null) StatusPcs.find(it) else StatusPcs.pick(context) } }
     LaunchedEffect(status) {

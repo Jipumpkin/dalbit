@@ -62,6 +62,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -125,8 +126,10 @@ private val LineStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Semi
 /** The open panel's: the screen behind goes a little darker (prototype .16), so the pieces stand out. */
 private const val PanelDim = 0.16f
 
+/** White as long as it is not known which network this is (user, 2026-12-24). */
 internal fun DalbitStatus.netColor(): Color = when {
     transport == Transport.None -> GlassColors.T3
+    network == NetworkProfileDetector.PROFILE_UNKNOWN -> Color.White
     network == NetworkProfileDetector.PROFILE_LOCAL -> NetLocal
     network == NetworkProfileDetector.PROFILE_METERED -> NetMetered
     else -> NetRemote
@@ -352,15 +355,18 @@ private fun StatusLine(status: DalbitStatus, pill: FocusRequester, lit: () -> Fl
 /** The connection icon in the network's colour, glowing (prototype: two drop shadows, 3 and 9 px). */
 @Composable
 private fun GlowIcon(@DrawableRes icon: Int, color: Color, size: androidx.compose.ui.unit.Dp) {
-    Box(contentAlignment = Alignment.Center) {
+    Box(Modifier.inked(color, bleed = 24.dp) { netOrigin() }, contentAlignment = Alignment.Center) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Static blurs of a 16dp glyph, cached in their layers: redrawn only when the colour changes
-            GlassIcon(icon, size, color, Modifier.blur(9.dp, BlurredEdgeTreatment.Unbounded).alpha(0.6f))
-            GlassIcon(icon, size, color, Modifier.blur(3.dp, BlurredEdgeTreatment.Unbounded).alpha(0.95f))
+            // Static blurs of a 16dp glyph, cached in their layers: they stay white, the colour comes over them
+            GlassIcon(icon, size, Color.White, Modifier.blur(9.dp, BlurredEdgeTreatment.Unbounded).alpha(0.6f))
+            GlassIcon(icon, size, Color.White, Modifier.blur(3.dp, BlurredEdgeTreatment.Unbounded).alpha(0.95f))
         }
-        GlassIcon(icon, size, color)
+        GlassIcon(icon, size, Color.White)
     }
 }
+
+/** The dot of the Wi-Fi icon: a new colour spreads from it along the waves. */
+internal fun DrawScope.netOrigin() = Offset(size.width / 2, size.height * 0.8f)
 
 /**
  * 30×15 battery: an outline, the fill to the level, the nub; red when low, green while charging.

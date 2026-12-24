@@ -355,7 +355,8 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
             if (com.limelight.utils.DebugStream.isDebugPc(c.getDetails())) existing = c;
         }
         if (existing != null) {
-            if (!on) model.remove(existing.getUuid());
+            if (on) updateComputer(com.limelight.utils.DebugStream.pcDetails());
+            else model.remove(existing.getUuid());
             return;
         }
         if (on) updateComputer(com.limelight.utils.DebugStream.pcDetails());
@@ -882,6 +883,6 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
 
     @Override
     public boolean isDebug(PcCard card) {
-        return com.limelight.utils.DebugStream.isDebugPc(card.getDetails());
+        return com.limelight.utils.DebugStream.isDebugPc(card.getDetails()) && !com.limelight.utils.DebugStream.full;
     }
 }
