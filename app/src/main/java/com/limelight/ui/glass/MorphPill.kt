@@ -253,12 +253,13 @@ private class Morph(color: Color, side: SideButton?, gap: Double, press: Interac
         var last = 0L
         while (busy) {
             val pace = pace()
-            if (pace == 0f) settle()
-            else withFrameNanos {
-                if (last != 0L) step(((it - last) / 1e9 / pace).coerceIn(0.0, 0.05))
+            // What is watched changes within the frame, too: after it, the effects of the glass would hear of it one frame late
+            withFrameNanos {
+                if (pace == 0f) settle()
+                else if (last != 0L) step(((it - last) / 1e9 / pace).coerceIn(0.0, 0.05))
                 last = it
+                steps++
             }
-            steps++
         }
         if (!motion.out) side = null
     }
