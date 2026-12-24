@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,6 +88,10 @@ private class PresetPicker(activity: Activity, val choices: PresetChoices, val p
     private var chosen by mutableIntStateOf(choices.presets.indexOf(choices.target).takeIf { it >= 0 } ?: NOTHING)
     /** Someone is looking at the list: wait for them. */
     private var touched by mutableStateOf(chosen == NOTHING)
+    /** A finger or a key is still down. */
+    private var held by mutableStateOf(false)
+    /** The button no longer counts. Not yet while [held]: a press on it or on "cancel" closes the window, which keeps its words. */
+    private var plain by mutableStateOf(touched)
 
     fun ask() {
         // Without a screen to ask on: what it would do by itself
@@ -117,16 +122,30 @@ private class PresetPicker(activity: Activity, val choices: PresetChoices, val p
                 confirm()
             }
         }
+        LaunchedEffect(touched, held) {
+            if (touched && !held) {
+                // The click of this press comes first
+                repeat(2) { withFrameNanos { } }
+                if (open) plain = true
+            }
+        }
         Box(
             Modifier
                 .onPreviewKeyEvent { key ->
                     if (key.type == KeyEventType.KeyDown) touched = true
+                    held = key.type == KeyEventType.KeyDown
                     false
                 }
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         touched = true
+                        held = true
+                        try {
+                            do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
+                        } finally {
+                            held = false
+                        }
                     }
                 },
             contentAlignment = Alignment.Center,
@@ -164,12 +183,12 @@ private class PresetPicker(activity: Activity, val choices: PresetChoices, val p
                         chosen == WITHOUT_PRESET,
                     ) { chosen = WITHOUT_PRESET }
                 }
-                // Its text gets shorter as a finger lands: the buttons must not slide away under it
+                // Its text gets shorter once someone chooses: the buttons must not slide away under it
                 var buttonWidth by remember { mutableIntStateOf(0) }
                 DialogActions {
                     GlassPill(stringResource(R.string.cancel), ::close, tone = ButtonTone.Ghost)
                     GlassPill(
-                        if (touched) stringResource(R.string.network_preset_connect)
+                        if (plain) stringResource(R.string.network_preset_connect)
                         else stringResource(R.string.network_preset_connect_in, left),
                         ::confirm,
                         Modifier.focusRequester(button)
