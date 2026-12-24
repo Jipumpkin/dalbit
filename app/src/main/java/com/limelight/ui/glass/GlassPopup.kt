@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -175,8 +176,9 @@ internal class PopupButton {
     private var at: LayoutCoordinates? = null
     /** On the button. */
     val here = Modifier.onPlaced { at = it }
-    /** Its middle, in the root. */
-    val middle: Offset? get() = at?.takeIf { it.isAttached }?.boundsInRoot()?.center
+    /** In the root. */
+    val bounds: Rect? get() = at?.takeIf { it.isAttached }?.boundsInRoot()
+    val middle: Offset? get() = bounds?.center
 }
 
 /** One [GlassPopup] can hold two for a moment: the one that goes and the one that takes its place. */

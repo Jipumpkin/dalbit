@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -35,6 +37,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +55,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -59,17 +63,23 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.util.fastRoundToInt
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -113,22 +123,21 @@ internal fun Transport.icon(): Int = when (this) {
 }
 
 private val PanelSpring = calmSpring(0.3f)
+private val SearchSpring = calmSpring(0.3f)
 
 /**
  * The top of every screen but the stream: the status line, then the screen's large title row.
  * Put it in a full-size box inside the safe insets, above the content: when the status line's right end is
  * tapped, the pieces of the [StatusPanel] stand below it, over the darkened screen.
- *
- * @param row takes the place of the title row: back button, title and actions
  */
 @Composable
-fun BoxScope.DalbitTopBar(
+internal fun BoxScope.DalbitTopBar(
     status: DalbitStatus,
     title: String,
     onBack: (() -> Unit)? = null,
     backLabel: String = "",
     home: Boolean = false,
-    row: (@Composable RowScope.() -> Unit)? = null,
+    search: BarSearch? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     JoinScreens()
@@ -175,27 +184,10 @@ fun BoxScope.DalbitTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (row != null) return@Row row()
             if (onBack != null) {
                 GlassIconButton(R.drawable.gl_ic_back, backLabel, onBack, size = 52.dp, iconSize = 24.dp)
             }
-            BasicText(
-                title,
-                // Takes the row's free width, so the actions sit at its right end (prototype: a flex-grow spacer).
-                // Enlarged text may stand over the row's edge a little, there is room above and below
-                Modifier.weight(1f).wrapContentHeight(unbounded = true).padding(start = if (onBack == null) 6.dp else 0.dp),
-                style = TextStyle(
-                    fontSize = if (home) 40.sp else 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
-                    color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1f), 10f),
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // Its text would show between the panel's pieces
-            if (actions != null) Row(
-                Modifier.graphicsLayer { alpha = 1f - part(out.value, 0f, 0.7f) }.focusProperties { canFocus = !open },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = actions,
-            )
+            TitleRow(title, home, inset = onBack == null, search, open, { out.value }, actions)
         }
     }
     // Beyond the safe insets this box ends at: the whole window
@@ -203,6 +195,82 @@ fun BoxScope.DalbitTopBar(
         val more = 400.dp.toPx()
         drawRect(Color.Black.copy(alpha = PanelDim * out.value), Offset(-more, -more), Size(size.width + more * 2, size.height + more * 2))
     })
+}
+
+/** The action a [BarSearch] grows out of: put [here] on it. While the field is out, it is the button. */
+@Stable
+internal class SearchButton(open: Boolean) {
+    /** How far the field is out, 1 when it has the whole row. */
+    val wide = Animatable(if (open) 1f else 0f)
+    val out by derivedStateOf { wide.value > 0f }
+    private val place = PopupButton()
+    val here = place.here.graphicsLayer { alpha = if (out) 0f else 1f }
+    val bounds: Rect? get() = place.bounds
+}
+
+/** A search in the place of the title and the actions. [field] is as large as it is just now; `out` is to be read while drawing. */
+internal class BarSearch(val open: Boolean, val button: SearchButton, val field: @Composable (out: () -> Float) -> Unit)
+
+/** What is beside the back button. [panel] is how far the status panel is out, which stands over it. */
+@Composable
+private fun RowScope.TitleRow(
+    title: String, home: Boolean, inset: Boolean, search: BarSearch?, panelOpen: Boolean, panel: () -> Float,
+    actions: (@Composable RowScope.() -> Unit)?,
+) {
+    val searching = search?.open == true
+    val button = search?.button
+    if (button != null) LaunchedEffect(button, searching) {
+        // The first frames with the field and the keyboard come late
+        if (searching && button.wide.value == 0f) steadyFrames()
+        button.wide.animateTo(if (searching) 1f else 0f, SearchSpring)
+    }
+    // Its text would show between the panel's pieces
+    @Composable fun Modifier.aside() = fade { 1f - part(panel(), 0f, 0.7f) }.focusProperties { if (panelOpen) canFocus = false }
+    val row = remember { PopupButton() }
+    Box(Modifier.weight(1f).fillMaxHeight().then(row.here)) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .then(if (button != null) Modifier.fade { 1f - part(button.wide.value, 0f, 0.45f) } else Modifier)
+                .then(if (searching) Modifier.clearAndSetSemantics {} else Modifier)
+                .focusProperties { if (searching) canFocus = false },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BasicText(
+                title,
+                // Takes the row's free width, so the actions sit at its right end (prototype: a flex-grow spacer).
+                // Enlarged text may stand over the row's edge a little, there is room above and below
+                Modifier.weight(1f).wrapContentHeight(unbounded = true).melt(title).padding(start = if (inset) 6.dp else 0.dp),
+                style = TextStyle(
+                    fontSize = if (home) 40.sp else 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+                    color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1f), 10f),
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (actions != null) Row(
+                Modifier.aside(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = actions,
+            )
+        }
+        if (search != null && (searching || search.button.out)) Box(
+            Modifier
+                // On its way back it is under the actions, which can be pressed again
+                .zIndex(if (searching) 1f else -1f)
+                .then(if (searching) Modifier.pointerInput(Unit) {} else Modifier)
+                .aside()
+                .layout { measurable, constraints ->
+                    val full = constraints.maxWidth
+                    val p = search.button.wide.value
+                    val from = search.button.bounds?.translate(-(row.bounds?.left ?: 0f), 0f)
+                    // Over what is to its right only when that has faded
+                    val left = lerp(from?.left ?: 0f, 0f, p).fastRoundToInt()
+                    val right = lerp(from?.right ?: full.toFloat(), full.toFloat(), part(p, 0.4f, 1f)).fastRoundToInt()
+                    val field = measurable.measure(Constraints.fixed((right - left).coerceAtLeast(0), constraints.maxHeight))
+                    layout(full, constraints.maxHeight) { field.place(left, 0) }
+                },
+        ) { search.field { search.button.wide.value } }
+    }
 }
 
 @Composable

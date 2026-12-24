@@ -8,11 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,10 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.limelight.R
 import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingSpec
@@ -187,51 +189,58 @@ private fun ResultCount(model: SettingsModel, count: Int, modifier: Modifier = M
     GlassType.Small, modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = GlassColors.T2, maxLines = 1,
 )
 
-/** Takes the place of the title row. */
+/** The field in the top bar's [BarSearch]; [out] is how far it is open. [query] is still there while it closes. */
 @Composable
-internal fun RowScope.SettingSearchBar(
-    model: SettingsModel, results: SearchResults, compact: Boolean, field: FocusRequester, onClose: () -> Unit,
+internal fun SettingSearchBar(
+    model: SettingsModel, query: String, results: SearchResults, compact: Boolean, field: FocusRequester, out: () -> Float,
 ) {
-    val query = model.query.orEmpty()
+    val open = model.query != null
     val label = stringResource(R.string.settings_search)
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
     // Not again after a dialog or a turn of the device, when there is something to look at
-    LaunchedEffect(Unit) { if (query.isEmpty()) field.requestFocus() }
-    GlassIconButton(R.drawable.gl_ic_back, stringResource(R.string.settings_search_close), onClose, size = 52.dp, iconSize = 24.dp)
-    Row(
-        Modifier
-            .weight(1f)
-            .height(52.dp)
-            .glass(GlassShapes.Pill)
-            .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) GlassColors.Accent else Color.White.copy(alpha = 0.14f), GlassShapes.Pill,
-            )
-            .padding(start = 20.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        GlassIcon(R.drawable.gl_ic_search, 18.dp, tint = GlassColors.T2)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) GlassText(label, GlassType.Row, Modifier.clearAndSetSemantics {}, color = GlassColors.T3, maxLines = 1)
-            BasicTextField(
-                value = query, onValueChange = oneLine({ keyboard?.hide() }) { model.query = it }, singleLine = true, textStyle = GlassType.Row,
-                cursorBrush = SolidColor(GlassColors.Accent),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(field)
-                    .onFocusChanged { focused = it.isFocused }
-                    .semantics { contentDescription = label },
-            )
+    LaunchedEffect(open) { if (open && query.isEmpty()) field.requestFocus() }
+    // Narrow at first, as the button it comes from: only the icon has room
+    val wide = Modifier.graphicsLayer { alpha = part(out(), 0.3f, 0.8f) }
+    Box(Modifier.fillMaxSize().glass(GlassShapes.Pill)) {
+        Box(Modifier.matchParentSize().then(wide).border(
+            if (focused) 2.dp else 1.dp,
+            if (focused) GlassColors.Accent else Color.White.copy(alpha = 0.14f), GlassShapes.Pill,
+        ))
+        Row(Modifier.fillMaxSize().padding(start = 17.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlassIcon(R.drawable.gl_ic_search, 18.dp, modifier = Modifier.graphicsLayer {
+                alpha = lerp(1f, GlassColors.T2.alpha, out())
+                // The button's is 20dp
+                scaleX = lerp(20f / 18f, 1f, out())
+                scaleY = scaleX
+            })
+            Row(
+                Modifier.weight(1f).fillMaxHeight().then(wide).padding(start = 13.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) GlassText(label, GlassType.Row, Modifier.clearAndSetSemantics {}, color = GlassColors.T3, maxLines = 1)
+                    BasicTextField(
+                        value = query, onValueChange = oneLine({ keyboard?.hide() }) { if (model.query != null) model.query = it },
+                        singleLine = true, textStyle = GlassType.Row, cursorBrush = SolidColor(GlassColors.Accent),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(field)
+                            // The on-screen keyboard goes as soon as the field begins to
+                            .focusProperties { if (!open) canFocus = false }
+                            .onFocusChanged { focused = it.isFocused }
+                            .semantics { contentDescription = label },
+                    )
+                }
+                if (query.isNotBlank() && !compact) ResultCount(model, results.here.size)
+                if (query.isNotEmpty()) {
+                    GlassIconButton(
+                        R.drawable.gl_ic_x, stringResource(R.string.settings_search_clear), { model.query = ""; field.requestFocus() },
+                        size = 44.dp, tone = ButtonTone.Fill2, iconSize = 16.dp,
+                    )
+                } else Spacer(Modifier.width(12.dp))
+            }
         }
-        if (query.isNotBlank() && !compact) ResultCount(model, results.here.size)
-        if (query.isNotEmpty()) {
-            GlassIconButton(
-                R.drawable.gl_ic_x, stringResource(R.string.settings_search_clear), { model.query = ""; field.requestFocus() },
-                size = 44.dp, tone = ButtonTone.Fill2, iconSize = 16.dp,
-            )
-        } else Spacer(Modifier.width(12.dp))
     }
 }
 

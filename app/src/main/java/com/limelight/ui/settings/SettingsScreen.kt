@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,9 +26,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,6 +42,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,7 +67,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -108,6 +111,7 @@ internal val SettingGroup.icon: Int
         SettingGroup.ADVANCED -> R.drawable.gl_ic_layers
     }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     val actions = rememberSettingActions(activity, model)
@@ -123,6 +127,10 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     val searchField = remember { FocusRequester() }
     val searchButton = remember { FocusRequester() }
     val searching = model.query != null
+    val searchFrom = remember { SearchButton(searching) }
+    // While the search goes away it still shows what was typed
+    val typed = remember { arrayOf("") }
+    val query = model.query?.also { typed[0] = it } ?: typed[0]
     var searched by remember { mutableStateOf(false) }
     LaunchedEffect(searching) {
         if (!searching && searched && input.inputMode == InputMode.Keyboard) searchButton.requestFocus(FocusDirection.Enter)
@@ -152,53 +160,65 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
             val scopeBar: @Composable () -> Unit = { ScopeBar(model) { show(SettingsDialog.PickPc) } }
-            val results = rememberSearchResults(model, model.query.orEmpty())
+            val results = rememberSearchResults(model, query)
             BackHandler(enabled = compact && inGroup) { inGroup = false }
             BackHandler(enabled = searching) { model.query = null }
             Box(
                 Modifier
                     .fillMaxSize()
                     // Only the search has a keyboard of its own: under a dialog's the list stays where it is
-                    .windowInsetsPadding(if (searching && model.dialog == null) WindowInsets.safeDrawing else WindowInsets.safeDrawing.exclude(WindowInsets.ime))
+                    .windowInsetsPadding(
+                        when {
+                            !searching || model.dialog != null -> WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+                            // While it opens there is nothing to push away yet: one size at once, not a new one on each frame
+                            query.isEmpty() -> WindowInsets.safeDrawing.union(WindowInsets.imeAnimationTarget)
+                            else -> WindowInsets.safeDrawing
+                        }
+                    )
                     // An on-screen keyboard would swallow Esc, as in the dialogs
                     .onInterceptKeyBeforeSoftKeyboard { key ->
                         (searching && key.key == Key.Escape).also { if (it && key.type == KeyEventType.KeyUp) model.query = null }
                     },
             ) {
-                if (searching) SettingSearchResults(
-                    model, actions, results,
-                    if (compact) Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 112.dp, bottom = 12.dp)
-                    else Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 116.dp, bottom = 24.dp),
-                    compact, searchField,
-                ) { show(it) }
-                else places.SaveableStateProvider("settings") { if (compact) {
-                    Column(
-                        Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 112.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        scopeBar()
-                        if (inGroup) SettingList(model, actions, Modifier.fillMaxWidth().weight(1f), compact = true) { show(it) }
-                        else Categories(model, Modifier.fillMaxWidth().weight(1f, fill = false), marked = false) { inGroup = true }
-                    }
-                } else {
-                    Row(
-                        Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 116.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Categories(model, Modifier.width(236.dp).fillMaxHeight(), marked = true) {}
-                        SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false) { show(it) }
-                    }
-                } }
+                Box(Modifier.fillMaxSize().melt(searching, back = !searching)) {
+                    if (searching) SettingSearchResults(
+                        model, actions, results,
+                        if (compact) Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 112.dp, bottom = 12.dp)
+                        else Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 116.dp, bottom = 24.dp),
+                        compact, searchField,
+                    ) { show(it) }
+                    else places.SaveableStateProvider("settings") { if (compact) {
+                        Column(
+                            Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 112.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            scopeBar()
+                            Box(Modifier.fillMaxWidth().weight(1f).melt(inGroup, back = !inGroup)) {
+                                if (inGroup) SettingList(model, actions, Modifier.fillMaxSize(), compact = true) { show(it) }
+                                else Categories(model, Modifier.fillMaxWidth(), marked = false) { inGroup = true }
+                            }
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 116.dp, bottom = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Categories(model, Modifier.width(236.dp).fillMaxHeight(), marked = true) {}
+                            SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false) { show(it) }
+                        }
+                    } }
+                }
                 DalbitTopBar(
                     status = status,
                     title = stringResource(if (compact && inGroup) model.shownGroup.titleRes else R.string.settings_title),
-                    onBack = { if (compact && inGroup) inGroup = false else onClose() },
-                    backLabel = stringResource(R.string.applist_back),
-                    row = if (searching) ({ SettingSearchBar(model, results, compact, searchField) { model.query = null } }) else null,
+                    // Asks the model: a tap can come before the screen knows of the search
+                    onBack = { if (model.query != null) model.query = null else if (compact && inGroup) inGroup = false else onClose() },
+                    backLabel = stringResource(if (searching) R.string.settings_search_close else R.string.applist_back),
+                    search = BarSearch(searching, searchFrom) { out -> SettingSearchBar(model, query, results, compact, searchField, out) },
                 ) {
                     GlassIconButton(
                         R.drawable.gl_ic_search, stringResource(R.string.settings_search), { model.query = "" },
-                        Modifier.focusRequester(searchButton),
+                        searchFrom.here.focusRequester(searchButton),
                     )
                     if (!compact) scopeBar()
                 }
@@ -261,33 +281,26 @@ private val PresetTileShape = RoundedRectangle(8.dp)
 private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean, onOpen: () -> Unit) {
     GlassPanel(modifier) {
         val scroll = rememberScrollState()
-        Column(
+        val groups = model.groups
+        val shown = if (marked) groups.indexOf(model.shownGroup) else -1
+        GlassMarkColumn(
+            groups.size, shown, CategoryShape, { model.group = groups[it]; onOpen() },
             Modifier.fillMaxWidth().scrollEdgeFade(scroll).verticalScroll(scroll).padding(CategoryInset),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            val shown = model.shownGroup
-            for (group in model.groups) {
-                val on = marked && group == shown
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .pressable({ model.group = group; onOpen() }, role = Role.Tab, shape = CategoryShape)
-                        .clip(CategoryShape)
-                        .background(if (on) Color.White.copy(alpha = 0.18f) else Color.Transparent)
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    GlassIcon(group.icon, 18.dp)
-                    GlassText(
-                        stringResource(group.titleRes),
-                        GlassType.Label.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
-                        Modifier.weight(1f), maxLines = 2,
-                    )
-                    val changed = model.changed(group)
-                    if (changed > 0) CountBadge(changed)
-                }
+        ) { i ->
+            val group = groups[i]
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlassIcon(group.icon, 18.dp)
+                GlassText(
+                    stringResource(group.titleRes),
+                    GlassType.Label.copy(fontWeight = if (i == shown) FontWeight.Bold else FontWeight.Medium),
+                    Modifier.weight(1f), maxLines = 2,
+                )
+                val changed = model.changed(group)
+                if (changed > 0) CountBadge(changed)
             }
         }
     }
@@ -313,9 +326,10 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
     val rows = model.rows(group)
     // Another category or scope starts at the top
     val list = rememberSaveable(group, model.scope, saver = LazyListState.Saver) { LazyListState() }
+    val shown = Triple(group, model.scope, if (model.scope == Scope.GLOBAL) null else model.pc?.uuid)
     GlassPanel(modifier) {
-        LazyColumn(
-            Modifier.fillMaxSize().clip(GlassShapes.Panel),
+        Box(Modifier.fillMaxSize().clip(GlassShapes.Panel).melt(shown)) { key(shown) { LazyColumn(
+            Modifier.fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(ListInset),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -323,7 +337,7 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
             item("summary") { Summary(model, compact, openDialog) }
             if (rows.any { it.presetControlled }) item("presets") { Presets(model) { openDialog(SettingsDialog.Presets(model.presetBook())) } }
             settingRows(model, actions, rows, compact, openDialog)
-        }
+        } } }
     }
 }
 

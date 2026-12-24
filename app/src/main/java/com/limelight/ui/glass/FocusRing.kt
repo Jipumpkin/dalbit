@@ -83,6 +83,16 @@ fun Modifier.focusRing(shape: Shape, source: InteractionSource): Modifier {
     }
 }
 
+/** The same on something that is drawn over the clickable. [focused] is read while drawing. */
+@Composable
+internal fun Modifier.focusRing(shape: Shape, focused: () -> Boolean): Modifier {
+    val input = LocalInputModeManager.current
+    return drawWithContent {
+        drawContent()
+        if (input.inputMode == InputMode.Keyboard && focused()) drawRing(shape)
+    }
+}
+
 private fun DrawScope.drawRing(shape: Shape) {
     val width = RingWidth.toPx()
     val inside = Size(size.width - width, size.height - width)
