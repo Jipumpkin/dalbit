@@ -95,7 +95,9 @@ import com.limelight.ui.glass.StatusDot
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
 import com.limelight.ui.glass.hideSystemStatusBar
-import com.limelight.ui.glass.pressable
+import com.limelight.ui.glass.liquid.InCard
+import com.limelight.ui.glass.liquid.cardClickable
+import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.rememberDalbitStatus
 
@@ -232,39 +234,42 @@ private fun PcRow(
     val d = card.details
     val online = d.state == ComputerDetails.State.ONLINE
     val dim = if (online) 1f else 0.6f
+    val press = rememberCardPress()
     val shell = modifier
         .fillMaxWidth()
-        .pressable(onTap, shape = RowShape, pressedScale = 0.97f)
-        .glass(RowShape, GlassKind.Panel)
-    if (compact) {
-        Column(shell.padding(RowInsetCompact), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                PcIcon(64.dp, RowInsetCompact, dim)
-                NameAndStatus(card, Modifier.weight(1f), dim)
+        .glass(RowShape, GlassKind.Panel, layerBlock = press.layer)
+        .cardClickable(press, onTap, RowShape)
+    InCard(press) {
+        if (compact) {
+            Column(shell.padding(RowInsetCompact), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    PcIcon(64.dp, RowInsetCompact, dim)
+                    NameAndStatus(card, Modifier.weight(1f), dim)
+                }
+                SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(card, actions)
+                    SleepButton(card, actions)
+                    PcSettingsButton(card, actions)
+                    Box(Modifier.weight(1f))
+                    MenuButton(card, onMenu, menu)
+                }
             }
-            SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(card, actions)
-                SleepButton(card, actions)
-                PcSettingsButton(card, actions)
-                Box(Modifier.weight(1f))
-                MenuButton(card, onMenu, menu)
-            }
-        }
-    } else {
-        Row(
-            shell.heightIn(min = 132.dp).padding(start = RowInsetWide, top = 14.dp, end = 16.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            PcIcon(84.dp, RowInsetWide, dim)
-            NameAndStatus(card, Modifier.width(nameWidth), dim)
-            SettingsAndLast(card, Modifier.weight(1f), dim)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(card, actions)
-                SleepButton(card, actions)
-                PcSettingsButton(card, actions)
-                MenuButton(card, onMenu, menu)
+        } else {
+            Row(
+                shell.heightIn(min = 132.dp).padding(start = RowInsetWide, top = 14.dp, end = 16.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                PcIcon(84.dp, RowInsetWide, dim)
+                NameAndStatus(card, Modifier.width(nameWidth), dim)
+                SettingsAndLast(card, Modifier.weight(1f), dim)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrimaryButton(card, actions)
+                    SleepButton(card, actions)
+                    PcSettingsButton(card, actions)
+                    MenuButton(card, onMenu, menu)
+                }
             }
         }
     }

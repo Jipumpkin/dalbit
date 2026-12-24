@@ -78,6 +78,8 @@ import com.limelight.binding.input.advance_setting.element.CrownTemplateBundles.
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
 import com.limelight.ui.apps.AnchoredMenu
 import com.limelight.ui.glass.*
+import com.limelight.ui.glass.liquid.cardClickable
+import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.settings.DialogFrame
 import kotlin.math.max
 
@@ -263,12 +265,13 @@ private fun ProfileCard(
     onUse: () -> Unit, onEdit: () -> Unit, onMenu: (LayoutCoordinates) -> Unit,
 ) {
     val shape = GlassShapes.Panel
+    val press = rememberCardPress()
     GlassPanel(
-        item
-            .semantics { selected = current }
-            .pressable(onUse, role = Role.RadioButton, shape = shape, pressedScale = 0.98f)
-            .then(if (current) Modifier.border(2.dp, GlassColors.Ok.copy(alpha = 0.6f), shape) else Modifier),
-        surfaceModifier = Modifier.padding(horizontal = 14.dp),
+        item.semantics { selected = current }, shape, layerBlock = press.layer,
+        surfaceModifier = Modifier
+            .cardClickable(press, onUse, shape, Role.RadioButton)
+            .then(if (current) Modifier.border(2.dp, GlassColors.Ok.copy(alpha = 0.6f), shape) else Modifier)
+            .padding(horizontal = 14.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = CardHeight),

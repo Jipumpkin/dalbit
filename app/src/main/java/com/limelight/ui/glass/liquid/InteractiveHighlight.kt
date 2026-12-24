@@ -1,6 +1,6 @@
 // Ported from Kyant0/AndroidLiquidGlass (catalog app), Apache License 2.0,
-// https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name, the strength (PressFeel), and a tap that is over
-// before the light is there shows it all the same.
+// https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name, the strength (PressFeel), a tap that is over
+// before the light is there shows it all the same, and a card can press it without the gesture and has a softer light (CardPress).
 package com.limelight.ui.glass.liquid
 
 import androidx.compose.animation.core.Animatable
@@ -28,6 +28,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class InteractiveHighlight(
     val animationScope: CoroutineScope,
+    /** On something as large as a card the light would be a spot with an edge, and too bright under text. */
+    private val card: Boolean = false,
     val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset }
 ) {
 
@@ -53,11 +55,12 @@ class InteractiveHighlight(
 uniform float2 size;
 layout(color) uniform half4 color;
 uniform float radius;
+uniform float core;
 uniform float2 position;
 
 half4 main(float2 coord) {
     float dist = distance(coord, position);
-    float intensity = smoothstep(radius, radius * 0.5, dist);
+    float intensity = smoothstep(radius, core, dist);
     return color * intensity;
 }"""
             )
@@ -77,8 +80,10 @@ half4 main(float2 coord) {
                     shader.apply {
                         val position = position(size, positionAnimation.value)
                         setFloatUniform("size", size.width, size.height)
-                        setColorUniform("color", Color.White.copy(PressFeel.Finger * progress))
-                        setFloatUniform("radius", size.minDimension * 1.5f)
+                        setColorUniform("color", Color.White.copy((if (card) PressFeel.CardFinger else PressFeel.Finger) * progress))
+                        val radius = size.minDimension * (if (card) 4f else 1.5f)
+                        setFloatUniform("radius", radius)
+                        setFloatUniform("core", if (card) 0f else radius * 0.5f)
                         setFloatUniform(
                             "position",
                             position.x.fastCoerceIn(0f, size.width),
@@ -91,7 +96,7 @@ half4 main(float2 coord) {
                     )
                 } else {
                     drawRect(
-                        Color.White.copy(PressFeel.Flat * progress),
+                        Color.White.copy((if (card) PressFeel.CardFlat else PressFeel.Flat) * progress),
                         blendMode = BlendMode.Plus
                     )
                 }
@@ -100,31 +105,37 @@ half4 main(float2 coord) {
             drawContent()
         }
 
+    fun press(at: Offset) {
+        release?.cancel()
+        startPosition = at
+        animationScope.launch {
+            launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
+            launch { positionAnimation.snapTo(startPosition) }
+        }
+    }
+
+    fun release() {
+        release = animationScope.launch {
+            // The spring needs a tenth of a second to get there, a quick tap is shorter
+            withTimeoutOrNull(200) { snapshotFlow { pressProgressAnimation.value }.first { it >= 0.95f } }
+            launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
+            launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
+        }
+    }
+
+    fun cancel() {
+        animationScope.launch {
+            launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
+            launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
+        }
+    }
+
     val gestureModifier: Modifier =
         Modifier.pointerInput(animationScope) {
             inspectDragGestures(
-                onDragStart = { down ->
-                    release?.cancel()
-                    startPosition = down.position
-                    animationScope.launch {
-                        launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
-                        launch { positionAnimation.snapTo(startPosition) }
-                    }
-                },
-                onDragEnd = {
-                    release = animationScope.launch {
-                        // The spring needs a tenth of a second to get there, a quick tap is shorter
-                        withTimeoutOrNull(200) { snapshotFlow { pressProgressAnimation.value }.first { it >= 0.95f } }
-                        launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-                        launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
-                    }
-                },
-                onDragCancel = {
-                    animationScope.launch {
-                        launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-                        launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
-                    }
-                }
+                onDragStart = { down -> press(down.position) },
+                onDragEnd = { release() },
+                onDragCancel = { cancel() },
             ) { change, _ ->
                 animationScope.launch { positionAnimation.snapTo(change.position) }
             }
