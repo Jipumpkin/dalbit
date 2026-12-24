@@ -1,6 +1,7 @@
 // Ported from Kyant0/AndroidLiquidGlass (catalog app), Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name, the strength (PressFeel), a tap that is over
-// before the light is there shows it all the same, and a card can press it without the gesture and has a softer light (CardPress).
+// before the light is there shows it all the same, the light stays in the round shape and not in its rectangle, it can lie
+// over the content, and a card can press it without the gesture and has a softer light (CardPress).
 package com.limelight.ui.glass.liquid
 
 import androidx.compose.animation.core.Animatable
@@ -9,12 +10,19 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.RuntimeShader
@@ -48,7 +56,8 @@ class InteractiveHighlight(
     val pressProgress: Float get() = pressProgressAnimation.value
     val offset: Offset get() = positionAnimation.value - startPosition
 
-    private val shader =
+    // Made at the first press: a list has one for each row
+    private val shader by lazy(LazyThreadSafetyMode.NONE) {
         if (GlassSupport.shader) {
             RuntimeShader(
                 """
@@ -67,43 +76,64 @@ half4 main(float2 coord) {
         } else {
             null
         }
+    }
 
+    /** Between the surface and what is on it. */
     val modifier: Modifier =
         Modifier.drawWithContent {
-            val progress = pressProgressAnimation.value
-            if (progress > 0f) {
-                if (shader != null) {
-                    drawRect(
-                        Color.White.copy(PressFeel.Glow * progress),
-                        blendMode = BlendMode.Plus
-                    )
-                    shader.apply {
-                        val position = position(size, positionAnimation.value)
-                        setFloatUniform("size", size.width, size.height)
-                        setColorUniform("color", Color.White.copy((if (card) PressFeel.CardFinger else PressFeel.Finger) * progress))
-                        val radius = size.minDimension * (if (card) 4f else 1.5f)
-                        setFloatUniform("radius", radius)
-                        setFloatUniform("core", if (card) 0f else radius * 0.5f)
-                        setFloatUniform(
-                            "position",
-                            position.x.fastCoerceIn(0f, size.width),
-                            position.y.fastCoerceIn(0f, size.height)
-                        )
-                    }
-                    drawRect(
-                        ShaderBrush(shader.asComposeShader()),
-                        blendMode = BlendMode.Plus
-                    )
-                } else {
-                    drawRect(
-                        Color.White.copy((if (card) PressFeel.CardFlat else PressFeel.Flat) * progress),
-                        blendMode = BlendMode.Plus
-                    )
-                }
-            }
-
+            drawLight(null, BlendMode.Plus)
             drawContent()
         }
+
+    /**
+     * Over all of it: for what has a picture or no surface of its own. [shape]: where nothing clips it. A veil and not added
+     * light, which would leave nothing but white of a bright picture.
+     */
+    fun over(shape: Shape? = null): Modifier =
+        Modifier.drawWithCache {
+            val outline = shape?.createOutline(size, layoutDirection, this)
+            onDrawWithContent {
+                drawContent()
+                drawLight(outline, BlendMode.SrcOver)
+            }
+        }
+
+    private fun DrawScope.drawLight(outline: Outline?, blend: BlendMode) {
+        val progress = pressProgressAnimation.value
+        if (progress <= 0f) return
+        fun fill(brush: Brush) =
+            if (outline != null) drawOutline(outline, brush, blendMode = blend) else drawRect(brush, blendMode = blend)
+
+        val shader = shader
+        if (shader != null) {
+            fill(SolidColor(Color.White.copy(PressFeel.Glow * progress)))
+            shader.apply {
+                val position = position(size, positionAnimation.value).inside(size)
+                setFloatUniform("size", size.width, size.height)
+                setColorUniform("color", Color.White.copy((if (card) PressFeel.CardFinger else PressFeel.Finger) * progress))
+                val radius = size.minDimension * (if (card) 4f else 1.5f)
+                setFloatUniform("radius", radius)
+                setFloatUniform("core", if (card) 0f else radius * 0.5f)
+                setFloatUniform("position", position.x, position.y)
+            }
+            fill(ShaderBrush(shader.asComposeShader()))
+        } else {
+            fill(SolidColor(Color.White.copy((if (card) PressFeel.CardFlat else PressFeel.Flat) * progress)))
+        }
+    }
+
+    /**
+     * The nearest point in the round-ended shape the buttons have, a little larger: so the light gathers at the edge a finger
+     * is dragged over, by as much on every side. In their rectangle it would go around a square, and gather at its corners only.
+     */
+    private fun Offset.inside(size: Size): Offset {
+        val round = size.minDimension / 2f
+        val middle = Offset(x.fastCoerceIn(round, size.width - round), y.fastCoerceIn(round, size.height - round))
+        val out = this - middle
+        val far = out.getDistance()
+        val limit = round * 1.4f
+        return if (far <= limit) this else middle + out * (limit / far)
+    }
 
     fun press(at: Offset) {
         release?.cancel()

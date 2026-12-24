@@ -1,9 +1,7 @@
 package com.limelight.ui.glass
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -11,8 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,8 +50,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import com.limelight.ui.glass.liquid.InteractiveHighlight
+import com.limelight.ui.glass.liquid.PressFeel
 import com.limelight.ui.glass.liquid.liquidClickable
 import com.limelight.ui.glass.liquid.liquidPress
+import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.glass.liquid.rememberLiquidPress
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
@@ -74,30 +72,31 @@ import androidx.compose.ui.unit.sp
 
 // ---- press feedback -------------------------------------------------------------------------
 
-/** The kit's press: scale to .94 with a slight overshoot back (`.gbtn:active`). */
+/**
+ * Something to press that is not glass itself: a row, a menu item, a tile. It lights up and swells a little, as the glass
+ * buttons do (user, 2026-12-24; the kit had it shrink). The light lies over all of it, in [shape].
+ */
 @Composable
 fun Modifier.pressable(
     onClick: () -> Unit,
     enabled: Boolean = true,
     role: Role = Role.Button,
     label: String? = null,
-    /** Outline of the focus ring. */
+    /** Outline of the light and the focus ring. */
     shape: Shape = GlassShapes.Pill,
-    /** Closer to 1 for something as large as a list row. */
-    pressedScale: Float = 0.94f,
+    /** False where something else answers the finger. */
+    answers: Boolean = true,
 ): Modifier {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed) pressedScale else 1f,
-        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
-        label = "press",
-    )
+    val press = rememberCardPress(PressFeel.Row)
     return this
-        .scale(scale)
+        .then(if (answers) Modifier.graphicsLayer {
+            press.layer(this)
+            if (press.scale != 1f) compositingStrategy = ClipInScaled
+        } else Modifier)
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
         .focusRing(shape)
-        .clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
+        .clickable(press.source, indication = null, enabled = enabled, role = role, onClick = onClick)
+        .then(if (answers) press.light.over(shape) else Modifier)
 }
 
 /** True inside a dialog: secondary text is drawn with the Plus blend mode. */

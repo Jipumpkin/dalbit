@@ -451,7 +451,7 @@ private fun StartRow(text: String, on: Boolean, onClick: () -> Unit, end: String
     Modifier
         .fillMaxWidth()
         .semantics { selected = on }
-        .pressable(onClick, role = Role.RadioButton, shape = GlassShapes.Row, pressedScale = 0.98f)
+        .pressable(onClick, role = Role.RadioButton, shape = GlassShapes.Row)
         .clip(GlassShapes.Row)
         .background(Color.White.copy(alpha = if (on) 0.10f else 0f))
         .heightIn(min = 52.dp)

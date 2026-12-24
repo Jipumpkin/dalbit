@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -39,6 +40,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +76,21 @@ class CapsuleBarScope internal constructor(
 ) : RowScope by row {
     internal fun Modifier.slot(index: Int): Modifier =
         this.onPlaced { slots[index] = it.positionInParent().x to it.size.width.toFloat() }
+}
+
+/** How long an item is held before the highlight comes to it: almost at once (user, 2026-12-24), only a quick tap is shorter. */
+internal const val HoldMillis = 80L
+
+/** The items in here take a hold after [millis] and not after the system's half a second. */
+@Composable
+internal fun SoonHeld(millis: Long = HoldMillis, content: @Composable () -> Unit) {
+    val usual = LocalViewConfiguration.current
+    val soon = remember(usual, millis) {
+        object : ViewConfiguration by usual {
+            override val longPressTimeoutMillis get() = millis
+        }
+    }
+    CompositionLocalProvider(LocalViewConfiguration provides soon, content = content)
 }
 
 /** What the highlight does while an item other than the selected one is held. */
@@ -211,7 +228,7 @@ fun CapsuleBar(
                 .height(BarHeight)
                 .padding(horizontal = GlassShapes.CapsuleInset),
             verticalAlignment = Alignment.CenterVertically,
-        ) { CapsuleBarScope(this, slots, clicks, hold).content() }
+        ) { SoonHeld { CapsuleBarScope(this, slots, clicks, hold).content() } }
 
         if (glassOn) {
             // An invisible copy of bar and items, recorded so the lens can magnify it.

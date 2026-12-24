@@ -22,8 +22,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -111,6 +109,7 @@ import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.clipInScaled
 import com.limelight.ui.glass.hideSystemStatusBar
+import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.glass.pressable
 import com.limelight.ui.glass.rememberDalbitStatus
 import com.limelight.ui.glass.GlassShapes
@@ -306,10 +305,9 @@ private fun AppCardView(
     menu: PopupButton,
     modifier: Modifier = Modifier,
 ) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
+    val press = rememberCardPress()
     val scale by animateFloatAsState(
-        when { pressed -> 0.97f; selected -> 1.04f; else -> 1f },
+        if (selected) 1.04f else 1f,
         spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
         label = "card",
     )
@@ -323,7 +321,8 @@ private fun AppCardView(
         modifier
             .size(size)
             .graphicsLayer {
-                scaleX = scale; scaleY = scale
+                press.layer(this)
+                scaleX *= scale; scaleY *= scale
                 alpha = if (card.hidden) 0.55f else 1f
             }
             .shadow(if (selected) 24.dp else 10.dp, CardShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.55f), clip = false)
@@ -331,10 +330,11 @@ private fun AppCardView(
             .then(if (selected && !byKeys) Modifier.border(2.dp, Color.White.copy(alpha = 0.85f), CardShape) else Modifier)
             .semantics { contentDescription = label }
             .focusRing(CardShape)
-            .combinedClickable(source, indication = null, onLongClick = onMenu, onClick = onTap),
+            .combinedClickable(press.source, indication = null, onLongClick = onMenu, onClick = onTap),
     ) {
-        // The cover art is recorded once, so the glass on the card samples it.
-        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+        // The cover art is recorded once, so the glass on the card samples it. The light of a press is not in it: the buttons
+        // would take the cover for a brighter one.
+        Box(Modifier.fillMaxSize().then(press.light.over()).layerBackdrop(backdrop)) {
             val art = card.art
             if (art != null) {
                 Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

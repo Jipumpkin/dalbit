@@ -121,7 +121,8 @@ internal fun GlassMarkColumn(
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) { repeat(count) { Box(Modifier.fillMaxWidth()) { row(it) } } }
 
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+        // Longer where a finger that rests before it scrolls must not take the highlight
+        SoonHeld(if (scroll.maxValue > 0) 200L else HoldMillis) { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
             repeat(count) { i ->
                 Box(
                     Modifier
@@ -129,7 +130,7 @@ internal fun GlassMarkColumn(
                         .onPlaced { slots[i] = it.positionInParent().y to it.size.height.toFloat() }
                         .onFocusChanged { if (it.isFocused) focused = i else if (focused == i) focused = -1 }
                         // With a highlight, that answers the finger
-                        .pressable({ onClick(i) }, role = Role.Tab, shape = shape, pressedScale = if (marked < 0) 0.94f else 1f)
+                        .pressable({ onClick(i) }, role = Role.Tab, shape = shape, answers = marked < 0)
                         // Inside the clickable: it takes the release of a hold, so that does not click as well
                         .then(if (marked < 0) Modifier else Modifier.pointerInput(held, i) {
                             detectDragGesturesAfterLongPress(
@@ -139,7 +140,7 @@ internal fun GlassMarkColumn(
                         .clip(shape),
                 ) { row(i) }
             }
-        }
+        } }
 
         if (marked < 0) return@Box
         // Placed in the layout phase, so moving it never recomposes the column
