@@ -67,10 +67,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
@@ -79,7 +75,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -120,7 +115,6 @@ import com.limelight.ui.glass.focusRing
 import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
-import kotlin.math.roundToInt
 
 /*
  * The app list (prototype "앱 목록", "숨긴 앱 보기", "앱 세부정보"): the selected app's cover art as
@@ -165,8 +159,6 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
     var chipOpen by remember { mutableStateOf(false) }
     var moreOpen by remember { mutableStateOf(false) }
     var detailsFor by remember { mutableStateOf<AppCard?>(null) }
-    // Card corners in the root, kept outside the state so scrolling recomposes nothing
-    val cardBounds = remember { HashMap<Int, androidx.compose.ui.geometry.Rect>() }
     val menus = remember { HashMap<Int, PopupButton>() }
     val chipButton = remember { PopupButton() }
     val moreButton = remember { PopupButton() }
@@ -223,7 +215,6 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                                             }
                                         },
                                         onMenu = { openMenu(card) }, menu = menus.getOrPut(card.app.appId, ::PopupButton),
-                                        modifier = Modifier.onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() },
                                     )
                                 }
                             }
@@ -261,16 +252,14 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 ) { if (launching != null) LaunchingPill(launching, model.runningId == launching.app.appId) }
             }
 
-            GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.app.appId]?.middle }) { card ->
-                AnchoredMenu({ cardBounds[card.app.appId]?.let { Offset(it.left + 120.dp.toPx(), it.bottom + 16.dp.toPx()) } }) {
-                    CardMenu(card, model, actions, onDetails = { detailsFor = it }) { menuFor = null }
-                }
+            GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.app.appId] }) { card ->
+                CardMenu(card, model, actions, onDetails = { detailsFor = it }) { menuFor = null }
             }
-            GlassPopup(Unit.takeIf { chipOpen }, { chipOpen = false }, { PopupLook.Menu }, { chipButton.middle }) {
-                HeaderMenu(152.dp) { ChipMenu(model, actions) { chipOpen = false } }
+            GlassPopup(Unit.takeIf { chipOpen }, { chipOpen = false }, { PopupLook.Menu }, { chipButton }) {
+                ChipMenu(model, actions) { chipOpen = false }
             }
-            GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { moreButton.middle }) {
-                HeaderMenu(24.dp) { MoreMenu(model, actions) { moreOpen = false } }
+            GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { moreButton }) {
+                MoreMenu(model, actions) { moreOpen = false }
             }
             GlassPopup(detailsFor, { detailsFor = null }) { card -> DetailsDialog(card, model, actions) { detailsFor = null } }
         }
@@ -357,7 +346,7 @@ private fun AppCardView(
             }
             GlassIconButton(
                 R.drawable.gl_ic_more_v, stringResource(R.string.applist_card_menu, card.name), onMenu,
-                Modifier.align(Alignment.BottomEnd).padding(ButtonGap).then(menu.here), size = ButtonHeight, adaptive = true,
+                Modifier.align(Alignment.BottomEnd).padding(ButtonGap), size = ButtonHeight, adaptive = true, menu = menu,
                 light = card.lightAt(size, size.width - ButtonHeight - ButtonGap * 2, ButtonHeight),
             )
         }
@@ -406,13 +395,13 @@ private fun HeaderActions(
 ) {
     // Each on its own: a capsule around them would look like tabs to switch between (user, 2026-12-24)
     val chip = model.chip
-    if (chip != null) GlassCapsule(onChip, stringResource(R.string.applist_chip_desc), chipButton.here, end = 14.dp) {
+    if (chip != null) GlassCapsule(onChip, stringResource(R.string.applist_chip_desc), end = 14.dp, menu = chipButton) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(Color(chip.dotColor)))
         GlassText(chipLabel(chip), GlassType.Label, maxLines = 1)
         GlassIcon(R.drawable.gl_ic_chev_down, 16.dp, GlassColors.T2)
     }
     GlassIconButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
-    GlassIconButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, moreButton.here)
+    GlassIconButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, menu = moreButton)
 }
 
 private fun chipLabel(chip: NetworkChip): String {
@@ -500,31 +489,6 @@ private fun Spinner() {
         val w = 2.dp.toPx()
         drawCircle(Color.White.copy(alpha = 0.25f), style = Stroke(w))
         drawArc(Color.White, turn, 90f, false, style = Stroke(w))
-    }
-}
-
-/** A menu below the buttons at the right of the top bar. */
-@Composable
-internal fun HeaderMenu(end: Dp, content: @Composable () -> Unit) =
-    Box(Modifier.fillMaxSize().padding(top = 108.dp, end = end), contentAlignment = Alignment.TopEnd) { content() }
-
-/** Places a menu at [anchor] (in the root), kept inside the box it is in. */
-@Composable
-internal fun AnchoredMenu(anchor: Density.() -> Offset?, content: @Composable () -> Unit) {
-    // Where it opened: the list may move behind it
-    val density = LocalDensity.current
-    val at = remember { anchor(density) ?: Offset.Zero }
-    val margin = with(LocalDensity.current) { 24.dp.roundToPx() }
-    Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
-        val placeable = measurables.first().measure(
-            constraints.copy(minWidth = 0, minHeight = 0, maxHeight = (constraints.maxHeight - margin * 2).coerceAtLeast(0)),
-        )
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            val inside = coordinates?.positionInRoot() ?: Offset.Zero
-            val x = (at.x - inside.x).roundToInt().coerceAtMost(constraints.maxWidth - margin - placeable.width).coerceAtLeast(margin)
-            val y = (at.y - inside.y).roundToInt().coerceAtMost(constraints.maxHeight - margin - placeable.height).coerceAtLeast(margin)
-            placeable.place(x, y)
-        }
     }
 }
 

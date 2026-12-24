@@ -44,14 +44,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -72,7 +69,6 @@ import com.limelight.binding.input.advance_setting.CrownThumbnailView
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.element.CrownTemplateBundles.BundleType
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
-import com.limelight.ui.apps.AnchoredMenu
 import com.limelight.ui.glass.*
 import com.limelight.ui.glass.liquid.cardClickable
 import com.limelight.ui.glass.liquid.rememberCardPress
@@ -109,8 +105,8 @@ internal sealed interface ProfilesDialog {
         /** Shows the sets in place of the rest. */
         var picking by mutableStateOf(false)
     }
-    /** What ⋮ offers. [button] is that button, in the root. */
-    class Menu(val profile: DeckProfile, val button: Rect) : ProfilesDialog
+    /** What ⋮ offers, which is [button]. */
+    class Menu(val profile: DeckProfile, val button: PopupButton) : ProfilesDialog
     class Rename(val profile: DeckProfile) : ProfilesDialog
     class Delete(val profile: DeckProfile) : ProfilesDialog
 }
@@ -187,7 +183,7 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
                                             if (profiles.size > 1) Modifier.dragsItem(reorder, i, afterLongPress = true) else Modifier,
                                             onUse = { if (profile.id != model.current) actions.use(profile) },
                                             onEdit = { actions.edit(profile) },
-                                            onMenu = { button -> show(ProfilesDialog.Menu(profile, button.boundsInRoot())) },
+                                            onMenu = { button -> show(ProfilesDialog.Menu(profile, button)) },
                                         )
                                     }
                                 }
@@ -214,13 +210,11 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
                 model.dialog?.let { Page(it, (it as? ProfilesDialog.New)?.picking == true) },
                 { model.dialog.let { if (it is ProfilesDialog.New && it.picking) it.picking = false else show(null) } },
                 look = { if (it.dialog is ProfilesDialog.Menu) PopupLook.Menu else PopupLook.Window },
-                from = { (it.dialog as? ProfilesDialog.Menu)?.button?.center },
+                from = { (it.dialog as? ProfilesDialog.Menu)?.button },
                 first = { field.takeIf { _ -> it.dialog is ProfilesDialog.Rename } },
             ) { (dialog, picking) ->
                 when (dialog) {
-                    is ProfilesDialog.Menu -> AnchoredMenu({ Offset(dialog.button.right - MenuWidth.toPx(), dialog.button.bottom + 8.dp.toPx()) }) {
-                        ProfileMenu(model, dialog.profile, actions, show)
-                    }
+                    is ProfilesDialog.Menu -> ProfileMenu(model, dialog.profile, actions, show)
                     is ProfilesDialog.New -> if (picking) SetsDialog(dialog) else NewDialog(model, dialog, compact, low, { show(null) }, actions)
                     is ProfilesDialog.Rename -> RenameDialog(dialog.profile, field, { show(null) }, actions)
                     is ProfilesDialog.Delete -> DeleteDialog(dialog.profile, { show(null) }, actions)
@@ -259,7 +253,7 @@ private fun CardGrid(columns: Int, gap: Dp, modifier: Modifier, content: @Compos
 @Composable
 private fun ProfileCard(
     profile: DeckProfile, current: Boolean, narrow: Boolean, item: Modifier, drags: Modifier,
-    onUse: () -> Unit, onEdit: () -> Unit, onMenu: (LayoutCoordinates) -> Unit,
+    onUse: () -> Unit, onEdit: () -> Unit, onMenu: (PopupButton) -> Unit,
 ) {
     val shape = GlassShapes.Panel
     val press = rememberCardPress()
@@ -297,10 +291,9 @@ private fun ProfileCard(
                 }
             }
             GlassIconButton(R.drawable.gl_ic_edit, stringResource(R.string.deck_profile_edit, profile.name), onEdit, size = 52.dp, iconSize = 18.dp)
-            val button = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            val button = remember { PopupButton() }
             GlassIconButton(
-                R.drawable.gl_ic_more_v, stringResource(R.string.crown_profile_more, profile.name), { button[0]?.let(onMenu) },
-                Modifier.onPlaced { button[0] = it }, size = 52.dp,
+                R.drawable.gl_ic_more_v, stringResource(R.string.crown_profile_more, profile.name), { onMenu(button) }, menu = button,
             )
         }
     }

@@ -61,7 +61,6 @@ import com.limelight.ui.glass.liquid.rememberGlassShadow
 import com.limelight.ui.glass.liquid.rememberUISensor
 import com.limelight.ui.glass.liquid.squircle
 import com.limelight.ui.glass.liquid.takeCorners
-import kotlin.math.sign
 import android.graphics.BlendMode as AndroidBlendMode
 import android.graphics.RenderEffect as AndroidRenderEffect
 
@@ -98,10 +97,10 @@ enum class GlassKind(
 }
 
 /** How much of a [GlassKind.Menu] is what is behind it as it is, and how much is that with a [soft] blur. The rest has the menu's own. */
-private object MenuMix {
+internal object MenuMix {
     const val Sharp = 0.12f
     const val Soft = 0.23f
-    /** Standard deviation; Android's radius is this less half a pixel, by 0.577. */
+    /** Standard deviation. */
     val soft = 2.2.dp
 }
 
@@ -265,7 +264,7 @@ private fun glassOf(
                 if (luminance != null) {
                     // Catalog AdaptiveLuminanceGlassContent: brighter and flatter over light pictures,
                     // a little darker and sharper over dark ones.
-                    val l = (luminance.luminance.value * 2f - 1f).let { sign(it) * it * it }
+                    val l = luminance.look
                     colorControls(
                         brightness = if (l > 0f) lerp(0.1f, 0.5f, l) else lerp(0.1f, -0.2f, -l),
                         contrast = if (l > 0f) lerp(1f, 0f, l) else 1f,
@@ -282,7 +281,7 @@ private fun glassOf(
                     val plain = renderEffect
                     blur(kind.blurDp.dp.toPx())
                     if (kind == GlassKind.Menu && Build.VERSION.SDK_INT >= 31) {
-                        val soft = (MenuMix.soft.toPx() - 0.5f).coerceAtLeast(0f) / 0.57735f
+                        val soft = blurRadius(MenuMix.soft.toPx())
                         // Laid over each other: what is on top takes its share of all that is below
                         renderEffect = renderEffect
                             .under(BlurEffect(plain, soft, soft), MenuMix.Soft / (1f - MenuMix.Sharp))
@@ -324,7 +323,7 @@ private fun glassOf(
 
 /** This with [share] of [over] on it. */
 @RequiresApi(31)
-private fun RenderEffect?.under(over: RenderEffect?, share: Float): RenderEffect? {
+internal fun RenderEffect?.under(over: RenderEffect?, share: Float): RenderEffect? {
     if (this == null || over == null) return this
     val thin = ColorMatrixColorFilter(ColorMatrix().apply { setScale(1f, 1f, 1f, share) })
     return AndroidRenderEffect.createBlendModeEffect(

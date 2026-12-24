@@ -32,10 +32,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -44,9 +43,8 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.util.lerp
@@ -56,6 +54,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.limelight.ui.glass.liquid.InteractiveHighlight
 import java.util.WeakHashMap
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -130,8 +129,8 @@ internal fun GlassLayers(overlay: GlassOverlay, screen: Backdrop) {
  * its glass shows. That is more, so text can be read over a cover of any colour.
  */
 internal enum class PopupLook(val scale: Float, val dim: Float, val glassDim: Float) {
-    /** Grows out of the button it belongs to (prototype `.pop`). */
-    Menu(0.86f, 0.18f, 0.45f),
+    /** Comes out of its button, which turns into it ([MenuGrowth]). */
+    Menu(1f, 0.18f, 0.45f),
     /** In the middle of the screen. */
     Window(0.93f, 0.45f, 0.56f),
     /** Explains something that should stay in sight. */
@@ -140,50 +139,84 @@ internal enum class PopupLook(val scale: Float, val dim: Float, val glassDim: Fl
 
 private val PopupSpring = calmSpring(0.3f)
 
-/** Moves the glass of a pop-up. Glass has to move in its own layer (Kyant docs), so [GlassMenu] and [GlassDialogCard] ask for this. */
-internal class PopupMotion(private val out: () -> Float, private val scale: Float, from: Offset?) {
-    private var origin by mutableStateOf(TransformOrigin.Center)
-
+/** Moves the glass of a window. Glass has to move in its own layer (Kyant docs), so [GlassDialogCard] asks for this. */
+internal class PopupMotion(private val out: () -> Float, private val scale: Float) {
     val shade = { part(out(), 0.7f, 1f) }
-
-    /** Put it on the glass itself, inside its paddings. */
-    val place: Modifier = if (from == null) Modifier else Modifier.onPlaced {
-        val at = it.positionInRoot()
-        if (it.size.width > 0 && it.size.height > 0) origin = originTowards(from, at, Size(it.size.width.toFloat(), it.size.height.toFloat()))
-    }
 
     val layer: GraphicsLayerScope.() -> Unit = {
         val p = out()
         if (p < 1f) {
             alpha = part(p, 0f, 0.5f)
-            transformOrigin = origin
             scaleX = lerp(scale, 1f, p)
             scaleY = scaleX
         }
     }
 }
 
-/** The point of something at [at] that is closest to the button at [from]: it is what stays in place while it grows. */
-internal fun originTowards(from: Offset, at: Offset, size: Size) = TransformOrigin(
-    ((from.x - at.x) / size.width).coerceIn(0f, 1f), ((from.y - at.y) / size.height).coerceIn(0f, 1f),
-)
-
 internal val LocalPopupMotion = staticCompositionLocalOf<PopupMotion?> { null }
 
-/** Remembers where a button is, for what grows out of it. */
+/** Remembers where a button is, for what grows out of it. A button that turns into a menu is given this itself. */
 @Stable
 internal class PopupButton {
     private var at: LayoutCoordinates? = null
     /** On the button. */
     val here = Modifier.onPlaced { at = it }
-    /** In the root. */
-    val bounds: Rect? get() = at?.takeIf { it.isAttached }?.boundsInRoot()
-    val middle: Offset? get() = bounds?.center
+    /** In the root, all of it where it is beyond the edge of a list too. */
+    val bounds: Rect? get() = at?.takeIf { it.isAttached }?.let { it.findRootCoordinates().localBoundingBoxOf(it, clipBounds = false) }
+    /** How much larger it is than it was laid out: a card with a button on it may be. */
+    val zoom: Float get() = at?.takeIf { it.size.width > 0 }?.let { (bounds?.width ?: return@let null) / it.size.width } ?: 1f
+
+    /** The menu it has turned into, also while that is on its way back. */
+    var menu: MenuGrowth? by mutableStateOf(null)
+    var press: InteractiveHighlight? = null
+        private set
+    var glass: GlassLuminance? = null
+        private set
+    /** What its glass samples. */
+    var behind: Backdrop? = null
+        private set
+    /** What is on it. */
+    var face: GraphicsLayer? = null
+        private set
+
+    private val rest = here.graphicsLayer {
+        menu?.takeIf { it.out }?.let {
+            alpha = it.under
+            // Not as one picture, which would cut its shadow off
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }
+    }
+
+    /** On the outside of the glass: while the menu is out, only an empty button is left here, or nothing. */
+    @Composable
+    fun place(press: InteractiveHighlight, glass: GlassLuminance?): Modifier {
+        this.press = press
+        this.glass = glass
+        behind = LocalGlassBackdrop.current
+        return rest
+    }
+
+    /** On what is on the glass: the menu takes it along. */
+    @Composable
+    fun face(): Modifier {
+        val picture = rememberGraphicsLayer()
+        return remember(this, picture) {
+            face = picture
+            Modifier.drawWithContent {
+                picture.record { this@drawWithContent.drawContent() }
+                if (menu?.out == true) return@drawWithContent
+                picture.alpha = 1f
+                picture.renderEffect = null
+                drawLayer(picture)
+            }
+        }
+    }
 }
 
 /** One [GlassPopup] can hold two for a moment: the one that goes and the one that takes its place. */
 @Stable
-private class Shown<T>(val item: T) {
+private class Shown<T>(item: T, val growth: MenuGrowth?) {
+    var item by mutableStateOf(item)
     val out = Animatable(0f)
     var live by mutableStateOf(true)
     val focus = FocusReturn()
@@ -196,14 +229,14 @@ private class Shown<T>(val item: T) {
  *
  * It holds the keyboard's focus. Back, Esc and a tap beside it call [onDismiss].
  *
- * @param from the middle of the button it grows out of, in the root ([PopupButton])
+ * @param from the button that turns into it, for [PopupLook.Menu]
  * @param first where the keyboard starts; without it, on the first item
  */
 @Composable
 internal fun <T : Any> GlassPopup(
     item: T?, onDismiss: () -> Unit,
     look: (T) -> PopupLook = { PopupLook.Window },
-    from: (T) -> Offset? = { null },
+    from: (T) -> PopupButton? = { null },
     first: (T) -> FocusRequester? = { null },
     onGone: () -> Unit = {},
     content: @Composable (T) -> Unit,
@@ -225,10 +258,14 @@ internal fun <T : Any> GlassPopup(
             for (one in shown) key(one) {
                 // Takes the taps beside this one, and all that would reach one that is going away under it
                 if (one.live) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
-                Pop(one, looks(one.item), starts(one.item)) {
+                Pop(one, looks(one.item)) {
                     DialogFocus(
                         { dismiss() }, firsts(one.item), active = one.live && overlay.top === self, returns = one.focus,
-                    ) { body(one.item) }
+                    ) {
+                        // The next menu of a button that has not come back yet is in the same glass
+                        val menu = @Composable { key(one.item) { body(one.item) } }
+                        if (one.growth != null) OverButton(one.growth, menu) else menu()
+                    }
                 }
             }
         }.also { self = it }
@@ -236,12 +273,14 @@ internal fun <T : Any> GlassPopup(
     // Here and not in the layer, which comes some frames later: a quick back must not leave the screen
     BackHandler(enabled = item != null) { dismiss() }
     LaunchedEffect(item) {
-        for (one in shown) one.live = one.item == item
         if (item != null) {
+            val button = if (looks(item) == PopupLook.Menu) starts(item) ?: PopupButton() else null
             // The top one is the one that counts
-            val again = shown.firstOrNull { it.item == item }
-            if (again == null) shown += Shown(item) else if (again !== shown.last()) { shown -= again; shown += again }
+            val again = shown.firstOrNull { it.item == item } ?: shown.firstOrNull { it.growth != null && it.growth.button === button }
+            again?.item = item
+            if (again == null) shown += Shown(item, button?.let(::MenuGrowth)) else if (again !== shown.last()) { shown -= again; shown += again }
         }
+        for (one in shown) one.live = one.item == item
         layer.live = item != null
         if (item != null) {
             if (layer !in overlay.layers) overlay.layers += layer
@@ -249,16 +288,17 @@ internal fun <T : Any> GlassPopup(
             if (layer !in overlay.layers) return@LaunchedEffect
             if (overlay.top == null && input.inputMode == InputMode.Keyboard) overlay.focus.back()
         }
+        val calm = if (shown.last().growth == null) PopupSpring else MenuFeel.spring(item != null)
         coroutineScope {
             for (one in shown.toList()) launch {
                 // The first frames with it come late
-                if (one.live && one.out.value == 0f) steadyFrames()
-                one.out.animateTo(if (one.live) 1f else 0f, PopupSpring)
-                if (!one.live) shown -= one
+                if (one.live && one.out.value == 0f && one.growth?.out != true) steadyFrames()
+                if (one.growth != null) one.growth.run(one.live) else one.out.animateTo(if (one.live) 1f else 0f, PopupSpring)
+                if (!one.live) { shown -= one; one.growth?.leave() }
             }
             launch {
                 if (item != null && dim.value == 0f) steadyFrames()
-                dim.animateTo(if (item != null) looks(item).dim else 0f, PopupSpring)
+                dim.animateTo(if (item != null) looks(item).dim else 0f, calm)
             }
         }
         if (item == null) {
@@ -266,12 +306,17 @@ internal fun <T : Any> GlassPopup(
             gone()
         }
     }
-    DisposableEffect(layer) { onDispose { overlay.layers -= layer } }
+    DisposableEffect(layer) {
+        onDispose {
+            overlay.layers -= layer
+            for (one in shown) one.growth?.leave()
+        }
+    }
 }
 
 @Composable
-private fun <T> Pop(one: Shown<T>, look: PopupLook, from: Offset?, content: @Composable () -> Unit) {
-    val motion = remember(one) { PopupMotion({ one.out.value }, look.scale, from) }
+private fun <T> Pop(one: Shown<T>, look: PopupLook, content: @Composable () -> Unit) {
+    val motion = remember(one) { PopupMotion({ one.out.value }, look.scale) }
     val darker = remember(look) {
         val draw: DrawScope.(DrawScope.() -> Unit) -> Unit = { drawBehind ->
             drawBehind()
@@ -289,7 +334,7 @@ private fun <T> Pop(one: Shown<T>, look: PopupLook, from: Offset?, content: @Com
     ) {
         CompositionLocalProvider(
             LocalPopupMotion provides motion, LocalFocusReturn provides one.focus,
-            LocalGlassBackdrop provides behind?.let { rememberBackdrop(it, darker) }, content = content,
+            LocalGlassBackdrop provides behind?.let { if (one.growth == null) rememberBackdrop(it, darker) else it }, content = content,
         )
     }
 }

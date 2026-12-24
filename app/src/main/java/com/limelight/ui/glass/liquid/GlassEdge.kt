@@ -85,15 +85,16 @@ internal class GlassShadow(
         drawContent()
     }
 
-    fun under(scope: DrawScope) = with(scope) {
+    /** @param r of the corners, for a surface that changes them on its way */
+    fun under(scope: DrawScope, r: Float = shape.cornerRadius(scope.size, scope.layoutDirection, scope)) = with(scope) {
         val radius = 30.dp.toPx()
         val down = 10.dp.toPx()
         // As in Kyant's layer: two radii of room, more than the blur reaches
         val out = ceil(radius * 2f / Small) * Small
-        val state = Triple(size, density, layoutDirection)
+        val state = Triple(size, density, r)
         if (made != state) {
             made = state
-            val r = shape.cornerRadius(size, layoutDirection, this) / Small
+            val round = r / Small
             // Android blurs by 0.577 radii and half a pixel
             val blur = ((radius * 0.577f + 0.5f) / Small - 0.5f) / 0.577f
             val paint = Paint().apply { if (blur > 0f) nativePaint.maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL) }
@@ -102,12 +103,12 @@ internal class GlassShadow(
             val h = size.height / Small
             picture.compositingStrategy = CompositingStrategy.Offscreen
             picture.record(area) {
-                drawContext.canvas.drawRoundRect(out / Small, (out + down) / Small, out / Small + w, (out + down) / Small + h, r, r, paint)
+                drawContext.canvas.drawRoundRect(out / Small, (out + down) / Small, out / Small + w, (out + down) / Small + h, round, round, paint)
             }
         }
         picture.alpha = 0.30f * shade()
 
-        val c = cornerSize(shape, size, layoutDirection, this)
+        val c = cornerSize(r, size)
         val w = size.width
         val h = size.height
         fun piece(left: Float, top: Float, right: Float, bottom: Float) {
@@ -267,7 +268,9 @@ internal fun DrawScope.takeCorners(shape: Shape) {
 
 /** How far along the sides the curve of a corner reaches, with some to spare (it is 1.53 radii for a squircle). In whole pixels. */
 private fun cornerSize(shape: Shape, size: Size, direction: LayoutDirection, density: Density): Float =
-    min(ceil(shape.cornerRadius(size, direction, density) * 1.7f), ceil(size.minDimension / 2f))
+    cornerSize(shape.cornerRadius(size, direction, density), size)
+
+private fun cornerSize(radius: Float, size: Size): Float = min(ceil(radius * 1.7f), ceil(size.minDimension / 2f))
 
 /**
  * The outlines of the last shapes drawn. The mask of a path is made once and used again as long as it is the same path: so rows

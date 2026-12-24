@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.sign
 
 /**
  * How bright the picture behind one glass surface is. Pass it to [glass] or [GlassPanel]: the glass
@@ -36,6 +37,8 @@ import kotlin.math.abs
 @Stable
 class GlassLuminance internal constructor(internal val layer: GraphicsLayer, start: Float = 0f) {
     internal val luminance = Animatable(start)
+    /** From -1 over black to 1 over white, and little in between. */
+    internal val look: Float get() = (luminance.value * 2f - 1f).let { sign(it) * it * it }
 
     private val changes = Channel<Unit>(Channel.CONFLATED)
     @Volatile

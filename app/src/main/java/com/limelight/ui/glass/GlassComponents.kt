@@ -212,7 +212,7 @@ fun Modifier.topSheen(shape: Shape): Modifier =
 
 /** Round icon button: 44 (default), 52 (lg) or 60 (xl) dp. */
 @Composable
-fun GlassIconButton(
+internal fun GlassIconButton(
     @DrawableRes icon: Int,
     label: String,
     onClick: () -> Unit,
@@ -225,6 +225,8 @@ fun GlassIconButton(
     adaptive: Boolean = false,
     /** With [adaptive]: how bright it is there, for the first frame. */
     light: Float? = null,
+    /** For a button that turns into a menu. */
+    menu: PopupButton? = null,
 ) {
     val press = rememberLiquidPress()
     val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance(light) else null
@@ -235,9 +237,11 @@ fun GlassIconButton(
     }
     Box(
         modifier
+            .then(menu?.place(press, luminance) ?: Modifier)
             .size(size)
             .buttonSurface(tone, CircleShape, press, luminance)
-            .liquidClickable(press, onClick, label = label),
+            .liquidClickable(press, onClick, label = label)
+            .then(menu?.face() ?: Modifier),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(icon, iconSize, tint) }
 }
@@ -285,14 +289,18 @@ internal fun GlassCapsule(
     onClick: () -> Unit, label: String, modifier: Modifier = Modifier,
     /** Less than at the start where an arrow ends it. */
     end: Dp = 18.dp,
+    /** For a button that turns into a menu. */
+    menu: PopupButton? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val press = rememberLiquidPress()
     Row(
         modifier
+            .then(menu?.place(press, null) ?: Modifier)
             .height(52.dp)
             .buttonSurface(ButtonTone.Glass, GlassShapes.Pill, press)
             .liquidClickable(press, onClick, label = label)
+            .then(menu?.face() ?: Modifier)
             .padding(start = 18.dp, end = end),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -508,7 +516,7 @@ fun GlassFieldBox(
 private fun PopupGlass(modifier: Modifier, shape: Shape, kind: GlassKind, surfaceModifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val motion = LocalPopupMotion.current
     GlassPanel(
-        if (motion != null) modifier.then(motion.place).pointerInput(Unit) { detectTapGestures { } } else modifier,
+        if (motion != null) modifier.pointerInput(Unit) { detectTapGestures { } } else modifier,
         shape = shape, kind = kind, surfaceModifier = surfaceModifier,
         layerBlock = motion?.layer, shade = motion?.shade ?: { 1f }, content = content,
     )
@@ -518,8 +526,9 @@ private fun PopupGlass(modifier: Modifier, shape: Shape, kind: GlassKind, surfac
 @Composable
 fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val scroll = Modifier.verticalScroll(rememberScrollState())
-    if (tinted) {
-        Column(modifier.widthIn(min = 260.dp).tint(GlassShapes.Menu).then(scroll).padding(GlassShapes.MenuInset), content = content)
+    if (tinted || LocalOverButton.current) {
+        val glass = if (tinted) Modifier.tint(GlassShapes.Menu) else Modifier
+        Column(modifier.widthIn(min = 260.dp).then(glass).then(scroll).padding(GlassShapes.MenuInset), content = content)
     } else {
         PopupGlass(
             modifier.widthIn(min = 260.dp), GlassShapes.Menu, GlassKind.Menu, scroll.padding(GlassShapes.MenuInset), content,

@@ -28,10 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -170,9 +168,7 @@ private fun Said(word: Word, morph: Morph, now: Boolean) {
 /** Blurred and faint at 0. Without blur only faint. */
 private fun GraphicsLayerScope.haze(sharp: Double) {
     alpha = (sharp / 0.7).coerceIn(0.0, 1.0).toFloat()
-    // Android blurs by 0.577 radii and half a pixel
-    val radius = (Haze.toPx() * (1 - sharp).toFloat() - 0.5f) / 0.57735f
-    renderEffect = if (GlassSupport.blur && sharp > 0 && radius > 0f) BlurEffect(radius, radius, TileMode.Decal) else null
+    renderEffect = if (sharp > 0) blurOf(Haze.toPx() * (1 - sharp).toFloat()) else null
 }
 
 /**

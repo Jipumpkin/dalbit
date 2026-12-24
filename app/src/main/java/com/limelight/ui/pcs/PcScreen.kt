@@ -17,8 +17,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.geometry.Offset
-import com.limelight.ui.apps.HeaderMenu
 import com.limelight.ui.glass.GlassDialogCard
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
@@ -52,12 +50,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +61,6 @@ import androidx.compose.ui.unit.sp
 import com.limelight.R
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
-import com.limelight.ui.apps.AnchoredMenu
 import com.limelight.ui.glass.BadgeTone
 import com.limelight.ui.glass.ButtonTone
 import com.limelight.ui.glass.DalbitTopBar
@@ -134,7 +128,6 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
     var moreOpen by remember { mutableStateOf(false) }
     val more = remember { PopupButton() }
     val menus = remember { HashMap<String, PopupButton>() }
-    val rowBounds = remember { HashMap<String, Rect>() }
     // The list fills the screen behind the top bar and the add button, so the arrow keys do not see it as above or
     // below them and skip it. Those buttons name it instead; it hands the focus to its nearest row. The first and
     // last rows name the buttons, which a short window puts over the rows.
@@ -163,12 +156,10 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                                     card, compact, nameWidth, actions,
                                     onTap = { if (actions.tapCard(card)) menuFor = card },
                                     onMenu = { menuFor = card }, menus.getOrPut(card.uuid, ::PopupButton),
-                                    modifier = Modifier
-                                        .onGloballyPositioned { rowBounds[card.uuid] = it.boundsInRoot() }
-                                        .focusProperties {
-                                            if (card === pcs.first()) up = header
-                                            if (card === pcs.last()) down = add
-                                        },
+                                    modifier = Modifier.focusProperties {
+                                        if (card === pcs.first()) up = header
+                                        if (card === pcs.last()) down = add
+                                    },
                                 )
                             }
                         }
@@ -204,13 +195,11 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             // Nothing closes it: it goes when the PC has answered
             GlassPopup(model.pairing, {}) { PairingCard(it, actions) }
 
-            GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.uuid]?.middle }) { card ->
-                AnchoredMenu({ rowBounds[card.uuid]?.let { Offset(it.right - (MenuWidth + 24.dp).toPx(), it.top + 100.dp.toPx()) } }) {
-                    CardMenu(card, actions) { menuFor = null }
-                }
+            GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.uuid] }) { card ->
+                CardMenu(card, actions) { menuFor = null }
             }
-            GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more.middle }) {
-                HeaderMenu(24.dp) { MoreMenu(actions) { moreOpen = false } }
+            GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more }) {
+                MoreMenu(actions) { moreOpen = false }
             }
         }
     }
@@ -221,7 +210,7 @@ private fun HeaderActions(actions: PcScreenActions, more: PopupButton, onMore: (
     // Each on its own: a capsule around them would look like tabs to switch between (user, 2026-12-24)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassIconButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
-        GlassIconButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, more.here)
+        GlassIconButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, menu = more)
     }
 }
 
@@ -398,7 +387,7 @@ private fun PcSettingsButton(card: PcCard, actions: PcScreenActions) {
 @Composable
 private fun MenuButton(card: PcCard, onMenu: () -> Unit, menu: PopupButton) {
     GlassIconButton(
-        R.drawable.gl_ic_more_v, stringResource(R.string.pcs_menu_more, card.details.name), onMenu, menu.here, size = 52.dp,
+        R.drawable.gl_ic_more_v, stringResource(R.string.pcs_menu_more, card.details.name), onMenu, menu = menu,
     )
 }
 

@@ -1,0 +1,482 @@
+// No reference: glass in Kyant's catalog keeps its shape. The way in is the same as DropGlass.kt's (its SdfShader), the bend is that
+// of its lens (Shaders.kt), the rim that of GlassEdge.kt. How it moves is MenuMotion.kt, the look is the user's ui-prototype/menu.
+package com.limelight.ui.glass
+
+import android.os.Build
+import android.os.SystemClock
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.BackdropEffectScope
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.colorFilter
+import com.kyant.backdrop.effects.runtimeShaderEffect
+import com.limelight.ui.glass.liquid.RimLook
+import com.limelight.ui.glass.liquid.UISensor
+import com.limelight.ui.glass.liquid.pressMove
+import com.limelight.ui.glass.liquid.rememberGlassShadow
+import kotlin.coroutines.coroutineContext
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** The glass is on an element larger than the button and the menu together by this much: it swells, leans and goes a little too far. */
+private val Bleed = 12.dp
+
+/** The light of a pressed button as one even white. The button itself has two (PressFeel). */
+private const val PressLight = 0.16f
+
+/** A menu on its way out of [button], or back into it. What it looks like is read while drawing. */
+@Stable
+internal class MenuGrowth(val button: PopupButton) {
+    private val motion = MenuMotion()
+    /** Goes up with every step: the numbers of [motion] are not watched by themselves. */
+    private var steps by mutableIntStateOf(0)
+    private var last = 0L
+
+    /** There is something of it to be seen, and the button is only the glass that is left of it. */
+    var out by mutableStateOf(false)
+        private set
+    var moving by mutableStateOf(false)
+        private set
+    /** How much there is of the empty button. */
+    var under by mutableFloatStateOf(0f)
+        private set
+    /** See [MenuMotion.away]. */
+    val away: Float get() { steps; return motion.away }
+    /** Until then a finger on it does nothing: an item may be where the button was, and get the second tap of a double one. */
+    var deaf = 0L
+        private set
+
+    /** All of it in the root: where the menu is when it is out, where its button is, and where the element of the glass begins. */
+    var place by mutableStateOf(Rect.Zero)
+        private set
+    private var from = Rect.Zero
+    var corner by mutableStateOf(Offset.Zero)
+        private set
+
+    init { button.menu = this }
+
+    /** Where the button is just now, or was last; [or] if it never was anywhere. */
+    fun start(or: Rect): Rect {
+        from = button.bounds ?: from.takeIf { it != Rect.Zero } ?: or
+        return from
+    }
+
+    fun put(place: Rect, corner: Offset) {
+        this.place = place
+        this.corner = corner
+    }
+
+    /** What it looks like just now, in the root. */
+    fun now(density: Density): MenuShape = with(density) {
+        steps
+        val at = start(place)
+        val press = button.press
+        val move = press?.let { pressMove(it, at.size) }
+        val pressed = if (move == null) at else {
+            val middle = at.center + Offset(move.x, move.y)
+            val half = Offset(at.width * move.scaleX, at.height * move.scaleY) / 2f
+            Rect(middle - half, middle + half)
+        }
+        motion.shape(at, pressed, place, GlassShapes.Menu.cornerRadius.toPx(), this.density, PressLight * (press?.pressProgress ?: 0f))
+    }
+
+    /** How much larger the button is drawn than it is laid out. */
+    fun zoom(density: Density): Float = button.zoom * (button.press?.let { density.pressMove(it, from.size).scaleX } ?: 1f)
+
+    /** Goes there and is there when it returns. Another call goes on from where this one is. */
+    suspend fun run(open: Boolean) {
+        motion.turn(open)
+        if (open) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
+        val pace = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        out = true
+        moving = true
+        while (!motion.still) {
+            // What is watched changes within the frame, too: after it, the effects of the glass would hear of it one frame late
+            withFrameNanos {
+                if (pace == 0f) motion.settle()
+                else if (last != 0L) motion.step(((it - last) / 1e9 / pace).coerceIn(0.0, 0.05))
+                last = it
+                under = motion.under
+                steps++
+            }
+        }
+        last = 0L
+        moving = false
+        if (!open) out = false
+    }
+
+    /** It is gone for good. */
+    fun leave() { if (button.menu === this) button.menu = null }
+}
+
+/** Whether a [GlassMenu] is in the glass of an [OverButton], and needs none of its own. */
+internal val LocalOverButton = staticCompositionLocalOf { false }
+
+/** Holds a [GlassMenu], and the glass that turns from the button into it. When it is out it covers the button. */
+@Composable
+internal fun OverButton(growth: MenuGrowth, menu: @Composable () -> Unit) = Layout(
+    {
+        Box(Modifier.menuGlass(growth))
+        // A tap on it is not a tap beside it
+        Box(Modifier.deaf(growth).pointerInput(Unit) { detectTapGestures { } }.menuInk(growth)) {
+            CompositionLocalProvider(LocalOverButton provides true, LocalOnGlass provides true, content = menu)
+        }
+        Box(Modifier.graphicsLayer().drawBehind { icon(growth) })
+    },
+    Modifier.fillMaxSize(),
+) { (glass, ink, icon), limits ->
+    val margin = MenuFeel.Margin.dp.roundToPx()
+    val inside = ink.measure(
+        Constraints(maxWidth = (limits.maxWidth - margin * 2).coerceAtLeast(0), maxHeight = (limits.maxHeight - margin * 2).coerceAtLeast(0)),
+    )
+    layout(limits.maxWidth, limits.maxHeight) {
+        val here = coordinates?.positionInRoot() ?: Offset.Zero
+        val room = Size(limits.maxWidth.toFloat(), limits.maxHeight.toFloat())
+        val size = Size(inside.width.toFloat(), inside.height.toFloat())
+        val button = growth.start(Rect(here + Offset(room.width, room.height) / 2f, 26.dp.toPx())).translate(-here)
+        val at = overButton(button, size, room, margin.toFloat()).let { Offset(it.x.roundToInt().toFloat(), it.y.roundToInt().toFloat()) }
+        // The element of the glass keeps its size all the way
+        val more = Bleed.toPx()
+        val left = floor(minOf(button.left, at.x) - more)
+        val top = floor(minOf(button.top, at.y) - more)
+        val right = ceil(maxOf(button.right, at.x + size.width) + more)
+        val bottom = ceil(maxOf(button.bottom, at.y + size.height) + more)
+        growth.put(Rect(at + here, size), Offset(left, top) + here)
+        glass.measure(Constraints.fixed((right - left).toInt(), (bottom - top).toInt())).place(left.toInt(), top.toInt())
+        inside.place(at.x.toInt(), at.y.toInt())
+        icon.measure(Constraints.fixed(0, 0)).place(-here.x.roundToInt(), -here.y.roundToInt())
+    }
+}
+
+private fun Modifier.deaf(growth: MenuGrowth): Modifier = pointerInput(growth) {
+    awaitPointerEventScope {
+        while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes) {
+            if (change.changedToDownIgnoreConsumed() && change.uptimeMillis < growth.deaf) change.consume()
+        }
+    }
+}
+
+/** A round rectangle anywhere in an element. */
+private data class Blob(private val at: Rect, private val r: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rounded(RoundRect(at, CornerRadius(r)))
+}
+
+/** The text of the menu: it hangs at the corner of the glass, grows with it and ends where it ends. */
+private fun Modifier.menuInk(growth: MenuGrowth): Modifier = this
+    .graphicsLayer {
+        // In its full size before it comes, or the keyboard would find nothing in it to start on
+        if (!growth.out) { alpha = 0f; return@graphicsLayer }
+        val now = growth.now(this)
+        shape = Blob(now.box.translate(-growth.place.topLeft), now.r)
+        clip = true
+    }
+    .graphicsLayer {
+        if (!growth.out) return@graphicsLayer
+        val now = growth.now(this)
+        val move = now.box.topLeft - growth.place.topLeft
+        transformOrigin = TransformOrigin(0f, 0f)
+        translationX = move.x
+        translationY = move.y
+        scaleX = now.size
+        scaleY = now.size
+        alpha = now.ink
+        renderEffect = if (now.ink > 0f) blurOf(now.haze) else null
+        // As a picture while it changes its size: every letter would be drawn anew otherwise
+        compositingStrategy = if (growth.moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+
+/** The icon of the button, or what else is on it, in the middle of the glass. In the root. */
+private fun DrawScope.icon(growth: MenuGrowth) {
+    if (!growth.out) return
+    val face = growth.button.face?.takeIf { !it.isReleased } ?: return
+    val now = growth.now(this)
+    if (now.own <= 0f || face.size.width <= 0) return
+    face.alpha = now.own
+    face.renderEffect = blurOf(now.ownHaze)
+    val zoom = growth.zoom(this)
+    withTransform({
+        translate(now.box.center.x - face.size.width / 2f, now.box.center.y - face.size.height / 2f)
+        scale(zoom, zoom, Offset(face.size.width / 2f, face.size.height / 2f))
+    }) { drawLayer(face) }
+}
+
+/** What is behind the button turns into what is behind the menu: a button on a card looks through the card, a menu does not. */
+private class Passing(private val menu: Backdrop, private val growth: MenuGrowth) : Backdrop {
+    override val isCoordinatesDependent get() = true
+
+    override fun DrawScope.drawBackdrop(density: Density, coordinates: LayoutCoordinates?, layerBlock: (GraphicsLayerScope.() -> Unit)?) {
+        with(menu) { drawBackdrop(density, coordinates, layerBlock) }
+        val button = growth.button.behind ?: return
+        val share = 1f - growth.away
+        if (share <= 0f) return
+        val around = growth.now(this).box.translate(-growth.corner).inflate(Bleed.toPx())
+        drawContext.canvas.saveLayer(around, Paint().apply { alpha = share })
+        // In a card that is larger than it was laid out, its picture is as well
+        scale(growth.button.zoom, Offset.Zero) { with(button) { drawBackdrop(density, coordinates, layerBlock) } }
+        drawContext.canvas.restore()
+    }
+}
+
+/** The glass from the button to the menu, as one surface: at rest it looks as a [GlassKind.Menu] in [GlassShapes.Menu] does. */
+@Composable
+private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
+    val backdrop = LocalGlassBackdrop.current
+    val light = LocalGlassLight.current
+    fun Density.now() = growth.now(this)
+    fun MenuShape.here() = box.translate(-growth.corner)
+    if (backdrop == null || !GlassSupport.blur) return this
+        .graphicsLayer {
+            val now = now()
+            alpha = if (growth.out) 1f else 0f
+            shape = Blob(now.here(), now.r)
+            clip = true
+            shadowElevation = 14.dp.toPx()
+            ambientShadowColor = Color.Black.copy(alpha = 0.3f)
+            spotShadowColor = ambientShadowColor
+        }
+        .drawBehind {
+            val now = now()
+            drawRect(lerp(GlassKind.Plain.fallback, GlassKind.Menu.fallback, now.body))
+            if (now.glow > 0f) drawRect(Color.White.copy(alpha = now.glow))
+            // As hairline: a border is inside the edge, and whole pixels wide
+            line(now.here(), now.r, 0f, ceil(0.5.dp.toPx()), GlassColors.Line)
+        }
+    val density = LocalDensity.current
+    val shadow = rememberGlassShadow(GlassShapes.Menu, { 1f }, lined = false)
+    // Made anew only when something in it changes: the library draws a surface again for every new modifier
+    return then(
+        remember(backdrop, light, growth, density, shadow) {
+            Modifier
+                .drawWithContent { if (growth.out) drawContent() }
+                .drawBehind {
+                    val now = now()
+                    val at = now.here()
+                    inset(at.left, at.top, size.width - at.right, size.height - at.bottom) { shadow.under(this, now.r) }
+                    if (!GlassSupport.shader) line(at, now.r, -RimLook.DarkWide.toPx(), 0f, Color.Black.copy(alpha = RimLook.Dark))
+                }
+                .drawBackdrop(
+                    backdrop = Passing(backdrop, growth),
+                    shape = { if (GlassSupport.shader) RectangleShape else density.now().let { Blob(it.here(), it.r) } },
+                    effects = {
+                        if (Build.VERSION.SDK_INT >= 31) menuEffect(now(), growth.corner, growth.button.glass?.look, light)
+                        // The edge of the picture is far outside the glass
+                        padding = 0f
+                    },
+                    highlight = null,
+                    shadow = null,
+                    // Only the part with glass on it is worked out: until the library has drawn what is behind, the clip stays
+                    onDrawBehind = {
+                        val at = now().here().inflate(2f)
+                        drawContext.canvas.save()
+                        drawContext.canvas.clipRect(at.left, at.top, at.right, at.bottom)
+                    },
+                    onDrawSurface = {
+                        drawContext.canvas.restore()
+                        if (!GlassSupport.shader) {
+                            val now = now()
+                            drawRect(now.fill())
+                            if (now.glow > 0f) drawRect(Color.White.copy(alpha = now.glow), blendMode = BlendMode.Plus)
+                            val at = now.here()
+                            line(at, now.r, 0f, RimLook.InnerWide.toPx(), Color.White.copy(alpha = RimLook.Inner), BlendMode.Plus)
+                            line(at, now.r, 0f, RimLook.lightWide(this), Color.White.copy(alpha = RimLook.Light), BlendMode.Plus)
+                        }
+                    },
+                )
+        },
+    )
+}
+
+/** A line from [from] to [to] pixels inside the edge. */
+private fun DrawScope.line(at: Rect, r: Float, from: Float, to: Float, color: Color, mode: BlendMode = BlendMode.SrcOver) {
+    val middle = (from + to) / 2f
+    val inside = at.deflate(middle)
+    drawRoundRect(color, inside.topLeft, inside.size, CornerRadius((r - middle).coerceAtLeast(0f)), Stroke(to - from), blendMode = mode)
+}
+
+/** From the light glass of a button to the dark one of a menu, mixed as they are seen. */
+private fun MenuShape.fill(): Color {
+    val a = GlassKind.Plain.fill
+    val b = GlassKind.Menu.fill
+    val alpha = lerp(a.alpha, b.alpha, body)
+    fun mix(x: Float, y: Float) = lerp(x * a.alpha, y * b.alpha, body) / alpha
+    return Color(mix(a.red, b.red), mix(a.green, b.green), mix(a.blue, b.blue), alpha)
+}
+
+/** @param bright of the picture behind the button if that minds, -1 for black and 1 for white */
+@RequiresApi(31)
+private fun BackdropEffectScope.menuEffect(now: MenuShape, corner: Offset, bright: Float?, light: UISensor?) {
+    val t = now.body
+    // As a button on a cover, or as the kit's vibrancy. A menu has the screen behind it darker, so that text can be read on any colour
+    val lit = bright?.let { if (it > 0f) lerp(0.1f, 0.5f, it) else lerp(0.1f, -0.2f, -it) } ?: 0f
+    val flat = bright?.let { if (it > 0f) lerp(1f, 0f, it) else 1f } ?: 1f
+    colorFilter(ColorFilter.colorMatrix(colors(1f - PopupLook.Menu.glassDim * t, lerp(lit, 0f, t), lerp(flat, 1f, t))))
+    val plain = renderEffect
+    val thin = GlassKind.Plain.blurDp.dp.toPx().let { if (bright == null) it else if (bright > 0f) lerp(it, it * 2f, bright) else lerp(it, it / 4f, -bright) }
+    val radius = lerp(thin, blurRadius(MenuMix.soft.toPx()), t)
+    var all: RenderEffect? = BlurEffect(plain, radius, radius)
+    if (t > 0f) {
+        val wide = GlassKind.Menu.blurDp.dp.toPx()
+        val sharp = MenuMix.Sharp * t
+        // Laid over each other: what is on top takes its share of all that is below
+        all = all.under(BlurEffect(plain, wide, wide), (1f - MenuMix.Sharp - MenuMix.Soft) * t / (1f - sharp)).under(plain, sharp)
+    }
+    renderEffect = all
+    if (!GlassSupport.shader) return
+    val at = now.box.translate(-corner)
+    val round = lerp(1f, SquircleReach, now.smooth)
+    val short = at.size.minDimension / 2f
+    // On a small one there is no room for the long corners
+    val reach = minOf(now.r * round, maxOf(short, now.r))
+    val deep = minOf(lerp(GlassKind.Plain.lensHeightDp, GlassKind.Menu.lensHeightDp, t).dp.toPx(), short)
+    val angle = (light?.gravityAngle ?: 45f) * (PI / 180f).toFloat()
+    runtimeShaderEffect("Menu", MenuShader, "content") {
+        setFloatUniform("box", at.center.x, at.center.y, at.width / 2f, at.height / 2f)
+        setFloatUniform("corner", now.r, reach, 2f + (SquirclePower - 2f) * (reach / now.r - 1f) / (SquircleReach - 1f), minOf(now.r * 1.5f, short))
+        setFloatUniform("lens", deep, lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx())
+        setColorUniform("fill", now.fill())
+        setFloatUniform("glow", now.glow)
+        setFloatUniform("light", cos(angle), sin(angle))
+        setFloatUniform("line", RimLook.lightWide(this@menuEffect), RimLook.Light, RimLook.InnerWide.toPx(), RimLook.Inner)
+        setFloatUniform("dark", RimLook.DarkWide.toPx(), RimLook.Dark)
+    }
+}
+
+/** Darker by [dark], then the kit's colorControls with a saturation of 1.5. */
+private fun colors(dark: Float, brightness: Float, contrast: Float): ColorMatrix {
+    val c = contrast * dark
+    val r = c * 0.213f * -0.5f
+    val g = c * 0.715f * -0.5f
+    val b = c * 0.072f * -0.5f
+    val s = c * 1.5f
+    val t = (0.5f - contrast * 0.5f + brightness) * 255f
+    return ColorMatrix(
+        floatArrayOf(
+            r + s, g, b, 0f, t,
+            r, g + s, b, 0f, t,
+            r, g, b + s, 0f, t,
+            0f, 0f, 0f, 1f, 0f,
+        ),
+    )
+}
+
+/**
+ * The continuous corner of Kyant's RoundedRectangle as a curve x^n + y^n = 1: how many radii it reaches along the sides, and n.
+ * It is within .003 radii of the path, a third of a pixel on a tablet.
+ */
+private const val SquircleReach = 1.33f
+private const val SquirclePower = 2.8f
+
+/** box: its middle and half its size. corner: the radius, the reach and the power of its curve, and the radius the lens takes for the way out. */
+private const val MenuShader = """
+uniform shader content;
+uniform float4 box;
+uniform float4 corner;
+uniform float2 lens;
+layout(color) uniform half4 fill;
+uniform float glow;
+uniform float2 light;
+uniform float4 line;
+uniform float2 dark;
+
+float2 wayOut(float2 p, float2 q) {
+    float2 side = float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+    if (q.x >= 0.0 || q.y >= 0.0) return side * max(q, 0.0) / max(length(max(q, 0.0)), 1e-4);
+    return side * (q.x >= q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+}
+
+half4 main(float2 coord) {
+    float2 p = coord - box.xy;
+    float2 far = abs(p) - box.zw;
+    float outside = max(far.x, far.y);
+    float2 q = far / corner.y + 1.0;
+    if (q.x > 0.0 && q.y > 0.0) {
+        float f = pow(pow(q.x, corner.z) + pow(q.y, corner.z), 1.0 / corner.z);
+        outside = (f - 1.0) * corner.y / length(pow(q / f, float2(corner.z - 1.0)));
+    }
+    float ring = dark.y * clamp(0.5 + dark.x - outside, 0.0, 1.0);
+    float cover = clamp(0.5 - outside, 0.0, 1.0);
+    if (cover <= 0.0) return half4(0.0, 0.0, 0.0, ring);
+
+    float2 arc = far + corner.x;
+    float inside = min(length(max(arc, 0.0)) - corner.x + min(max(arc.x, arc.y), 0.0), 0.0);
+    float2 at = coord;
+    if (-inside < lens.x) {
+        float k = 1.0 + inside / lens.x;
+        float2 way = wayOut(p, far + corner.w) + p / max(length(p), 1e-4);
+        at -= (1.0 - sqrt(max(1.0 - k * k, 0.0))) * lens.y * way / max(length(way), 1e-4);
+    }
+    float3 c = content.eval(at).rgb;
+    c = mix(c, float3(fill.rgb), float(fill.a)) + glow;
+    float lit = 0.05 + 0.95 * pow(abs(dot(wayOut(p, arc), light)), 1.5);
+    c += lit * (line.y * clamp(outside + line.x + 0.5, 0.0, 1.0) + line.w * clamp(outside + line.z + 0.5, 0.0, 1.0));
+    return half4(half3(min(c, 1.0) * cover), cover + (1.0 - cover) * ring);
+}"""
+
+/** What Android calls the radius of a blur, for one of [deviation] pixels: it blurs by 0.577 radii and half a pixel. */
+internal fun blurRadius(deviation: Float): Float = ((deviation - 0.5f) / 0.57735f).coerceAtLeast(0f)
+
+/** Null where nothing would be blurred. */
+internal fun blurOf(deviation: Float): BlurEffect? =
+    blurRadius(deviation).takeIf { GlassSupport.blur && it > 0f }?.let { BlurEffect(it, it, TileMode.Decal) }
