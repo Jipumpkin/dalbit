@@ -9,8 +9,10 @@ class GlassPopupTest {
     private val menu = Size(400f, 300f)
 
     @Test fun growsFromTheCornerNextToItsButton() {
-        // Above the menu's right edge, as the buttons of the top bar
-        assertOrigin(1f, 0f, originTowards(Offset(1690f, 90f), Offset(1300f, 140f), menu))
+        // Above the menu, a little inside its right edge, as the buttons of the top bar
+        assertOrigin(0.975f, 0f, originTowards(Offset(1690f, 90f), Offset(1300f, 140f), menu))
+        // Beyond its right edge
+        assertOrigin(1f, 0f, originTowards(Offset(1720f, 90f), Offset(1300f, 140f), menu))
         // Below its left edge
         assertOrigin(0f, 1f, originTowards(Offset(100f, 900f), Offset(120f, 500f), menu))
     }

@@ -88,11 +88,14 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer, sta
 private const val SETTLED = 400L
 private val reading = Mutex()
 
-/** @param start how bright it is there, where that is known before the first frame ([PictureLight]). Without it the glass begins as over black. */
+/**
+ * @param start how bright it is there, where that is known before the first frame ([PictureLight]). Without it the glass begins
+ * as over black. Where there is no blur it is a dark colour of its own over any picture, and never sampled.
+ */
 @Composable
 fun rememberGlassLuminance(start: Float? = null): GlassLuminance {
     val layer = rememberGraphicsLayer()
-    val holder = remember(layer, start) { GlassLuminance(layer, start ?: 0f) }
+    val holder = remember(layer, start) { GlassLuminance(layer, start?.takeIf { GlassSupport.blur } ?: 0f) }
     LaunchedEffect(holder) { holder.follow() }
     return holder
 }

@@ -111,6 +111,7 @@ fun GlassScreen(
     val front = rememberLayerBackdrop()
     val motion = rememberScreenMotion()
     val light = if (tilt) rememberUISensor() else null
+    StatusBarStaysHidden()
     Box(
         with(motion) {
             modifier.fillMaxSize().background(GlassColors.Ground)

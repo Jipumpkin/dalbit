@@ -24,10 +24,12 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
@@ -43,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -66,6 +69,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -90,12 +94,26 @@ import com.limelight.utils.NetworkProfileDetector
 import com.limelight.utils.ServerHelper
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.flow.drop
 
 /** Hides the system status bar (a swipe from the top shows it for a moment); the app draws its own. */
 fun hideSystemStatusBar(activity: Activity) {
     val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     controller.hide(WindowInsetsCompat.Type.statusBars())
+}
+
+/** Up to Android 10 the keyboard brings the system's status bar back, and it stays when the keyboard has gone (seen on 7.0). */
+@Composable
+internal fun StatusBarStaysHidden() {
+    if (Build.VERSION.SDK_INT >= 30) return
+    val activity = LocalActivity.current ?: return
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime
+    LaunchedEffect(activity, keyboard, density) {
+        // Not at the start: the screen has hidden it itself
+        snapshotFlow { keyboard.getBottom(density) > 0 }.drop(1).collect { hideSystemStatusBar(activity) }
+    }
 }
 
 private val NetLocal = Color(0xFF30D158)
