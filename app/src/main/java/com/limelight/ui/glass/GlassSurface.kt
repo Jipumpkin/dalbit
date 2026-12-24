@@ -45,8 +45,6 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.highlight.HighlightStyle
 import com.limelight.ui.glass.liquid.GlassRim
 import com.limelight.ui.glass.liquid.GlassShadow
 import com.limelight.ui.glass.liquid.Moved
@@ -71,26 +69,21 @@ enum class GlassKind(
     val lensAmountDp: Float,
     /** Without blur (before Android 12). What stands over other things is opaque: text behind it would mix with its own. */
     val fallback: Color,
-    /**
-     * How the rim light falls: 1 is the catalog LiquidButton's light, 2 the softer light of its
-     * ControlCenter panels, 0 Highlight.Plain (no direction; dialogs, as catalog DialogContent).
-     */
-    val lightFalloff: Float,
 ) {
     /** Buttons and chips. */
-    Plain(GlassColors.GlassPlain, 3f, 18f, 36f, Color(0xE63A3A3C), 1f),
+    Plain(GlassColors.GlassPlain, 3f, 18f, 36f, Color(0xE63A3A3C)),
     /** Large panels on a wallpaper (settings columns, PC rows). */
-    Panel(GlassColors.GlassPanel, 16f, 24f, 40f, Color(0xEB222224), 2f),
+    Panel(GlassColors.GlassPanel, 16f, 24f, 40f, Color(0xEB222224)),
     /** Menus and popovers. */
-    Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xFF303033), 2f),
+    Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xFF303033)),
     /** Dialogs: catalog DialogContent, dark theme (lens 24/48, depth). Its blur of 8 is for a picture: here text stands behind. */
-    Dialog(Color(0xFF121212).copy(alpha = 0.4f), 24f, 24f, 48f, Color(0xFF2C2C2E), 0f),
+    Dialog(Color(0xFF121212).copy(alpha = 0.4f), 24f, 24f, 48f, Color(0xFF2C2C2E)),
     /**
      * A piece of the status panel: catalog ControlCenter's lens and light. It stands over cards and covers of any
      * colour, so what is behind it is darkened too (saturation 1.5 and brightness .54;
      * the prototype's .62 left the red text at 2.8:1 over a bright cover), and nothing in it stays brighter than [PieceCap].
      */
-    Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xFF2C2C2E), 2f),
+    Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xFF2C2C2E)),
 }
 
 /** White text on a [GlassKind.Piece] over a white cover: 4.5:1 with this, 3:1 without. */
@@ -247,7 +240,7 @@ private fun glassOf(
     return Modifier
         .then(if (layerBlock != null) Modifier.graphicsLayer(layerBlock) else Modifier)
         .drawWithContent(shadow::draw)
-        .then(if (squircle != null) Modifier.drawWithContent(GlassRim(squircle, kind.lightFalloff, strength, angle)::draw) else Modifier)
+        .drawWithContent(GlassRim(shape, strength, angle)::draw)
         .drawBackdrop(
             backdrop = if (layerBlock != null) Moved(backdrop, layerBlock) else backdrop,
             shape = { cut },
@@ -277,12 +270,7 @@ private fun glassOf(
                     depthEffect = true,
                 )
             },
-            highlight = if (squircle != null) null else {
-                {
-                    if (kind.lightFalloff == 0f) Highlight.Plain
-                    else Highlight(alpha = strength, style = HighlightStyle.Default(angle = angle(), falloff = kind.lightFalloff))
-                }
-            },
+            highlight = null,
             shadow = null,
             exportedBackdrop = exported,
             onDrawBackdrop = if (luminance != null) {

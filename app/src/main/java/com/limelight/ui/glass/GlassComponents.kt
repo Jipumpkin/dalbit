@@ -595,7 +595,7 @@ fun GlassDialogCard(
         )
         return
     }
-    // Catalog DialogContent: the glass is the dialog kind (Highlight.Plain), and secondary text is added onto it.
+    // Catalog DialogContent: the glass is the dialog kind, and secondary text is added onto it.
     PopupGlass(modifier, GlassShapes.Dialog, GlassKind.Dialog) {
         CompositionLocalProvider(LocalGlassPlusText provides true) {
             Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
