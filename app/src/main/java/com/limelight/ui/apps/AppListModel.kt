@@ -15,6 +15,7 @@ import com.limelight.grid.assets.DiskAssetLoader
 import com.limelight.grid.assets.NetworkAssetLoader
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.NvApp
+import com.limelight.ui.glass.PictureLight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,10 +33,20 @@ class AppCard(val app: NvApp) {
     var custom by mutableIntStateOf(0)
     var art by mutableStateOf<ImageBitmap?>(null)
         internal set
+    /** How bright [art] is, for the buttons on it. */
+    internal var light: PictureLight? = null
+        private set
     /** For a launcher shortcut. */
     var artBitmap: Bitmap? = null
         internal set
     var name by mutableStateOf(app.appName)
+
+    internal fun show(cover: Bitmap, light: PictureLight) {
+        artBitmap = cover
+        // Before the cover: the card is made anew for that, and reads this
+        this.light = light
+        art = cover.asImageBitmap()
+    }
 }
 
 /** What the card menu, the chip and the ⋯ menu ask AppView to do. */
@@ -135,12 +146,11 @@ class AppListModel(context: Context) {
     private fun load(card: AppCard) {
         val pc = computer ?: return
         scope.launch {
-            val bitmap = withContext(io) {
+            val (cover, light) = withContext(io) {
                 val tuple = CachedAppAssetLoader.LoaderTuple(pc, card.app)
-                disk.loadBitmapFromCache(tuple, 1)?.bitmap ?: fetch(tuple)
+                (disk.loadBitmapFromCache(tuple, 1)?.bitmap ?: fetch(tuple))?.let { it to PictureLight.of(it, CardAspect) }
             } ?: return@launch
-            card.artBitmap = bitmap
-            card.art = bitmap.asImageBitmap()
+            card.show(cover, light)
         }
     }
 

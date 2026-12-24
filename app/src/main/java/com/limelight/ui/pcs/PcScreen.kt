@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.geometry.Offset
 import com.limelight.ui.apps.HeaderMenu
+import com.limelight.ui.glass.GlassBar
+import com.limelight.ui.glass.GlassBarButton
 import com.limelight.ui.glass.GlassDialogCard
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +43,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -212,21 +213,10 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
 
 @Composable
 private fun HeaderActions(actions: PcScreenActions, more: PopupButton, onMore: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.height(52.dp).glass(GlassShapes.Pill).padding(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HeaderButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
-        HeaderButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, more.here)
+    GlassBar(2.dp, modifier) {
+        GlassBarButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
+        GlassBarButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, more.here)
     }
-}
-
-@Composable
-private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(48.dp).pressable(onClick, label = label, shape = CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { GlassIcon(icon, 20.dp) }
 }
 
 @Composable

@@ -91,6 +91,8 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
 import com.limelight.ui.glass.ButtonTone
+import com.limelight.ui.glass.GlassBar
+import com.limelight.ui.glass.GlassBarButton
 import com.limelight.ui.glass.GlassColors
 import com.limelight.ui.glass.GlassDialogCard
 import com.limelight.ui.glass.GlassIcon
@@ -108,6 +110,7 @@ import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
 import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
+import com.limelight.ui.glass.barItem
 import com.limelight.ui.glass.clipInScaled
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.pressable
@@ -138,6 +141,12 @@ fun showAppScreen(activity: ComponentActivity, model: AppListModel, actions: App
 private val CardShape = RoundedRectangle(32.dp)
 private val CardWidth = 208.dp
 private val CardHeight = 296.dp
+/** Width by height; a smaller card keeps it. */
+internal val CardAspect = CardWidth / CardHeight
+/** The buttons on a card: from its edges, and how high. [VerbWidth] is about as wide as "Start" is. */
+private val ButtonGap = 10.dp
+private val ButtonHeight = 44.dp
+private val VerbWidth = 90.dp
 /** Space around a card inside its item: an item is cut to its own size while it fades in, and the selected card is 4% larger. */
 private val CardRoom = 8.dp
 private val RowHeight = 340.dp
@@ -341,19 +350,27 @@ private fun AppCardView(
                 if (!card.hidden && card.custom > 0) Chip(stringResource(R.string.applist_badge_custom, card.custom), icon = R.drawable.gl_ic_sliders)
                 if (card.hidden) Chip(stringResource(R.string.applist_badge_hidden), icon = R.drawable.gl_ic_eye_off)
             }
-            AnimatedVisibility(showVerb, Modifier.align(Alignment.BottomStart).padding(10.dp), enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(showVerb, Modifier.align(Alignment.BottomStart).padding(ButtonGap), enter = fadeIn(), exit = fadeOut()) {
                 GlassPill(
                     stringResource(if (isRunning) R.string.applist_verb_resume else R.string.applist_verb_start),
                     onTap, icon = R.drawable.gl_ic_play, tone = ButtonTone.Glass, adaptive = true,
+                    light = card.lightAt(size, 0.dp, VerbWidth),
                 )
             }
             GlassIconButton(
                 R.drawable.gl_ic_more_v, stringResource(R.string.applist_card_menu, card.name), onMenu,
-                Modifier.align(Alignment.BottomEnd).padding(10.dp).then(menu.here), size = 44.dp, adaptive = true,
+                Modifier.align(Alignment.BottomEnd).padding(ButtonGap).then(menu.here), size = ButtonHeight, adaptive = true,
+                light = card.lightAt(size, size.width - ButtonHeight - ButtonGap * 2, ButtonHeight),
             )
         }
     }
 }
+
+/** How bright the cover is under a button at the bottom of the card, [ButtonGap] beside [start]; null without a cover. */
+private fun AppCard.lightAt(size: DpSize, start: Dp, width: Dp): Float? = light?.mean(
+    (start + ButtonGap) / size.width, 1f - (ButtonHeight + ButtonGap) / size.height,
+    (start + ButtonGap + width) / size.width, 1f - ButtonGap / size.height,
+)
 
 /** A card without cover art: the app's name on a dark tile. */
 @Composable
@@ -389,49 +406,33 @@ private fun Chip(text: String, dot: Color? = null, icon: Int? = null) {
 private fun HeaderActions(
     model: AppListModel, actions: AppScreenActions, chipButton: PopupButton, moreButton: PopupButton, onChip: () -> Unit, onMore: () -> Unit,
 ) {
-    run {
-        // The kit's cap-bar: the chip as the lighter capsule, then plain icon buttons
-        Row(
-            Modifier.height(52.dp).glass(GlassShapes.Pill).padding(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val chip = model.chip
-            if (chip != null) {
-                val desc = stringResource(R.string.applist_chip_desc)
-                Row(
-                    Modifier
-                        .padding(start = 2.dp)
-                        .height(44.dp)
-                        .then(chipButton.here)
-                        .pressable(onChip, label = desc)
-                        .clip(GlassShapes.Pill)
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .padding(start = 13.dp, end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(Color(chip.dotColor)))
-                    GlassText(chipLabel(chip), GlassType.Label, maxLines = 1)
-                    GlassIcon(R.drawable.gl_ic_chev_down, 16.dp, GlassColors.T2)
-                }
+    // The kit's cap-bar: the chip as the lighter capsule, then plain icon buttons
+    GlassBar(2.dp) {
+        val chip = model.chip
+        if (chip != null) {
+            Row(
+                Modifier
+                    .padding(start = 2.dp)
+                    .height(44.dp)
+                    .then(chipButton.here)
+                    .barItem(onChip, stringResource(R.string.applist_chip_desc), fill = Color.White.copy(alpha = 0.14f))
+                    .padding(start = 13.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(Color(chip.dotColor)))
+                GlassText(chipLabel(chip), GlassType.Label, maxLines = 1)
+                GlassIcon(R.drawable.gl_ic_chev_down, 16.dp, GlassColors.T2)
             }
-            HeaderButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
-            HeaderButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, moreButton.here)
         }
+        GlassBarButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
+        GlassBarButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, moreButton.here)
     }
 }
 
 private fun chipLabel(chip: NetworkChip): String {
     val preset = chip.presets.firstOrNull { it.uuid == chip.selected }
     return if (chip.presetsOff || preset == null) chip.networkName else "${chip.networkName} · ${preset.name}"
-}
-
-@Composable
-private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(48.dp).pressable(onClick, label = label, shape = CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { GlassIcon(icon, 20.dp) }
 }
 
 @Composable

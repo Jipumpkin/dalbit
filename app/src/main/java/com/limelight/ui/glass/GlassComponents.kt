@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -223,9 +224,11 @@ fun GlassIconButton(
     iconSize: Dp = 20.dp,
     /** Over cover art: the glass and icon adapt to a light picture (see [GlassLuminance]). */
     adaptive: Boolean = false,
+    /** With [adaptive]: how bright it is there, for the first frame. */
+    light: Float? = null,
 ) {
     val press = rememberLiquidPress()
-    val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance() else null
+    val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance(light) else null
     val tint = when {
         iconTint != Color.Unspecified -> iconTint
         luminance != null -> luminance.contentColor
@@ -252,9 +255,11 @@ fun GlassPill(
     enabled: Boolean = true,
     /** Over cover art: the glass and text adapt to a light picture (see [GlassLuminance]). */
     adaptive: Boolean = false,
+    /** With [adaptive]: how bright it is there, for the first frame. */
+    light: Float? = null,
 ) {
     val press = rememberLiquidPress()
-    val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance() else null
+    val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance(light) else null
     val textColor = luminance?.contentColor ?: tone.text
     Row(
         modifier
@@ -273,6 +278,35 @@ fun GlassPill(
             maxLines = 2,
         )
     }
+}
+
+/**
+ * The capsule with some buttons of the top bar ([barItem]). Its glass lies under them as something of its own: glass clips
+ * what is in it, and a pressed button swells past its edge.
+ */
+@Composable
+internal fun GlassBar(inset: Dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Box(modifier.height(52.dp)) {
+        Box(Modifier.matchParentSize().glass(GlassShapes.Pill))
+        Row(Modifier.fillMaxHeight().padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically, content = content)
+    }
+}
+
+/** A round or capsule button in a [GlassBar], without glass of its own. Give it its size first. */
+@Composable
+internal fun Modifier.barItem(onClick: () -> Unit, label: String, fill: Color = Color.Transparent): Modifier {
+    val press = rememberLiquidPress()
+    return this
+        .graphicsLayer { liquidPress(press) }
+        .clip(GlassShapes.Pill)
+        .background(fill)
+        .liquidClickable(press, onClick, label = label)
+}
+
+/** The one for an icon alone. */
+@Composable
+internal fun GlassBarButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.size(48.dp).barItem(onClick, label), contentAlignment = Alignment.Center) { GlassIcon(icon, 20.dp) }
 }
 
 // ---- small status pieces --------------------------------------------------------------------

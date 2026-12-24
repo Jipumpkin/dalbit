@@ -205,7 +205,7 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
                     onBack = actions::close, backLabel = stringResource(R.string.applist_back),
                 ) {
                     // The kit's cap-bar: the main action as the lighter capsule
-                    Row(Modifier.height(52.dp).glass(GlassShapes.Pill).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassBar(4.dp) {
                         BarItem(R.drawable.gl_ic_download, stringResource(R.string.deck_profile_import), false, compact, actions::import)
                         BarItem(R.drawable.gl_ic_plus, stringResource(R.string.deck_profile_new), true, compact) {
                             show(ProfilesDialog.New(PageConfigController.freeName(context, profiles.map { it.name })))
@@ -238,9 +238,7 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
 private fun BarItem(@DrawableRes icon: Int, text: String, on: Boolean, small: Boolean, onClick: () -> Unit) {
     val shaped = Modifier
         .height(44.dp)
-        .pressable(onClick, label = text)
-        .clip(GlassShapes.Pill)
-        .background(Color.White.copy(alpha = if (on) 0.14f else 0f))
+        .barItem(onClick, text, fill = Color.White.copy(alpha = if (on) 0.14f else 0f))
     if (small) Box(shaped.width(52.dp), contentAlignment = Alignment.Center) { GlassIcon(icon, 18.dp) }
     else Row(
         shaped.padding(start = 14.dp, end = 16.dp),

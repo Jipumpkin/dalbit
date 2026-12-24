@@ -34,8 +34,8 @@ import kotlin.math.abs
  * of its backdrop after it has changed.
  */
 @Stable
-class GlassLuminance internal constructor(internal val layer: GraphicsLayer) {
-    internal val luminance = Animatable(0f)
+class GlassLuminance internal constructor(internal val layer: GraphicsLayer, start: Float = 0f) {
+    internal val luminance = Animatable(start)
 
     private val changes = Channel<Unit>(Channel.CONFLATED)
     @Volatile
@@ -47,7 +47,7 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer) {
         changes.trySend(Unit)
     }
 
-    private val content = Animatable(Color.White)
+    private val content = Animatable(if (start > 0.5f) Color.Black else Color.White)
 
     /** White over dark pictures, black over light ones; animates over one second. */
     val contentColor: Color get() = content.value
@@ -69,16 +69,12 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer) {
                     val pixels = image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
                     val thumbnail = Bitmap.createScaledBitmap(pixels, 5, 5, false)
                     thumbnail.getPixels(buffer, 0, 5, 0, 0, 5, 5)
-                    buffer.sumOf { argb ->
-                        val r = (argb shr 16 and 0xFF) / 255f
-                        val g = (argb shr 8 and 0xFF) / 255f
-                        val b = (argb and 0xFF) / 255f
-                        0.2126 * r + 0.7152 * g + 0.0722 * b
-                    } / buffer.size
+                    buffer.sumOf { luminance(it).toDouble() } / buffer.size
                 }
                 // Animate only on a real change: an animation to the same value still draws
                 // frames, which would keep a still screen redrawing.
-                val color = if (average > 0.5) Color.Black else Color.White
+                // A picture of middle brightness keeps the colour it began with: the first look is not exactly the same
+                val color = if (average > if (content.targetValue == Color.Black) 0.45 else 0.55) Color.Black else Color.White
                 if (content.targetValue != color) launch { content.animateTo(color, tween(1000)) }
                 if (abs(luminance.targetValue - average.toFloat()) > 0.02f) {
                     luminance.animateTo(average.toFloat(), tween(1000))
@@ -92,10 +88,11 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer) {
 private const val SETTLED = 400L
 private val reading = Mutex()
 
+/** @param start how bright it is there, where that is known before the first frame ([PictureLight]). Without it the glass begins as over black. */
 @Composable
-fun rememberGlassLuminance(): GlassLuminance {
+fun rememberGlassLuminance(start: Float? = null): GlassLuminance {
     val layer = rememberGraphicsLayer()
-    val holder = remember(layer) { GlassLuminance(layer) }
+    val holder = remember(layer, start) { GlassLuminance(layer, start ?: 0f) }
     LaunchedEffect(holder) { holder.follow() }
     return holder
 }

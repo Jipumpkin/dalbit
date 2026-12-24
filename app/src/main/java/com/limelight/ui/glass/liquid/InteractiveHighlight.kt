@@ -1,11 +1,13 @@
 // Ported from Kyant0/AndroidLiquidGlass (catalog app), Apache License 2.0,
-// https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name.
+// https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name, the strength (PressFeel), and a tap that is over
+// before the light is there shows it all the same.
 package com.limelight.ui.glass.liquid
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -19,7 +21,10 @@ import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.limelight.ui.glass.GlassSupport
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class InteractiveHighlight(
     val animationScope: CoroutineScope,
@@ -37,6 +42,7 @@ class InteractiveHighlight(
         Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
 
     private var startPosition = Offset.Zero
+    private var release: Job? = null
     val pressProgress: Float get() = pressProgressAnimation.value
     val offset: Offset get() = positionAnimation.value - startPosition
 
@@ -65,13 +71,13 @@ half4 main(float2 coord) {
             if (progress > 0f) {
                 if (shader != null) {
                     drawRect(
-                        Color.White.copy(0.08f * progress),
+                        Color.White.copy(PressFeel.Glow * progress),
                         blendMode = BlendMode.Plus
                     )
                     shader.apply {
                         val position = position(size, positionAnimation.value)
                         setFloatUniform("size", size.width, size.height)
-                        setColorUniform("color", Color.White.copy(0.15f * progress))
+                        setColorUniform("color", Color.White.copy(PressFeel.Finger * progress))
                         setFloatUniform("radius", size.minDimension * 1.5f)
                         setFloatUniform(
                             "position",
@@ -85,7 +91,7 @@ half4 main(float2 coord) {
                     )
                 } else {
                     drawRect(
-                        Color.White.copy(0.25f * progress),
+                        Color.White.copy(PressFeel.Flat * progress),
                         blendMode = BlendMode.Plus
                     )
                 }
@@ -98,6 +104,7 @@ half4 main(float2 coord) {
         Modifier.pointerInput(animationScope) {
             inspectDragGestures(
                 onDragStart = { down ->
+                    release?.cancel()
                     startPosition = down.position
                     animationScope.launch {
                         launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
@@ -105,7 +112,9 @@ half4 main(float2 coord) {
                     }
                 },
                 onDragEnd = {
-                    animationScope.launch {
+                    release = animationScope.launch {
+                        // The spring needs a tenth of a second to get there, a quick tap is shorter
+                        withTimeoutOrNull(200) { snapshotFlow { pressProgressAnimation.value }.first { it >= 0.95f } }
                         launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
                         launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
                     }
