@@ -5,9 +5,6 @@ package com.limelight.ui.settings
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,25 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -124,88 +107,56 @@ internal val SettingSpec.hasEditor: Boolean
     get() = kind != SettingKind.TOGGLE && stores
 
 @Composable
-internal fun SettingsDialogs(
-    model: SettingsModel, actions: SettingActions, dialog: SettingsDialog, compact: Boolean, show: (SettingsDialog?) -> Unit,
-) {
+internal fun SettingsDialogs(model: SettingsModel, actions: SettingActions, compact: Boolean, show: (SettingsDialog?) -> Unit) = GlassPopup(
+    model.dialog, { show(model.dialog?.back()) },
+    // An explanation leaves what it explains in sight
+    look = { if (it is SettingsDialog.Info) PopupLook.Note else PopupLook.Window },
+    // Back in a dialog: to what was open on top of it
+    first = { (it as? SettingsDialog.Base)?.run { focus.takeIf { opened != null } } },
+) { dialog ->
     val close = { show(dialog.back()) }
-    GlassScrim(close, if (dialog is SettingsDialog.Info) Color.Black.copy(alpha = 0.12f) else GlassColors.Scrim) {
-        val focus = remember { FocusRequester() }
-        val input = LocalInputModeManager.current
-        // Only for the keyboard and gamepad: by touch it would open the on-screen keyboard over a text field
-        // The frame takes it then, and when nothing in the dialog can: Esc must work and no key reach the screen behind
-        val frame = remember { FocusRequester() }
-        var bare by remember(dialog) { mutableStateOf(false) }
-        LaunchedEffect(dialog) {
-            if (input.inputMode != InputMode.Keyboard) {
-                bare = true
-                frame.requestFocus()
-                return@LaunchedEffect
-            }
-            // Back in a dialog: to what was open on top of it
-            if ((dialog as? SettingsDialog.Base)?.run { opened != null && this.focus.requestFocus(FocusDirection.Enter) } == true) return@LaunchedEffect
-            if (!focus.requestFocus(FocusDirection.Enter)) {
-                bare = true
-                frame.requestFocus()
-            }
+    when (dialog) {
+        SettingsDialog.PickPc -> PickDialog(
+            stringResource(R.string.settings_choose_pc),
+            model.pcs.map { it.name }, model.pcs.indexOfFirst { it.uuid == model.pc?.uuid },
+            stringResource(R.string.settings_no_pcs), close,
+        ) {
+            model.openPc(model.pcs[it])
+            close()
         }
-        val escape = { key: KeyEvent ->
-            (key.key == Key.Escape).also { if (it && key.type == KeyEventType.KeyUp) close() }
-        }
-        Box(
-            Modifier
-                // Twice: while a text field has the focus, the on-screen keyboard would swallow Esc
-                .onInterceptKeyBeforeSoftKeyboard(escape)
-                .onPreviewKeyEvent(escape)
-                .focusRequester(frame)
-                .onFocusChanged { if (it.hasFocus && !it.isFocused) bare = false }
-                .focusProperties { canFocus = bare }
-                .focusable()
-                .focusRequester(focus)
-                .focusGroup(),
-            contentAlignment = Alignment.Center,
-        ) { key(dialog) { when (dialog) {
-            SettingsDialog.PickPc -> PickDialog(
-                stringResource(R.string.settings_choose_pc),
-                model.pcs.map { it.name }, model.pcs.indexOfFirst { it.uuid == model.pc?.uuid },
-                stringResource(R.string.settings_no_pcs), close,
-            ) {
-                model.openPc(model.pcs[it])
-                close()
-            }
-            SettingsDialog.ResetAll -> DialogFrame(stringResource(R.string.settings_reset_all_title, model.scopeName().orEmpty())) {
-                GlassText(
-                    stringResource(
-                        if (model.scope == Scope.APP) R.string.settings_reset_all_app_message
-                        else R.string.settings_reset_all_pc_message
-                    ),
-                    GlassType.Body,
+        SettingsDialog.ResetAll -> DialogFrame(stringResource(R.string.settings_reset_all_title, model.scopeName().orEmpty())) {
+            GlassText(
+                stringResource(
+                    if (model.scope == Scope.APP) R.string.settings_reset_all_app_message
+                    else R.string.settings_reset_all_pc_message
+                ),
+                GlassType.Body,
+            )
+            DialogActions {
+                GlassPill(stringResource(R.string.cancel), close, large = true)
+                GlassPill(
+                    stringResource(R.string.settings_reset_all), { model.resetAll(); close() },
+                    tone = ButtonTone.Danger, large = true,
                 )
-                DialogActions {
-                    GlassPill(stringResource(R.string.cancel), close, large = true)
-                    GlassPill(
-                        stringResource(R.string.settings_reset_all), { model.resetAll(); close() },
-                        tone = ButtonTone.Danger, large = true,
-                    )
-                }
             }
-            is SettingsDialog.ImportApp -> ImportAppDialog(model, dialog, close)
-            is SettingsDialog.Edit -> EditDialog(scopeEditor(model, actions, dialog.spec, compact, close)) {
-                show(SettingsDialog.NativeWarning(it))
-            }
-            is SettingsDialog.Info -> InfoDialog(dialog.spec)
-            is SettingsDialog.NativeWarning -> DialogFrame(stringResource(dialog.title)) {
-                GlassText(stringResource(R.string.text_native_res_dialog), GlassType.Body)
-                DialogActions { GlassPill(stringResource(R.string.custom_resolution_done), close, tone = ButtonTone.Accent) }
-            }
-            is SettingsDialog.Presets -> PresetsDialog(model, dialog, compact, show)
-            is SettingsDialog.PresetMenu -> PresetMenuDialog(model, dialog, show)
-            is SettingsDialog.PresetEdit -> PresetEditDialog(model, actions, dialog, compact, show)
-            is SettingsDialog.PresetValue -> EditDialog(presetEditor(model, actions, dialog, compact, show)) {
-                show(SettingsDialog.NativeWarning(it, dialog.parent))
-            }
-            is SettingsDialog.PresetLeave -> PresetLeaveDialog(model, dialog, show)
-            is SettingsDialog.PresetDelete -> PresetDeleteDialog(model, dialog, show)
-        } } }
+        }
+        is SettingsDialog.ImportApp -> ImportAppDialog(model, dialog, close)
+        is SettingsDialog.Edit -> EditDialog(scopeEditor(model, actions, dialog.spec, compact, close)) {
+            show(SettingsDialog.NativeWarning(it))
+        }
+        is SettingsDialog.Info -> InfoDialog(dialog.spec)
+        is SettingsDialog.NativeWarning -> DialogFrame(stringResource(dialog.title)) {
+            GlassText(stringResource(R.string.text_native_res_dialog), GlassType.Body)
+            DialogActions { GlassPill(stringResource(R.string.custom_resolution_done), close, tone = ButtonTone.Accent) }
+        }
+        is SettingsDialog.Presets -> PresetsDialog(model, dialog, compact, show)
+        is SettingsDialog.PresetMenu -> PresetMenuDialog(model, dialog, show)
+        is SettingsDialog.PresetEdit -> PresetEditDialog(model, actions, dialog, compact, show)
+        is SettingsDialog.PresetValue -> EditDialog(presetEditor(model, actions, dialog, compact, show)) {
+            show(SettingsDialog.NativeWarning(it, dialog.parent))
+        }
+        is SettingsDialog.PresetLeave -> PresetLeaveDialog(model, dialog, show)
+        is SettingsDialog.PresetDelete -> PresetDeleteDialog(model, dialog, show)
     }
 }
 
@@ -693,7 +644,7 @@ private fun Dots(level: Int) {
 private fun EditorFrame(
     editor: Editor, onDone: () -> Unit, width: Dp = 500.dp, @StringRes description: Int = 0, scrolls: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
-) = BoxWithConstraints(Modifier.imePadding(), contentAlignment = Alignment.Center) {
+) = BoxWithConstraints(contentAlignment = Alignment.Center) {
     val short = maxHeight < 440.dp
     val tiny = maxHeight < 280.dp
     val follow: (@Composable () -> Unit)? = if (!editor.settings.canReset(editor.spec)) null else ({
@@ -744,16 +695,14 @@ internal fun Actions(compact: Boolean, start: (@Composable () -> Unit)?, end: @C
     }
 }
 
-/** A dialog card that keeps taps on itself (the scrim behind it closes on a tap) and clear of the keyboard. [title] null: no top line. */
+/** A dialog card. [title] null: no top line. */
 @Composable
 internal fun DialogFrame(
     title: String?, width: Dp = 500.dp, style: TextStyle = GlassType.H2, badge: @Composable () -> Unit = {},
     margin: Dp = 24.dp, actions: @Composable RowScope.() -> Unit = {},
     icon: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit,
 ) {
-    GlassDialogCard(
-        Modifier.imePadding().padding(margin).widthIn(max = width).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
-    ) {
+    GlassDialogCard(Modifier.padding(margin).widthIn(max = width).fillMaxWidth()) {
         if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             icon()
             GlassText(title, style, Modifier.weight(1f))

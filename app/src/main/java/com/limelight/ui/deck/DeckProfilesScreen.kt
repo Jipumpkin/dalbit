@@ -2,13 +2,11 @@
 package com.limelight.ui.deck
 
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,11 +16,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -34,7 +33,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -48,19 +46,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,7 +69,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limelight.R
@@ -114,11 +110,14 @@ internal sealed interface ProfilesDialog {
         /** Shows the sets in place of the rest. */
         var picking by mutableStateOf(false)
     }
-    /** What ⋮ offers, at [at] in the screen without its insets. */
-    class Menu(val profile: DeckProfile, val at: IntOffset) : ProfilesDialog
+    /** What ⋮ offers. [button] is that button, in the root. */
+    class Menu(val profile: DeckProfile, val button: Rect) : ProfilesDialog
     class Rename(val profile: DeckProfile) : ProfilesDialog
     class Delete(val profile: DeckProfile) : ProfilesDialog
 }
+
+/** What is shown: a new profile has two pages. */
+private data class Page(val dialog: ProfilesDialog, val picking: Boolean)
 
 interface DeckProfilesActions {
     fun close()
@@ -151,14 +150,7 @@ private val PictureShape = GlassShapes.Tile
 @Composable
 private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesActions) {
     val status = rememberDalbitStatus()
-    val focusReturn = remember { FocusReturn() }
-    val input = LocalInputModeManager.current
-    val dialog = model.dialog
-    val show = { next: ProfilesDialog? ->
-        model.dialog = next
-        // While the dialog still has the focus: once it is gone the window gives the focus to its first item
-        if (next == null && input.inputMode == InputMode.Keyboard) focusReturn.back()
-    }
+    val show = { next: ProfilesDialog? -> model.dialog = next }
     val profiles = model.profiles
     val context = LocalContext.current
 
@@ -168,93 +160,75 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
             // A phone on its side: the new profile's two questions go beside each other
             val low = !compact && maxHeight < 480.dp
             val side = if (compact) 16.dp else 24.dp
-            // Where the menu opens is told in this box, which leaves out the insets like the menu's own layer
-            val inside = remember { arrayOfNulls<LayoutCoordinates>(1) }
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalFocusReturn provides focusReturn) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .onPlaced { inside[0] = it }
-                        // Asks the model: a dialog that just closed is still in this composition's [dialog]
-                        .focusProperties { onEnter = { if (model.dialog != null) cancelFocusChange() } }
-                        .focusGroup(),
-                ) {
-                    val scroll = rememberScrollState()
-                    val viewport = remember { arrayOfNulls<LayoutCoordinates>(1) }
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val columns = if (maxWidth - side * 2 >= CardMin * 2 + Gap) 2 else 1
-                        val narrow = (maxWidth - side * 2 - Gap * (columns - 1)) / columns < CardMin
-                        val reorder = rememberReorder(profiles.size, scroll, { viewport[0] }, grid = true, actions::move)
-                        FocusScrollInsets(24.dp, 24.dp) {
-                            Column(
-                                Modifier
-                                    .fillMaxSize()
-                                    // The content starts lower than the page: cut at its edge, the shadow of the cards would show a line
-                                    .padding(top = if (compact) 88.dp else 92.dp)
-                                    .onPlaced { viewport[0] = it }
-                                    .scrollEdgeFade(scroll, 24.dp)
-                                    .verticalScroll(scroll)
-                                    .padding(start = side, end = side, top = 32.dp, bottom = 24.dp),
-                                verticalArrangement = Arrangement.spacedBy(Gap),
-                            ) {
-                                CardGrid(columns, Gap, Modifier.fillMaxWidth()) {
-                                    profiles.forEachIndexed { i, profile ->
-                                        key(profile.id) {
-                                            ProfileCard(
-                                                profile, profile.id == model.current, narrow, reorder.item(i),
-                                                if (profiles.size > 1) Modifier.dragsItem(reorder, i, afterLongPress = true) else Modifier,
-                                                onUse = { if (profile.id != model.current) actions.use(profile) },
-                                                onEdit = { actions.edit(profile) },
-                                                onMenu = { button ->
-                                                    val b = inside[0]!!.localBoundingBoxOf(button)
-                                                    show(ProfilesDialog.Menu(profile, with(density) {
-                                                        IntOffset((b.right - MenuWidth.toPx()).toInt(), (b.bottom + 8.dp.toPx()).toInt())
-                                                    }))
-                                                },
-                                            )
-                                        }
+            // Without the keyboard of a dialog: the cards stay where they are behind it
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
+                val scroll = rememberScrollState()
+                val viewport = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val columns = if (maxWidth - side * 2 >= CardMin * 2 + Gap) 2 else 1
+                    val narrow = (maxWidth - side * 2 - Gap * (columns - 1)) / columns < CardMin
+                    val reorder = rememberReorder(profiles.size, scroll, { viewport[0] }, grid = true, actions::move)
+                    FocusScrollInsets(24.dp, 24.dp) {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                // The content starts lower than the page: cut at its edge, the shadow of the cards would show a line
+                                .padding(top = if (compact) 88.dp else 92.dp)
+                                .onPlaced { viewport[0] = it }
+                                .scrollEdgeFade(scroll, 24.dp)
+                                .verticalScroll(scroll)
+                                .padding(start = side, end = side, top = 32.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(Gap),
+                        ) {
+                            CardGrid(columns, Gap, Modifier.fillMaxWidth()) {
+                                profiles.forEachIndexed { i, profile ->
+                                    key(profile.id) {
+                                        ProfileCard(
+                                            profile, profile.id == model.current, narrow, reorder.item(i),
+                                            if (profiles.size > 1) Modifier.dragsItem(reorder, i, afterLongPress = true) else Modifier,
+                                            onUse = { if (profile.id != model.current) actions.use(profile) },
+                                            onEdit = { actions.edit(profile) },
+                                            onMenu = { button -> show(ProfilesDialog.Menu(profile, button.boundsInRoot())) },
+                                        )
                                     }
                                 }
-                                GlassText(
-                                    stringResource(if (profiles.size > 1) R.string.deck_profiles_hint_order else R.string.deck_profiles_hint),
-                                    GlassType.Small, Modifier.padding(horizontal = 8.dp),
-                                )
                             }
+                            GlassText(
+                                stringResource(if (profiles.size > 1) R.string.deck_profiles_hint_order else R.string.deck_profiles_hint),
+                                GlassType.Small, Modifier.padding(horizontal = 8.dp),
+                            )
                         }
                     }
-                    DalbitTopBar(
-                        status = status, title = stringResource(R.string.deck_profiles_title),
-                        onBack = actions::close, backLabel = stringResource(R.string.applist_back),
-                    ) {
-                        // The kit's cap-bar: the main action as the lighter capsule
-                        Row(Modifier.height(52.dp).glass(GlassShapes.Pill).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            BarItem(R.drawable.gl_ic_download, stringResource(R.string.deck_profile_import), false, compact, actions::import)
-                            BarItem(R.drawable.gl_ic_plus, stringResource(R.string.deck_profile_new), true, compact) {
-                                show(ProfilesDialog.New(PageConfigController.freeName(context, profiles.map { it.name })))
-                            }
+                }
+                DalbitTopBar(
+                    status = status, title = stringResource(R.string.deck_profiles_title),
+                    onBack = actions::close, backLabel = stringResource(R.string.applist_back),
+                ) {
+                    // The kit's cap-bar: the main action as the lighter capsule
+                    Row(Modifier.height(52.dp).glass(GlassShapes.Pill).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BarItem(R.drawable.gl_ic_download, stringResource(R.string.deck_profile_import), false, compact, actions::import)
+                        BarItem(R.drawable.gl_ic_plus, stringResource(R.string.deck_profile_new), true, compact) {
+                            show(ProfilesDialog.New(PageConfigController.freeName(context, profiles.map { it.name })))
                         }
                     }
                 }
             }
-            val back = {
-                if (dialog is ProfilesDialog.New && dialog.picking) dialog.picking = false else show(null)
-            }
-            BackHandler(enabled = dialog != null) { back() }
-            when (dialog) {
-                null -> Unit
-                is ProfilesDialog.Menu -> GlassDialogLayer(back) {
-                    AnchoredMenu(dialog.at) { ProfileMenu(model, dialog.profile, actions, show) }
+            val field = remember { FocusRequester() }
+            GlassPopup(
+                model.dialog?.let { Page(it, (it as? ProfilesDialog.New)?.picking == true) },
+                { model.dialog.let { if (it is ProfilesDialog.New && it.picking) it.picking = false else show(null) } },
+                look = { if (it.dialog is ProfilesDialog.Menu) PopupLook.Menu else PopupLook.Window },
+                from = { (it.dialog as? ProfilesDialog.Menu)?.button?.center },
+                first = { field.takeIf { _ -> it.dialog is ProfilesDialog.Rename } },
+            ) { (dialog, picking) ->
+                when (dialog) {
+                    is ProfilesDialog.Menu -> AnchoredMenu({ Offset(dialog.button.right - MenuWidth.toPx(), dialog.button.bottom + 8.dp.toPx()) }) {
+                        ProfileMenu(model, dialog.profile, actions, show)
+                    }
+                    is ProfilesDialog.New -> if (picking) SetsDialog(dialog) else NewDialog(model, dialog, compact, low, { show(null) }, actions)
+                    is ProfilesDialog.Rename -> RenameDialog(dialog.profile, field, { show(null) }, actions)
+                    is ProfilesDialog.Delete -> DeleteDialog(dialog.profile, { show(null) }, actions)
                 }
-                is ProfilesDialog.New -> GlassDialogLayer(back, step = dialog.picking) {
-                    if (dialog.picking) SetsDialog(dialog) else NewDialog(model, dialog, compact, low, { show(null) }, actions)
-                }
-                is ProfilesDialog.Rename -> {
-                    val field = remember { FocusRequester() }
-                    GlassDialogLayer(back, field) { RenameDialog(dialog.profile, field, { show(null) }, actions) }
-                }
-                is ProfilesDialog.Delete -> GlassDialogLayer(back) { DeleteDialog(dialog.profile, { show(null) }, actions) }
             }
         }
     }
@@ -444,7 +418,7 @@ private fun NewDialog(
 private fun NameFrame(
     title: String, width: Dp, margin: Dp, done: String, enabled: Boolean, onDone: () -> Unit, close: () -> Unit,
     content: @Composable ColumnScope.(typing: Boolean, buttons: @Composable () -> Unit) -> Unit,
-) = BoxWithConstraints(Modifier.imePadding(), contentAlignment = Alignment.Center) {
+) = BoxWithConstraints(contentAlignment = Alignment.Center) {
     val typing = maxHeight < 300.dp
     val buttons: @Composable () -> Unit = {
         GlassPill(stringResource(R.string.cancel), close, tone = ButtonTone.Ghost)

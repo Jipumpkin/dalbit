@@ -6,7 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -61,13 +59,7 @@ private fun HelpScreen(page: WebView, model: HelpModel, back: () -> Unit) {
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .focusProperties { onEnter = { if (model.loading) cancelFocusChange() } }
-                    .focusGroup(),
-            ) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 AndroidView(
                     { page },
                     Modifier
@@ -86,15 +78,12 @@ private fun HelpScreen(page: WebView, model: HelpModel, back: () -> Unit) {
                     onBack = back, backLabel = stringResource(R.string.applist_back),
                 )
             }
-            if (model.loading) {
-                // Nothing closes it: it goes when the page is there
-                BackHandler { }
-                GlassDialogLayer({}) {
-                    GlassNoticeCard(
-                        R.drawable.gl_ic_help, stringResource(R.string.help_loading_title), stringResource(R.string.help_loading_msg),
-                        width = 460.dp, end = { GlassSpinner(22.dp, 2.5.dp) },
-                    )
-                }
+            // Nothing closes it: it goes when the page is there
+            GlassPopup(Unit.takeIf { model.loading }, {}) {
+                GlassNoticeCard(
+                    R.drawable.gl_ic_help, stringResource(R.string.help_loading_title), stringResource(R.string.help_loading_msg),
+                    width = 460.dp, end = { GlassSpinner(22.dp, 2.5.dp) },
+                )
             }
         }
     }

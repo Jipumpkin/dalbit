@@ -8,7 +8,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,11 +19,12 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
@@ -116,14 +114,8 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     val onClose = { leaveSettings(activity, model) }
     // The first of the back handlers: those below come before it
     BackHandler { onClose() }
-    val dialog = model.dialog
-    val focusReturn = remember { FocusReturn() }
     val input = LocalInputModeManager.current
-    val show = { next: SettingsDialog? ->
-        model.dialog = next
-        // While the dialog still has the focus: once it is gone the window gives the focus to its first item
-        if (next == null && input.inputMode == InputMode.Keyboard) focusReturn.back()
-    }
+    val show = { next: SettingsDialog? -> model.dialog = next }
     // Narrow windows show the categories first, then the settings of the one tapped
     var inGroup by rememberSaveable { mutableStateOf(false) }
     // The settings keep their place while the search has theirs
@@ -163,14 +155,11 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
             val results = rememberSearchResults(model, model.query.orEmpty())
             BackHandler(enabled = compact && inGroup) { inGroup = false }
             BackHandler(enabled = searching) { model.query = null }
-            CompositionLocalProvider(LocalFocusReturn provides focusReturn) { Box(
+            Box(
                 Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    // The keyboard stays in an open dialog and comes back to the row it was opened from
-                    // Asks the model: a dialog that just closed is still in this composition's [dialog]
-                    .focusProperties { onEnter = { if (model.dialog != null) cancelFocusChange() } }
-                    .focusGroup()
+                    // Only the search has a keyboard of its own: under a dialog's the list stays where it is
+                    .windowInsetsPadding(if (searching && model.dialog == null) WindowInsets.safeDrawing else WindowInsets.safeDrawing.exclude(WindowInsets.ime))
                     // An on-screen keyboard would swallow Esc, as in the dialogs
                     .onInterceptKeyBeforeSoftKeyboard { key ->
                         (searching && key.key == Key.Escape).also { if (it && key.type == KeyEventType.KeyUp) model.query = null }
@@ -213,9 +202,8 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
                     )
                     if (!compact) scopeBar()
                 }
-            } }
-            BackHandler(enabled = dialog != null) { show(dialog?.back()) }
-            dialog?.let { SettingsDialogs(model, actions, it, compact, show) }
+            }
+            SettingsDialogs(model, actions, compact, show)
         }
     }
 }

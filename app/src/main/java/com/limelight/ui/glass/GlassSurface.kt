@@ -1,7 +1,5 @@
 package com.limelight.ui.glass
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,15 +11,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,26 +88,14 @@ private val PieceCap = Color(0xFF585858)
 /** Text and icon colour inside an adaptive glass surface; Unspecified means the kit's white. */
 val LocalGlassContentColor = staticCompositionLocalOf { Color.Unspecified }
 
-/** Counts open dialogs, so the screen can dim its wallpaper where the glass samples it. */
-@Stable
-internal class GlassDim {
-    var open by mutableIntStateOf(0)
-}
-
-internal val LocalGlassDim = staticCompositionLocalOf<GlassDim?> { null }
-
 /** The screen's tilt sensor; the rim light of every glass surface follows it (catalog ControlCenter). */
 internal val LocalGlassLight = staticCompositionLocalOf<UISensor?> { null }
-
-/** What dialogs dim the wallpaper to (catalog DialogContent, dark theme). */
-private val DimColor = Color(0xFF121212).copy(alpha = 0.56f)
 
 /**
  * A screen whose [wallpaper] the glass surfaces in [content] sample. The wallpaper is recorded once
  * into a layer; every [glass] surface draws a blurred, refracted copy of the part behind it.
- * While a dialog is open the wallpaper is dimmed inside that layer, so the dialog's glass sees
- * the dimmed picture too (as the catalog's dialog does). [GlassOverlay] stands over [content] and its glass
- * samples the content as well; only then is the content recorded, so it costs nothing otherwise. Without [tilt] the rim light stays where it is.
+ * What stands over [content] is in [GlassOverlay] ([GlassPopup]); its glass samples the content as well. Only then is the
+ * content recorded, so it costs nothing otherwise. Without [tilt] the rim light stays where it is.
  * Without [keys] the keyboard never comes in, and nothing can stand over it.
  */
 @Composable
@@ -127,15 +107,10 @@ fun GlassScreen(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
-    val dim = remember { GlassDim() }
     val overlay = remember { GlassOverlay() }
     val front = rememberLayerBackdrop()
     val motion = rememberScreenMotion()
     val light = if (tilt) rememberUISensor() else null
-    val dimAmount = remember { Animatable(0f) }
-    LaunchedEffect(dim) {
-        snapshotFlow { dim.open > 0 }.collect { dimAmount.animateTo(if (it) 1f else 0f, tween(220)) }
-    }
     Box(
         with(motion) {
             modifier.fillMaxSize().background(GlassColors.Ground)
@@ -150,15 +125,11 @@ fun GlassScreen(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer()
-                .layerBackdrop(backdrop)
-                .drawWithContent {
-                    drawContent()
-                    if (dimAmount.value > 0f) drawRect(DimColor, alpha = dimAmount.value)
-                },
+                .layerBackdrop(backdrop),
             content = wallpaper,
         )
         CompositionLocalProvider(
-            LocalGlassDim provides dim, LocalGlassLight provides light, LocalOverscrollFactory provides ScrollBounceFactory,
+            LocalGlassLight provides light, LocalOverscrollFactory provides ScrollBounceFactory,
             LocalGlassOverlay provides overlay, LocalScreenMotion provides motion,
         ) {
             ProvideGlassBackdrop(backdrop) {
@@ -185,16 +156,6 @@ private fun Modifier.under(overlay: GlassOverlay): Modifier = this
     .then(if (overlay.top?.modal == true) Modifier.clearAndSetSemantics {} else Modifier)
     .focusProperties { onEnter = { if (overlay.top != null) cancelFocusChange() } }
     .focusGroup()
-
-/** Keeps the screen's wallpaper dimmed while this is in the composition (dialogs, menus). */
-@Composable
-internal fun DimWallpaperWhileShown() {
-    val dim = LocalGlassDim.current ?: return
-    DisposableEffect(dim) {
-        dim.open++
-        onDispose { dim.open-- }
-    }
-}
 
 /**
  * Draws this element as glass of [kind] in [shape]. Below Android 12 (no RenderEffect) or outside a

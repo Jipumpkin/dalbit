@@ -12,7 +12,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +50,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -76,23 +74,13 @@ fun GlassSpinner(size: Dp = 16.dp, width: Dp = 2.dp) {
 }
 
 /**
- * Holds a dialog over a screen: the scrim, the keyboard's focus inside it, and Esc. [onDismiss] is what Esc
- * and a tap beside the dialog do. The focus starts on [first], or on the first item; [step] is anything
- * that changes when the dialog shows something else, for the focus to start over.
- */
-@Composable
-fun GlassDialogLayer(
-    onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, content: @Composable () -> Unit,
-) = GlassScrim(onDismiss) { DialogFocus(onDismiss, first, step, content = content) }
-
-/**
  * The keyboard's side of a window: the focus stays in it, Esc calls [onDismiss]. While not [active] it leaves the focus
  * alone. When it is active again the focus goes to where it was, by [returns]. The focus starts on [first], or on the first item;
  * a text field that wants it by touch too has to ask for it itself.
  */
 @Composable
 internal fun DialogFocus(
-    onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, active: Boolean = true, returns: FocusReturn? = null,
+    onDismiss: () -> Unit, first: FocusRequester? = null, active: Boolean = true, returns: FocusReturn? = null,
     content: @Composable () -> Unit,
 ) {
     val input = LocalInputModeManager.current
@@ -101,7 +89,7 @@ internal fun DialogFocus(
     val frame = remember { FocusRequester() }
     var bare by remember { mutableStateOf(true) }
     var within by remember { mutableStateOf(false) }
-    LaunchedEffect(step, input.inputMode, active) {
+    LaunchedEffect(input.inputMode, active) {
         // The first key on a keyboard ends the touch mode: whoever types stays in the field
         if (!active || within) return@LaunchedEffect
         val keys = input.inputMode == InputMode.Keyboard
@@ -140,8 +128,7 @@ fun GlassNoticeCard(
 ) {
     GlassDialogCard(
         Modifier.padding(16.dp).widthIn(max = width).fillMaxWidth()
-            .semantics { paneTitle = title }
-            .pointerInput(Unit) { detectTapGestures { } },
+            .semantics { paneTitle = title },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(44.dp).clip(GlassShapes.Field).background(tone.fill), contentAlignment = Alignment.Center) {

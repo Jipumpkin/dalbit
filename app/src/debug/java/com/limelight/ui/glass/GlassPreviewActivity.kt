@@ -282,16 +282,14 @@ private fun Preview(edgeStart: Int, bgStart: Int) {
             }
         }
 
-        if (dialog) {
-            GlassScrim({ dialog = false }) {
-                GlassDialogCard(Modifier.width(500.dp)) {
-                    GlassText("세션을 종료할까요?", GlassType.H2)
-                    GlassText("Steam이 PC에서 종료됩니다. 저장하지 않은 진행은 사라질 수 있어요.", GlassType.Body)
-                    DialogActions {
-                        GlassPill("취소", { dialog = false }, tone = ButtonTone.Ghost)
-                        GlassPill("연결만 끊기", { dialog = false })
-                        GlassPill("세션 종료", { dialog = false }, tone = ButtonTone.Danger)
-                    }
+        GlassPopup(Unit.takeIf { dialog }, { dialog = false }) {
+            GlassDialogCard(Modifier.width(500.dp)) {
+                GlassText("세션을 종료할까요?", GlassType.H2)
+                GlassText("Steam이 PC에서 종료됩니다. 저장하지 않은 진행은 사라질 수 있어요.", GlassType.Body)
+                DialogActions {
+                    GlassPill("취소", { dialog = false }, tone = ButtonTone.Ghost)
+                    GlassPill("연결만 끊기", { dialog = false })
+                    GlassPill("세션 종료", { dialog = false }, tone = ButtonTone.Danger)
                 }
             }
         }

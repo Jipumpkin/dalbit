@@ -2,7 +2,6 @@ package com.limelight.ui.apps
 
 import android.os.Build
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -73,15 +72,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -98,16 +100,18 @@ import com.limelight.ui.glass.GlassMenuItem
 import com.limelight.ui.glass.GlassMenuSeparator
 import com.limelight.ui.glass.GlassMenuTitle
 import com.limelight.ui.glass.GlassPill
+import com.limelight.ui.glass.GlassPopup
 import com.limelight.ui.glass.GlassRadio
 import com.limelight.ui.glass.GlassScreen
 import com.limelight.ui.glass.LimitTextScale
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
+import com.limelight.ui.glass.PopupButton
+import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.clipInScaled
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.pressable
 import com.limelight.ui.glass.rememberDalbitStatus
-import com.limelight.ui.glass.GlassScrim
 import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
@@ -116,6 +120,7 @@ import com.limelight.ui.glass.focusRing
 import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
+import kotlin.math.roundToInt
 
 /*
  * The app list (prototype "앱 목록", "숨긴 앱 보기", "앱 세부정보"): the selected app's cover art as
@@ -151,14 +156,14 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
     val visible = model.visible
     val selected = visible.firstOrNull { it.app.appId == model.selectedId } ?: visible.firstOrNull()
     var menuFor by remember { mutableStateOf<AppCard?>(null) }
-    var menuAnchor by remember { mutableStateOf(IntOffset.Zero) }
     var chipOpen by remember { mutableStateOf(false) }
     var moreOpen by remember { mutableStateOf(false) }
     var detailsFor by remember { mutableStateOf<AppCard?>(null) }
     // Card corners in the root, kept outside the state so scrolling recomposes nothing
     val cardBounds = remember { HashMap<Int, androidx.compose.ui.geometry.Rect>() }
-    val anyOpen = menuFor != null || chipOpen || moreOpen || detailsFor != null
-    BackHandler(enabled = anyOpen) { menuFor = null; chipOpen = false; moreOpen = false; detailsFor = null }
+    val menus = remember { HashMap<Int, PopupButton>() }
+    val chipButton = remember { PopupButton() }
+    val moreButton = remember { PopupButton() }
 
     LaunchedEffect(model.launchingId) {
         if (model.launchingId != -1) {
@@ -167,13 +172,8 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
         }
     }
 
-    val density = LocalDensity.current
     fun openMenu(card: AppCard) {
         model.selectedId = card.app.appId
-        val b = cardBounds[card.app.appId]
-        menuAnchor = if (b != null) with(density) {
-            IntOffset((b.left + 120.dp.toPx()).toInt(), (b.bottom + 16.dp.toPx()).toInt())
-        } else IntOffset.Zero
         menuFor = card
     }
 
@@ -216,7 +216,7 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                                                 actions.launch(card)
                                             }
                                         },
-                                        onMenu = { openMenu(card) },
+                                        onMenu = { openMenu(card) }, menu = menus.getOrPut(card.app.appId, ::PopupButton),
                                         modifier = Modifier.onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() },
                                     )
                                 }
@@ -232,11 +232,17 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                     onBack = actions::back,
                     backLabel = stringResource(R.string.applist_back),
                 ) {
-                    HeaderActions(model, actions, onChip = { chipOpen = true }, onMore = { moreOpen = true })
+                    HeaderActions(model, actions, chipButton, moreButton, onChip = { chipOpen = true }, onMore = { moreOpen = true })
                 }
 
-                if (selected != null && !anyOpen && !model.showHidden) {
-                    SelectedInfo(selected, model, actions, low, Modifier.align(Alignment.BottomStart).padding(start = 40.dp, end = 40.dp, bottom = if (low) 10.dp else 40.dp))
+                // The menu of a card opens over it
+                AnimatedVisibility(
+                    selected != null && menuFor == null && !model.showHidden, Modifier.align(Alignment.BottomStart),
+                    enter = fadeIn(), exit = fadeOut(),
+                ) {
+                    if (selected != null) SelectedInfo(
+                        selected, model, actions, low, Modifier.padding(start = 40.dp, end = 40.dp, bottom = if (low) 10.dp else 40.dp),
+                    )
                 }
                 if (model.showHidden) {
                     HiddenBanner(model, Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) 4.dp else 32.dp))
@@ -249,29 +255,18 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 ) { if (launching != null) LaunchingPill(launching, model.runningId == launching.app.appId) }
             }
 
-            if (menuFor != null) {
-                GlassScrim({ menuFor = null }, Color.Black.copy(alpha = 0.18f)) {}
-                AnchoredMenu(menuAnchor) {
-                    CardMenu(menuFor!!, model, actions, onDetails = { detailsFor = it }) { menuFor = null }
+            GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.app.appId]?.middle }) { card ->
+                AnchoredMenu({ cardBounds[card.app.appId]?.let { Offset(it.left + 120.dp.toPx(), it.bottom + 16.dp.toPx()) } }) {
+                    CardMenu(card, model, actions, onDetails = { detailsFor = it }) { menuFor = null }
                 }
             }
-            if (chipOpen) {
-                GlassScrim({ chipOpen = false }, Color.Black.copy(alpha = 0.18f)) {}
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 108.dp, end = 132.dp), contentAlignment = Alignment.TopEnd) {
-                    ChipMenu(model, actions) { chipOpen = false }
-                }
+            GlassPopup(Unit.takeIf { chipOpen }, { chipOpen = false }, { PopupLook.Menu }, { chipButton.middle }) {
+                HeaderMenu(132.dp) { ChipMenu(model, actions) { chipOpen = false } }
             }
-            if (moreOpen) {
-                GlassScrim({ moreOpen = false }, Color.Black.copy(alpha = 0.18f)) {}
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 108.dp, end = 28.dp), contentAlignment = Alignment.TopEnd) {
-                    MoreMenu(model, actions) { moreOpen = false }
-                }
+            GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { moreButton.middle }) {
+                HeaderMenu(28.dp) { MoreMenu(model, actions) { moreOpen = false } }
             }
-            detailsFor?.let { card ->
-                GlassScrim({ detailsFor = null }) {
-                    DetailsDialog(card, model, actions) { detailsFor = null }
-                }
-            }
+            GlassPopup(detailsFor, { detailsFor = null }) { card -> DetailsDialog(card, model, actions) { detailsFor = null } }
         }
     }
 }
@@ -301,6 +296,7 @@ private fun AppCardView(
     running: Int,
     onTap: () -> Unit,
     onMenu: () -> Unit,
+    menu: PopupButton,
     modifier: Modifier = Modifier,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -353,7 +349,7 @@ private fun AppCardView(
             }
             GlassIconButton(
                 R.drawable.gl_ic_more_v, stringResource(R.string.applist_card_menu, card.name), onMenu,
-                Modifier.align(Alignment.BottomEnd).padding(10.dp), size = 44.dp, adaptive = true,
+                Modifier.align(Alignment.BottomEnd).padding(10.dp).then(menu.here), size = 44.dp, adaptive = true,
             )
         }
     }
@@ -390,7 +386,9 @@ private fun Chip(text: String, dot: Color? = null, icon: Int? = null) {
 }
 
 @Composable
-private fun HeaderActions(model: AppListModel, actions: AppScreenActions, onChip: () -> Unit, onMore: () -> Unit) {
+private fun HeaderActions(
+    model: AppListModel, actions: AppScreenActions, chipButton: PopupButton, moreButton: PopupButton, onChip: () -> Unit, onMore: () -> Unit,
+) {
     run {
         // The kit's cap-bar: the chip as the lighter capsule, then plain icon buttons
         Row(
@@ -404,6 +402,7 @@ private fun HeaderActions(model: AppListModel, actions: AppScreenActions, onChip
                     Modifier
                         .padding(start = 2.dp)
                         .height(44.dp)
+                        .then(chipButton.here)
                         .pressable(onChip, label = desc)
                         .clip(GlassShapes.Pill)
                         .background(Color.White.copy(alpha = 0.14f))
@@ -417,7 +416,7 @@ private fun HeaderActions(model: AppListModel, actions: AppScreenActions, onChip
                 }
             }
             HeaderButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
-            HeaderButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore)
+            HeaderButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, moreButton.here)
         }
     }
 }
@@ -428,9 +427,9 @@ private fun chipLabel(chip: NetworkChip): String {
 }
 
 @Composable
-private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit) {
+private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        Modifier.size(48.dp).pressable(onClick, label = label, shape = CircleShape),
+        modifier.size(48.dp).pressable(onClick, label = label, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(icon, 20.dp) }
 }
@@ -518,17 +517,26 @@ private fun Spinner() {
     }
 }
 
-/** Places a menu at [anchor] (root px), kept inside the screen. */
+/** A menu below the buttons at the right of the top bar. */
 @Composable
-internal fun AnchoredMenu(anchor: IntOffset, content: @Composable () -> Unit) {
+internal fun HeaderMenu(end: Dp, content: @Composable () -> Unit) =
+    Box(Modifier.fillMaxSize().padding(top = 108.dp, end = end), contentAlignment = Alignment.TopEnd) { content() }
+
+/** Places a menu at [anchor] (in the root), kept inside the box it is in. */
+@Composable
+internal fun AnchoredMenu(anchor: Density.() -> Offset?, content: @Composable () -> Unit) {
+    // Where it opened: the list may move behind it
+    val density = LocalDensity.current
+    val at = remember { anchor(density) ?: Offset.Zero }
     val margin = with(LocalDensity.current) { 24.dp.roundToPx() }
     Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
         val placeable = measurables.first().measure(
             constraints.copy(minWidth = 0, minHeight = 0, maxHeight = (constraints.maxHeight - margin * 2).coerceAtLeast(0)),
         )
         layout(constraints.maxWidth, constraints.maxHeight) {
-            val x = anchor.x.coerceAtMost(constraints.maxWidth - margin - placeable.width).coerceAtLeast(margin)
-            val y = anchor.y.coerceAtMost(constraints.maxHeight - margin - placeable.height).coerceAtLeast(margin)
+            val inside = coordinates?.positionInRoot() ?: Offset.Zero
+            val x = (at.x - inside.x).roundToInt().coerceAtMost(constraints.maxWidth - margin - placeable.width).coerceAtLeast(margin)
+            val y = (at.y - inside.y).roundToInt().coerceAtMost(constraints.maxHeight - margin - placeable.height).coerceAtLeast(margin)
             placeable.place(x, y)
         }
     }
@@ -609,9 +617,10 @@ private fun ChipMenu(model: AppListModel, actions: AppScreenActions, close: () -
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 58.dp)
+                        .pressable({ close(); actions.chooseNextPreset(p.uuid) }, role = Role.RadioButton, shape = GlassShapes.MenuItem)
+                        .semantics { this.selected = on }
                         .clip(GlassShapes.MenuItem)
                         .background(if (on) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-                        .clickable { close(); actions.chooseNextPreset(p.uuid) }
                         .padding(horizontal = 18.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -656,8 +665,7 @@ private fun DetailsDialog(card: AppCard, model: AppListModel, actions: AppScreen
     GlassDialogCard(
         Modifier
             .widthIn(max = 700.dp)
-            .padding(horizontal = 24.dp)
-            .clickable(interactionSource = null, indication = null) {},
+            .padding(horizontal = 24.dp),
     ) {
         Row(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             Box(Modifier.width(168.dp).height(240.dp).clip(GlassShapes.Dialog.inner(GlassShapes.DialogInset))) {

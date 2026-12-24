@@ -2,7 +2,6 @@ package com.limelight.ui.pcs
 
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -20,9 +19,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.geometry.Offset
+import com.limelight.ui.apps.HeaderMenu
 import com.limelight.ui.glass.GlassDialogCard
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,10 +61,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limelight.R
@@ -86,13 +83,15 @@ import com.limelight.ui.glass.GlassMenuItem
 import com.limelight.ui.glass.GlassMenuSeparator
 import com.limelight.ui.glass.GlassMenuTitle
 import com.limelight.ui.glass.GlassPill
+import com.limelight.ui.glass.GlassPopup
 import com.limelight.ui.glass.GlassScreen
-import com.limelight.ui.glass.GlassScrim
 import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.LimitTextScale
 import com.limelight.ui.glass.NightWallpaper
+import com.limelight.ui.glass.PopupButton
+import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.StatusDot
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
@@ -126,11 +125,10 @@ private val ListBottom = 120.dp
 @Composable
 fun PcScreen(model: PcListModel, actions: PcScreenActions) {
     var menuFor by remember { mutableStateOf<PcCard?>(null) }
-    var menuAnchor by remember { mutableStateOf(IntOffset.Zero) }
     var moreOpen by remember { mutableStateOf(false) }
+    val more = remember { PopupButton() }
+    val menus = remember { HashMap<String, PopupButton>() }
     val rowBounds = remember { HashMap<String, Rect>() }
-    BackHandler(enabled = menuFor != null || moreOpen) { menuFor = null; moreOpen = false }
-    val density = LocalDensity.current
     // The list fills the screen behind the top bar and the add button, so the arrow keys do not see it as above or
     // below them and skip it. Those buttons name it instead; it hands the focus to its nearest row. The first and
     // last rows name the buttons, which a short window puts over the rows.
@@ -138,14 +136,6 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
     val header = remember { FocusRequester() }
     val add = remember { FocusRequester() }
     val toList = if (model.pcs.isNotEmpty()) list else FocusRequester.Default
-
-    fun openMenu(card: PcCard) {
-        val b = rowBounds[card.uuid]
-        menuAnchor = if (b != null) with(density) {
-            IntOffset((b.right - MenuWidth.toPx() - 24.dp.toPx()).toInt(), (b.top + 100.dp.toPx()).toInt())
-        } else IntOffset.Zero
-        menuFor = card
-    }
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -165,8 +155,8 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                             items(pcs, key = { it.uuid }) { card ->
                                 PcRow(
                                     card, compact, nameWidth, actions,
-                                    onTap = { if (actions.tapCard(card)) openMenu(card) },
-                                    onMenu = { openMenu(card) },
+                                    onTap = { if (actions.tapCard(card)) menuFor = card },
+                                    onMenu = { menuFor = card }, menus.getOrPut(card.uuid, ::PopupButton),
                                     modifier = Modifier
                                         .onGloballyPositioned { rowBounds[card.uuid] = it.boundsInRoot() }
                                         .focusProperties {
@@ -187,7 +177,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                     title = stringResource(R.string.pcs_title),
                     home = true,
                 ) {
-                    HeaderActions(actions, onMore = { moreOpen = true }, Modifier.focusRequester(header).focusProperties { down = toList })
+                    HeaderActions(actions, more, onMore = { moreOpen = true }, Modifier.focusRequester(header).focusProperties { down = toList })
                 }
 
                 AnimatedVisibility(
@@ -205,38 +195,36 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             }
 
             AddPcPopup(model.adding)
-            model.pairing?.let { PairingCard(it, actions) }
+            // Nothing closes it: it goes when the PC has answered
+            GlassPopup(model.pairing, {}) { PairingCard(it, actions) }
 
-            menuFor?.let { card ->
-                GlassScrim({ menuFor = null })
-                AnchoredMenu(menuAnchor) { CardMenu(card, actions) { menuFor = null } }
+            GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.uuid]?.middle }) { card ->
+                AnchoredMenu({ rowBounds[card.uuid]?.let { Offset(it.right - (MenuWidth + 24.dp).toPx(), it.top + 100.dp.toPx()) } }) {
+                    CardMenu(card, actions) { menuFor = null }
+                }
             }
-            if (moreOpen) {
-                GlassScrim({ moreOpen = false })
-                Box(
-                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 108.dp, end = 24.dp),
-                    contentAlignment = Alignment.TopEnd,
-                ) { MoreMenu(actions) { moreOpen = false } }
+            GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more.middle }) {
+                HeaderMenu(24.dp) { MoreMenu(actions) { moreOpen = false } }
             }
         }
     }
 }
 
 @Composable
-private fun HeaderActions(actions: PcScreenActions, onMore: () -> Unit, modifier: Modifier = Modifier) {
+private fun HeaderActions(actions: PcScreenActions, more: PopupButton, onMore: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.height(52.dp).glass(GlassShapes.Pill).padding(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         HeaderButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
-        HeaderButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore)
+        HeaderButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, more.here)
     }
 }
 
 @Composable
-private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit) {
+private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        Modifier.size(48.dp).pressable(onClick, label = label, shape = CircleShape),
+        modifier.size(48.dp).pressable(onClick, label = label, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(icon, 20.dp) }
 }
@@ -249,6 +237,7 @@ private fun PcRow(
     actions: PcScreenActions,
     onTap: () -> Unit,
     onMenu: () -> Unit,
+    menu: PopupButton,
     modifier: Modifier = Modifier,
 ) {
     val d = card.details
@@ -270,7 +259,7 @@ private fun PcRow(
                 SleepButton(card, actions)
                 PcSettingsButton(card, actions)
                 Box(Modifier.weight(1f))
-                MenuButton(card, onMenu)
+                MenuButton(card, onMenu, menu)
             }
         }
     } else {
@@ -286,7 +275,7 @@ private fun PcRow(
                 PrimaryButton(card, actions)
                 SleepButton(card, actions)
                 PcSettingsButton(card, actions)
-                MenuButton(card, onMenu)
+                MenuButton(card, onMenu, menu)
             }
         }
     }
@@ -408,9 +397,9 @@ private fun PcSettingsButton(card: PcCard, actions: PcScreenActions) {
 }
 
 @Composable
-private fun MenuButton(card: PcCard, onMenu: () -> Unit) {
+private fun MenuButton(card: PcCard, onMenu: () -> Unit, menu: PopupButton) {
     GlassIconButton(
-        R.drawable.gl_ic_more_v, stringResource(R.string.pcs_menu_more, card.details.name), onMenu, size = 52.dp,
+        R.drawable.gl_ic_more_v, stringResource(R.string.pcs_menu_more, card.details.name), onMenu, menu.here, size = 52.dp,
     )
 }
 
@@ -510,53 +499,48 @@ private fun SearchingPill() {
 /** Pairing PIN (prototype "페어링 PIN"): four digit tiles and a waiting line. Not dismissable: the pairing call blocks. */
 @Composable
 private fun PairingCard(info: PairingInfo, actions: PcScreenActions) {
-    BackHandler { }
     val context = androidx.compose.ui.platform.LocalContext.current
-    GlassScrim({}) {
-        Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = Alignment.Center) {
-            GlassDialogCard(Modifier.widthIn(max = 560.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Box(Modifier.size(64.dp).clip(GlassShapes.Row).background(GlassColors.Fill2), contentAlignment = Alignment.Center) {
-                        GlassIcon(R.drawable.gl_ic_link, 28.dp)
-                    }
-                    GlassText(stringResource(R.string.pcs_pair_title, info.name), GlassType.H2.copy(textAlign = TextAlign.Center))
-                    GlassText(
-                        stringResource(if (info.pin != null) R.string.pcs_pair_body else R.string.pcs_pair_body_otp),
-                        GlassType.Body.copy(textAlign = TextAlign.Center),
-                    )
-                    if (info.pin != null) {
-                        LimitTextScale {
-                            Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                info.pin.forEach { d ->
-                                    Box(
-                                        Modifier.size(width = 64.dp, height = 80.dp).glass(GlassShapes.Row),
-                                        contentAlignment = Alignment.Center,
-                                    ) { GlassText(d.toString(), GlassType.H1.copy(fontSize = 36.sp), maxLines = 1) }
-                                }
-                            }
+    GlassDialogCard(Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.size(64.dp).clip(GlassShapes.Row).background(GlassColors.Fill2), contentAlignment = Alignment.Center) {
+                GlassIcon(R.drawable.gl_ic_link, 28.dp)
+            }
+            GlassText(stringResource(R.string.pcs_pair_title, info.name), GlassType.H2.copy(textAlign = TextAlign.Center))
+            GlassText(
+                stringResource(if (info.pin != null) R.string.pcs_pair_body else R.string.pcs_pair_body_otp),
+                GlassType.Body.copy(textAlign = TextAlign.Center),
+            )
+            if (info.pin != null) {
+                LimitTextScale {
+                    Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        info.pin.forEach { d ->
+                            Box(
+                                Modifier.size(width = 64.dp, height = 80.dp).glass(GlassShapes.Row),
+                                contentAlignment = Alignment.Center,
+                            ) { GlassText(d.toString(), GlassType.H1.copy(fontSize = 36.sp), maxLines = 1) }
                         }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Spinner()
-                        GlassText(stringResource(R.string.pcs_pair_waiting), GlassType.Small)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (info.pin != null) {
-                            GlassPill(stringResource(R.string.pcs_pair_copy_pin), {
-                                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                val clip = android.content.ClipData.newPlainText("PIN", info.pin)
-                                if (android.os.Build.VERSION.SDK_INT >= 33) {
-                                    clip.description.extras = android.os.PersistableBundle().apply {
-                                        putBoolean("android.content.extra.IS_SENSITIVE", true)
-                                    }
-                                }
-                                cm.setPrimaryClip(clip)
-                                android.widget.Toast.makeText(context, R.string.pcs_pair_pin_copied, android.widget.Toast.LENGTH_SHORT).show()
-                            }, icon = R.drawable.gl_ic_copy)
-                        }
-                        GlassPill(stringResource(R.string.pcs_pair_open_web), { actions.openPairingWeb(info.uuid) }, icon = R.drawable.gl_ic_globe)
                     }
                 }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spinner()
+                GlassText(stringResource(R.string.pcs_pair_waiting), GlassType.Small)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (info.pin != null) {
+                    GlassPill(stringResource(R.string.pcs_pair_copy_pin), {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        val clip = android.content.ClipData.newPlainText("PIN", info.pin)
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            clip.description.extras = android.os.PersistableBundle().apply {
+                                putBoolean("android.content.extra.IS_SENSITIVE", true)
+                            }
+                        }
+                        cm.setPrimaryClip(clip)
+                        android.widget.Toast.makeText(context, R.string.pcs_pair_pin_copied, android.widget.Toast.LENGTH_SHORT).show()
+                    }, icon = R.drawable.gl_ic_copy)
+                }
+                GlassPill(stringResource(R.string.pcs_pair_open_web), { actions.openPairingWeb(info.uuid) }, icon = R.drawable.gl_ic_globe)
             }
         }
     }

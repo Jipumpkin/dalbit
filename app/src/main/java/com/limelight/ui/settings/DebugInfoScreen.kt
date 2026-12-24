@@ -3,12 +3,10 @@
 package com.limelight.ui.settings
 
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +28,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -41,10 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -121,68 +115,51 @@ private val RowShape = GlassShapes.Panel.inner(Inset)
 @Composable
 private fun DebugInfoScreen(model: DebugInfoModel, actions: DebugInfoActions, close: () -> Unit) {
     val status = rememberDalbitStatus()
-    val focusReturn = remember { FocusReturn() }
-    val input = LocalInputModeManager.current
-    val dialog = model.dialog
-    val show = { next: DebugDialog? ->
-        model.dialog = next
-        // While the dialog still has the focus: once it is gone the window gives the focus to its first item
-        if (next == null && input.inputMode == InputMode.Keyboard) focusReturn.back()
-    }
+    val show = { next: DebugDialog? -> model.dialog = next }
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
             // In a third of the screen the button's text would leave no room for the title
             val tiny = maxWidth < 480.dp
-            CompositionLocalProvider(LocalFocusReturn provides focusReturn) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        // Asks the model: a dialog that just closed is still in this composition's [dialog]
-                        .focusProperties { onEnter = { if (model.dialog != null) cancelFocusChange() } }
-                        .focusGroup(),
-                ) {
-                    val scroll = rememberScrollState()
-                    FocusScrollInsets(24.dp, 24.dp) {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                // The content starts lower than the page: cut at its edge, the shadow of the panels would show a line
-                                .padding(top = if (compact) 88.dp else 92.dp)
-                                .scrollEdgeFade(scroll, 24.dp)
-                                .verticalScroll(scroll)
-                                .padding(
-                                    start = if (compact) 16.dp else 24.dp, end = if (compact) 16.dp else 24.dp,
-                                    top = 24.dp, bottom = 24.dp,
-                                ),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            if (compact) {
-                                DevicePanel(model, Modifier.fillMaxWidth())
-                                VibrationPanel(model, actions, Modifier.fillMaxWidth(), show)
-                            } else {
-                                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    DevicePanel(model, Modifier.weight(1f).fillMaxHeight())
-                                    VibrationPanel(model, actions, Modifier.weight(1f).fillMaxHeight(), show)
-                                }
-                            }
-                            GamepadPanel(model, actions, Modifier.fillMaxWidth())
-                        }
-                    }
-                    DalbitTopBar(
-                        status = status, title = stringResource(R.string.title_debug_info),
-                        onBack = close, backLabel = stringResource(R.string.applist_back),
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                val scroll = rememberScrollState()
+                FocusScrollInsets(24.dp, 24.dp) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            // The content starts lower than the page: cut at its edge, the shadow of the panels would show a line
+                            .padding(top = if (compact) 88.dp else 92.dp)
+                            .scrollEdgeFade(scroll, 24.dp)
+                            .verticalScroll(scroll)
+                            .padding(
+                                start = if (compact) 16.dp else 24.dp, end = if (compact) 16.dp else 24.dp,
+                                top = 24.dp, bottom = 24.dp,
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        val copy = stringResource(R.string.debug_info_copy_all)
-                        if (tiny) GlassIconButton(R.drawable.gl_ic_copy, copy, actions::copyAll, size = 52.dp)
-                        else GlassPill(copy, actions::copyAll, icon = R.drawable.gl_ic_copy, tone = ButtonTone.Glass, large = true)
+                        if (compact) {
+                            DevicePanel(model, Modifier.fillMaxWidth())
+                            VibrationPanel(model, actions, Modifier.fillMaxWidth(), show)
+                        } else {
+                            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                DevicePanel(model, Modifier.weight(1f).fillMaxHeight())
+                                VibrationPanel(model, actions, Modifier.weight(1f).fillMaxHeight(), show)
+                            }
+                        }
+                        GamepadPanel(model, actions, Modifier.fillMaxWidth())
                     }
                 }
+                DalbitTopBar(
+                    status = status, title = stringResource(R.string.title_debug_info),
+                    onBack = close, backLabel = stringResource(R.string.applist_back),
+                ) {
+                    val copy = stringResource(R.string.debug_info_copy_all)
+                    if (tiny) GlassIconButton(R.drawable.gl_ic_copy, copy, actions::copyAll, size = 52.dp)
+                    else GlassPill(copy, actions::copyAll, icon = R.drawable.gl_ic_copy, tone = ButtonTone.Glass, large = true)
+                }
             }
-            BackHandler(enabled = dialog != null) { show(null) }
-            if (dialog != null) GlassDialogLayer({ show(null) }, step = dialog) { DebugDialogs(model, actions, dialog, show) }
+            GlassPopup(model.dialog, { show(null) }) { DebugDialogs(model, actions, it, show) }
         }
     }
 }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -552,7 +551,7 @@ fun GlassMenuSeparator() {
 
 /**
  * A dialog card (`.dialog`): strong glass (or tint over the stream), 44dp squircle, 26dp padding.
- * Place it inside [GlassScrim].
+ * Place it inside a [GlassPopup].
  */
 @Composable
 fun GlassDialogCard(
@@ -569,26 +568,12 @@ fun GlassDialogCard(
         )
         return
     }
-    // Catalog DialogContent: the wallpaper dims under the dialog's glass too, the glass is the
-    // dialog kind (Highlight.Plain), and secondary text is added onto it.
-    if (LocalPopupMotion.current == null) DimWallpaperWhileShown()
+    // Catalog DialogContent: the glass is the dialog kind (Highlight.Plain), and secondary text is added onto it.
     PopupGlass(modifier, GlassShapes.Dialog, GlassKind.Dialog) {
         CompositionLocalProvider(LocalGlassPlusText provides true) {
             Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
         }
     }
-}
-
-/** Dims what is behind a menu or dialog; a tap on it calls [onDismiss]. */
-@Composable
-fun GlassScrim(onDismiss: () -> Unit, color: Color = GlassColors.Scrim, content: @Composable () -> Unit = {}) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(color)
-            .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
-        contentAlignment = Alignment.Center,
-    ) { content() }
 }
 
 @Composable

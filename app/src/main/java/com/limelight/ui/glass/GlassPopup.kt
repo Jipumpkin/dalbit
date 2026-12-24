@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -152,7 +154,7 @@ internal class PopupMotion(private val out: () -> Float, private val scale: Floa
     val layer: GraphicsLayerScope.() -> Unit = {
         val p = out()
         if (p < 1f) {
-            alpha = part(p, 0f, 0.7f)
+            alpha = part(p, 0f, 0.5f)
             transformOrigin = origin
             scaleX = lerp(scale, 1f, p)
             scaleY = scaleX
@@ -166,6 +168,16 @@ internal fun originTowards(from: Offset, at: Offset, size: Size) = TransformOrig
 )
 
 internal val LocalPopupMotion = staticCompositionLocalOf<PopupMotion?> { null }
+
+/** Remembers where a button is, for what grows out of it. */
+@Stable
+internal class PopupButton {
+    private var at: LayoutCoordinates? = null
+    /** On the button. */
+    val here = Modifier.onPlaced { at = it }
+    /** Its middle, in the root. */
+    val middle: Offset? get() = at?.takeIf { it.isAttached }?.boundsInRoot()?.center
+}
 
 /** One [GlassPopup] can hold two for a moment: the one that goes and the one that takes its place. */
 @Stable
@@ -182,7 +194,7 @@ private class Shown<T>(val item: T) {
  *
  * It holds the keyboard's focus. Back, Esc and a tap beside it call [onDismiss].
  *
- * @param from the middle of the button it grows out of, in the root
+ * @param from the middle of the button it grows out of, in the root ([PopupButton])
  * @param first where the keyboard starts; without it, on the first item
  */
 @Composable
@@ -207,7 +219,6 @@ internal fun <T : Any> GlassPopup(
     val layer = remember(overlay) {
         lateinit var self: GlassLayer
         GlassLayer(modal = true) {
-            BackHandler(enabled = self.live) { dismiss() }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Color.Black))
             for (one in shown) key(one) {
                 // Takes the taps beside this one, and all that would reach one that is going away under it
@@ -220,6 +231,8 @@ internal fun <T : Any> GlassPopup(
             }
         }.also { self = it }
     }
+    // Here and not in the layer, which comes some frames later: a quick back must not leave the screen
+    BackHandler(enabled = item != null) { dismiss() }
     LaunchedEffect(item) {
         for (one in shown) one.live = one.item == item
         if (item != null) {
