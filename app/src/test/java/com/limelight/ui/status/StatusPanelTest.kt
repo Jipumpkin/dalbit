@@ -50,9 +50,9 @@ class StatusPanelTest {
     @Test
     fun `the pieces shrink together to fit a phone held sideways, but not below their text`() {
         assertEquals(1f, panelScale(900.dp, 800.dp, 1f), 0.001f)
-        assertEquals(352f / 416f, panelScale(800.dp, 352.dp, 1f), 0.001f)
-        assertEquals("the rest is scrolled", 0.78f, panelScale(800.dp, 200.dp, 1f), 0.001f)
+        assertEquals(352f / 428f, panelScale(800.dp, 352.dp, 1f), 0.001f)
+        assertEquals("the rest is scrolled", 0.76f, panelScale(800.dp, 200.dp, 1f), 0.001f)
         assertEquals(1f, panelScale(800.dp, 352.dp, 1.4f), 0.001f)
-        assertEquals("never wider than the screen", 0.5f, panelScale(208.dp, 800.dp, 1f), 0.001f)
+        assertEquals("never wider than the screen", 0.5f, panelScale(214.dp, 800.dp, 1f), 0.001f)
     }
 }

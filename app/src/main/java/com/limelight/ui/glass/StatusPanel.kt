@@ -68,15 +68,14 @@ import kotlinx.coroutines.withContext
 internal class PanelActions(val networkTest: () -> Unit, val resume: () -> Unit, val quit: () -> Unit)
 
 private val Cell = 92.dp
-private val Gap = 16.dp
+private val Gap = 20.dp
 private val Side = Cell * 4 + Gap * 3
 /** Below the status line, its right end in line with the status button's. */
 private val PanelTop = 46.dp
 private val PanelEnd = 16.dp
 
-// Squircles: they look like arcs of 46 and 33 dp
-private val SessionCorner = 77.dp
-private val LatencyCorner = 41.dp
+/** As the round pieces' beside it, whatever its size (macOS Control Center). Kyant's radius is the one the eye sees, CSS's superellipse is not. */
+private val SessionCorner = Cell / 2
 
 // As the status line's: a white cover behind a piece still leaves the text an edge
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 8f)
@@ -98,7 +97,8 @@ private val QuietSheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = 
  * [font] times its size leaves them; what is missing then is scrolled.
  */
 internal fun panelScale(width: Dp, height: Dp, font: Float): Float {
-    val least = (0.78f + (font - 1f) * 0.55f).coerceIn(0.78f, 1f)
+    // 0.76: whole on a phone of 411 dp held sideways
+    val least = (0.76f + (font - 1f) * 0.63f).coerceIn(0.76f, 1f)
     return minOf(1f, width / Side, maxOf(height / Side, least))
 }
 
@@ -336,7 +336,7 @@ private fun LatencyPiece(status: DalbitStatus, s: Float, drop: Drop) {
     val poor = sum?.poor == true
     val desc = stringResource(R.string.topbar_graph_desc)
     Row(
-        Modifier.fillMaxWidth().height(Cell * s).glass(RoundedRectangle(LatencyCorner * s), GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 3, 4, 1), shade = drop.shade)
+        Modifier.fillMaxWidth().height(Cell * s).glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 3, 4, 1), shade = drop.shade)
             .semantics(mergeDescendants = true) {}.padding(horizontal = 26.dp * s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp * s),
