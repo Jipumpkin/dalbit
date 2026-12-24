@@ -34,7 +34,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tanh
 
-/** How strongly a button answers a press: about twice the reference, which has 4dp, .08, .15 and .25 (user, 2026-12-24). */
+/**
+ * How strongly a button answers a press (user, 2026-12-24): it swells by twice the reference's 4dp. Its light is a little
+ * stronger than the reference's .08, .15 and .25, and reaches much further.
+ */
 internal object PressFeel {
     /** How much higher it gets. */
     val Swell = 8.dp
@@ -47,10 +50,13 @@ internal object PressFeel {
     /** How far it stretches along a drag: the reference's own. */
     val Stretch = 4.dp
     /** White over all of it, and the light under the finger; [Flat] takes the place of both where there are no shaders. */
-    const val Glow = 0.16f
-    const val Finger = 0.30f
-    const val Flat = 0.42f
-    /** The same two for a card or a row: there is text on it. */
+    const val Glow = 0.10f
+    const val Finger = 0.20f
+    const val Flat = 0.26f
+    /** Where the light under the finger has faded out, in heights of the button. It fades from its middle on, without an edge. */
+    const val Reach = 2.5f
+    /** The same three for a card or a row: there is text on it. */
+    const val CardGlow = 0.16f
     const val CardFinger = 0.14f
     const val CardFlat = 0.22f
 }

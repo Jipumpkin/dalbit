@@ -1,7 +1,7 @@
 // Ported from Kyant0/AndroidLiquidGlass (catalog app), Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name, the strength (PressFeel), a tap that is over
-// before the light is there shows it all the same, the light stays in the round shape and not in its rectangle, it can lie
-// over the content, and a card can press it without the gesture and has a softer light (CardPress).
+// before the light is there shows it all the same, the light fades from its middle on and reaches further, it stays in the
+// round shape and not in its rectangle, it can lie over the content, and a card can press it without the gesture (CardPress).
 package com.limelight.ui.glass.liquid
 
 import androidx.compose.animation.core.Animatable
@@ -64,12 +64,11 @@ class InteractiveHighlight(
 uniform float2 size;
 layout(color) uniform half4 color;
 uniform float radius;
-uniform float core;
 uniform float2 position;
 
 half4 main(float2 coord) {
     float dist = distance(coord, position);
-    float intensity = smoothstep(radius, core, dist);
+    float intensity = smoothstep(radius, 0.0, dist);
     return color * intensity;
 }"""
             )
@@ -106,14 +105,12 @@ half4 main(float2 coord) {
 
         val shader = shader
         if (shader != null) {
-            fill(SolidColor(Color.White.copy(PressFeel.Glow * progress)))
+            fill(SolidColor(Color.White.copy((if (card) PressFeel.CardGlow else PressFeel.Glow) * progress)))
             shader.apply {
                 val position = position(size, positionAnimation.value).inside(size)
                 setFloatUniform("size", size.width, size.height)
                 setColorUniform("color", Color.White.copy((if (card) PressFeel.CardFinger else PressFeel.Finger) * progress))
-                val radius = size.minDimension * (if (card) 4f else 1.5f)
-                setFloatUniform("radius", radius)
-                setFloatUniform("core", if (card) 0f else radius * 0.5f)
+                setFloatUniform("radius", size.minDimension * (if (card) 4f else PressFeel.Reach))
                 setFloatUniform("position", position.x, position.y)
             }
             fill(ShaderBrush(shader.asComposeShader()))
