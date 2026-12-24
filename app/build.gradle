@@ -197,6 +197,16 @@ android {
             profileable true
             matchingFallbacks = ['release']
         }
+        // "Dalbit 테스트" as it is tried on the tablet: the debug build's ID and key, so it installs over it and keeps the
+        // pairing and settings, at the speed of a release. A debuggable app stutters where this one does not.
+        trial {
+            initWith bench
+            applicationIdSuffix ".noirdebug"
+            resValue "string", "app_label", "Dalbit 테스트"
+            resValue "string", "app_label_root", "Dalbit 테스트 (Root)"
+            resValue "string", "app_label_game", "Dalbit 테스트"
+            matchingFallbacks = ['release']
+        }
     }
 
     externalNativeBuild {
@@ -207,6 +217,10 @@ android {
 
     sourceSets {
         bench {
+            java.srcDirs += 'src/debug/java'
+            manifest.srcFile 'src/debug/AndroidManifest.xml'
+        }
+        trial {
             java.srcDirs += 'src/debug/java'
             manifest.srcFile 'src/debug/AndroidManifest.xml'
         }
