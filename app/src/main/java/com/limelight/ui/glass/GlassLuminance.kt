@@ -49,7 +49,7 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer, sta
 
     private val content = Animatable(if (start > 0.5f) Color.Black else Color.White)
 
-    /** White over dark pictures, black over light ones; animates over one second. */
+    /** White over dark pictures, black over light ones. */
     val contentColor: Color get() = content.value
 
     internal suspend fun follow() {
@@ -75,9 +75,9 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer, sta
                 // frames, which would keep a still screen redrawing.
                 // A picture of middle brightness keeps the colour it began with: the first look is not exactly the same
                 val color = if (average > if (content.targetValue == Color.Black) 0.45 else 0.55) Color.Black else Color.White
-                if (content.targetValue != color) launch { content.animateTo(color, tween(1000)) }
+                if (content.targetValue != color) launch { content.animateTo(color, tween(Flip)) }
                 if (abs(luminance.targetValue - average.toFloat()) > 0.02f) {
-                    luminance.animateTo(average.toFloat(), tween(1000))
+                    luminance.animateTo(average.toFloat(), tween(Flip))
                 }
             }
         }
@@ -86,6 +86,8 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer, sta
 
 /** How long nothing may have moved before a sample. */
 private const val SETTLED = 400L
+/** How long the change takes then, as Apple's does (docs/ui/애플-글래스-분석.md, 3.6 and 4.2). */
+private const val Flip = 300
 private val reading = Mutex()
 
 /**
