@@ -1,6 +1,6 @@
 // Ported from Kyant0/AndroidLiquidGlass (catalog app), Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name.
-// Also: System.nanoTime instead of kotlin.time.Clock.
+// Also: System.nanoTime instead of kotlin.time.Clock, and [consumes] for use in something that scrolls.
 package com.limelight.ui.glass.liquid
 
 import kotlinx.coroutines.android.awaitFrame
@@ -30,6 +30,8 @@ class DampedDragAnimation(
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
     val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
+    /** Keeps the finger's moves from what is around it. */
+    private val consumes: Boolean = false,
 ) {
 
     private val valueAnimationSpec =
@@ -82,6 +84,7 @@ class DampedDragAnimation(
             }
         ) { change, dragAmount ->
             onDrag(size, dragAmount)
+            if (consumes) change.consume()
         }
     }
 

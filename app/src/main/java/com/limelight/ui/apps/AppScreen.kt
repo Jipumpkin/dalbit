@@ -91,8 +91,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
 import com.limelight.ui.glass.ButtonTone
-import com.limelight.ui.glass.GlassBar
-import com.limelight.ui.glass.GlassBarButton
+import com.limelight.ui.glass.GlassCapsule
 import com.limelight.ui.glass.GlassColors
 import com.limelight.ui.glass.GlassDialogCard
 import com.limelight.ui.glass.GlassIcon
@@ -110,7 +109,6 @@ import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
 import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
-import com.limelight.ui.glass.barItem
 import com.limelight.ui.glass.clipInScaled
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.pressable
@@ -270,10 +268,10 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 }
             }
             GlassPopup(Unit.takeIf { chipOpen }, { chipOpen = false }, { PopupLook.Menu }, { chipButton.middle }) {
-                HeaderMenu(132.dp) { ChipMenu(model, actions) { chipOpen = false } }
+                HeaderMenu(152.dp) { ChipMenu(model, actions) { chipOpen = false } }
             }
             GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { moreButton.middle }) {
-                HeaderMenu(28.dp) { MoreMenu(model, actions) { moreOpen = false } }
+                HeaderMenu(24.dp) { MoreMenu(model, actions) { moreOpen = false } }
             }
             GlassPopup(detailsFor, { detailsFor = null }) { card -> DetailsDialog(card, model, actions) { detailsFor = null } }
         }
@@ -406,28 +404,15 @@ private fun Chip(text: String, dot: Color? = null, icon: Int? = null) {
 private fun HeaderActions(
     model: AppListModel, actions: AppScreenActions, chipButton: PopupButton, moreButton: PopupButton, onChip: () -> Unit, onMore: () -> Unit,
 ) {
-    // The kit's cap-bar: the chip as the lighter capsule, then plain icon buttons
-    GlassBar(2.dp) {
-        val chip = model.chip
-        if (chip != null) {
-            Row(
-                Modifier
-                    .padding(start = 2.dp)
-                    .height(44.dp)
-                    .then(chipButton.here)
-                    .barItem(onChip, stringResource(R.string.applist_chip_desc), fill = Color.White.copy(alpha = 0.14f))
-                    .padding(start = 13.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.size(9.dp).clip(CircleShape).background(Color(chip.dotColor)))
-                GlassText(chipLabel(chip), GlassType.Label, maxLines = 1)
-                GlassIcon(R.drawable.gl_ic_chev_down, 16.dp, GlassColors.T2)
-            }
-        }
-        GlassBarButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
-        GlassBarButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, moreButton.here)
+    // Each on its own: a capsule around them would look like tabs to switch between (user, 2026-12-24)
+    val chip = model.chip
+    if (chip != null) GlassCapsule(onChip, stringResource(R.string.applist_chip_desc), chipButton.here) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(Color(chip.dotColor)))
+        GlassText(chipLabel(chip), GlassType.Label, maxLines = 1)
+        GlassIcon(R.drawable.gl_ic_chev_down, 16.dp, GlassColors.T2)
     }
+    GlassIconButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
+    GlassIconButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, moreButton.here)
 }
 
 private fun chipLabel(chip: NetworkChip): String {

@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.geometry.Offset
 import com.limelight.ui.apps.HeaderMenu
-import com.limelight.ui.glass.GlassBar
-import com.limelight.ui.glass.GlassBarButton
 import com.limelight.ui.glass.GlassDialogCard
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
@@ -213,9 +211,10 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
 
 @Composable
 private fun HeaderActions(actions: PcScreenActions, more: PopupButton, onMore: () -> Unit, modifier: Modifier = Modifier) {
-    GlassBar(2.dp, modifier) {
-        GlassBarButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
-        GlassBarButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, more.here)
+    // Each on its own: a capsule around them would look like tabs to switch between (user, 2026-12-24)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlassIconButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
+        GlassIconButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, more.here)
     }
 }
 

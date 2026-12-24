@@ -37,8 +37,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -280,12 +278,10 @@ private val PresetTileShape = RoundedRectangle(8.dp)
 @Composable
 private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean, onOpen: () -> Unit) {
     GlassPanel(modifier) {
-        val scroll = rememberScrollState()
         val groups = model.groups
         val shown = if (marked) groups.indexOf(model.shownGroup) else -1
         GlassMarkColumn(
-            groups.size, shown, CategoryShape, { model.group = groups[it]; onOpen() },
-            Modifier.fillMaxWidth().scrollEdgeFade(scroll).verticalScroll(scroll).padding(CategoryInset),
+            groups.size, shown, CategoryShape, CategoryInset, { model.group = groups[it]; onOpen() }, Modifier.fillMaxWidth(),
         ) { i ->
             val group = groups[i]
             Row(

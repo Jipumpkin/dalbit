@@ -303,10 +303,20 @@ internal fun Modifier.barItem(onClick: () -> Unit, label: String, fill: Color = 
         .liquidClickable(press, onClick, label = label)
 }
 
-/** The one for an icon alone. */
+/** A capsule button of glass, as high as the round ones of the top bar, with what the caller puts in it. */
 @Composable
-internal fun GlassBarButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.size(48.dp).barItem(onClick, label), contentAlignment = Alignment.Center) { GlassIcon(icon, 20.dp) }
+internal fun GlassCapsule(onClick: () -> Unit, label: String, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val press = rememberLiquidPress()
+    Row(
+        modifier
+            .height(52.dp)
+            .buttonSurface(ButtonTone.Glass, GlassShapes.Pill, press)
+            .liquidClickable(press, onClick, label = label)
+            .padding(start = 18.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
 
 // ---- small status pieces --------------------------------------------------------------------
