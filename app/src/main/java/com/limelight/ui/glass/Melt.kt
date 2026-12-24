@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
+import androidx.compose.ui.util.fastRoundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -139,26 +139,24 @@ private class Melt(private val context: GraphicsContext, private val scope: Coro
         val old = before
         val moving = old != null
         val rise = Rise.toPx()
-        // The one that is under the other fades and shrinks a hair, the one over it rises or sinks
+        // The one that is under the other fades, the one over it rises or sinks. In whole pixels and without scaling: anything
+        // else makes the masks of its paths and its letters anew on each frame
         fun GraphicsLayer.under(far: Float) {
             alpha = 1f - part(far, 0f, 0.45f)
-            scaleX = lerp(1f, 0.99f, far)
-            scaleY = scaleX
             translationY = 0f
         }
         fun GraphicsLayer.over(far: Float) {
             // Later than between screens: here the two texts lie in the same place
             alpha = part(far, 0.35f, 0.9f)
-            scaleX = 1f
-            scaleY = 1f
-            translationY = rise * (1f - far)
+            translationY = (rise * (1f - far)).fastRoundToInt().toFloat()
         }
-        now.compositingStrategy = if (moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        // Not Offscreen: on a tablet two pictures of this size took a frame or two to make room for (TB390FU, 2026-12-24)
+        now.compositingStrategy = if (moving) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
         if (old == null) {
             now.over(1f)
             drawContent()
         } else {
-            old.compositingStrategy = CompositingStrategy.Offscreen
+            old.compositingStrategy = CompositingStrategy.ModulateAlpha
             if (back) {
                 now.under(1f - p)
                 old.over(1f - p)

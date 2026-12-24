@@ -5,7 +5,8 @@
 //   instead of spinning on sensor noise;
 // - smoothing takes the short way round ±180°;
 // - the light stands still on sensor noise while the tablet is still ([SteadyAngle]), so glass is
-//   not redrawn. Half a degree alone was not enough: lying at a low angle a tablet's ordinary noise
+//   not redrawn; a new screen begins with the light of the last one, or all of its glass is drawn again
+//   and again while it comes in. Half a degree alone was not enough: lying at a low angle a tablet's ordinary noise
 //   (0.03 m/s²) drew two or three frames a second (bench on the emulator, 2026-12-24).
 package com.limelight.ui.glass.liquid
 
@@ -92,11 +93,11 @@ internal class SteadyAngle(start: Float) {
 
 private class UISensorImpl(context: Context, private val view: View) : UISensor {
 
-    override var gravityAngle: Float by mutableFloatStateOf(DefaultAngle)
+    override var gravityAngle: Float by mutableFloatStateOf(last)
         private set
 
-    private var smoothed = DefaultAngle
-    private val steady = SteadyAngle(DefaultAngle)
+    private var smoothed = last
+    private val steady = SteadyAngle(last)
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -121,7 +122,10 @@ private class UISensorImpl(context: Context, private val view: View) : UISensor 
 
             val alpha = 0.5f
             smoothed += shortest(smoothed, target) * alpha
-            if (steady.follow(smoothed, event.timestamp)) gravityAngle = steady.value
+            if (steady.follow(smoothed, event.timestamp)) {
+                gravityAngle = steady.value
+                last = steady.value
+            }
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -133,5 +137,10 @@ private class UISensorImpl(context: Context, private val view: View) : UISensor 
 
     fun stop() {
         sensorManager.unregisterListener(listener)
+    }
+
+    private companion object {
+        /** The last angle of any screen. */
+        var last = DefaultAngle
     }
 }

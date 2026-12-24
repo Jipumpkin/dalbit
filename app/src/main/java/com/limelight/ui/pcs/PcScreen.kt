@@ -16,9 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.geometry.Offset
 import com.limelight.ui.apps.HeaderMenu
 import com.limelight.ui.glass.GlassDialogCard
@@ -29,12 +27,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -108,6 +104,7 @@ import com.limelight.ui.glass.liquid.cardClickable
 import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.rememberDalbitStatus
+import com.limelight.ui.glass.withoutKeyboard
 
 /*
  * The PC list (prototype "PC 목록", "PC 검색 중·없음"): a full-width row per PC with its status,
@@ -152,7 +149,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             // The name keeps one width so the columns line up; a portrait tablet has less to give it
             val nameWidth = if (maxWidth < 1000.dp) 180.dp else 300.dp
             // Without the keyboard of the window to add a PC: the list stays where it is behind it
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(withoutKeyboard())) {
                 val pcs = model.pcs
                 if (pcs.isNotEmpty()) {
                     FocusScrollInsets(ListTop, ListBottom) {

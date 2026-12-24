@@ -15,15 +15,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -80,6 +76,7 @@ import com.limelight.ui.apps.AnchoredMenu
 import com.limelight.ui.glass.*
 import com.limelight.ui.glass.liquid.cardClickable
 import com.limelight.ui.glass.liquid.rememberCardPress
+import com.limelight.ui.glass.withoutKeyboard
 import com.limelight.ui.settings.DialogFrame
 import kotlin.math.max
 
@@ -163,7 +160,7 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
             val low = !compact && maxHeight < 480.dp
             val side = if (compact) 16.dp else 24.dp
             // Without the keyboard of a dialog: the cards stay where they are behind it
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(withoutKeyboard())) {
                 val scroll = rememberScrollState()
                 val viewport = remember { arrayOfNulls<LayoutCoordinates>(1) }
                 BoxWithConstraints(Modifier.fillMaxSize()) {

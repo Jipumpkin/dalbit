@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
+import com.limelight.ui.glass.liquid.Shared
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import com.limelight.ui.glass.liquid.PressFeel
 import com.limelight.ui.glass.liquid.liquidClickable
@@ -419,7 +420,7 @@ fun GlassCard(
     clip: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column((if (clip) modifier.clip(shape) else modifier).background(fill, shape), content = content)
+    Column((if (clip) modifier.clip(shape) else modifier).background(fill, Shared(shape)), content = content)
 }
 
 /**
@@ -450,7 +451,7 @@ fun SettingRow(
             .heightIn(min = 74.dp)
             .then(if (onClick != null) Modifier.pressable(onClick, shape = shape) else Modifier)
             // Not clipped: a list of rows would make a mask for each of them on each frame
-            .background(Color.White.copy(alpha = 0.06f), shape)
+            .background(Color.White.copy(alpha = 0.06f), Shared(shape))
             .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

@@ -270,7 +270,7 @@ internal fun SettingSearchResults(
             if (list.isScrollInProgress && input.inputMode == InputMode.Touch) keyboard?.hide()
         }
         LazyColumn(
-            Modifier.fillMaxSize().clip(GlassShapes.Panel),
+            Modifier.fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(ListInset),
             verticalArrangement = Arrangement.spacedBy(10.dp),

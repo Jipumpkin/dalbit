@@ -8,7 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -28,9 +33,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -42,9 +47,15 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
+import com.limelight.ui.glass.liquid.GlassRim
+import com.limelight.ui.glass.liquid.GlassShadow
+import com.limelight.ui.glass.liquid.Moved
 import com.limelight.ui.glass.liquid.UISensor
+import com.limelight.ui.glass.liquid.Uncut
+import com.limelight.ui.glass.liquid.rememberGlassShadow
 import com.limelight.ui.glass.liquid.rememberUISensor
-import com.kyant.backdrop.shadow.Shadow
+import com.limelight.ui.glass.liquid.squircle
+import com.limelight.ui.glass.liquid.takeCorners
 import kotlin.math.sign
 
 /**
@@ -150,6 +161,13 @@ fun GlassScreen(
     }
 }
 
+/**
+ * What the content of a screen keeps clear of, which is not the keyboard. Not `safeDrawing.exclude(ime)`: while the keyboard
+ * is up that leaves nothing of the system bars either, and gives them back as it goes, so everything gets a new size on each frame.
+ */
+@Composable
+internal fun withoutKeyboard(): WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
 /** What the content of a screen leaves to what is over it. */
 private fun Modifier.under(overlay: GlassOverlay): Modifier = this
     // What goes away is under the content for a finger, but must not be hit where the content has nothing to press
@@ -207,69 +225,93 @@ internal fun Modifier.glass(
             .then(if (sheen != null) Modifier.background(sheen) else Modifier)
             .hairline(shape)
     }
-    return this.drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            if (luminance != null) {
-                // Catalog AdaptiveLuminanceGlassContent: brighter and flatter over light pictures,
-                // a little darker and sharper over dark ones.
-                val l = (luminance.luminance.value * 2f - 1f).let { sign(it) * it * it }
-                colorControls(
-                    brightness = if (l > 0f) lerp(0.1f, 0.5f, l) else lerp(0.1f, -0.2f, -l),
-                    contrast = if (l > 0f) lerp(1f, 0f, l) else 1f,
-                    saturation = 1.5f,
-                )
-                val b = kind.blurDp.dp.toPx()
-                blur(if (l > 0f) lerp(b, b * 2f, l) else lerp(b, b / 4f, -l))
-            } else if (kind == GlassKind.Piece) {
-                // CSS brightness(.54) multiplies; contrast around the middle and this shift do the same
-                colorControls(brightness = -0.23f, contrast = 0.54f, saturation = 1.5f)
-                blur(kind.blurDp.dp.toPx())
-            } else {
-                vibrancy()
-                blur(kind.blurDp.dp.toPx())
-            }
-            if (GlassSupport.shader) lens(
-                refractionHeight = kind.lensHeightDp.dp.toPx(),
-                refractionAmount = kind.lensAmountDp.dp.toPx(),
-                depthEffect = true,
-            )
-        },
-        // Read while drawing, so a tilt redraws the rims without recomposing anything.
-        highlight = {
-            if (kind.lightFalloff == 0f) Highlight.Plain
-            else Highlight(alpha = if (quiet) 0.5f else 1f, style = HighlightStyle.Default(angle = light?.gravityAngle ?: 45f, falloff = kind.lightFalloff))
-        },
-        shadow = { Shadow(radius = 30.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.30f * shade())) },
-        layerBlock = layerBlock,
-        exportedBackdrop = exported,
-        onDrawBackdrop = if (luminance != null) {
-            { drawBackdrop ->
-                drawBackdrop()
-                luminance.layer.record { drawBackdrop() }
-                luminance.changed()
-            }
-        } else {
-            { drawBackdrop -> drawBackdrop() }
-        },
-        onDrawSurface = {
-            if (ink != null) with(ink) {
-                val brush = brush()
-                drawRect(brush, blendMode = BlendMode.Hue)
-                drawRect(brush, alpha = tintAlpha)
-                drawFront()
-            } else if (tint != null) {
-                drawRect(tint, blendMode = BlendMode.Hue)
-                drawRect(tint.copy(alpha = tintAlpha))
-            } else if (sheen != null) {
-                if (kind == GlassKind.Piece) drawRect(PieceCap, blendMode = BlendMode.Darken)
-                drawRect(sheen)
-            } else {
-                drawRect(surface)
-            }
-        },
+    val shadow = rememberGlassShadow(shape, shade)
+    // Made anew only when something in it changes: the library draws a surface again for every new modifier
+    return this.then(
+        remember(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, shadow, ink) {
+            glassOf(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, shadow, ink)
+        }
     )
+}
+
+private fun glassOf(
+    backdrop: Backdrop, light: UISensor?, shape: Shape, kind: GlassKind, surface: Color, layerBlock: (GraphicsLayerScope.() -> Unit)?,
+    tint: Color?, tintAlpha: Float, exported: LayerBackdrop?, luminance: GlassLuminance?, sheen: Brush?, quiet: Boolean,
+    shadow: GlassShadow, ink: Ink?,
+): Modifier {
+    val squircle = shape.squircle
+    val cut = if (squircle != null) Uncut(CornerSize(squircle.cornerRadius)) else shape
+    val strength = if (quiet) 0.5f else 1f
+    // Read while drawing, so a tilt redraws the rims without recomposing anything.
+    val angle = { light?.gravityAngle ?: 45f }
+    return Modifier
+        .then(if (layerBlock != null) Modifier.graphicsLayer(layerBlock) else Modifier)
+        .drawWithContent(shadow::draw)
+        .then(if (squircle != null) Modifier.drawWithContent(GlassRim(squircle, kind.lightFalloff, strength, angle)::draw) else Modifier)
+        .drawBackdrop(
+            backdrop = if (layerBlock != null) Moved(backdrop, layerBlock) else backdrop,
+            shape = { cut },
+            effects = {
+                if (luminance != null) {
+                    // Catalog AdaptiveLuminanceGlassContent: brighter and flatter over light pictures,
+                    // a little darker and sharper over dark ones.
+                    val l = (luminance.luminance.value * 2f - 1f).let { sign(it) * it * it }
+                    colorControls(
+                        brightness = if (l > 0f) lerp(0.1f, 0.5f, l) else lerp(0.1f, -0.2f, -l),
+                        contrast = if (l > 0f) lerp(1f, 0f, l) else 1f,
+                        saturation = 1.5f,
+                    )
+                    val b = kind.blurDp.dp.toPx()
+                    blur(if (l > 0f) lerp(b, b * 2f, l) else lerp(b, b / 4f, -l))
+                } else if (kind == GlassKind.Piece) {
+                    // CSS brightness(.54) multiplies; contrast around the middle and this shift do the same
+                    colorControls(brightness = -0.23f, contrast = 0.54f, saturation = 1.5f)
+                    blur(kind.blurDp.dp.toPx())
+                } else {
+                    vibrancy()
+                    blur(kind.blurDp.dp.toPx())
+                }
+                if (GlassSupport.shader) lens(
+                    refractionHeight = kind.lensHeightDp.dp.toPx(),
+                    refractionAmount = kind.lensAmountDp.dp.toPx(),
+                    depthEffect = true,
+                )
+            },
+            highlight = if (squircle != null) null else {
+                {
+                    if (kind.lightFalloff == 0f) Highlight.Plain
+                    else Highlight(alpha = strength, style = HighlightStyle.Default(angle = angle(), falloff = kind.lightFalloff))
+                }
+            },
+            shadow = null,
+            exportedBackdrop = exported,
+            onDrawBackdrop = if (luminance != null) {
+                { drawBackdrop ->
+                    drawBackdrop()
+                    luminance.layer.record { drawBackdrop() }
+                    luminance.changed()
+                }
+            } else {
+                { drawBackdrop -> drawBackdrop() }
+            },
+            onDrawSurface = {
+                if (ink != null) with(ink) {
+                    val brush = brush()
+                    drawRect(brush, blendMode = BlendMode.Hue)
+                    drawRect(brush, alpha = tintAlpha)
+                    drawFront()
+                } else if (tint != null) {
+                    drawRect(tint, blendMode = BlendMode.Hue)
+                    drawRect(tint.copy(alpha = tintAlpha))
+                } else if (sheen != null) {
+                    if (kind == GlassKind.Piece) drawRect(PieceCap, blendMode = BlendMode.Darken)
+                    drawRect(sheen)
+                } else {
+                    drawRect(surface)
+                }
+            },
+        )
+        .then(if (squircle != null) Modifier.drawWithContent { drawContent(); takeCorners(squircle) } else Modifier)
 }
 
 /**

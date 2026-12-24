@@ -1,6 +1,7 @@
 // 참고: 시안 ui-prototype/build/src/Settings.html, 화면 틀은 ui/pcs/PcScreen.kt.
 package com.limelight.ui.settings
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -20,12 +21,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -49,10 +48,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -65,24 +64,30 @@ import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
 import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingSpec
 import com.limelight.profiles.ProfilesManager
-import com.kyant.shapes.RoundedRectangle
 import com.limelight.ui.glass.*
+import com.limelight.ui.glass.withoutKeyboard
 import com.limelight.utils.NetworkPresetPicker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /*
  * Streaming settings (prototype "설정 3단계 구조"): the scope (global, PC, app) at the top right,
@@ -159,6 +164,7 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     }
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
+        val keyboard = comingKeyboard(searching)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
             val scopeBar: @Composable () -> Unit = { ScopeBar(model) { show(SettingsDialog.PickPc) } }
@@ -171,9 +177,9 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
                     // Only the search has a keyboard of its own: under a dialog's the list stays where it is
                     .windowInsetsPadding(
                         when {
-                            !searching || model.dialog != null -> WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+                            !searching || model.dialog != null -> withoutKeyboard()
                             // While it opens there is nothing to push away yet: one size at once, not a new one on each frame
-                            query.isEmpty() -> WindowInsets.safeDrawing.union(WindowInsets.imeAnimationTarget)
+                            query.isEmpty() -> WindowInsets.safeDrawing.union(keyboard)
                             else -> WindowInsets.safeDrawing
                         }
                     )
@@ -228,6 +234,30 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
             SettingsDialogs(model, actions, compact, show)
         }
     }
+}
+
+/** The keyboard's size of last time and the window it was in. */
+private var lastKeyboard = IntSize.Zero to 0
+
+/**
+ * Where the keyboard will be. The system tells it some frames after the search has opened, so until then it is as large as
+ * last time: the results are made once, not first for the whole screen and then for the half that is left.
+ */
+@Composable
+private fun comingKeyboard(searching: Boolean): WindowInsets {
+    val target = WindowInsets.imeAnimationTarget
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current.containerSize
+    val hard = LocalConfiguration.current.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+    var waiting by remember(searching) { mutableStateOf(searching && !hard) }
+    LaunchedEffect(searching, window) {
+        if (!searching) return@LaunchedEffect
+        val bottom = withTimeoutOrNull(700) { snapshotFlow { target.getBottom(density) }.first { it > 0 } }
+        lastKeyboard = window to (bottom ?: 0)
+        waiting = false
+    }
+    val (at, bottom) = lastKeyboard
+    return if (waiting && at == window && bottom > 0) WindowInsets(bottom = bottom) else target
 }
 
 // ---- scope -----------------------------------------------------------------------------------
@@ -328,20 +358,21 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
     val shown = Triple(group, model.scope, if (model.scope == Scope.GLOBAL) null else model.pc?.uuid)
     val ready = rowsReady(shown, rows.size, atTop = list.firstVisibleItemIndex == 0)
     GlassPanel(modifier) {
-        Box(Modifier.fillMaxSize().clip(GlassShapes.Panel).melt(shown)) { key(shown) { LazyColumn(
+        // Not clipped to the panel's shape: the panel does that, and a clip of this size costs a mask on each frame
+        Box(Modifier.fillMaxSize().melt(shown)) { key(shown) { LazyColumn(
             Modifier.fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(ListInset),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item("summary") { Summary(model, compact, openDialog) }
-            if (rows.any { it.presetControlled }) item("presets") { Presets(model) { openDialog(SettingsDialog.Presets(model.presetBook())) } }
+            if (ready > 0 && rows.any { it.presetControlled }) item("presets") { Presets(model) { openDialog(SettingsDialog.Presets(model.presetBook())) } }
             settingRows(model, actions, rows.take(ready), compact, openDialog)
         } } }
     }
 }
 
-private const val RowsPerFrame = 3
+private const val RowsPerFrame = 2
 
 /**
  * How many of the [count] rows the list has. After a change to other ones ([shown]) they come a few a frame, while [melt]
