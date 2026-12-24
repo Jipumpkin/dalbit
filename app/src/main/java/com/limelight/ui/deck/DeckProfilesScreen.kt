@@ -204,12 +204,9 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
                     status = status, title = stringResource(R.string.deck_profiles_title),
                     onBack = actions::close, backLabel = stringResource(R.string.applist_back),
                 ) {
-                    // The kit's cap-bar: the main action as the lighter capsule
-                    GlassBar(4.dp) {
-                        BarItem(R.drawable.gl_ic_download, stringResource(R.string.deck_profile_import), false, compact, actions::import)
-                        BarItem(R.drawable.gl_ic_plus, stringResource(R.string.deck_profile_new), true, compact) {
-                            show(ProfilesDialog.New(PageConfigController.freeName(context, profiles.map { it.name })))
-                        }
+                    HeaderButton(R.drawable.gl_ic_download, stringResource(R.string.deck_profile_import), compact, actions::import)
+                    HeaderButton(R.drawable.gl_ic_plus, stringResource(R.string.deck_profile_new), compact) {
+                        show(ProfilesDialog.New(PageConfigController.freeName(context, profiles.map { it.name })))
                     }
                 }
             }
@@ -235,15 +232,9 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
 }
 
 @Composable
-private fun BarItem(@DrawableRes icon: Int, text: String, on: Boolean, small: Boolean, onClick: () -> Unit) {
-    val shaped = Modifier
-        .height(44.dp)
-        .barItem(onClick, text, fill = Color.White.copy(alpha = if (on) 0.14f else 0f))
-    if (small) Box(shaped.width(52.dp), contentAlignment = Alignment.Center) { GlassIcon(icon, 18.dp) }
-    else Row(
-        shaped.padding(start = 14.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+private fun HeaderButton(@DrawableRes icon: Int, text: String, small: Boolean, onClick: () -> Unit) {
+    if (small) GlassIconButton(icon, text, onClick)
+    else GlassCapsule(onClick, text) {
         GlassIcon(icon, 18.dp)
         GlassText(text, GlassType.Label, maxLines = 1)
     }

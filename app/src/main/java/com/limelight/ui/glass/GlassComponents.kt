@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -280,39 +279,21 @@ fun GlassPill(
     }
 }
 
-/**
- * The capsule with some buttons of the top bar ([barItem]). Its glass lies under them as something of its own: glass clips
- * what is in it, and a pressed button swells past its edge.
- */
-@Composable
-internal fun GlassBar(inset: Dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    Box(modifier.height(52.dp)) {
-        Box(Modifier.matchParentSize().glass(GlassShapes.Pill))
-        Row(Modifier.fillMaxHeight().padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically, content = content)
-    }
-}
-
-/** A round or capsule button in a [GlassBar], without glass of its own. Give it its size first. */
-@Composable
-internal fun Modifier.barItem(onClick: () -> Unit, label: String, fill: Color = Color.Transparent): Modifier {
-    val press = rememberLiquidPress()
-    return this
-        .graphicsLayer { liquidPress(press) }
-        .clip(GlassShapes.Pill)
-        .background(fill)
-        .liquidClickable(press, onClick, label = label)
-}
-
 /** A capsule button of glass, as high as the round ones of the top bar, with what the caller puts in it. */
 @Composable
-internal fun GlassCapsule(onClick: () -> Unit, label: String, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun GlassCapsule(
+    onClick: () -> Unit, label: String, modifier: Modifier = Modifier,
+    /** Less than at the start where an arrow ends it. */
+    end: Dp = 18.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
     val press = rememberLiquidPress()
     Row(
         modifier
             .height(52.dp)
             .buttonSurface(ButtonTone.Glass, GlassShapes.Pill, press)
             .liquidClickable(press, onClick, label = label)
-            .padding(start = 18.dp, end = 14.dp),
+            .padding(start = 18.dp, end = end),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content,

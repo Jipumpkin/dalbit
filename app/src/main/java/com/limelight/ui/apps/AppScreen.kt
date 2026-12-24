@@ -406,7 +406,7 @@ private fun HeaderActions(
 ) {
     // Each on its own: a capsule around them would look like tabs to switch between (user, 2026-12-24)
     val chip = model.chip
-    if (chip != null) GlassCapsule(onChip, stringResource(R.string.applist_chip_desc), chipButton.here) {
+    if (chip != null) GlassCapsule(onChip, stringResource(R.string.applist_chip_desc), chipButton.here, end = 14.dp) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(Color(chip.dotColor)))
         GlassText(chipLabel(chip), GlassType.Label, maxLines = 1)
         GlassIcon(R.drawable.gl_ic_chev_down, 16.dp, GlassColors.T2)
