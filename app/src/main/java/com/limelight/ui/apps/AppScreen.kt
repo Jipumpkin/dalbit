@@ -23,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +32,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +47,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -64,15 +61,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
@@ -80,7 +73,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
@@ -185,23 +177,8 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
         menuFor = card
     }
 
-    // The preset chooser is a view of its own, so opening it takes the focus out of this screen.
-    // Closing it must put a keyboard or gamepad back on the card, not on the back button.
-    val listState = rememberLazyListState()
-    val launchedCard = remember { FocusRequester() }
-    var launchedId by remember { mutableStateOf<Int?>(null) }
     GlassScreen(wallpaper = { NightWallpaper() }) {
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .focusProperties {
-                    onEnter = {
-                        if (listState.layoutInfo.visibleItemsInfo.any { it.key == launchedId }) launchedCard.requestFocus()
-                        launchedId = null
-                    }
-                }
-                .focusGroup(),
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val portrait = maxHeight > maxWidth
             // Landscape: under the header. Portrait: a little above the middle (prototype 360 of 1280).
             val bars = WindowInsets.safeDrawing.asPaddingValues()
@@ -212,7 +189,6 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 FocusScrollInsets(RowStart, RowEnd) {
                     LazyRow(
-                        state = listState,
                         modifier = Modifier
                             .offset(y = rowTop)
                             .fillMaxWidth()
@@ -237,14 +213,11 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                                             else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
                                             else {
                                                 model.launchingId = card.app.appId
-                                                launchedId = card.app.appId
                                                 actions.launch(card)
                                             }
                                         },
                                         onMenu = { openMenu(card) },
-                                        modifier = Modifier
-                                            .onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() }
-                                            .then(if (card.app.appId == launchedId) Modifier.focusRequester(launchedCard) else Modifier),
+                                        modifier = Modifier.onGloballyPositioned { cardBounds[card.app.appId] = it.boundsInRoot() },
                                     )
                                 }
                             }

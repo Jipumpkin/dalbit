@@ -477,6 +477,17 @@ fun GlassFieldBox(
 
 // ---- menus and dialogs ----------------------------------------------------------------------
 
+/** The glass of what stands in a [GlassPopup]: it grows as that says, and a tap on it is not a tap beside it. */
+@Composable
+private fun PopupGlass(modifier: Modifier, shape: Shape, kind: GlassKind, surfaceModifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val motion = LocalPopupMotion.current
+    GlassPanel(
+        if (motion != null) modifier.then(motion.place).pointerInput(Unit) { detectTapGestures { } } else modifier,
+        shape = shape, kind = kind, surfaceModifier = surfaceModifier,
+        layerBlock = motion?.layer, shade = motion?.shade ?: { 1f }, content = content,
+    )
+}
+
 /** A popover menu (`.menu`): strong glass, 38dp squircle, 8dp padding. Scrolls when it is higher than the room it gets. */
 @Composable
 fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
@@ -484,12 +495,8 @@ fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @
     if (tinted) {
         Column(modifier.widthIn(min = 260.dp).tint(GlassShapes.Menu).then(scroll).padding(GlassShapes.MenuInset), content = content)
     } else {
-        GlassPanel(
-            modifier.widthIn(min = 260.dp),
-            shape = GlassShapes.Menu,
-            kind = GlassKind.Strong,
-            surfaceModifier = scroll.padding(GlassShapes.MenuInset),
-            content = content,
+        PopupGlass(
+            modifier.widthIn(min = 260.dp), GlassShapes.Menu, GlassKind.Strong, scroll.padding(GlassShapes.MenuInset), content,
         )
     }
 }
@@ -564,8 +571,8 @@ fun GlassDialogCard(
     }
     // Catalog DialogContent: the wallpaper dims under the dialog's glass too, the glass is the
     // dialog kind (Highlight.Plain), and secondary text is added onto it.
-    DimWallpaperWhileShown()
-    GlassPanel(modifier, shape = GlassShapes.Dialog, kind = GlassKind.Dialog) {
+    if (LocalPopupMotion.current == null) DimWallpaperWhileShown()
+    PopupGlass(modifier, GlassShapes.Dialog, GlassKind.Dialog) {
         CompositionLocalProvider(LocalGlassPlusText provides true) {
             Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
         }

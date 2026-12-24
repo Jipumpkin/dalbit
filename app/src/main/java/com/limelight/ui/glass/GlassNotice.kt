@@ -45,8 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,10 +85,14 @@ fun GlassDialogLayer(
     onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, content: @Composable () -> Unit,
 ) = GlassScrim(onDismiss) { DialogFocus(onDismiss, first, step, content = content) }
 
-/** The keyboard's side of [GlassDialogLayer], without the scrim. While not [active] it leaves the focus alone. */
+/**
+ * The keyboard's side of a window: the focus stays in it, Esc calls [onDismiss]. While not [active] it leaves the focus
+ * alone. When it is active again the focus goes to where it was, by [returns]. The focus starts on [first], or on the first item;
+ * a text field that wants it by touch too has to ask for it itself.
+ */
 @Composable
 internal fun DialogFocus(
-    onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, active: Boolean = true,
+    onDismiss: () -> Unit, first: FocusRequester? = null, step: Any? = null, active: Boolean = true, returns: FocusReturn? = null,
     content: @Composable () -> Unit,
 ) {
     val input = LocalInputModeManager.current
@@ -94,22 +100,30 @@ internal fun DialogFocus(
     // By touch the frame takes the focus, and when nothing in the dialog can: Esc works and no key reaches the screen behind
     val frame = remember { FocusRequester() }
     var bare by remember { mutableStateOf(true) }
+    var within by remember { mutableStateOf(false) }
     LaunchedEffect(step, input.inputMode, active) {
-        if (!active) return@LaunchedEffect
+        // The first key on a keyboard ends the touch mode: whoever types stays in the field
+        if (!active || within) return@LaunchedEffect
         val keys = input.inputMode == InputMode.Keyboard
-        if (!keys || !(first?.requestFocus() ?: inside.requestFocus(FocusDirection.Enter))) {
+        if (!keys || !(returns?.back() == true || first?.requestFocus(FocusDirection.Enter) == true || inside.requestFocus(FocusDirection.Enter))) {
             bare = true
             frame.requestFocus()
         }
     }
+    val escape = { key: KeyEvent ->
+        (key.key == Key.Escape).also { if (it && key.type == KeyEventType.KeyUp) onDismiss() }
+    }
     Box(
         Modifier
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .onPreviewKeyEvent { key ->
-                (key.key == Key.Escape).also { if (it && key.type == KeyEventType.KeyUp) onDismiss() }
-            }
+            // Twice: while a text field has the focus, the on-screen keyboard would swallow Esc
+            .onInterceptKeyBeforeSoftKeyboard(escape)
+            .onPreviewKeyEvent(escape)
             .focusRequester(frame)
-            .onFocusChanged { if (it.hasFocus && !it.isFocused) bare = false }
+            .onFocusChanged {
+                within = it.hasFocus && !it.isFocused
+                if (within) bare = false
+            }
             .focusProperties { canFocus = bare }
             .focusable()
             .focusRequester(inside)

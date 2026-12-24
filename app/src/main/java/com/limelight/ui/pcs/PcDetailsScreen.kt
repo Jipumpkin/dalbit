@@ -4,23 +4,17 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.view.ViewGroup
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,14 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,12 +56,10 @@ import com.limelight.ui.glass.GlassFieldBox
 import com.limelight.ui.glass.GlassIcon
 import com.limelight.ui.glass.GlassIconButton
 import com.limelight.ui.glass.GlassPill
-import com.limelight.ui.glass.GlassScreen
-import com.limelight.ui.glass.GlassScrim
 import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
-import com.limelight.ui.glass.NightWallpaper
+import com.limelight.ui.glass.GlassWindow
 import com.limelight.ui.glass.SectionHeader
 import com.limelight.ui.glass.StatusDot
 import com.limelight.utils.PcDetailsDialog
@@ -81,7 +69,7 @@ import com.limelight.utils.VpnAddress
 /*
  * PC details (prototype "PC 세부정보"): the PC's name and state, the five address slots in the
  * order they are tried (the typed and VPN ones editable), the host's facts, and copy / test.
- * Added over the running activity as its own Compose root, so PcView and AppView share it.
+ * It stands over the running activity, so PcView and AppView share it.
  */
 
 private val Slots = intArrayOf(
@@ -100,57 +88,34 @@ fun showPcDetails(
     uuid: String,
     fallback: ComputerDetails?,
 ) {
-    if ((binder?.getComputer(uuid) ?: fallback) == null) return
-    val root = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
-    val view = ComposeView(activity)
-    view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
-    view.setContent { PcDetailsScreen(activity, binder, uuid, fallback) { root.removeView(view) } }
-    root.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    if ((binder?.getComputer(uuid) ?: fallback) != null) PcDetailsWindow(activity, binder, uuid, fallback).open()
 }
 
 private class Edit(val slot: Int, val label: String, val editable: Boolean, val hasValue: Boolean)
 
-@Composable
-private fun PcDetailsScreen(
+private class PcDetailsWindow(
     activity: Activity,
-    binder: ComputerManagerService.ComputerManagerBinder?,
-    uuid: String,
-    fallback: ComputerDetails?,
-    close: () -> Unit,
-) {
-    var version by remember { mutableIntStateOf(0) }
-    val polled = remember(version) { binder?.getComputer(uuid) }
-    val computer = polled ?: fallback ?: return
-    val canEdit = polled != null && binder != null
-    var edit by remember { mutableStateOf<Edit?>(null) }
-    BackHandler { if (edit != null) edit = null else close() }
-    // The network test covers this window; the keyboard comes back to the button that started it
-    val test = remember { FocusRequester() }
-    var testing by remember { mutableStateOf(false) }
+    val binder: ComputerManagerService.ComputerManagerBinder?,
+    val uuid: String,
+    val fallback: ComputerDetails?,
+) : GlassWindow(activity) {
+    /** The address that is being changed: its card takes the place of the details. */
+    private var edit by mutableStateOf<Edit?>(null)
+    private var version by mutableIntStateOf(0)
 
-    GlassScreen(wallpaper = { NightWallpaper() }) {
-        GlassScrim(onDismiss = { if (edit != null) edit = null else close() }) {
-            Box(
-                Modifier
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(16.dp)
-                    .focusProperties {
-                        onEnter = {
-                            if (testing) test.requestFocus()
-                            testing = false
-                        }
-                    }
-                    .focusGroup(),
-                contentAlignment = Alignment.Center,
-            ) {
-                val e = edit
-                if (e != null && binder != null) {
-                    EditCard(activity, binder, computer, uuid, e, onDone = { edit = null; version++ }, onCancel = { edit = null })
-                } else {
-                    DetailsCard(activity, computer, canEdit, close, { testing = true; ServerHelper.doNetworkTest(activity) }, test) { edit = it }
-                }
-            }
-        }
+    fun open() { show() }
+
+    override val step: Any? get() = edit
+
+    override fun dismiss() = if (edit != null) edit = null else close()
+
+    @Composable
+    override fun Content(step: Any?) {
+        val polled = remember(version) { binder?.getComputer(uuid) }
+        val computer = polled ?: fallback ?: return
+        val edit = step as Edit?
+        if (edit != null && binder != null) EditCard(activity, binder, computer, uuid, edit, onDone = { this.edit = null; version++ }, onCancel = ::dismiss)
+        else DetailsCard(activity, computer, polled != null && binder != null, ::close) { this.edit = it }
     }
 }
 
@@ -160,8 +125,6 @@ private fun DetailsCard(
     computer: ComputerDetails,
     canEdit: Boolean,
     close: () -> Unit,
-    onTest: () -> Unit,
-    test: FocusRequester,
     onEdit: (Edit) -> Unit,
 ) {
     val none = stringResource(R.string.pc_details_none)
@@ -177,7 +140,7 @@ private fun DetailsCard(
     )
     val copiedText = stringResource(R.string.pcs_details_copied)
     GlassDialogCard(
-        Modifier.widthIn(max = 660.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
+        Modifier.padding(16.dp).widthIn(max = 660.dp).fillMaxWidth(),
         padding = androidx.compose.foundation.layout.PaddingValues(22.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -233,7 +196,7 @@ private fun DetailsCard(
                 cm.setPrimaryClip(ClipData.newPlainText("PC", text.trim()))
                 Toast.makeText(activity, copiedText, Toast.LENGTH_SHORT).show()
             }, icon = R.drawable.gl_ic_copy)
-            GlassPill(stringResource(R.string.pcview_menu_test_network), onTest, Modifier.focusRequester(test), icon = R.drawable.gl_ic_wifi)
+            GlassPill(stringResource(R.string.pcview_menu_test_network), { ServerHelper.doNetworkTest(activity) }, icon = R.drawable.gl_ic_wifi)
         }
     }
 }
@@ -321,7 +284,7 @@ private fun EditCard(
         }.start()
     }
 
-    GlassDialogCard(Modifier.widthIn(max = 520.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }) {
+    GlassDialogCard(Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth()) {
         GlassText(e.label, GlassType.H2)
         if (e.editable) {
             GlassFieldBox(Modifier.fillMaxWidth(), focused = focused) {

@@ -137,6 +137,7 @@ fun BoxScope.DalbitTopBar(
     // How far the panel is out: 1 when it stands. Drawn from, never composed from
     val out = remember { Animatable(0f) }
     val up by remember { derivedStateOf { open || out.value > 0f } }
+    var layer by remember { mutableStateOf<GlassLayer?>(null) }
     val activity = LocalActivity.current
     val overlay = LocalGlassOverlay.current
     val pill = remember { FocusRequester() }
@@ -149,11 +150,17 @@ fun BoxScope.DalbitTopBar(
             resume = { leave { status.pc?.let { session?.resume(it) } } },
             quit = { leave { status.pc?.let { session?.quit(it) } } },
         )
-        overlay.content = { StatusPanelLayer(status, panel, open, { out.value }) { open = false } }
-        onDispose { overlay.content = null }
+        layer = GlassLayer(modal = false) { StatusPanelLayer(status, panel, open, { out.value }) { open = false } }.also {
+            it.live = open
+            overlay.layers += it
+        }
+        onDispose {
+            layer?.let { overlay.layers -= it }
+            layer = null
+        }
     }
     LaunchedEffect(open) {
-        overlay?.holdsFocus = open
+        layer?.live = open
         if (!open && up && input.inputMode == InputMode.Keyboard) pill.requestFocus()
         // The first frames with the panel in them come late
         if (open && out.value == 0f) steadyFrames()

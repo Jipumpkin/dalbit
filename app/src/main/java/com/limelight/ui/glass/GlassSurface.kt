@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -78,8 +80,8 @@ enum class GlassKind(
     Panel(GlassColors.GlassPanel, 16f, 24f, 40f, Color(0xEB222224), 2f),
     /** Menus and popovers. */
     Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xFF303033), 2f),
-    /** Dialogs: catalog DialogContent, dark theme (saturation 1.5, blur 8, lens 24/48, depth). */
-    Dialog(Color(0xFF121212).copy(alpha = 0.4f), 8f, 24f, 48f, Color(0xFF2C2C2E), 0f),
+    /** Dialogs: catalog DialogContent, dark theme (lens 24/48, depth). Its blur of 8 is for a picture: here text stands behind. */
+    Dialog(Color(0xFF121212).copy(alpha = 0.4f), 24f, 24f, 48f, Color(0xFF2C2C2E), 0f),
     /**
      * A piece of the status panel: catalog ControlCenter's lens and light. It stands over cards and covers of any
      * colour, so what is behind it is darkened too (saturation 1.5 and brightness .54;
@@ -105,16 +107,6 @@ internal val LocalGlassDim = staticCompositionLocalOf<GlassDim?> { null }
 /** The screen's tilt sensor; the rim light of every glass surface follows it (catalog ControlCenter). */
 internal val LocalGlassLight = staticCompositionLocalOf<UISensor?> { null }
 
-/** What stands over the whole screen, content included, and samples both: the status panel. Null for nothing. */
-@Stable
-internal class GlassOverlay {
-    var content by mutableStateOf<(@Composable BoxScope.() -> Unit)?>(null)
-    /** Whether the keyboard's focus has to stay in it: not any more while it goes away. */
-    var holdsFocus = false
-}
-
-internal val LocalGlassOverlay = staticCompositionLocalOf<GlassOverlay?> { null }
-
 /** What dialogs dim the wallpaper to (catalog DialogContent, dark theme). */
 private val DimColor = Color(0xFF121212).copy(alpha = 0.56f)
 
@@ -124,11 +116,13 @@ private val DimColor = Color(0xFF121212).copy(alpha = 0.56f)
  * While a dialog is open the wallpaper is dimmed inside that layer, so the dialog's glass sees
  * the dimmed picture too (as the catalog's dialog does). [GlassOverlay] stands over [content] and its glass
  * samples the content as well; only then is the content recorded, so it costs nothing otherwise. Without [tilt] the rim light stays where it is.
+ * Without [keys] the keyboard never comes in, and nothing can stand over it.
  */
 @Composable
 fun GlassScreen(
     modifier: Modifier = Modifier,
     tilt: Boolean = true,
+    keys: Boolean = true,
     wallpaper: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -136,14 +130,22 @@ fun GlassScreen(
     val dim = remember { GlassDim() }
     val overlay = remember { GlassOverlay() }
     val front = rememberLayerBackdrop()
-    val over = overlay.content
     val motion = rememberScreenMotion()
     val light = if (tilt) rememberUISensor() else null
     val dimAmount = remember { Animatable(0f) }
     LaunchedEffect(dim) {
         snapshotFlow { dim.open > 0 }.collect { dimAmount.animateTo(if (it) 1f else 0f, tween(220)) }
     }
-    Box(with(motion) { modifier.fillMaxSize().background(GlassColors.Ground).around() }) {
+    Box(
+        with(motion) {
+            modifier.fillMaxSize().background(GlassColors.Ground)
+                .drawWithContent {
+                    drawContent()
+                    with(overlay) { draw() }
+                }
+                .around()
+        },
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -160,24 +162,29 @@ fun GlassScreen(
             LocalGlassOverlay provides overlay, LocalScreenMotion provides motion,
         ) {
             ProvideGlassBackdrop(backdrop) {
-                Box(
-                    with(motion) { Modifier.fillMaxSize().content() }
-                        .then(if (over != null && GlassSupport.blur) Modifier.layerBackdrop(front) else Modifier),
-                    content = content,
-                )
+                CompositionLocalProvider(LocalFocusReturn provides overlay.focus) {
+                    Box(
+                        with(motion) { Modifier.fillMaxSize().content() }
+                            .then(if (overlay.layers.isNotEmpty() && GlassSupport.blur) Modifier.layerBackdrop(front) else Modifier)
+                            .then(if (keys) Modifier.under(overlay) else Modifier),
+                        content = content,
+                    )
+                }
+                if (keys) GlassWindows(overlay)
             }
             // Beside the content, not in it: glass must not sample a layer it is drawn in
-            if (over != null) ProvideGlassBackdrop(rememberCombinedBackdrop(backdrop, front)) {
-                Box(
-                    Modifier.fillMaxSize()
-                        .focusProperties { onExit = { if (overlay.holdsFocus) cancelFocusChange() } }
-                        .focusGroup(),
-                    content = over,
-                )
-            }
+            GlassLayers(overlay, rememberCombinedBackdrop(backdrop, front))
         }
     }
 }
+
+/** What the content of a screen leaves to what is over it. */
+private fun Modifier.under(overlay: GlassOverlay): Modifier = this
+    // What goes away is under the content for a finger, but must not be hit where the content has nothing to press
+    .then(if (overlay.leaving) Modifier.pointerInput(Unit) {} else Modifier)
+    .then(if (overlay.top?.modal == true) Modifier.clearAndSetSemantics {} else Modifier)
+    .focusProperties { onEnter = { if (overlay.top != null) cancelFocusChange() } }
+    .focusGroup()
 
 /** Keeps the screen's wallpaper dimmed while this is in the composition (dialogs, menus). */
 @Composable
@@ -309,10 +316,12 @@ fun GlassPanel(
     fill: Color? = null,
     luminance: GlassLuminance? = null,
     surfaceModifier: Modifier = Modifier,
+    layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
+    shade: () -> Float = { 1f },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val panelBackdrop = rememberLayerBackdrop()
-    Column(modifier.glass(shape, kind, fill, exported = panelBackdrop, luminance = luminance).then(surfaceModifier)) {
+    Column(modifier.glass(shape, kind, fill, layerBlock, exported = panelBackdrop, luminance = luminance, shade = shade).then(surfaceModifier)) {
         ProvideGlassBackdrop(panelBackdrop) {
             if (luminance != null) {
                 CompositionLocalProvider(LocalGlassContentColor provides luminance.contentColor) { content() }

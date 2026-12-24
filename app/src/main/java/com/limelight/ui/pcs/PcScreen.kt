@@ -17,7 +17,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import com.limelight.ui.glass.GlassDialogCard
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -150,7 +152,8 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             val compact = maxWidth < 720.dp
             // The name keeps one width so the columns line up; a portrait tablet has less to give it
             val nameWidth = if (maxWidth < 1000.dp) 180.dp else 300.dp
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            // Without the keyboard of the window to add a PC: the list stays where it is behind it
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
                 val pcs = model.pcs
                 if (pcs.isNotEmpty()) {
                     FocusScrollInsets(ListTop, ListBottom) {
@@ -201,6 +204,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                 )
             }
 
+            AddPcPopup(model.adding)
             model.pairing?.let { PairingCard(it, actions) }
 
             menuFor?.let { card ->

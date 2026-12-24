@@ -8,6 +8,7 @@ import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
+import com.limelight.ui.pcs.AddPcModel;
 import com.limelight.ui.pcs.NetworkTestWindow;
 import com.limelight.ui.pcs.PcAction;
 import com.limelight.ui.pcs.PcCard;
@@ -23,13 +24,13 @@ import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.http.PairingManager;
 import com.limelight.nvstream.http.PairingManager.PairState;
 import com.limelight.nvstream.wol.WakeOnLanSender;
-import com.limelight.preferences.AddComputerManually;
 import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.SettingsRegistry;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
+import com.limelight.utils.PcAdder;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
@@ -96,6 +97,12 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
 
                     // Now make the binder visible
                     managerBinder = localBinder;
+                    runOnUiThread(() -> {
+                        PcAdder adder = model.getAdding();
+                        if (adder != null) {
+                            adder.start(localBinder);
+                        }
+                    });
 
                     // Start updates
                     startComputerUpdates();
@@ -306,6 +313,11 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
     public void onDestroy() {
         super.onDestroy();
 
+        PcAdder adder = model != null ? model.getAdding() : null;
+        if (adder != null) {
+            adder.cancel();
+            adder.stop();
+        }
         if (managerBinder != null) {
             unbindService(serviceConnection);
         }
@@ -362,7 +374,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
         super.onStop();
 
         Dialog.closeDialogs();
-        NetworkTestWindow.closeResults();
+        NetworkTestWindow.closeResult(this);
     }
 
     private void doPair(final ComputerDetails computer, String otp, String passphrase) {
@@ -793,9 +805,14 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
 
     @Override
     public void addPc() {
-        startActivity(new Intent(this, AddComputerManually.class));
-        // The pop-up animates itself
-        overridePendingTransition(0, 0);
+        if (model.getAdding() != null) {
+            return;
+        }
+        PcAdder adder = new PcAdder(this, new AddPcModel(), () -> model.setAdding(null));
+        model.setAdding(adder);
+        if (managerBinder != null) {
+            adder.start(managerBinder);
+        }
     }
 
     @Override

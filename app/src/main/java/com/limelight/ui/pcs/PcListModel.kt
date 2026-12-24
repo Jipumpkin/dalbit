@@ -15,6 +15,7 @@ import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.profiles.SettingsLayers
 import com.limelight.ui.status.StatusPcs
+import com.limelight.utils.PcAdder
 
 /** When each PC was last streamed from (written when a stream starts). */
 object LastConnect {
@@ -115,6 +116,9 @@ class PcListModel(private val context: Context) {
 
     /** Set while a pairing waits for the PC; the screen shows the PIN card over the list. */
     var pairing by mutableStateOf<PairingInfo?>(null)
+
+    /** Set while the window to add a PC by its address is open. */
+    var adding by mutableStateOf<PcAdder?>(null)
 
     fun find(uuid: String): PcCard? = pcs.firstOrNull { it.uuid == uuid }
 

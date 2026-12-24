@@ -85,7 +85,7 @@ private val ControlWidth = 48.dp
 @Composable
 private fun ExternalDisplayScreen(model: ExternalDisplayModel, actions: ExternalDisplayActions) {
     // Held in the hands for the whole stream: a rim light following the tilt would redraw it all the time
-    GlassScreen(Modifier.focusProperties { canFocus = false }, tilt = false, wallpaper = { Wallpaper() }) {
+    GlassScreen(Modifier.focusProperties { canFocus = false }, tilt = false, keys = false, wallpaper = { Wallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
             Hint(model)
             if (maxWidth < 720.dp) Column(

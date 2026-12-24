@@ -1,27 +1,16 @@
 package com.limelight.preferences;
 
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.InterfaceAddress;
-import java.net.NetworkInterface;
-import java.util.Collections;
 import java.util.Objects;
-import java.util.concurrent.LinkedBlockingQueue;
 
 import com.limelight.AppView;
 import com.limelight.Game;
-import com.limelight.PcView;
 import com.limelight.ShortcutTrampoline;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.R;
-import com.limelight.nvstream.http.ComputerDetails;
-import com.limelight.nvstream.http.NvHTTP;
-import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.utils.Dialog;
-import com.limelight.utils.ServerHelper;
-import com.limelight.ui.pcs.AddPcActions;
 import com.limelight.ui.pcs.AddPcModel;
 import com.limelight.ui.pcs.AddPcScreenKt;
+import com.limelight.utils.PcAdder;
 import com.limelight.utils.UiHelper;
 
 import android.app.AlertDialog;
@@ -33,243 +22,31 @@ import android.content.ServiceConnection;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.view.KeyEvent;
-import android.view.View;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-public class AddComputerManually extends AppCompatActivity implements AddPcActions {
+/** Where an art:// link comes in: it starts an app, or asks whether to add the PC it names. */
+public class AddComputerManually extends AppCompatActivity {
 
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
         // Smaller on phones, at the Control Deck scale
         super.attachBaseContext(com.limelight.ui.DeckScale.activityBase(newBase));
     }
-    private final AddPcModel model = new AddPcModel("");
-    private ComputerManagerService.ComputerManagerBinder managerBinder;
-    private final LinkedBlockingQueue<String> computersToAdd = new LinkedBlockingQueue<>();
-    private Thread addThread;
+    private final AddPcModel model = new AddPcModel();
+    private final PcAdder adder = new PcAdder(this, model, () -> model.setOpen(false));
+    private boolean bound;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         public void onServiceConnected(ComponentName className, final IBinder binder) {
-            managerBinder = ((ComputerManagerService.ComputerManagerBinder)binder);
-            startAddThread();
+            bound = true;
+            adder.start((ComputerManagerService.ComputerManagerBinder)binder);
         }
 
         public void onServiceDisconnected(ComponentName className) {
-            joinAddThread();
-            managerBinder = null;
+            adder.stop();
+            bound = false;
         }
     };
-
-    private boolean isWrongSubnetSiteLocalAddress(String address) {
-        try {
-            InetAddress targetAddress = InetAddress.getByName(address);
-            if (!(targetAddress instanceof Inet4Address) || !targetAddress.isSiteLocalAddress()) {
-                return false;
-            }
-
-            // We have a site-local address. Look for a matching local interface.
-            for (NetworkInterface iface : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                for (InterfaceAddress addr : iface.getInterfaceAddresses()) {
-                    if (!(addr.getAddress() instanceof Inet4Address) || !addr.getAddress().isSiteLocalAddress()) {
-                        // Skip non-site-local or non-IPv4 addresses
-                        continue;
-                    }
-
-                    byte[] targetAddrBytes = targetAddress.getAddress();
-                    byte[] ifaceAddrBytes = addr.getAddress().getAddress();
-
-                    // Compare prefix to ensure it's the same
-                    boolean addressMatches = true;
-                    for (int i = 0; i < addr.getNetworkPrefixLength(); i++) {
-                        if ((ifaceAddrBytes[i / 8] & (1 << (i % 8))) != (targetAddrBytes[i / 8] & (1 << (i % 8)))) {
-                            addressMatches = false;
-                            break;
-                        }
-                    }
-
-                    if (addressMatches) {
-                        return false;
-                    }
-                }
-            }
-
-            // Couldn't find a matching interface
-            return true;
-        } catch (Exception e) {
-            // Catch all exceptions because some broken Android devices
-            // will throw an NPE from inside getNetworkInterfaces().
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    private Uri parseRawUserInputToUri(String rawUserInput) {
-        // Try adding a scheme and parsing the remaining input.
-        // This handles input like 127.0.0.1:47989, [::1], [::1]:47989, and 127.0.0.1.
-        Uri uri = Uri.parse("art://" + rawUserInput);
-        if (uri.getHost() != null && !uri.getHost().isEmpty()) {
-            return uri;
-        }
-
-        // Attempt to escape the input as an IPv6 literal.
-        // This handles input like ::1.
-        uri = Uri.parse("art://[" + rawUserInput + "]");
-        if (uri.getHost() != null && !uri.getHost().isEmpty()) {
-            return uri;
-        }
-
-        return null;
-    }
-
-    private void doAddPc(String rawUserInput) throws InterruptedException {
-        boolean wrongSiteLocal = false;
-        boolean invalidInput = false;
-        boolean success;
-        int portTestResult;
-
-        model.setBusy(true);
-
-        Uri uri = parseRawUserInputToUri(rawUserInput);
-        try {
-            ComputerDetails details = new ComputerDetails();
-
-            // Check if we parsed a host address successfully
-            if (uri != null && uri.getHost() != null && !uri.getHost().isEmpty()) {
-                String host = uri.getHost();
-                int port = uri.getPort();
-
-                // If a port was not specified, use the default
-                if (port == -1) {
-                    port = NvHTTP.DEFAULT_HTTP_PORT;
-                }
-
-                // A Tailscale address goes in its own slot, tried last, so it doesn't
-                // replace the DDNS (or other) address typed before
-                if (com.limelight.utils.VpnAddress.isTailscale(host)) {
-                    details.vpnAddress = new ComputerDetails.AddressTuple(host, port);
-                } else {
-                    details.manualAddress = new ComputerDetails.AddressTuple(host, port);
-                }
-                success = managerBinder.addComputerBlocking(details);
-                if (!success){
-                    wrongSiteLocal = isWrongSubnetSiteLocalAddress(host);
-                }
-            } else {
-                // Invalid user input
-                success = false;
-                invalidInput = true;
-            }
-        } catch (InterruptedException e) {
-            // Propagate the InterruptedException to the caller for proper handling
-            model.setBusy(false);
-            throw e;
-        } catch (IllegalArgumentException e) {
-            // This can be thrown from OkHttp if the host fails to canonicalize to a valid name.
-            // https://github.com/square/okhttp/blob/okhttp_27/okhttp/src/main/java/com/squareup/okhttp/HttpUrl.java#L705
-            e.printStackTrace();
-            success = false;
-            invalidInput = true;
-        }
-
-        // Keep the SpinnerDialog open while testing connectivity
-        if (!success && !wrongSiteLocal && !invalidInput) {
-            // Run the test before dismissing the spinner because it can take a few seconds.
-            portTestResult = MoonBridge.testClientConnectivity(ServerHelper.CONNECTION_TEST_SERVER, 443,
-                    MoonBridge.ML_PORT_FLAG_TCP_47984 | MoonBridge.ML_PORT_FLAG_TCP_47989);
-        } else {
-            // Don't bother with the test if we succeeded or the IP address was bogus
-            portTestResult = MoonBridge.ML_TEST_RESULT_INCONCLUSIVE;
-        }
-
-        model.setBusy(false);
-
-        if (invalidInput) {
-            Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title), getResources().getString(R.string.addpc_unknown_host), false);
-        }
-        else if (wrongSiteLocal) {
-            Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title), getResources().getString(R.string.addpc_wrong_sitelocal), false);
-        }
-        else if (!success) {
-            String dialogText;
-            if (portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0)  {
-                dialogText = getResources().getString(R.string.nettest_text_blocked);
-            }
-            else {
-                dialogText = getResources().getString(R.string.addpc_fail);
-            }
-            Dialog.displayDialog(this, getResources().getString(R.string.conn_error_title), dialogText, false);
-        }
-        else {
-            AddComputerManually.this.runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    Toast.makeText(AddComputerManually.this, getResources().getString(R.string.addpc_success), Toast.LENGTH_LONG).show();
-
-                    if (!isFinishing()) {
-                        // Close the activity
-                        AddComputerManually.this.finish();
-                    }
-
-                    String pin = uri.getQueryParameter("pin");
-                    String passphrase = uri.getQueryParameter("passphrase");
-                    if (pin != null && passphrase != null) {
-                        Intent intent = new Intent(AddComputerManually.this, PcView.class);
-                        intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
-                        intent.putExtra("hostname", uri.getHost());
-                        intent.putExtra("port", uri.getPort());
-                        intent.putExtra("pin", pin);
-                        intent.putExtra("passphrase", passphrase);
-
-                        startActivity(intent);
-                    }
-
-                }
-            });
-        }
-
-    }
-
-    private void startAddThread() {
-        addThread = new Thread() {
-            @Override
-            public void run() {
-                while (!isInterrupted()) {
-                    try {
-                        String computer = computersToAdd.take();
-                        doAddPc(computer);
-                    } catch (InterruptedException e) {
-                        return;
-                    }
-                }
-            }
-        };
-        addThread.setName("UI - AddComputerManually");
-        addThread.start();
-    }
-
-    private void joinAddThread() {
-        if (addThread != null) {
-            addThread.interrupt();
-
-            try {
-                addThread.join();
-            } catch (InterruptedException e) {
-                e.printStackTrace();
-
-                // InterruptedException clears the thread's interrupt status. Since we can't
-                // handle that here, we will re-interrupt the thread to set the interrupt
-                // status back to true.
-                Thread.currentThread().interrupt();
-            }
-
-            addThread = null;
-        }
-    }
 
     @Override
     protected void onStop() {
@@ -282,8 +59,8 @@ public class AddComputerManually extends AppCompatActivity implements AddPcActio
     protected void onDestroy() {
         super.onDestroy();
 
-        if (managerBinder != null) {
-            joinAddThread();
+        if (bound) {
+            adder.stop();
             unbindService(serviceConnection);
         }
     }
@@ -339,7 +116,7 @@ public class AddComputerManually extends AppCompatActivity implements AddPcActio
             model.setHost(server);
         }
 
-        AddPcScreenKt.showAddPcScreen(this, model, this);
+        AddPcScreenKt.showAddPcScreen(this, adder);
         UiHelper.notifyNewComposeRoot(this);
 
         // Bind to the ComputerManager service
@@ -367,7 +144,7 @@ public class AddComputerManually extends AppCompatActivity implements AddPcActio
             builder.setPositiveButton(getString(R.string.proceed), (dialog, which) -> {
                 dialog.dismiss();
                 finish();
-                computersToAdd.add(server + '?' + query);
+                adder.add(server + '?' + query);
             });
 
             builder.setNegativeButton(getString(R.string.cancel), (dialog, which) -> dialog.dismiss());
@@ -375,32 +152,5 @@ public class AddComputerManually extends AppCompatActivity implements AddPcActio
             AlertDialog dialog = builder.create();
             dialog.show();
         }
-    }
-
-    @Override
-    public void cancel() {
-        finish();
-        overridePendingTransition(0, 0);
-    }
-
-    @Override
-    public void submit() {
-        handleDoneEvent();
-    }
-
-    // Returns true if the event should be eaten
-    private boolean handleDoneEvent() {
-        if (model.getBusy()) {
-            return true;
-        }
-        String hostAddress = model.getHost().trim();
-
-        if (hostAddress.length() == 0) {
-            Toast.makeText(AddComputerManually.this, getResources().getString(R.string.addpc_enter_ip), Toast.LENGTH_LONG).show();
-            return true;
-        }
-
-        computersToAdd.add(hostAddress);
-        return false;
     }
 }
