@@ -522,7 +522,7 @@ fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @
         Column(modifier.widthIn(min = 260.dp).tint(GlassShapes.Menu).then(scroll).padding(GlassShapes.MenuInset), content = content)
     } else {
         PopupGlass(
-            modifier.widthIn(min = 260.dp), GlassShapes.Menu, GlassKind.Strong, scroll.padding(GlassShapes.MenuInset), content,
+            modifier.widthIn(min = 260.dp), GlassShapes.Menu, GlassKind.Menu, scroll.padding(GlassShapes.MenuInset), content,
         )
     }
 }

@@ -1,5 +1,9 @@
 package com.limelight.ui.glass
 
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,10 +30,13 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,6 +62,8 @@ import com.limelight.ui.glass.liquid.rememberUISensor
 import com.limelight.ui.glass.liquid.squircle
 import com.limelight.ui.glass.liquid.takeCorners
 import kotlin.math.sign
+import android.graphics.BlendMode as AndroidBlendMode
+import android.graphics.RenderEffect as AndroidRenderEffect
 
 /**
  * The glass fills of the kit. Values follow the Kyant catalog: buttons as LiquidButton (little
@@ -74,8 +83,10 @@ enum class GlassKind(
     Plain(GlassColors.GlassPlain, 3f, 18f, 36f, Color(0xE63A3A3C)),
     /** Large panels on a wallpaper (settings columns, PC rows). */
     Panel(GlassColors.GlassPanel, 16f, 24f, 40f, Color(0xEB222224)),
-    /** Menus and popovers. */
+    /** What stands over other things and has much to read (the results of a search). */
     Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xFF303033)),
+    /** Menus, as Apple's in 2026 (user, 2026-12-24; prototype `rim`): what is behind stays in it, faint but sharp ([MenuMix]). */
+    Menu(GlassColors.GlassStrong, 24f, 21f, 60f, Color(0xFF303033)),
     /** Dialogs: catalog DialogContent, dark theme (lens 24/48, depth). Its blur of 8 is for a picture: here text stands behind. */
     Dialog(Color(0xFF121212).copy(alpha = 0.4f), 24f, 24f, 48f, Color(0xFF2C2C2E)),
     /**
@@ -84,6 +95,14 @@ enum class GlassKind(
      * the prototype's .62 left the red text at 2.8:1 over a bright cover), and nothing in it stays brighter than [PieceCap].
      */
     Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xFF2C2C2E)),
+}
+
+/** How much of a [GlassKind.Menu] is what is behind it as it is, and how much is that with a [soft] blur. The rest has the menu's own. */
+private object MenuMix {
+    const val Sharp = 0.12f
+    const val Soft = 0.23f
+    /** Standard deviation; Android's radius is this less half a pixel, by 0.577. */
+    val soft = 2.2.dp
 }
 
 /** White text on a [GlassKind.Piece] over a white cover: 4.5:1 with this, 3:1 without. */
@@ -262,7 +281,15 @@ private fun glassOf(
                     blur(kind.blurDp.dp.toPx())
                 } else {
                     vibrancy()
+                    val plain = renderEffect
                     blur(kind.blurDp.dp.toPx())
+                    if (kind == GlassKind.Menu && Build.VERSION.SDK_INT >= 31) {
+                        val soft = (MenuMix.soft.toPx() - 0.5f).coerceAtLeast(0f) / 0.57735f
+                        // Laid over each other: what is on top takes its share of all that is below
+                        renderEffect = renderEffect
+                            .under(BlurEffect(plain, soft, soft), MenuMix.Soft / (1f - MenuMix.Sharp))
+                            .under(plain, MenuMix.Sharp)
+                    }
                 }
                 if (GlassSupport.shader) lens(
                     refractionHeight = kind.lensHeightDp.dp.toPx(),
@@ -300,6 +327,16 @@ private fun glassOf(
             },
         )
         .then(if (squircle != null) Modifier.drawWithContent { drawContent(); takeCorners(squircle) } else Modifier)
+}
+
+/** This with [share] of [over] on it. */
+@RequiresApi(31)
+private fun RenderEffect?.under(over: RenderEffect?, share: Float): RenderEffect? {
+    if (this == null || over == null) return this
+    val thin = ColorMatrixColorFilter(ColorMatrix().apply { setScale(1f, 1f, 1f, share) })
+    return AndroidRenderEffect.createBlendModeEffect(
+        asAndroidRenderEffect(), AndroidRenderEffect.createColorFilterEffect(thin, over.asAndroidRenderEffect()), AndroidBlendMode.SRC_OVER,
+    ).asComposeRenderEffect()
 }
 
 /**
