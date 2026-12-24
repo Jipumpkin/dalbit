@@ -421,7 +421,6 @@ private fun CardMenu(card: PcCard, actions: PcScreenActions, close: () -> Unit) 
                 GlassMenuItem(stringResource(R.string.pcview_menu_pair_pc), { act(PcAction.PAIR) }, R.drawable.gl_ic_link)
             } else if (d.runningGameId != 0) {
                 GlassMenuItem(stringResource(R.string.applist_menu_resume), { act(PcAction.RESUME) }, R.drawable.gl_ic_play)
-                GlassMenuItem(stringResource(R.string.pcs_menu_session_end), { act(PcAction.QUIT) }, R.drawable.gl_ic_power, danger = true)
             }
             if (d.nvidiaServer) {
                 GlassMenuItem(stringResource(R.string.pcview_menu_eol), { act(PcAction.GAMESTREAM_EOL) }, R.drawable.gl_ic_help)
@@ -439,7 +438,11 @@ private fun CardMenu(card: PcCard, actions: PcScreenActions, close: () -> Unit) 
         }
         GlassMenuItem(stringResource(R.string.pcview_menu_test_network), { act(PcAction.TEST_NETWORK) }, R.drawable.gl_ic_wifi)
         GlassMenuItem(stringResource(R.string.pcview_menu_details), { act(PcAction.DETAILS) }, R.drawable.gl_ic_info)
+        // What cannot be undone comes last
         GlassMenuSeparator()
+        if (!offline && d.pairState == PairState.PAIRED && d.runningGameId != 0) {
+            GlassMenuItem(stringResource(R.string.pcs_menu_session_end), { act(PcAction.QUIT) }, R.drawable.gl_ic_power, danger = true)
+        }
         GlassMenuItem(stringResource(R.string.pcview_menu_delete_pc), { act(PcAction.DELETE) }, R.drawable.gl_ic_trash, danger = true)
     }
 }

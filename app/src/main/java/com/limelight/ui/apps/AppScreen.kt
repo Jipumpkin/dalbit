@@ -544,10 +544,7 @@ private fun CardMenu(card: AppCard, model: AppListModel, actions: AppScreenActio
                     { act(AppAction.START_OTHER_DISPLAY) }, R.drawable.gl_ic_display2,
                 )
             }
-            id -> {
-                GlassMenuItem(stringResource(R.string.applist_menu_resume), { act(AppAction.RESUME) }, R.drawable.gl_ic_play)
-                GlassMenuItem(stringResource(R.string.applist_menu_quit), { act(AppAction.QUIT) }, R.drawable.gl_ic_power, danger = true)
-            }
+            id -> GlassMenuItem(stringResource(R.string.applist_menu_resume), { act(AppAction.RESUME) }, R.drawable.gl_ic_play)
             else -> {
                 GlassMenuItem(stringResource(R.string.applist_menu_quit_and_start), { act(AppAction.QUIT_AND_START) }, R.drawable.gl_ic_play)
                 GlassMenuItem(
@@ -571,6 +568,11 @@ private fun CardMenu(card: AppCard, model: AppListModel, actions: AppScreenActio
                 stringResource(if (card.hidden) R.string.applist_menu_unhide else R.string.applist_menu_hide),
                 { act(AppAction.TOGGLE_HIDDEN) }, if (card.hidden) R.drawable.gl_ic_eye else R.drawable.gl_ic_eye_off,
             )
+        }
+        // What cannot be undone comes last, away from what goes on with the session
+        if (running == id) {
+            GlassMenuSeparator()
+            GlassMenuItem(stringResource(R.string.applist_menu_quit), { act(AppAction.QUIT) }, R.drawable.gl_ic_power, danger = true)
         }
     }
 }
