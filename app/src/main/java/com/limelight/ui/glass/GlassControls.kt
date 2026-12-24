@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -126,8 +127,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
         Box(
             Modifier
                 .layerBackdrop(trackBackdrop)
-                .clip(GlassShapes.Pill)
-                .drawBehind { drawRect(lerp(TrackColor, GlassColors.Ok, drag.value)) }
+                .drawBehind { drawRoundRect(lerp(TrackColor, GlassColors.Ok, drag.value), cornerRadius = CornerRadius(size.height / 2f)) }
                 .size(64.dp, 28.dp)
         )
         Box(

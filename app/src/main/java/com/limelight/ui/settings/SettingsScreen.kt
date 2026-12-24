@@ -39,14 +39,17 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -144,7 +147,8 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
         if (model.modes?.pixels != pixels) model.modes = withContext(Dispatchers.IO) { readDeviceModes(activity) }
     }
     // Again when the device moves between Wi-fi and mobile data, or the home Wi-Fi changes: another preset applies then
-    LaunchedEffect(pc?.uuid, status.transport, model.homeWifi) {
+    val homeWifi by remember(model) { derivedStateOf { model.homeWifi } }
+    LaunchedEffect(pc?.uuid, status.transport, homeWifi) {
         if (pc != null) {
             val (found, network) = withContext(Dispatchers.IO) { model.locate(pc).let { it to model.detectNetwork(it) } }
             model.showLocated(found)
@@ -307,8 +311,7 @@ private fun CountBadge(count: Int) {
     Box(
         Modifier
             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-            .clip(GlassShapes.Pill)
-            .background(GlassColors.Accent)
+            .background(GlassColors.Accent, GlassShapes.Pill)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) { GlassText(count.toString(), GlassType.Cap.copy(fontWeight = FontWeight.Bold), color = Color.White) }
@@ -323,6 +326,7 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
     // Another category or scope starts at the top
     val list = rememberSaveable(group, model.scope, saver = LazyListState.Saver) { LazyListState() }
     val shown = Triple(group, model.scope, if (model.scope == Scope.GLOBAL) null else model.pc?.uuid)
+    val ready = rowsReady(shown, rows.size, atTop = list.firstVisibleItemIndex == 0)
     GlassPanel(modifier) {
         Box(Modifier.fillMaxSize().clip(GlassShapes.Panel).melt(shown)) { key(shown) { LazyColumn(
             Modifier.fillMaxSize(),
@@ -332,9 +336,27 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
         ) {
             item("summary") { Summary(model, compact, openDialog) }
             if (rows.any { it.presetControlled }) item("presets") { Presets(model) { openDialog(SettingsDialog.Presets(model.presetBook())) } }
-            settingRows(model, actions, rows, compact, openDialog)
+            settingRows(model, actions, rows.take(ready), compact, openDialog)
         } } }
     }
+}
+
+private const val RowsPerFrame = 3
+
+/**
+ * How many of the [count] rows the list has. After a change to other ones ([shown]) they come a few a frame, while [melt]
+ * does not show them yet: all of them at once would be one long frame. A list that is not at its top needs them all to stay there.
+ */
+@Composable
+private fun rowsReady(shown: Any, count: Int, atTop: Boolean): Int {
+    val opened = remember { booleanArrayOf(false) }
+    var ready by remember(shown) { mutableIntStateOf(if (opened[0] && atTop) 0 else Int.MAX_VALUE) }
+    LaunchedEffect(shown) {
+        opened[0] = true
+        while (ready < count) withFrameNanos { ready += RowsPerFrame }
+        ready = Int.MAX_VALUE
+    }
+    return ready
 }
 
 private fun LazyListScope.settingRows(
@@ -398,7 +420,7 @@ private fun Summary(model: SettingsModel, compact: Boolean, openDialog: (Setting
             GlassPill(stringResource(R.string.settings_reset_all), { openDialog(SettingsDialog.ResetAll) }, tone = ButtonTone.Danger)
         }
     }
-    GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.08f), shape = ListItemShape) {
+    GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.08f), shape = ListItemShape, clip = false) {
         BoxWithConstraints {
             // An app has two buttons: beside them a portrait tablet has no room for the text
             val below = compact || (model.scope == Scope.APP && maxWidth < 640.dp)
@@ -432,7 +454,7 @@ private fun Summary(model: SettingsModel, compact: Boolean, openDialog: (Setting
 private fun Presets(model: SettingsModel, onManage: () -> Unit) {
     val settings = model.settings
     val pc = model.pc
-    GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.06f), shape = ListItemShape) {
+    GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.06f), shape = ListItemShape, clip = false) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (model.scope == Scope.GLOBAL || pc == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -481,8 +503,7 @@ private fun RowScope.PresetTile(pcUuid: String, network: Int, now: Boolean, onCl
         Modifier
             .weight(1f)
             .pressable(onClick, shape = PresetTileShape)
-            .clip(PresetTileShape)
-            .background(if (now) GlassColors.Ok.copy(alpha = 0.16f) else GlassColors.Fill)
+            .background(if (now) GlassColors.Ok.copy(alpha = 0.16f) else GlassColors.Fill, PresetTileShape)
             .then(if (now) Modifier.border(1.5.dp, GlassColors.Ok.copy(alpha = 0.6f), PresetTileShape) else Modifier)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),

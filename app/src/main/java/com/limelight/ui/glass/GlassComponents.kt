@@ -315,7 +315,7 @@ enum class BadgeTone(val fill: Color, val text: Color) {
 @Composable
 fun GlassBadge(text: String, tone: BadgeTone = BadgeTone.Neutral, modifier: Modifier = Modifier) {
     Box(
-        modifier.heightIn(min = 22.dp).clip(GlassShapes.Pill).background(tone.fill).padding(horizontal = 9.dp, vertical = 1.dp),
+        modifier.heightIn(min = 22.dp).background(tone.fill, GlassShapes.Pill).padding(horizontal = 9.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) { GlassText(text, GlassType.Cap.copy(fontWeight = FontWeight.Medium), color = tone.text, maxLines = 1) }
 }
@@ -415,9 +415,11 @@ fun GlassCard(
     modifier: Modifier = Modifier,
     fill: Color = GlassColors.Fill,
     shape: Shape = GlassShapes.Card,
+    /** Needed when something in it reaches its corners. In a list better without: each clip to a [shape] costs a mask on each frame. */
+    clip: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.clip(shape).background(fill), content = content)
+    Column((if (clip) modifier.clip(shape) else modifier).background(fill, shape), content = content)
 }
 
 /**
@@ -447,8 +449,8 @@ fun SettingRow(
             .fillMaxWidth()
             .heightIn(min = 74.dp)
             .then(if (onClick != null) Modifier.pressable(onClick, shape = shape) else Modifier)
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.06f))
+            // Not clipped: a list of rows would make a mask for each of them on each frame
+            .background(Color.White.copy(alpha = 0.06f), shape)
             .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

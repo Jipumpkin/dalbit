@@ -4,7 +4,6 @@
 package com.limelight.ui.glass
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -28,18 +26,17 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Constraints
@@ -56,8 +53,6 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
-import com.limelight.ui.glass.liquid.DampedDragAnimation
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -65,7 +60,7 @@ import kotlinx.coroutines.launch
 
 /** How much larger the highlight is while it is held or on its way, each side together: as much as in a [CapsuleBar]. */
 private val Swell = 17.dp
-/** A held highlight this close to an edge scrolls the column on, by this much a second for each pixel. */
+/** A finger that slides this close to an edge scrolls the column on, by this much a second for each pixel. */
 private val ScrollZone = 36.dp
 private const val ScrollPerSecond = 8f
 /** White over the marked row, and the part of it that stays in the lens. */
@@ -74,8 +69,8 @@ private const val StripFill = 0.10f
 
 /**
  * A scrolling column of rows with one glass highlight on the row [marked], which works as the one of a [CapsuleBar]: on a
- * change it lifts off as a clear lens, slides to the new row and settles there. It swells under a finger and can be
- * dragged, and holding another row brings it there. A row opens when it is let go. Put the column in a [GlassPanel], which
+ * change it lifts off as a clear lens, slides to the new row and settles there. Under a finger it swells and is on the row
+ * nearest to that one, all the way until it is let go ([GlassMark]). Put the column in a [GlassPanel], which
  * the highlight samples, with an [inset] that has room for the swelling. [marked] -1: there is no highlight.
  */
 @Composable
@@ -91,14 +86,23 @@ internal fun GlassMarkColumn(
     val glassOn = backdrop != null && GlassSupport.shader && marked >= 0
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val slop = LocalViewConfiguration.current.touchSlop
     val current by rememberUpdatedState(marked)
     val click by rememberUpdatedState(onClick)
-    val held = remember(scope, count) {
-        MarkDrag(scope, count, marked, slots, scroll, with(density) { inset.toPx() }, with(density) { ScrollZone.toPx() }, slop, { current }) { click(it) }
+    // The scales run from 0 to 1 here: how much of [Swell] there is
+    val held = remember(scope, count) { GlassMark(scope, count, marked, slots, initialScale = 0f, pressedScale = 1f, { current }) { click(it) } }
+    val mark = held.motion
+    LaunchedEffect(held, marked) { held.follow(marked) }
+    val finger = remember(held) {
+        val insetPx = with(density) { inset.toPx() }
+        val place = { at: Offset -> at.y + scroll.value - insetPx }
+        val edges = EdgeScroll(scope, scroll, with(density) { ScrollZone.toPx() }) { held.slide(place(it)) }
+        Modifier.marks(
+            held, place,
+            // The marked row is there to be moved. What is only a row too long scrolls well enough at the edges
+            scrolls = { at -> nearestSlot(place(at), slots).let { it != current && scroll.maxValue > (slots[it]?.second ?: 0f) } },
+            onSlide = edges::at,
+        )
     }
-    val mark = held.mark
-    LaunchedEffect(mark, marked) { if (mark.targetValue != marked.toFloat()) mark.animateToValue(marked.toFloat()) }
 
     fun slotAt(v: Float): Pair<Float, Float>? {
         val i = floor(v).toInt().coerceAtLeast(0)
@@ -109,7 +113,7 @@ internal fun GlassMarkColumn(
     }
 
     val rows = rememberLayerBackdrop()
-    Box(modifier.scrollEdgeFade(scroll).verticalScroll(scroll).padding(inset)) {
+    Box(modifier.scrollEdgeFade(scroll).then(if (marked < 0) Modifier else finger).verticalScroll(scroll).padding(inset)) {
         // An invisible copy of the rows, recorded for the lens. It lies under them: they take the taps. Only the lens shows the
         // lighter strip they are on. It is what the capsule is to the highlight of a CapsuleBar: an edge to bend
         if (glassOn) Column(
@@ -121,8 +125,7 @@ internal fun GlassMarkColumn(
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) { repeat(count) { Box(Modifier.fillMaxWidth()) { row(it) } } }
 
-        // Longer where a finger that rests before it scrolls must not take the highlight
-        SoonHeld(if (scroll.maxValue > 0) 200L else HoldMillis) { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
             repeat(count) { i ->
                 Box(
                     Modifier
@@ -130,17 +133,11 @@ internal fun GlassMarkColumn(
                         .onPlaced { slots[i] = it.positionInParent().y to it.size.height.toFloat() }
                         .onFocusChanged { if (it.isFocused) focused = i else if (focused == i) focused = -1 }
                         // With a highlight, that answers the finger
-                        .pressable({ onClick(i) }, role = Role.Tab, shape = shape, answers = marked < 0)
-                        // Inside the clickable: it takes the release of a hold, so that does not click as well
-                        .then(if (marked < 0) Modifier else Modifier.pointerInput(held, i) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { held.hold(i) }, onDragEnd = held::drop, onDragCancel = held::cancel,
-                            ) { _, dragAmount -> held.drag(dragAmount.y) }
-                        })
+                        .pressable({ if (marked < 0) onClick(i) else held.open(i) }, role = Role.Tab, shape = shape, answers = marked < 0)
                         .clip(shape),
                 ) { row(i) }
             }
-        } }
+        }
 
         if (marked < 0) return@Box
         // Placed in the layout phase, so moving it never recomposes the column
@@ -161,126 +158,65 @@ internal fun GlassMarkColumn(
         }
         // It covers the row it is on, with the row's focus ring
         val ring = Modifier.focusRing(shape) { focused == marked }
-        // Another set of rows gets its own gesture
-        key(held) {
-            if (glassOn) Box(
-                place
-                    .then(mark.modifier)
-                    .drawBackdrop(
-                        backdrop = rememberCombinedBackdrop(backdrop!!, rows),
-                        shape = { shape },
-                        effects = {
-                            val progress = mark.pressProgress
-                            lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = true)
-                        },
-                        highlight = { Highlight.Default.copy(alpha = lerp(0.5f, 1f, mark.pressProgress)) },
-                        shadow = { Shadow(alpha = mark.pressProgress) },
-                        innerShadow = {
-                            val progress = mark.pressProgress
-                            InnerShadow(radius = 8.dp * progress, alpha = progress)
-                        },
-                        layerBlock = swell,
-                        onDrawSurface = {
-                            val progress = mark.pressProgress
-                            drawRect(Color.White.copy(alpha = MarkFill - StripFill), alpha = 1f - progress)
-                            drawRect(Color.Black.copy(alpha = 0.03f * progress))
-                        },
-                    )
-                    .then(ring)
-            ) else Box(
-                place
-                    .then(mark.modifier)
-                    .graphicsLayer(swell)
-                    .clip(shape)
-                    .drawBehind { drawRect(Color.White.copy(alpha = MarkFill + 0.08f * mark.pressProgress)) }
-                    .then(ring)
-            )
-        }
+        if (glassOn) Box(
+            place
+                .drawBackdrop(
+                    backdrop = rememberCombinedBackdrop(backdrop!!, rows),
+                    shape = { shape },
+                    effects = {
+                        val progress = mark.pressProgress
+                        lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = true)
+                    },
+                    highlight = { Highlight.Default.copy(alpha = lerp(0.5f, 1f, mark.pressProgress)) },
+                    shadow = { Shadow(alpha = mark.pressProgress) },
+                    innerShadow = {
+                        val progress = mark.pressProgress
+                        InnerShadow(radius = 8.dp * progress, alpha = progress)
+                    },
+                    layerBlock = swell,
+                    onDrawSurface = {
+                        val progress = mark.pressProgress
+                        drawRect(Color.White.copy(alpha = MarkFill - StripFill), alpha = 1f - progress)
+                        drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                    },
+                )
+                .then(ring)
+        ) else Box(
+            place
+                .graphicsLayer(swell)
+                .clip(shape)
+                .drawBehind { drawRect(Color.White.copy(alpha = MarkFill + 0.08f * mark.pressProgress)) }
+                .then(ring)
+        )
     }
 }
 
-/** The highlight of a [GlassMarkColumn] under a finger. Its value is the place among the rows, with fractions between two. */
-private class MarkDrag(
-    private val scope: CoroutineScope, private val count: Int, marked: Int,
-    /** y and height of each row. */
-    private val slots: Map<Int, Pair<Float, Float>>,
-    private val scroll: ScrollState, private val inset: Float, private val zone: Float, private val slop: Float,
-    private val current: () -> Int, private val onClick: (Int) -> Unit,
+/** Scrolls while a finger slides near an edge the column can still scroll to. */
+private class EdgeScroll(
+    private val scope: CoroutineScope, private val scroll: ScrollState, private val zone: Float, private val onScrolled: (Offset) -> Unit,
 ) {
-    private var travelled = 0f
-    private var scrolling: Job? = null
-    /** A gesture on a row can be cancelled before it became a hold. */
-    private var holding = false
+    private var finger = Offset.Zero
+    private var run: Job? = null
 
-    /** The scales run from 0 to 1 here: how much of [Swell] there is. */
-    val mark = DampedDragAnimation(
-        scope, marked.toFloat(), 0f..(count - 1).coerceAtLeast(1).toFloat(), visibilityThreshold = 0.001f,
-        initialScale = 0f, pressedScale = 1f,
-        onDragStarted = { travelled = 0f },
-        // It lies over the marked row, so a tap on that row ends here too
-        onDragStopped = { settle(tapped = travelled < slop) },
-        onDrag = { _, dragAmount -> drag(dragAmount.y) },
-        consumes = true,
-    )
-
-    fun hold(row: Int) {
-        holding = true
-        travelled = 0f
-        mark.press()
-        mark.updateValue(row.toFloat())
-    }
-
-    fun drag(by: Float) {
-        travelled += abs(by)
-        follow(by)
-        if (travelled >= slop && scrolling == null) scrolling = scope.launch {
+    fun at(finger: Offset?) {
+        if (finger == null) {
+            run?.cancel()
+            run = null
+            return
+        }
+        this.finger = finger
+        if (run == null && scroll.maxValue > 0) run = scope.launch {
             var last = withFrameNanos { it }
             while (true) withFrameNanos { now ->
-                val outside = outside()
-                if (outside != 0f) follow(scroll.dispatchRawDelta(outside * ScrollPerSecond * (now - last) / 1e9f))
+                if (scroll.dispatchRawDelta(outside() * ScrollPerSecond * (now - last) / 1e9f) != 0f) onScrolled(this@EdgeScroll.finger)
                 last = now
             }
         }
     }
 
-    /** Settles where it is let go, and only now opens that row. */
-    fun drop() {
-        holding = false
-        settle(tapped = false)
-    }
-
-    /** Goes back to the marked row. */
-    fun cancel() {
-        if (!holding) return
-        holding = false
-        stopScrolling()
-        mark.animateToValue(current().toFloat())
-    }
-
-    private fun settle(tapped: Boolean) {
-        stopScrolling()
-        val target = mark.targetValue.fastRoundToInt().fastCoerceIn(0, count - 1)
-        mark.animateToValue(target.toFloat())
-        if (target != current() || tapped) onClick(target)
-    }
-
-    private fun stopScrolling() {
-        scrolling?.cancel()
-        scrolling = null
-    }
-
-    private fun follow(by: Float) {
-        val i = mark.targetValue.toInt().fastCoerceIn(0, (count - 2).coerceAtLeast(0))
-        val step = (slots[i + 1]?.first ?: return) - (slots[i]?.first ?: return)
-        if (step > 0f) mark.updateValue(mark.targetValue + by / step)
-    }
-
-    /** How far it is into the zone at an edge the column can still scroll to. */
     private fun outside(): Float {
-        val (y, height) = slots[mark.targetValue.fastRoundToInt()] ?: return 0f
-        val top = inset + y - scroll.value
-        val above = top - zone
-        val below = top + height + zone - scroll.viewportSize
+        val above = finger.y - zone
+        val below = finger.y + zone - scroll.viewportSize
         return if (above < 0f && scroll.canScrollBackward) above else if (below > 0f && scroll.canScrollForward) below else 0f
     }
 }

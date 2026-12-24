@@ -1,6 +1,7 @@
 // Ported from Kyant0/AndroidLiquidGlass (catalog app), Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name.
-// Also: System.nanoTime instead of kotlin.time.Clock, and [consumes] for use in something that scrolls.
+// Also: System.nanoTime instead of kotlin.time.Clock, a press ends a release that still waits, and it can be used without
+// its own gesture (GlassMark).
 package com.limelight.ui.glass.liquid
 
 import kotlinx.coroutines.android.awaitFrame
@@ -15,6 +16,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -27,11 +29,9 @@ class DampedDragAnimation(
     val visibilityThreshold: Float,
     val initialScale: Float,
     val pressedScale: Float,
-    val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
-    val onDragStopped: DampedDragAnimation.() -> Unit,
-    val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
-    /** Keeps the finger's moves from what is around it. */
-    private val consumes: Boolean = false,
+    val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit = {},
+    val onDragStopped: DampedDragAnimation.() -> Unit = {},
+    val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit = { _, _ -> },
 ) {
 
     private val valueAnimationSpec =
@@ -60,6 +60,8 @@ class DampedDragAnimation(
 
     private val velocityTracker = VelocityTracker()
 
+    private var releasing: Job? = null
+
     val value: Float get() = valueAnimation.value
     val progress: Float get() = (value - valueRange.start) / (valueRange.endInclusive - valueRange.start)
     val targetValue: Float get() = valueAnimation.targetValue
@@ -82,13 +84,13 @@ class DampedDragAnimation(
                 onDragStopped()
                 release()
             }
-        ) { change, dragAmount ->
+        ) { _, dragAmount ->
             onDrag(size, dragAmount)
-            if (consumes) change.consume()
         }
     }
 
     fun press() {
+        releasing?.cancel()
         velocityTracker.resetTracking()
         animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
@@ -98,7 +100,8 @@ class DampedDragAnimation(
     }
 
     fun release() {
-        animationScope.launch {
+        releasing?.cancel()
+        releasing = animationScope.launch {
             awaitFrame()
             if (value != targetValue) {
                 val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f

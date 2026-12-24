@@ -22,11 +22,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -161,13 +164,16 @@ internal fun searchEntries(context: Context, model: SettingsModel): List<SearchE
 
 internal class SearchResults(val here: List<SearchHit>, val onlyGlobal: Int)
 
+/** Not read here but by what shows them: with another scope the whole screen would be made again. */
 @Composable
-internal fun rememberSearchResults(model: SettingsModel, query: String): SearchResults {
+internal fun rememberSearchResults(model: SettingsModel, query: String): State<SearchResults> {
     val context = LocalContext.current
-    val entries = remember(LocalConfiguration.current, model.modes) { searchEntries(context, model) }
-    return remember(entries, query, model.scope) {
-        val (here, elsewhere) = entries.mapNotNull { it.match(query) }.partition { model.settings.offers(it.spec) }
-        SearchResults(here, elsewhere.size)
+    val entries = remember(LocalConfiguration.current, model.modes) { Snapshot.withoutReadObservation { searchEntries(context, model) } }
+    return remember(entries, query) {
+        derivedStateOf {
+            val (here, elsewhere) = entries.mapNotNull { it.match(query) }.partition { model.settings.offers(it.spec) }
+            SearchResults(here, elsewhere.size)
+        }
     }
 }
 
@@ -192,8 +198,9 @@ private fun ResultCount(model: SettingsModel, count: Int, modifier: Modifier = M
 /** The field in the top bar's [BarSearch]; [out] is how far it is open. [query] is still there while it closes. */
 @Composable
 internal fun SettingSearchBar(
-    model: SettingsModel, query: String, results: SearchResults, compact: Boolean, field: FocusRequester, out: () -> Float,
+    model: SettingsModel, query: String, found: State<SearchResults>, compact: Boolean, field: FocusRequester, out: () -> Float,
 ) {
+    val results by found
     val open = model.query != null
     val label = stringResource(R.string.settings_search)
     val keyboard = LocalSoftwareKeyboardController.current
@@ -247,9 +254,10 @@ internal fun SettingSearchBar(
 /** Takes the place of the categories and the settings. */
 @Composable
 internal fun SettingSearchResults(
-    model: SettingsModel, actions: SettingActions, results: SearchResults, modifier: Modifier, compact: Boolean,
+    model: SettingsModel, actions: SettingActions, found: State<SearchResults>, modifier: Modifier, compact: Boolean,
     field: FocusRequester, openDialog: (SettingsDialog) -> Unit,
 ) {
+    val results by found
     val query = model.query.orEmpty()
     val input = LocalInputModeManager.current
     val keyboard = LocalSoftwareKeyboardController.current
