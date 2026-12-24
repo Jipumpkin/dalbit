@@ -1,13 +1,13 @@
 // No reference: Kyant's catalog has no glass that changes its size or parts (looked through its components and destinations).
-// The idea is iOS 26's glass that parts like a drop (GlassEffectContainer), here with two capsules, one coming from under the other.
+// The idea is iOS 26's glass that parts like a drop (GlassEffectContainer). How it moves is DropMotion.kt, how it looks DropGlass.kt.
 package com.limelight.ui.glass
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,30 +22,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastMapIndexed
 import androidx.compose.ui.util.fastRoundToInt
-import androidx.compose.ui.util.lerp
+import com.limelight.ui.glass.liquid.InteractiveHighlight
 import com.limelight.ui.glass.liquid.liquidClickable
 import com.limelight.ui.glass.liquid.liquidPress
 import com.limelight.ui.glass.liquid.rememberLiquidPress
-import kotlin.math.PI
-import kotlin.math.sin
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 
 /** The round button beside a [MorphPill]. */
 internal class SideButton(@DrawableRes val icon: Int, val label: String, val tone: ButtonTone, val onClick: () -> Unit)
@@ -53,15 +63,13 @@ internal class SideButton(@DrawableRes val icon: Int, val label: String, val ton
 private val High = 52.dp
 private val Beside = 8.dp
 private val Inset = 24.dp
-
-/** A drop settles with a hair of a swing; the calm springs are for what is as large as a window. */
-private val PartSpring = spring(dampingRatio = 0.78f, stiffness = 75f, visibilityThreshold = 0.001f)
-private val WideSpring = spring(dampingRatio = 0.82f, stiffness = 100f, visibilityThreshold = 0.5f)
+/** How far letters are blurred at most (the prototype's 4.5). */
+private val Haze = 4.5.dp
 
 /**
  * A large coloured pill whose look follows what it does: when that changes, its new colour soaks in from the icon, it gets as
- * wide as the new text needs, and the text melts over. A [side] button that comes along parts from its end like a drop, in
- * the pill's colour first; one that goes flows back into it. Nothing moves when it is first seen.
+ * wide as the new text needs, and the old text blurs away before the new one gets sharp. A [side] button that comes along parts
+ * from its end like a drop, in the pill's colour first; one that goes flows back into it. Nothing moves when it is first seen.
  */
 @Composable
 internal fun MorphPill(
@@ -69,79 +77,121 @@ internal fun MorphPill(
     /** Gets how much wider it is with a side button out than it is just now, while it is measured. See [leaving]. */
     spare: MutableIntState? = null,
 ) {
-    val morph = remember { Morph(tone, side) }
-    val color = tone.glassTint!!
-    LaunchedEffect(color) { morph.ink.soak(color) }
-    LaunchedEffect(Unit) { morph.follow() }
-    if (side != null) morph.side = side
-    LaunchedEffect(side != null) { morph.part(side) }
-    val apart by remember { derivedStateOf { morph.parted.value > 0f } }
-    val shown = morph.side.takeIf { side != null || apart }
-
     val press = rememberLiquidPress()
+    val dropPress = rememberLiquidPress()
+    val density = LocalDensity.current
+    val high = with(density) { High.roundToPx() }
+    val gap = with(density) { Beside.roundToPx() }
+    // So that everything is on whole pixels at rest
+    val unit = high / (2 * DropMotion.R.toFloat())
+    val color = tone.glassTint!!
+    val morph = remember(press, dropPress, unit) { Morph(color, side, gap / unit.toDouble(), press, dropPress) }
+    remember(morph, text, icon) { morph.say(text, icon, tone.text) }
+    if (side != null) morph.side = side
+    LaunchedEffect(morph, color) { morph.ink.soak(color) }
+    LaunchedEffect(morph, text, icon, side != null) { morph.turn(side != null) }
+    LaunchedEffect(morph) { morph.run() }
+    val apart by remember(morph) { derivedStateOf { morph.look(); morph.motion.seen } }
+    val shown = morph.side.takeIf { side != null || apart }
+    if (shown != null) morph.scene.own = shown.tone.glassTint!!
+
     Layout(
         {
+            Box(Modifier.dropGlass(morph.scene, unit))
             Box(
                 Modifier
-                    .surface(morph.ink) { liquidPress(press); morph.swell(this) }
-                    .liquidClickable(press, onClick)
-                    .padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.melt(text to icon).then(morph.content), contentAlignment = Alignment.Center) {
-                    key(text, icon) {
-                        Row(
-                            Modifier.padding(horizontal = Inset),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            GlassIcon(icon, 18.dp, tone.text)
-                            GlassText(text, GlassType.Label.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = tone.text, maxLines = 2)
-                        }
+                    .graphicsLayer {
+                        liquidPress(press)
+                        shape = GlassShapes.Pill
+                        clip = true
                     }
-                }
+                    .liquidClickable(press, onClick, lit = false),
+                propagateMinConstraints = true,
+            ) {
+                val words = morph.words
+                Layout({ words.fastForEach { key(it.text, it.icon) { Said(it, morph, now = it === words.last()) } } }, measurePolicy = remember(words) { Words(words) })
             }
-            if (shown != null) {
-                val drop = rememberLiquidPress()
-                Box(
-                    Modifier.surface(morph.dropInk) { liquidPress(drop) }.liquidClickable(drop, shown.onClick, enabled = side != null, label = shown.label),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    GlassIcon(shown.icon, 20.dp, shown.tone.text, Modifier.graphicsLayer {
-                        val p = part(morph.parted.value, 0.5f, 1f)
-                        alpha = p
-                        scaleX = lerp(0.6f, 1f, p)
-                        scaleY = scaleX
-                    })
-                }
-            }
+            if (shown != null) Box(
+                Modifier
+                    .graphicsLayer {
+                        liquidPress(dropPress)
+                        shape = GlassShapes.Pill
+                        clip = true
+                    }
+                    .liquidClickable(dropPress, shown.onClick, enabled = side != null, label = shown.label, lit = false)
+                    .graphicsLayer { morph.look(); haze(morph.motion.icon) },
+                contentAlignment = Alignment.Center,
+            ) { GlassIcon(shown.icon, 20.dp, shown.tone.text) }
         },
         modifier,
     ) { parts, limits ->
-        val high = High.roundToPx()
-        val gap = Beside.roundToPx()
-        val q = morph.parted.value
+        morph.look()
+        val motion = morph.motion
         // Room for the drop is kept from the start, or a narrow pill would break its text only at the end
         val room = if (limits.hasBoundedWidth) (limits.maxWidth - if (side != null) high + gap else 0).coerceAtLeast(high) else Constraints.Infinity
-        val wants = parts[0].maxIntrinsicWidth(Constraints.Infinity).coerceIn(high, room)
-        morph.wants = wants
-        val wide = morph.width?.value?.fastRoundToInt()?.coerceIn(high, room) ?: wants
-        val pill = parts[0].measure(Constraints(wide, wide, high, limits.maxHeight.coerceAtLeast(high)))
-        val right = wide + (high + gap) * q
-        // Its near end holds on to the pill while the far one is on its way, then lets go
-        val left = lerp((wide - high).toFloat(), (wide + gap).toFloat(), part(q, 0.45f, 1f))
-        val dropWide = (right - left).fastRoundToInt().coerceAtLeast(1)
-        // Smaller than the pill's end at first, so that nothing of it is seen; and thinner while it is long
-        val dropHigh = minOf(high * lerp(0.86f, 1f, part(q, 0.1f, 0.7f)) - (dropWide - high).coerceAtLeast(0) * 0.16f, high.toFloat()).fastRoundToInt()
-        val drop = parts.getOrNull(1)?.measure(Constraints.fixed(dropWide, dropHigh))
-        val all = maxOf(wide, right.fastRoundToInt())
+        val wants = parts[1].maxIntrinsicWidth(Constraints.Infinity).coerceIn(high, room)
+        morph.wants(wants, unit)
+        val wide = (motion.width * unit).fastRoundToInt().coerceIn(high, room)
+        val pill = parts[1].measure(Constraints(wide, wide, high, limits.maxHeight.coerceAtLeast(high)))
+        motion.big = pill.height / 2.0 / unit
+        val drop = parts.getOrNull(2)?.measure(Constraints.fixed(high, high))
+        val all = limits.constrainWidth(((motion.width + motion.beside) * unit).fastRoundToInt())
         spare?.intValue = (wants + gap + high - all).coerceAtLeast(0)
+        // As large as it gets on the way, so that its pictures stay the same size
+        val bleed = DropScene.Bleed.roundToPx()
+        val most = (morph.widest * unit).fastRoundToInt() + if (motion.out || motion.seen) high + gap else 0
+        val glass = parts[0].measure(Constraints.fixed(most + bleed * 2, pill.height + bleed * 2))
         layout(all, pill.height) {
-            // Under the pill
-            drop?.place(left.fastRoundToInt(), (pill.height - drop.height) / 2)
-            pill.place(0, 0)
+            glass.place(-bleed, -bleed)
+            // The pill over it, for the finger: the drop begins under its end
+            drop?.place((motion.dropAt * unit - high / 2f).fastRoundToInt(), (pill.height - high) / 2)
+            pill.place(0, 0, 1f)
         }
     }
+}
+
+/** One text of the pill, as sharp as it is just now. */
+@Composable
+private fun Said(word: Word, morph: Morph, now: Boolean) {
+    Row(
+        Modifier
+            .then(if (now) Modifier else Modifier.clearAndSetSemantics {})
+            .graphicsLayer { morph.look(); haze(word.sharp) }
+            .heightIn(min = High)
+            .padding(horizontal = Inset, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        GlassIcon(word.icon, 18.dp, word.color)
+        GlassText(word.text, GlassType.Label.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = word.color, maxLines = 2)
+    }
+}
+
+/** Blurred and faint at 0. Without blur only faint. */
+private fun GraphicsLayerScope.haze(sharp: Double) {
+    alpha = (sharp / 0.7).coerceIn(0.0, 1.0).toFloat()
+    // Android blurs by 0.577 radii and half a pixel
+    val radius = (Haze.toPx() * (1 - sharp).toFloat() - 0.5f) / 0.57735f
+    renderEffect = if (GlassSupport.blur && sharp > 0 && radius > 0f) BlurEffect(radius, radius, TileMode.Decal) else null
+}
+
+/**
+ * The texts lie over each other in the middle, the last one is what the pill says now. Only that one counts for the size, and each
+ * is laid out for the width it needs and not for the one the pill has just now: its lines would break on the way otherwise.
+ */
+private class Words(private val words: List<Word>) : MeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val all = measurables.fastMapIndexed { i, it ->
+            it.measure(Constraints(maxWidth = words[i].wide.takeIf { it > 0 } ?: constraints.maxWidth, maxHeight = constraints.maxHeight))
+        }
+        val high = maxOf(constraints.minHeight, all.last().height)
+        return layout(constraints.maxWidth, high) {
+            all.fastForEach { it.place((constraints.maxWidth - it.width) / 2, (high - it.height) / 2) }
+        }
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables.last().maxIntrinsicWidth(height)
 }
 
 /**
@@ -153,65 +203,91 @@ internal fun Modifier.leaving(spare: MutableIntState): Modifier = layout { measu
     layout(limits.maxWidth, inside.height) { inside.place(0, 0) }
 }
 
-@Stable
-private class Morph(tone: ButtonTone, side: SideButton?) {
-    /** From the icon, which is where the text of a pill begins. */
-    val ink = Ink(tone.glassTint!!) { Offset(minOf(Inset.toPx() + 9.dp.toPx(), size.width / 2), size.height / 2) }
-    /** From the far end: the near one is still the pill's. */
-    val dropInk = Ink((side?.tone ?: tone).glassTint!!) { Offset(size.width, size.height / 2) }
-    var side by mutableStateOf(side)
-    /** 0: the side button is in the pill, 1: it is beside it. */
-    val parted = Animatable(if (side != null) 1f else 0f)
-    /** How wide the text has to be, in pixels. */
-    var wants by mutableIntStateOf(0)
-    /** Null until it was measured. */
-    var width by mutableStateOf<Animatable<Float, *>?>(null)
-
-    suspend fun follow() = snapshotFlow { wants }.filter { it > 0 }.collectLatest { to ->
-        val now = width
-        if (now == null) width = Animatable(to.toFloat())
-        else if (now.targetValue != to.toFloat() || now.value != to.toFloat()) {
-            steadyFrames()
-            now.animateTo(to.toFloat(), WideSpring)
-        }
-    }
-
-    suspend fun part(side: SideButton?) = kotlinx.coroutines.coroutineScope {
-        val out = side != null
-        if (parted.value == if (out) 1f else 0f) return@coroutineScope
-        if (out && parted.value == 0f) dropInk.set(ink.old)
-        launch { dropInk.soak(if (side != null) side.tone.glassTint!! else ink.color) }
-        steadyFrames()
-        parted.animateTo(if (out) 1f else 0f, PartSpring)
-        if (!out) this@Morph.side = null
-    }
-
-    /** The glass bulges while a drop leaves it or comes back. */
-    fun swell(layer: GraphicsLayerScope) {
-        val by = 1f + 0.05f * sin(PI.toFloat() * parted.value.fastCoerceIn(0f, 1f))
-        layer.scaleX *= by
-        layer.scaleY *= by
-    }
-
-    /** Laid out for the width it will have, in the middle of the one it has: the text would break on the way otherwise. */
-    val content = Modifier.layout { measurable, limits ->
-        val bounded = limits.hasBoundedWidth
-        val inside = measurable.measure(Constraints(maxWidth = if (bounded) maxOf(limits.maxWidth, wants) else Constraints.Infinity, maxHeight = limits.maxHeight))
-        val wide = if (bounded) limits.maxWidth else inside.width
-        layout(wide, inside.height) { inside.place((wide - inside.width) / 2, 0) }
-    }
+/** @param sharp 0 while it is not to be read, 1 when it is sharp */
+private class Word(val text: String, @DrawableRes val icon: Int, val color: Color, var sharp: Double) {
+    /** The width the pill gives it, in pixels. */
+    var wide = 0
 }
 
-/** Glass in the colour of [ink]; solid where there is no glass, as every coloured button. */
-@Composable
-private fun Modifier.surface(ink: Ink, block: GraphicsLayerScope.() -> Unit): Modifier =
-    if (LocalGlassBackdrop.current != null && GlassSupport.blur) glass(GlassShapes.Pill, layerBlock = block, ink = ink)
-    else graphicsLayer(block).clip(GlassShapes.Pill).drawBehind {
-        with(ink) {
-            drawRect(brush())
-            drawFront()
+@Stable
+private class Morph(color: Color, side: SideButton?, gap: Double, press: InteractiveHighlight, dropPress: InteractiveHighlight) {
+    val motion = DropMotion(side != null, gap)
+    val ink = Ink(color) { Offset.Zero }
+    val scene = DropScene(motion, ink, press, dropPress, ::look)
+    var side by mutableStateOf(side)
+    var words by mutableStateOf(emptyList<Word>())
+        private set
+    /** The widest the pill gets on its way. */
+    var widest = 0.0
+        private set
+    /** Goes up with every step: the numbers of [motion] are not watched by themselves. */
+    private var steps by mutableIntStateOf(0)
+    private var wakes by mutableIntStateOf(0)
+
+    private val busy get() = motion.moving || words.size > 1 || words.last().sharp < 1
+
+    /** What reads the motion after this is run again when it has gone on. */
+    fun look() { steps }
+
+    /** What it says from now on. While it is composed. */
+    fun say(text: String, @DrawableRes icon: Int, color: Color) {
+        val word = words.find { it.text == text && it.icon == icon } ?: Word(text, icon, color, if (words.isEmpty()) 1.0 else 0.0)
+        words = words.filter { it !== word && it.sharp > 0 } + word
+    }
+
+    fun turn(out: Boolean) {
+        motion.turn(out)
+        wakes++
+    }
+
+    /** How wide its text is, in pixels. While it is measured. */
+    fun wants(wide: Int, unit: Float) {
+        words.last().wide = wide
+        val before = motion.moving
+        if (!before) widest = 0.0
+        motion.wideTo = wide / unit.toDouble()
+        widest = maxOf(widest, motion.width, motion.wideTo)
+        if (motion.moving && !before) Snapshot.withoutReadObservation { wakes++ }
+    }
+
+    suspend fun run() = snapshotFlow { wakes }.collect {
+        if (!busy) return@collect
+        // The answer that changes it comes with the first frames of a screen, which are late
+        if (pace() > 0f) steadyFrames()
+        var last = 0L
+        while (busy) {
+            val pace = pace()
+            if (pace == 0f) settle()
+            else withFrameNanos {
+                if (last != 0L) step(((it - last) / 1e9 / pace).coerceIn(0.0, 0.05))
+                last = it
+            }
+            steps++
         }
-    }.topSheen(GlassShapes.Pill)
+        if (!motion.out) side = null
+    }
+
+    /** How many times slower the system wants things to move, 0 for not at all. */
+    private suspend fun pace(): Float = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+
+    private fun step(seconds: Double) {
+        motion.step(seconds)
+        val now = words.last()
+        // When the two join, the text waits until they have
+        if (motion.mayTalk) words.fastForEach { if (it !== now) it.sharp = maxOf(0.0, it.sharp - seconds / 0.13) }
+        val rest = words.maxOf { if (it === now) 0.0 else it.sharp }
+        // Without blur two texts at once would only be two texts
+        if (rest < if (motion.out || !GlassSupport.blur) 0.05 else 0.5) now.sharp = minOf(1.0, now.sharp + seconds / 0.26)
+        if (words.size > 1 && rest == 0.0) words = listOf(now)
+    }
+
+    private fun settle() {
+        motion.settle()
+        val now = words.last()
+        now.sharp = 1.0
+        words = listOf(now)
+    }
+}
 
 /** Goes to [target] when that changes, once the frames come evenly. To be read while drawing. */
 @Composable

@@ -194,7 +194,6 @@ private fun Modifier.under(overlay: GlassOverlay): Modifier = this
  *
  * - [tint]: coloured glass, as the catalog's tinted LiquidButton (hue blend, then the colour at
  *   [tintAlpha]). Without glass the fallback is the solid colour.
- * - [ink]: the same with a colour that soaks in when it changes, in place of [tint].
  * - [exported]: records this surface (not its content) so glass inside it samples it; see [GlassPanel].
  * - [luminance]: samples what is behind and adapts the glass and its content colour to it.
  * - [sheen]: light over the glass in place of the even [fill].
@@ -216,7 +215,6 @@ internal fun Modifier.glass(
     sheen: Brush? = null,
     quiet: Boolean = false,
     shade: () -> Float = { 1f },
-    ink: Ink? = null,
 ): Modifier {
     val backdrop = LocalGlassBackdrop.current
     val light = LocalGlassLight.current
@@ -240,8 +238,8 @@ internal fun Modifier.glass(
     val shadow = rememberGlassShadow(shape, shade)
     // Made anew only when something in it changes: the library draws a surface again for every new modifier
     return this.then(
-        remember(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, shadow, ink) {
-            glassOf(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, shadow, ink)
+        remember(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, shadow) {
+            glassOf(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, shadow)
         }
     )
 }
@@ -249,7 +247,7 @@ internal fun Modifier.glass(
 private fun glassOf(
     backdrop: Backdrop, light: UISensor?, shape: Shape, kind: GlassKind, surface: Color, layerBlock: (GraphicsLayerScope.() -> Unit)?,
     tint: Color?, tintAlpha: Float, exported: LayerBackdrop?, luminance: GlassLuminance?, sheen: Brush?, quiet: Boolean,
-    shadow: GlassShadow, ink: Ink?,
+    shadow: GlassShadow,
 ): Modifier {
     val squircle = shape.squircle
     val cut = if (squircle != null) Uncut(CornerSize(squircle.cornerRadius)) else shape
@@ -310,12 +308,7 @@ private fun glassOf(
                 { drawBackdrop -> drawBackdrop() }
             },
             onDrawSurface = {
-                if (ink != null) with(ink) {
-                    val brush = brush()
-                    drawRect(brush, blendMode = BlendMode.Hue)
-                    drawRect(brush, alpha = tintAlpha)
-                    drawFront()
-                } else if (tint != null) {
+                if (tint != null) {
                     drawRect(tint, blendMode = BlendMode.Hue)
                     drawRect(tint.copy(alpha = tintAlpha))
                 } else if (sheen != null) {

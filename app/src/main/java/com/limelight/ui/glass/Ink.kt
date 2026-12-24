@@ -27,63 +27,75 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.hypot
 
 /**
- * A colour that soaks in when it changes: the new one spreads over the old from one point ([origin]), with a soft edge.
- * Read while drawing only, so nothing is composed or measured on the way.
+ * A colour that soaks in when it changes: the new one spreads over the old from one point ([origin]), with a soft edge. When it
+ * changes back on the way, the edge goes back to where it came from. Read while drawing only, so nothing is composed or measured
+ * on the way.
  */
 @Stable
 internal class Ink(color: Color, private val origin: DrawScope.() -> Offset) {
-    var color by mutableStateOf(color)
+    /** The one that spreads, and what it spreads over. */
+    var over by mutableStateOf(color)
         private set
-    private var before by mutableStateOf(color)
+    var under by mutableStateOf(color)
+        private set
     private val way = Animatable(1f)
 
-    /** What was there before the change that is under way. */
-    val old: Color get() = if (way.value < 1f) before else color
+    /** How far the edge has got, in parts of the way to the farthest corner: the new colour is there where it is [Soft] behind. */
+    val edge: Float get() = way.value * (1f + Soft)
 
-    fun set(color: Color) {
-        this.color = color
-        before = color
-    }
+    /** How bright the light is that goes along with the edge. */
+    val front: Float get() = 0.12f * part(way.value, 0f, 0.2f) * (1f - part(way.value, 0.6f, 1f))
 
     suspend fun soak(color: Color) {
-        if (color != this.color) {
-            before = lerp(before, this.color, way.value)
-            this.color = color
+        if (color != over) {
+            if (way.value < 1f && color == under) {
+                way.animateTo(0f, tween((Time * way.value).toInt(), easing = FastOutSlowInEasing))
+                over = color
+                way.snapTo(1f)
+                return
+            }
+            under = lerp(under, over, way.value)
+            over = color
             way.snapTo(0f)
             // The answer that changes it comes with the first frames of a screen, which are late
             steadyFrames()
         }
-        way.animateTo(1f, Soak)
+        way.animateTo(1f, tween(Time, easing = FastOutSlowInEasing))
     }
 
-    fun DrawScope.brush(): Brush = spread { lerp(color, before, it) } ?: SolidColor(color)
+    /** The colour at [r] parts of the way to the farthest corner. */
+    fun at(r: Float): Color = lerp(over, under, part(r, edge - Soft, edge))
 
-    /** A light that goes along with the edge of the new colour. */
-    fun DrawScope.drawFront() {
-        val p = way.value
-        if (p <= 0f || p >= 1f) return
-        val most = 0.12f * part(p, 0f, 0.2f) * (1f - part(p, 0.6f, 1f))
-        spread { Color.White.copy(alpha = most * 4f * it * (1f - it)) }?.let { drawRect(it, blendMode = BlendMode.Plus) }
+    fun DrawScope.brush(): Brush {
+        val from = origin()
+        return brush(from, hypot(maxOf(from.x, size.width - from.x), maxOf(from.y, size.height - from.y)))
+    }
+
+    /** For a surface whose farthest corner is [far] from where the colour comes from. */
+    fun brush(from: Offset, far: Float): Brush = spread(from, far) { lerp(over, under, it) } ?: SolidColor(over)
+
+    /** The light along the edge of the new colour, to be added. */
+    fun light(from: Offset, far: Float): Brush? {
+        val most = front
+        return if (most <= 0f) null else spread(from, far) { Color.White.copy(alpha = most * 4f * it * (1f - it)) }
     }
 
     /** [at] gets 0 where the new colour is and 1 where it has not come yet. Null when it is everywhere. */
-    private fun DrawScope.spread(at: (Float) -> Color): Brush? {
-        val p = way.value
-        if (p >= 1f) return null
-        val from = origin()
-        val edge = p * (1f + Soft)
+    private fun spread(from: Offset, far: Float, at: (Float) -> Color): Brush? {
+        if (way.value >= 1f) return null
+        val edge = edge
         return Brush.radialGradient(
             *Array(Steps + 1) { val r = it / Steps.toFloat(); r to at(part(r, edge - Soft, edge)) },
             center = from,
-            radius = hypot(maxOf(from.x, size.width - from.x), maxOf(from.y, size.height - from.y)).coerceAtLeast(1f),
+            radius = far.coerceAtLeast(1f),
         )
     }
 
-    private companion object {
-        val Soak = tween<Float>(1100, easing = FastOutSlowInEasing)
+    companion object {
+        private const val Time = 1100
         /** How wide the edge is, in parts of the way to the farthest corner. */
         const val Soft = 0.7f
-        const val Steps = 8
+        private const val Steps = 8
     }
 }
 

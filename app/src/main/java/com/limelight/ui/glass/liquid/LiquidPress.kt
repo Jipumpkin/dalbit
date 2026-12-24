@@ -11,6 +11,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -73,9 +74,23 @@ fun rememberLiquidPress(): InteractiveHighlight {
  * along the drag, as the reference's LiquidButton does. Use as a graphics layer block.
  */
 fun GraphicsLayerScope.liquidPress(press: InteractiveHighlight) {
+    val move = pressMove(press, size)
+    translationX = move.x
+    translationY = move.y
+    scaleX = move.scaleX
+    scaleY = move.scaleY
+}
+
+/** How far a pressed button leans, in pixels, and how much larger it is around its middle. */
+internal class PressMove(val x: Float, val y: Float, val scaleX: Float, val scaleY: Float)
+
+private val Still = PressMove(0f, 0f, 1f, 1f)
+
+/** [liquidPress] in numbers, for a button of [size] whose glass is not moved by a layer. */
+internal fun Density.pressMove(press: InteractiveHighlight, size: Size): PressMove {
     val width = size.width
     val height = size.height
-    if (width <= 0f || height <= 0f) return
+    if (width <= 0f || height <= 0f) return Still
 
     val progress = press.pressProgress
     // A long one is as high as others but gets wider by the same factor: that is never less than the reference's
@@ -85,17 +100,15 @@ fun GraphicsLayerScope.liquidPress(press: InteractiveHighlight) {
     val maxOffset = size.minDimension
     val initialDerivative = 0.05f
     val offset = press.offset
-    translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
-    translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
 
     val maxDragScale = PressFeel.Stretch.toPx() / height
     val offsetAngle = atan2(offset.y, offset.x)
-    scaleX = scale +
-        maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) *
-        (width / height).fastCoerceAtMost(1f)
-    scaleY = scale +
-        maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
-        (height / width).fastCoerceAtMost(1f)
+    return PressMove(
+        maxOffset * tanh(initialDerivative * offset.x / maxOffset),
+        maxOffset * tanh(initialDerivative * offset.y / maxOffset),
+        scale + maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) * (width / height).fastCoerceAtMost(1f),
+        scale + maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) * (height / width).fastCoerceAtMost(1f),
+    )
 }
 
 /** Click handling and the focus ring of a capsule or round button, plus the light that gathers under the finger. Put it after the surface. */
@@ -106,12 +119,15 @@ fun Modifier.liquidClickable(
     enabled: Boolean = true,
     role: Role = Role.Button,
     label: String? = null,
+    /** False where the glass draws the light itself. */
+    lit: Boolean = true,
 ): Modifier =
     this
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
         .focusRing(GlassShapes.Pill)
         .clickable(interactionSource = null, indication = null, enabled = enabled, role = role, onClick = onClick)
-        .then(if (enabled) press.modifier.then(press.gestureModifier) else Modifier)
+        .then(if (enabled && lit) press.modifier else Modifier)
+        .then(if (enabled) press.gestureModifier else Modifier)
 
 /**
  * The press of something in a list: a glass card, a picture or a row. It swells and lights up as a button does, but only for a

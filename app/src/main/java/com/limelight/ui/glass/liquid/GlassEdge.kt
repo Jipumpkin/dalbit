@@ -67,17 +67,25 @@ internal val Shape.squircle: RoundedRectangle? get() = (this as? RoundedRectangl
  * fades, and filling a panel with it takes a good part of a frame.
  */
 @Composable
-internal fun rememberGlassShadow(shape: Shape, shade: () -> Float): GlassShadow {
+internal fun rememberGlassShadow(shape: Shape, shade: () -> Float, lined: Boolean = true): GlassShadow {
     val picture = rememberGraphicsLayer()
-    return remember(picture, shape, shade) { GlassShadow(picture, shape, shade) }
+    return remember(picture, shape, shade) { GlassShadow(picture, shape, shade, lined) }
 }
 
-internal class GlassShadow(private val picture: GraphicsLayer, private val shape: Shape, private val shade: () -> Float) {
+/** @param lined with the dark line around the glass */
+internal class GlassShadow(
+    private val picture: GraphicsLayer, private val shape: Shape, private val shade: () -> Float, private val lined: Boolean,
+) {
     private var made: Any? = null
     private val line = EdgeLine(shape)
     private val dark = Paint()
 
     fun draw(scope: ContentDrawScope) = with(scope) {
+        under(this)
+        drawContent()
+    }
+
+    fun under(scope: DrawScope) = with(scope) {
         val radius = 30.dp.toPx()
         val down = 10.dp.toPx()
         // As in Kyant's layer: two radii of room, more than the blur reaches
@@ -118,9 +126,10 @@ internal class GlassShadow(private val picture: GraphicsLayer, private val shape
         piece(0f, low, c, h)
         piece(right, low, w, h)
         // Under the glass by a pixel: nothing of what is behind may shine through between the two
-        dark.color = Color.Black.copy(alpha = RimLook.Dark * shade())
-        with(line) { draw(-RimLook.DarkWide.toPx(), 1f, dark) }
-        drawContent()
+        if (lined) {
+            dark.color = Color.Black.copy(alpha = RimLook.Dark * shade())
+            with(line) { draw(-RimLook.DarkWide.toPx(), 1f, dark) }
+        }
     }
 
     private companion object {
@@ -133,8 +142,8 @@ private fun Shape.cornerRadius(size: Size, direction: LayoutDirection, density: 
 
 // ---- rim ----
 
-/** The edge of all glass (prototype `rim`, "애플 2026"). */
-private object RimLook {
+/** The edge of all glass (prototype `rim`, "애플 2026"). [com.limelight.ui.glass.dropGlass] draws it too, in a shader of its own. */
+internal object RimLook {
     /** The light line, and what is left of it further in. Added to what is under them. */
     const val Light = 0.45f
     const val Inner = 0.025f

@@ -1,7 +1,8 @@
 // Ported from Kyant0/AndroidLiquidGlass (catalog app), Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name, the strength (PressFeel), a tap that is over
 // before the light is there shows it all the same, the light fades from its middle on and reaches further, it stays in the
-// round shape and not in its rectangle, it can lie over the content, and a card can press it without the gesture (CardPress).
+// round shape and not in its rectangle, it can lie over the content, a card can press it without the gesture (CardPress), and
+// a glass of its own shape can draw it (DropGlass).
 package com.limelight.ui.glass.liquid
 
 import androidx.compose.animation.core.Animatable
@@ -107,7 +108,7 @@ half4 main(float2 coord) {
         if (shader != null) {
             fill(SolidColor(Color.White.copy((if (card) PressFeel.CardGlow else PressFeel.Glow) * progress)))
             shader.apply {
-                val position = position(size, positionAnimation.value).inside(size)
+                val position = finger(size)
                 setFloatUniform("size", size.width, size.height)
                 setColorUniform("color", Color.White.copy((if (card) PressFeel.CardFinger else PressFeel.Finger) * progress))
                 setFloatUniform("radius", size.minDimension * (if (card) 4f else PressFeel.Reach))
@@ -118,6 +119,9 @@ half4 main(float2 coord) {
             fill(SolidColor(Color.White.copy((if (card) PressFeel.CardFlat else PressFeel.Flat) * progress)))
         }
     }
+
+    /** Where the light is brightest, on something of [size]. */
+    internal fun finger(size: Size): Offset = position(size, positionAnimation.value).inside(size)
 
     /**
      * The nearest point in the round-ended shape the buttons have, a little larger: so the light gathers at the edge a finger
