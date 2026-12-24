@@ -171,10 +171,10 @@ private fun DrawScope.drawMark(layout: TextLayoutResult, mark: IntRange) {
 
 // ---- buttons --------------------------------------------------------------------------------
 
-/** Fill of a pill or round button. Colour only for emphasis: accent, wake (ok), sleep (warn), danger. */
 /**
- * Button colours. [glassTint] makes the button coloured glass (catalog LiquidButton's tint: hue
- * blend, then the colour at [tintAlpha]); [fill] is its solid look where there is no glass.
+ * Button colours, only for emphasis: accent, wake (ok), sleep (warn), danger. [glassTint] makes the button coloured glass
+ * (catalog LiquidButton's tint: hue blend, then the colour at [tintAlpha]); [fill] is its solid look where there is no glass,
+ * and in windows and panels, which are glass themselves ([LocalOnGlass]).
  */
 enum class ButtonTone(val fill: Color?, val text: Color, val glassTint: Color? = null, val tintAlpha: Float = 0.75f) {
     /** Glass over a wallpaper. */
@@ -196,7 +196,7 @@ private fun Modifier.buttonSurface(
     press: InteractiveHighlight? = null,
     luminance: GlassLuminance? = null,
 ): Modifier {
-    val glassOn = LocalGlassBackdrop.current != null && GlassSupport.blur
+    val glassOn = LocalGlassBackdrop.current != null && GlassSupport.blur && !LocalOnGlass.current
     val block: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = press?.let { p -> { liquidPress(p) } }
     return if (tone == ButtonTone.Glass) this.glass(shape, layerBlock = block, luminance = luminance)
     else if (glassOn && tone.glassTint != null) this.glass(shape, layerBlock = block, tint = tone.glassTint, tintAlpha = tone.tintAlpha)

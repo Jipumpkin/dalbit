@@ -339,6 +339,9 @@ private fun RenderEffect?.under(over: RenderEffect?, share: Float): RenderEffect
     ).asComposeRenderEffect()
 }
 
+/** True in a [GlassPanel]. There are no coloured glass buttons there: glass does not stand on glass (user, 2026-12-25). */
+internal val LocalOnGlass = staticCompositionLocalOf { false }
+
 /**
  * A glass surface whose children sample it rather than the wallpaper behind it: a toggle or
  * button inside a panel refracts the panel (Kyant docs, "Glass Bottom Sheet": exportedBackdrop;
@@ -359,11 +362,10 @@ fun GlassPanel(
     val panelBackdrop = rememberLayerBackdrop()
     Column(modifier.glass(shape, kind, fill, layerBlock, exported = panelBackdrop, luminance = luminance, shade = shade).then(surfaceModifier)) {
         ProvideGlassBackdrop(panelBackdrop) {
-            if (luminance != null) {
-                CompositionLocalProvider(LocalGlassContentColor provides luminance.contentColor) { content() }
-            } else {
-                content()
-            }
+            CompositionLocalProvider(
+                LocalOnGlass provides true,
+                LocalGlassContentColor provides (luminance?.contentColor ?: LocalGlassContentColor.current),
+            ) { content() }
         }
     }
 }
