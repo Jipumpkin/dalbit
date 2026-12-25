@@ -12,17 +12,21 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.ImageView
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.limelight.ui.glass.GlassLook
 import kotlin.math.roundToInt
 
 /** What a round button on the stream is on its way to becoming the dock: the ground of both, with the button's mark on it at first. */
 @SuppressLint("ViewConstructor")
 internal class TintDrop(context: Context) : View(context) {
     private val d = resources.displayMetrics.density
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Dock.FILL }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = GlassLook.line(Color(0x1FFFFFFF)).toArgb()
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x1FFFFFFF
+        color = line
         style = Paint.Style.STROKE
-        strokeWidth = 0.5f * d
+        strokeWidth = GlassLook.lineWide(0.5f) * d
     }
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(0f, 0f, 0f, 14 * d, 0x29FFFFFF, 0xFFFFFF, Shader.TileMode.CLAMP)
@@ -66,8 +70,10 @@ internal class TintDrop(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        fill.alpha = (0xB8 * solid).toInt()
-        rim.alpha = (0x1F * solid).toInt()
+        // As TintDrawable draws it
+        fill.color = GlassLook.tint(Dock.FILL)
+        fill.alpha = (fill.alpha * solid).toInt()
+        rim.alpha = ((line ushr 24) * solid).toInt()
         sheen.alpha = (255 * solid).toInt()
         // Half a line in, as the button's own
         val i = rim.strokeWidth / 2

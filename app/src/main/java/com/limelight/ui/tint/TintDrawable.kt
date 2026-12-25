@@ -12,10 +12,13 @@ import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.toPath
+import com.limelight.ui.glass.GlassLook
 import com.limelight.ui.glass.liquid.PressFeel
 
 /** An iOS-like rounded rectangle; [radius] < 0 makes a capsule (fully round ends, as the kit's pills). */
@@ -47,25 +50,25 @@ internal fun squircle(path: Path, left: Float, top: Float, right: Float, bottom:
  * [radiusPx] < 0 makes a capsule (fully round ends, not squircle, as the kit's pills).
  */
 class TintDrawable(
+    /** As the kit has it. A surface with a rim is drawn as clear as [GlassLook] says. */
     fillColor: Int = DEFAULT_FILL,
     private val radiusPx: Float,
     private val rimColor: Int = 0x1FFFFFFF,
     private val sheenColor: Int = 0x29FFFFFF,
 ) : Drawable() {
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor; style = Paint.Style.FILL }
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = rimColor; style = Paint.Style.STROKE }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GlassLook.line(Color(rimColor)).toArgb(); style = Paint.Style.STROKE }
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; style = Paint.Style.STROKE }
     private val path = Path()
     private var density = 1f
 
-    var fillColor: Int
-        get() = fill.color
-        set(value) { fill.color = value; invalidateSelf() }
+    var fillColor: Int = fillColor
+        set(value) { field = value; invalidateSelf() }
 
     fun setDensity(density: Float) {
         this.density = density
-        rim.strokeWidth = 0.5f * density
+        rim.strokeWidth = GlassLook.lineWide(0.5f) * density
         sheen.strokeWidth = 1f * density
         path.reset()
         invalidateSelf()
@@ -88,6 +91,7 @@ class TintDrawable(
 
     override fun draw(canvas: Canvas) {
         if (path.isEmpty) buildPath(bounds)
+        fill.color = if (rimColor != 0) GlassLook.tint(fillColor) else fillColor
         canvas.drawPath(path, fill)
         if (rimColor != 0) canvas.drawPath(path, rim)
         if (sheenColor != 0) canvas.drawPath(path, sheen)
@@ -100,8 +104,7 @@ class TintDrawable(
     }
 
     override fun setAlpha(alpha: Int) {
-        fill.alpha = alpha
-        invalidateSelf()
+        fillColor = alpha shl 24 or (fillColor and 0xFFFFFF)
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {

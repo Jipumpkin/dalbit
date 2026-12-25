@@ -45,12 +45,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.RoundedRectangularShape
+import com.limelight.ui.glass.GlassLook
 import com.limelight.ui.glass.GlassSupport
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -146,7 +148,11 @@ private fun Shape.cornerRadius(size: Size, direction: LayoutDirection, density: 
 /** The edge of all glass (prototype `rim`, "애플 2026"). [com.limelight.ui.glass.dropGlass] draws it too, in a shader of its own. */
 internal object RimLook {
     /** The light line, and what is left of it further in. Added to what is under them. */
-    const val Light = 0.45f
+    private const val Light = 0.45f
+    /** Where a shader makes it as bright as it should be at each place, .6 of it all around for more contrast ([GlassLook.bold]). */
+    val light: Float get() = lerp(Light, 1.5f, GlassLook.bold)
+    /** Without one. */
+    val flatLight: Float get() = lerp(Light, 0.9f, GlassLook.bold)
     const val Inner = 0.025f
     val InnerWide = 1.4.dp
     /** The line around the glass. The shadow is there as well, and makes 42% of it. */
@@ -154,7 +160,7 @@ internal object RimLook {
     val DarkWide = 0.525.dp
 
     /** At least a pixel, and a little more the finer the screen is. */
-    fun lightWide(density: Density) = with(density) { 0.8f + 0.225.dp.toPx() }
+    fun lightWide(density: Density) = with(density) { 0.8f + 0.225.dp.toPx() + 1.2.dp.toPx() * GlassLook.bold }
 }
 
 /** The light on the edge of glass, over its content. It is brightest towards [angle] and on the far side. [strength]: 1 is all of it. */
@@ -171,11 +177,14 @@ internal class GlassRim(private val shape: Shape, private val strength: Float, p
             light.setFloatUniform("size", size.width, size.height)
             light.setFloatUniform("radius", min(shape.cornerRadius(size, layoutDirection, this), size.minDimension / 2f))
             light.setFloatUniform("angle", angle() * (PI / 180f).toFloat())
+            light.setFloatUniform("even", GlassLook.bold)
             paint.shader = light.asComposeShader()
         }
+        val strength = lerp(strength, 1f, GlassLook.bold)
         paint.color = Color.White.copy(alpha = strength * RimLook.Inner)
         with(inner) { draw(0f, RimLook.InnerWide.toPx(), paint) }
-        paint.color = Color.White.copy(alpha = strength * RimLook.Light)
+        // With a shader its colour is multiplied with this, which can be no more than 1: at .6 that is not enough
+        paint.color = Color.White.copy(alpha = strength * RimLook.flatLight)
         with(line) { draw(0f, RimLook.lightWide(scope), paint) }
     }
 }
@@ -202,7 +211,7 @@ private class EdgeLine(private val shape: Shape) {
             canvas.drawRoundRect(middle, middle, w - middle, h - middle, r, r, paint)
             return
         }
-        val state = Triple(size, density, layoutDirection)
+        val state = listOf(size, density, layoutDirection, to)
         if (made != state) {
             made = state
             val first = SharedOutlines.band(squircle, from, to, size, layoutDirection, this)
@@ -231,6 +240,7 @@ private const val RimShader = """
 uniform float2 size;
 uniform float radius;
 uniform float angle;
+uniform float even;
 
 half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
@@ -243,7 +253,7 @@ half4 main(float2 coord) {
         float gradX = step(corner.y, corner.x);
         grad = sign(centered) * float2(gradX, 1.0 - gradX);
     }
-    return half4(0.05 + 0.95 * pow(abs(dot(grad, float2(cos(angle), sin(angle)))), 1.5));
+    return half4(mix(0.05 + 0.95 * pow(abs(dot(grad, float2(cos(angle), sin(angle)))), 1.5), 1.0, even));
 }"""
 
 // ---- corners ----

@@ -311,7 +311,7 @@ internal fun SettingSearchResults(
                     }
                 }
             } }
-            ListEdges(list, EdgeLook.Panel, EdgeLook.Panel, GlassKind.Strong.fallback)
+            ListEdges(list, EdgeLook.Panel, EdgeLook.Panel, GlassKind.Strong.flat)
         }
     }
 }

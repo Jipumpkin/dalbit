@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import com.limelight.ui.glass.GlassLook
 
 /**
  * The loading panel's ground: a see-through tint over the blurred box art, a light line down its
@@ -20,7 +21,9 @@ class LoadingPanelGround @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
     val shadowWidth = (48f * density).toInt()
 
-    private val fill = Paint().apply { color = TINT }
+    /** Not clearer than this: a bright cover is behind the words. */
+    private val tint = if (GlassLook.clear < 0f) GlassLook.tint(TINT) else TINT
+    private val fill = Paint().apply { color = tint }
     private val edge = Paint()
     private val shadow = Paint()
 
@@ -37,7 +40,7 @@ class LoadingPanelGround @JvmOverloads constructor(
 
     private fun refresh() {
         fun mix(a: Int, b: Int) = (a + (b - a) * solid).toInt()
-        fill.color = Color.argb(mix(Color.alpha(TINT), 255), mix(Color.red(TINT), Color.red(coverColor)),
+        fill.color = Color.argb(mix(Color.alpha(tint), 255), mix(Color.red(TINT), Color.red(coverColor)),
             mix(Color.green(TINT), Color.green(coverColor)), mix(Color.blue(TINT), Color.blue(coverColor)))
         edge.color = Color.argb(((1f - solid) * 0.16f * 255f).toInt(), 255, 255, 255)
         shadow.alpha = ((1f - solid) * 255f).toInt()

@@ -163,7 +163,7 @@ fun CapsuleBar(
                     .graphicsLayer { pull() }
                     .drawBehind {
                         val bar = GlassShapes.Pill.createOutline(size, layoutDirection, this)
-                        drawOutline(bar, GlassKind.Plain.fill)
+                        drawOutline(bar, GlassKind.Plain.paint)
                         drawOutline(bar, Color.White, alpha = 0.7f * drag.pressProgress, style = Stroke(1.dp.toPx()))
                     }
                     .height(ItemHeight)

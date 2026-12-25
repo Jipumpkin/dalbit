@@ -19,6 +19,8 @@ public class ArtemisApplication extends Application {
             Toast.makeText(this, R.string.profile_manager_failed_to_load, Toast.LENGTH_LONG).show();
         }
 
+        com.limelight.ui.glass.GlassLook.start(this);
+
         // Dalbit: on phones every screen is landscape (Game applies it in its own orientation logic)
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(Activity activity, Bundle savedInstanceState) {

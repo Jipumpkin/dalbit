@@ -151,4 +151,8 @@
         <item quantity="one">Import %1$d setting</item>
         <item quantity="other">Import %1$d settings</item>
     </plurals>
+    <!-- GlassLook -->
+    <string name="title_glass_clarity">Glass transparency</string>
+    <string name="summary_glass_clarity">How much shows through the glass of menus, windows and buttons. 50% is the normal look</string>
+    <string name="detail_glass_clarity" formatted="false">How much shows through menus, windows, buttons and the menus over the stream.\n\n• 0%: the glass is painted and nothing shows through. Text is easiest to read.\n• 50%: the normal look.\n• 100%: less blur and less colour, so what is behind shows best. Small text can be less clear over bright pictures.\n\nWhen the colour contrast of the device is raised (Android 14 and later), the glass is painted dark with a wider rim whatever this says.</string>
 </resources>

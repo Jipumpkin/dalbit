@@ -13,6 +13,7 @@ import com.limelight.Game
 import com.limelight.binding.video.PerfSample
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
+import com.limelight.ui.glass.GlassLook
 import com.limelight.ui.glass.GlassSupport
 import kotlin.math.roundToInt
 
@@ -72,6 +73,8 @@ object DebugStream {
         }
         if (intent != null && intent.hasExtra("dalbit_debug_full")) full = intent.getBooleanExtra("dalbit_debug_full", false)
         if (intent != null && intent.hasExtra("dalbit_debug_glass")) GlassSupport.most = intent.getIntExtra("dalbit_debug_glass", 2)
+        // 0 to 100, as the setting but not stored. Below 0: what is stored
+        if (intent != null && intent.hasExtra("dalbit_debug_clear")) GlassLook.tried = intent.getIntExtra("dalbit_debug_clear", -1).takeIf { it >= 0 }
         if (intent == null || !intent.hasExtra(EXTRA_ENABLE)) return false
         val on = intent.getBooleanExtra(EXTRA_ENABLE, false)
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(PREF, on).apply()

@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -94,16 +96,38 @@ enum class GlassKind(
      * colour, so what is behind it is darkened too (saturation 1.5 and brightness .54;
      * the prototype's .62 left the red text at 2.8:1 over a bright cover), and nothing in it stays brighter than [PieceCap].
      */
-    Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xFF2C2C2E)),
+    Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xFF2C2C2E));
+
+    /** Painted: what it is when the user or Android wants nothing to be seen through it ([GlassLook]). A panel is lighter than the wallpaper then. */
+    val solid: Color get() = if (this == Panel) Color(0xFF2A2A2D) else fallback.copy(alpha = 1f)
+
+    /**
+     * How much of [fill] goes at the clearest. Menus and windows darken what is behind them as well, a panel does not: the moon of the
+     * wallpaper is behind the text on it, which must not get harder to read than it is. It gets clearer by its blur.
+     */
+    val thinner: Float get() = when (this) {
+        Panel -> 0.15f
+        Strong -> 0.3f
+        Menu, Dialog -> 0.62f
+        else -> 0.5f
+    }
+
+    /** [fill], [blurDp] and [fallback] as they are just now. For drawing: they change with [GlassLook]. */
+    val paint: Color get() = GlassLook.paint(fill, solid, thinner)
+    val haze: Float get() = GlassLook.haze(blurDp)
+    val flat: Color get() = GlassLook.flat(fallback, solid, thins = this == Plain)
 }
 
 /** How much of a [GlassKind.Menu] is what is behind it as it is, and how much is that with a [soft] blur. The rest has the menu's own. */
 internal object MenuMix {
-    const val Sharp = 0.12f
-    const val Soft = 0.23f
+    val Sharp: Float get() = GlassLook.share(0.12f, 0.30f)
+    val Soft: Float get() = GlassLook.share(0.23f, 0.30f)
     /** Standard deviation. */
     val soft = 2.2.dp
 }
+
+/** Painted glass under black text ([GlassLuminance]). */
+internal val LightSolid = Color(0xFFDCDCDF)
 
 /** White text on a [GlassKind.Piece] over a white cover: 4.5:1 with this, 3:1 without. */
 private val PieceCap = Color(0xFF585858)
@@ -136,6 +160,7 @@ fun GlassScreen(
     val front = rememberLayerBackdrop(onDraw = remember(motion) { { with(motion) { picture() } } })
     val light = if (tilt) rememberUISensor() else null
     StatusBarStaysHidden()
+    GlassLook.Follow()
     Box(
         // A new modifier would draw everything again, and this is composed anew whenever something comes to stand over it
         remember(modifier, motion, overlay) {
@@ -238,7 +263,7 @@ internal fun Modifier.glass(
                 ambientShadowColor = Color.Black.copy(alpha = 0.3f)
                 spotShadowColor = ambientShadowColor
             }
-            .background(if (tint != null) tint else kind.fallback)
+            .background(if (tint != null) tint else kind.flat)
             .background(if (fill != null) fill else Color.Transparent)
             .then(if (sheen != null) Modifier.background(sheen) else Modifier)
             .hairline(shape)
@@ -260,6 +285,10 @@ private fun glassOf(
     val squircle = shape.squircle
     val cut = if (squircle != null) Uncut(CornerSize(squircle.cornerRadius)) else shape
     val strength = if (quiet) 0.5f else 1f
+    // Over a light picture the text is black, and the glass that is painted there light
+    fun solid() = if (luminance != null) lerp(LightSolid, kind.solid, luminance.contentColor.red) else kind.solid
+    // A fill of its own is there for the text on it, over whatever picture
+    val thinner = if (surface == kind.fill) kind.thinner else 0f
     // Read while drawing, so a tilt redraws the rims without recomposing anything.
     val angle = { light?.gravityAngle ?: 45f }
     return Modifier
@@ -270,6 +299,8 @@ private fun glassOf(
             backdrop = if (layerBlock != null) Moved(backdrop, layerBlock) else backdrop,
             shape = { cut },
             effects = {
+                // Nothing of it would be seen
+                if (GlassLook.clear <= -1f) return@drawBackdrop
                 if (luminance != null) {
                     // Catalog AdaptiveLuminanceGlassContent: brighter and flatter over light pictures,
                     // a little darker and sharper over dark ones.
@@ -279,16 +310,16 @@ private fun glassOf(
                         contrast = if (l > 0f) lerp(1f, 0f, l) else 1f,
                         saturation = 1.5f,
                     )
-                    val b = kind.blurDp.dp.toPx()
+                    val b = kind.haze.dp.toPx()
                     blur(if (l > 0f) lerp(b, b * 2f, l) else lerp(b, b / 4f, -l))
                 } else if (kind == GlassKind.Piece) {
                     // CSS brightness(.54) multiplies; contrast around the middle and this shift do the same
                     colorControls(brightness = -0.23f, contrast = 0.54f, saturation = 1.5f)
-                    blur(kind.blurDp.dp.toPx())
+                    blur(kind.haze.dp.toPx())
                 } else {
                     vibrancy()
                     val plain = renderEffect
-                    blur(kind.blurDp.dp.toPx())
+                    blur(kind.haze.dp.toPx())
                     if (kind == GlassKind.Menu && Build.VERSION.SDK_INT >= 31) {
                         val soft = blurRadius(MenuMix.soft.toPx())
                         // Laid over each other: what is on top takes its share of all that is below
@@ -318,12 +349,13 @@ private fun glassOf(
             onDrawSurface = {
                 if (tint != null) {
                     drawRect(tint, blendMode = BlendMode.Hue)
-                    drawRect(tint.copy(alpha = tintAlpha))
+                    drawRect(GlassLook.dye(tint, tintAlpha))
                 } else if (sheen != null) {
                     if (kind == GlassKind.Piece) drawRect(PieceCap, blendMode = BlendMode.Darken)
+                    if (GlassLook.clear < 0f) drawRect(GlassLook.paint(Color.Transparent, kind.solid))
                     drawRect(sheen)
                 } else {
-                    drawRect(surface)
+                    drawRect(GlassLook.paint(surface, solid(), thinner))
                 }
             },
         )
@@ -376,9 +408,9 @@ fun Modifier.tint(shape: Shape, fill: Color = GlassColors.Tint): Modifier =
     this
         .shadow(30.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
         .clip(shape)
-        .background(fill)
+        .background(Color(GlassLook.tint(fill.toArgb())))
         .hairline(shape, Color.White.copy(alpha = 0.12f))
 
 /** A 0.5dp inner rim, as the kit's `inset 0 0 0 .5px`. */
 fun Modifier.hairline(shape: Shape, color: Color = GlassColors.Line): Modifier =
-    this.border(0.5.dp, color, shape)
+    this.border(GlassLook.lineWide(0.5f).dp, GlassLook.line(color), shape)

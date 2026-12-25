@@ -10,6 +10,7 @@ import androidx.preference.PreferenceManager
 import com.limelight.R
 import com.limelight.profiles.ProfileKeys
 import com.limelight.profiles.SettingsLayers
+import com.limelight.ui.glass.GlassLook
 
 /**
  * Every setting, as a code table (liquid-glass-plan.md, step 4-1). The settings screen and its
@@ -437,6 +438,8 @@ object SettingsRegistry {
         val input = SettingGroup.INPUT
         choice("list_app_theme", R.string.app_theme_title, R.string.app_theme_summary,
             R.array.app_theme_names, R.array.app_theme_values, "dark")
+        slider(GlassLook.PREF, R.string.title_glass_clarity, R.string.summary_glass_clarity,
+            GlassLook.DEFAULT, SliderRange(0, 100, step = 5, unit = "%"))
         toggle("checkbox_resume_without_confirm", R.string.title_checkbox_resume_without_confirm,
             R.string.summary_checkbox_resume_without_confirm)
         toggle("checkbox_enable_quit_dialog", R.string.title_quit_dialog, R.string.summary_quit_dialog,

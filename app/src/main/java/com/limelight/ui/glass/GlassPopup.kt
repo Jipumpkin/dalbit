@@ -124,15 +124,15 @@ internal fun GlassLayers(overlay: GlassOverlay, screen: Backdrop) {
 
 /**
  * How a pop-up comes. [dim]: how dark the screen gets. [glassDim]: the same for what its glass shows. That is more, so text can
- * be read over a cover of any colour.
+ * be read over a cover of any colour. [clearDim]: that at the clearest ([GlassLook]).
  */
-internal enum class PopupLook(val dim: Float, val glassDim: Float) {
+internal enum class PopupLook(val dim: Float, val glassDim: Float, val clearDim: Float) {
     /** Comes out of its button, which turns into it ([MenuGrowth]). */
-    Menu(0.18f, 0.45f),
+    Menu(0.18f, 0.45f, 0.50f),
     /** In the middle of the screen, where its glass gathers ([WindowGrowth]). */
-    Window(0.45f, 0.56f),
+    Window(0.45f, 0.56f, 0.52f),
     /** The same for what explains something that should stay in sight. */
-    Note(0.30f, 0.56f),
+    Note(0.30f, 0.56f, 0.52f),
 }
 
 /** The glass of a pop-up, on its way or there. */

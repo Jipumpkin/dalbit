@@ -148,7 +148,7 @@ internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
                     shape = { RectangleShape },
                     effects = {
                         vibrancy()
-                        blur(GlassKind.Plain.blurDp.dp.toPx())
+                        blur(GlassKind.Plain.haze.dp.toPx())
                         // The edge of the picture is far outside the glass
                         padding = 0f
                         if (GlassSupport.shader) dropEffect(with(scene) { now(unit) }, light)
@@ -158,7 +158,10 @@ internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
                     onDrawSurface = {
                         val now = with(scene) { now(unit) }
                         // With shaders there is nothing left to draw, but an effect that only gets new numbers does not ask for a frame
-                        if (GlassSupport.shader) light?.gravityAngle else cut(now, outline)
+                        if (GlassSupport.shader) {
+                            light?.gravityAngle
+                            watchLook()
+                        } else cut(now, outline)
                     },
                 )
         },
@@ -215,8 +218,9 @@ private fun BackdropEffectScope.dropEffect(now: Moment, light: UISensor?) = runt
     setColorUniform("own", now.own)
     setFloatUniform("ownEdge", now.ownEdge, now.mixed)
     val angle = (light?.gravityAngle ?: 45f) * (PI / 180f).toFloat()
-    setFloatUniform("light", cos(angle), sin(angle))
-    setFloatUniform("line", RimLook.lightWide(this@dropEffect), RimLook.Light, RimLook.InnerWide.toPx(), RimLook.Inner)
+    setFloatUniform("dye", GlassLook.dye(Color.White, 0.75f).alpha)
+    setFloatUniform("light", cos(angle), sin(angle), GlassLook.bold)
+    setFloatUniform("line", RimLook.lightWide(this@dropEffect), RimLook.light, RimLook.InnerWide.toPx(), RimLook.Inner)
     setFloatUniform("dark", RimLook.DarkWide.toPx(), RimLook.Dark)
 }
 
@@ -254,7 +258,8 @@ layout(color) uniform half4 between;
 layout(color) uniform half4 under;
 layout(color) uniform half4 own;
 uniform float2 ownEdge;
-uniform float2 light;
+uniform float dye;
+uniform float3 light;
 uniform float4 line;
 uniform float2 dark;
 
@@ -369,10 +374,10 @@ half4 main(float2 coord) {
     float old = soak(p, ink.x, ink.y, ink.z);
     float3 tint = old < 0.5 ? mix(over.rgb, between.rgb, old * 2.0) : mix(between.rgb, under.rgb, old * 2.0 - 1.0);
     if (mine > 0.0) tint = mix(tint, own.rgb, mine * (1.0 - soak(p, drop.x + r, 2.0 * r + 6.0, ownEdge.x)));
-    c = mix(hue(tint, c), tint, 0.75) + ink.w * 4.0 * old * (1.0 - old);
+    c = mix(hue(tint, c), tint, dye) + ink.w * 4.0 * old * (1.0 - old);
     c += mix(shine(unpressed(p, pillAt, pressA), fingerA), shine(unpressed(p, dropAt, pressB), fingerB), side);
 
-    float lit = 0.05 + 0.95 * pow(abs(dot(edge.yz, light)), 1.5);
+    float lit = mix(0.05 + 0.95 * pow(abs(dot(edge.yz, light.xy)), 1.5), 0.6, light.z);
     c += lit * (line.y * clamp(outside + line.x + 0.5, 0.0, 1.0) + line.w * clamp(outside + line.z + 0.5, 0.0, 1.0));
     return half4(half3(min(c, 1.0) * cover), cover + (1.0 - cover) * ring);
 }"""
@@ -427,10 +432,10 @@ private fun DrawScope.paint(now: Moment, outline: DropOutline, mode: BlendMode =
 /** Android 12: blurred glass that ends at the outline. There is no lens. */
 private fun DrawScope.cut(now: Moment, outline: DropOutline) {
     paint(now, outline, BlendMode.Hue)
-    paint(now, outline, alpha = 0.75f)
+    paint(now, outline, alpha = GlassLook.dye(Color.White, 0.75f).alpha)
     outline.pieces {
         drawPath(it, Color.White.copy(alpha = RimLook.Inner), style = Stroke(RimLook.InnerWide.toPx() * 2), blendMode = BlendMode.Plus)
-        drawPath(it, Color.White.copy(alpha = RimLook.Light), style = Stroke(RimLook.lightWide(this) * 2), blendMode = BlendMode.Plus)
+        drawPath(it, Color.White.copy(alpha = RimLook.flatLight), style = Stroke(RimLook.lightWide(this) * 2), blendMode = BlendMode.Plus)
     }
     val outside = Path.combine(PathOperation.Difference, Path().apply { addRect(Rect(Offset.Zero, size)) }, outline.all)
     drawPath(outside, Color.Black, blendMode = BlendMode.Clear)

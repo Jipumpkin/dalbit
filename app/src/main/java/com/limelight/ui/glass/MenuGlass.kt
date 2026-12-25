@@ -298,10 +298,10 @@ private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
         }
         .drawBehind {
             val now = now()
-            drawRect(lerp(GlassKind.Plain.fallback, GlassKind.Menu.fallback, now.body))
+            drawRect(lerp(GlassKind.Plain.flat, GlassKind.Menu.flat, now.body))
             if (now.glow > 0f) drawRect(Color.White.copy(alpha = now.glow))
             // As hairline: a border is inside the edge, and whole pixels wide
-            line(now.here(), now.r, 0f, ceil(0.5.dp.toPx()), GlassColors.Line)
+            line(now.here(), now.r, 0f, ceil(GlassLook.lineWide(0.5f).dp.toPx()), GlassLook.line(GlassColors.Line))
         }
     val density = LocalDensity.current
     val shadow = rememberGlassShadow(GlassShapes.Menu, { 1f }, lined = false)
@@ -320,7 +320,7 @@ private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
                     backdrop = Passing(backdrop, growth),
                     shape = { if (GlassSupport.shader) RectangleShape else density.now().let { Blob(it.here(), it.r) } },
                     effects = {
-                        if (Build.VERSION.SDK_INT >= 31) menuEffect(now(), growth.corner, growth.button.glass?.look, light)
+                        if (Build.VERSION.SDK_INT >= 31) menuEffect(now(), growth.corner, growth.button.glass, light)
                         // The edge of the picture is far outside the glass
                         padding = 0f
                     },
@@ -334,18 +334,24 @@ private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
                     },
                     onDrawSurface = {
                         drawContext.canvas.restore()
-                        if (!GlassSupport.shader) {
+                        if (GlassSupport.shader) watchLook() else {
                             val now = now()
-                            drawRect(now.fill())
+                            drawRect(now.fill(growth.button.glass))
                             if (now.glow > 0f) drawRect(Color.White.copy(alpha = now.glow), blendMode = BlendMode.Plus)
                             val at = now.here()
                             line(at, now.r, 0f, RimLook.InnerWide.toPx(), Color.White.copy(alpha = RimLook.Inner), BlendMode.Plus)
-                            line(at, now.r, 0f, RimLook.lightWide(this), Color.White.copy(alpha = RimLook.Light), BlendMode.Plus)
+                            line(at, now.r, 0f, RimLook.lightWide(this), Color.White.copy(alpha = RimLook.flatLight), BlendMode.Plus)
                         }
                     },
                 )
         },
     )
+}
+
+/** For glass that a shader draws all of: new numbers for an effect do not ask for a frame, what is read while drawing does. */
+internal fun watchLook() {
+    GlassLook.clear
+    GlassLook.bold
 }
 
 /** A line from [from] to [to] pixels inside the edge. */
@@ -356,28 +362,29 @@ internal fun DrawScope.line(at: Rect, r: Float, from: Float, to: Float, color: C
 }
 
 /** From the light glass of a button to the dark one of a menu, mixed as they are seen. */
-private fun MenuShape.fill(): Color {
-    val a = GlassKind.Plain.fill
-    val b = GlassKind.Menu.fill
-    val alpha = lerp(a.alpha, b.alpha, body)
-    fun mix(x: Float, y: Float) = lerp(x * a.alpha, y * b.alpha, body) / alpha
-    return Color(mix(a.red, b.red), mix(a.green, b.green), mix(a.blue, b.blue), alpha)
+private fun MenuShape.fill(button: GlassLuminance?): Color {
+    val solid = GlassKind.Plain.solid.let { if (button != null) lerp(LightSolid, it, button.contentColor.red) else it }
+    return mixed(GlassLook.paint(GlassKind.Plain.fill, solid), GlassKind.Menu.paint, body)
 }
 
-/** @param bright of the picture behind the button if that minds, -1 for black and 1 for white */
+/** @param button what the glass of the button minds of the picture behind it */
 @RequiresApi(31)
-private fun BackdropEffectScope.menuEffect(now: MenuShape, corner: Offset, bright: Float?, light: UISensor?) {
+private fun BackdropEffectScope.menuEffect(now: MenuShape, corner: Offset, button: GlassLuminance?, light: UISensor?) {
     val t = now.body
+    // -1 for black and 1 for white
+    val bright = button?.look
     // As a button on a cover, or as the kit's vibrancy. A menu has the screen behind it darker, so that text can be read on any colour
     val lit = bright?.let { if (it > 0f) lerp(0.1f, 0.5f, it) else lerp(0.1f, -0.2f, -it) } ?: 0f
     val flat = bright?.let { if (it > 0f) lerp(1f, 0f, it) else 1f } ?: 1f
-    colorFilter(ColorFilter.colorMatrix(colors(1f - PopupLook.Menu.glassDim * t, lerp(lit, 0f, t), lerp(flat, 1f, t))))
+    colorFilter(ColorFilter.colorMatrix(colors(1f - GlassLook.dim(PopupLook.Menu.glassDim, PopupLook.Menu.clearDim) * t, lerp(lit, 0f, t), lerp(flat, 1f, t))))
     val plain = renderEffect
-    val thin = GlassKind.Plain.blurDp.dp.toPx().let { if (bright == null) it else if (bright > 0f) lerp(it, it * 2f, bright) else lerp(it, it / 4f, -bright) }
+    val thin = GlassKind.Plain.haze.dp.toPx().let { if (bright == null) it else if (bright > 0f) lerp(it, it * 2f, bright) else lerp(it, it / 4f, -bright) }
     val radius = lerp(thin, blurRadius(MenuMix.soft.toPx()), t)
     var all: RenderEffect? = BlurEffect(plain, radius, radius)
-    if (t > 0f) {
-        val wide = GlassKind.Menu.blurDp.dp.toPx()
+    // Under paint nothing of it is seen
+    if (GlassLook.clear <= -1f) all = plain
+    else if (t > 0f) {
+        val wide = GlassKind.Menu.haze.dp.toPx()
         val sharp = MenuMix.Sharp * t
         // Laid over each other: what is on top takes its share of all that is below
         all = all.under(BlurEffect(plain, wide, wide), (1f - MenuMix.Sharp - MenuMix.Soft) * t / (1f - sharp)).under(plain, sharp)
@@ -386,7 +393,7 @@ private fun BackdropEffectScope.menuEffect(now: MenuShape, corner: Offset, brigh
     if (!GlassSupport.shader) return
     val at = now.box.translate(-corner)
     val deep = minOf(lerp(GlassKind.Plain.lensHeightDp, GlassKind.Menu.lensHeightDp, t).dp.toPx(), at.size.minDimension / 2f)
-    boxEffect(at, now.r, now.smooth, deep, lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx(), now.fill(), now.glow, light)
+    boxEffect(at, now.r, now.smooth, deep, lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx(), now.fill(button), now.glow, light)
 }
 
 /**
@@ -412,8 +419,8 @@ internal fun BackdropEffectScope.boxEffect(
         setFloatUniform("lens", deep, amount)
         setColorUniform("fill", fill)
         setFloatUniform("glow", glow)
-        setFloatUniform("light", cos(angle), sin(angle), even)
-        setFloatUniform("line", RimLook.lightWide(this@boxEffect), RimLook.Light * edge, RimLook.InnerWide.toPx(), RimLook.Inner * edge)
+        setFloatUniform("light", cos(angle), sin(angle), maxOf(even, GlassLook.bold))
+        setFloatUniform("line", RimLook.lightWide(this@boxEffect), RimLook.light * edge, RimLook.InnerWide.toPx(), RimLook.Inner * edge)
         setFloatUniform("dark", RimLook.DarkWide.toPx(), RimLook.Dark * edge)
     }
 }

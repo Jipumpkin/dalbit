@@ -26,6 +26,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -107,7 +109,15 @@ internal val SettingSpec.hasEditor: Boolean
     get() = kind != SettingKind.TOGGLE && stores
 
 @Composable
-internal fun SettingsDialogs(model: SettingsModel, actions: SettingActions, compact: Boolean, show: (SettingsDialog?) -> Unit) = GlassPopup(
+internal fun SettingsDialogs(model: SettingsModel, actions: SettingActions, compact: Boolean, show: (SettingsDialog?) -> Unit) {
+    // Not when the slider is gone: its window takes a moment to go, and the glass goes back to what is stored along with it
+    val trying = (model.dialog as? SettingsDialog.Edit)?.spec?.key == GlassLook.PREF
+    DisposableEffect(trying) { onDispose { if (trying) GlassLook.tried = null } }
+    Dialogs(model, actions, compact, show)
+}
+
+@Composable
+private fun Dialogs(model: SettingsModel, actions: SettingActions, compact: Boolean, show: (SettingsDialog?) -> Unit) = GlassPopup(
     model.dialog, { show(model.dialog?.back()) },
     // An explanation leaves what it explains in sight
     look = { if (it is SettingsDialog.Info) PopupLook.Note else PopupLook.Window },
@@ -321,6 +331,9 @@ private fun SliderDialog(editor: Editor, range: SliderRange) {
         val number = typed?.let(::parse)?.coerceIn(range.min, limit) ?: return value
         return if (range.manualMax > 0) number else range.stepped(number.toFloat())
     }
+
+    // All glass shows it at once, this window too
+    if (spec.key == GlassLook.PREF) LaunchedEffect(value) { GlassLook.tried = value }
 
     EditorFrame(editor, width = 600.dp, scrolls = true, onDone = { editor.save(settle()) }) {
         val step = if (range.keyStep > 0) range.keyStep else range.step

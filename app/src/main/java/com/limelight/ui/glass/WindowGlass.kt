@@ -108,7 +108,7 @@ internal class WindowGrowth(
     private var before: GraphicsLayer? = null
 
     /** How dark what the glass shows is: at first as the screen around it, then more, so text can be read over a cover of any colour. */
-    fun dark(now: WindowShape): Float = lerp(dim(), PopupLook.Window.glassDim, now.body)
+    fun dark(now: WindowShape): Float = lerp(dim(), GlassLook.dim(PopupLook.Window.glassDim, PopupLook.Window.clearDim), now.body)
 
     fun now(density: Density): WindowShape {
         steps
@@ -388,11 +388,11 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
             ambientShadowColor = Color.Black.copy(alpha = 0.3f)
             spotShadowColor = ambientShadowColor
         }
-        .background(kind.fallback)
+        .background(kind.flat)
         // As hairline: a border is inside the edge, and whole pixels wide
         .drawBehind {
             val now = growth.now(this)
-            line(growth.box(size, now), growth.corner(now), 0f, ceil(0.5.dp.toPx()), GlassColors.Line)
+            line(growth.box(size, now), growth.corner(now), 0f, ceil(GlassLook.lineWide(0.5f).dp.toPx()), GlassLook.line(GlassColors.Line))
         }
     val shade = remember(growth, density) { { growth.now(density).body } }
     val shadow = rememberGlassShadow(GlassShapes.Dialog, shade, lined = false)
@@ -419,12 +419,12 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
                         if (Build.VERSION.SDK_INT >= 31) {
                             val now = growth.now(this)
                             colorFilter(ColorFilter.colorMatrix(colors(1f - growth.dark(now), saturation = lerp(1f, 1.5f, now.body))))
-                            val wide = kind.blurDp.dp.toPx() * now.body
+                            val wide = kind.haze.dp.toPx() * now.body
                             if (wide > 0.5f) renderEffect = BlurEffect(renderEffect, wide, wide)
                             // The edge comes first: that is what shows that there is glass
                             if (GlassSupport.shader) boxEffect(
                                 growth.box(size, now), growth.corner(now), 1f, kind.lensHeightDp.dp.toPx(), kind.lensAmountDp.dp.toPx() * now.edge,
-                                kind.fill.copy(alpha = kind.fill.alpha * now.body), 0f, light, now.edge,
+                                kind.paint.let { it.copy(alpha = it.alpha * now.body) }, 0f, light, now.edge,
                                 even = 1f - now.body,
                             )
                         }
@@ -442,13 +442,13 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
                     },
                     onDrawSurface = {
                         drawContext.canvas.restore()
-                        if (!GlassSupport.shader) {
+                        if (GlassSupport.shader) watchLook() else {
                             val now = growth.now(this)
                             val at = growth.box(size, now)
                             val r = growth.corner(now)
-                            drawRect(kind.fill, alpha = now.body)
+                            drawRect(kind.paint, alpha = now.body)
                             line(at, r, 0f, RimLook.InnerWide.toPx(), Color.White.copy(alpha = RimLook.Inner * now.edge), BlendMode.Plus)
-                            line(at, r, 0f, RimLook.lightWide(this), Color.White.copy(alpha = RimLook.Light * now.edge), BlendMode.Plus)
+                            line(at, r, 0f, RimLook.lightWide(this), Color.White.copy(alpha = RimLook.flatLight * now.edge), BlendMode.Plus)
                         }
                     },
                 )

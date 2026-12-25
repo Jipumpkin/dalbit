@@ -128,7 +128,7 @@ private const val LowWindow = 480
 internal fun BoxScope.ListEdges(
     list: LazyListState, top: EdgeLook, bottom: EdgeLook,
     /** Without blur the panel around the list has nothing to give: it is this colour. */
-    panel: Color = GlassKind.Panel.fallback,
+    panel: Color = GlassKind.Panel.flat,
 ) {
     val range = with(LocalDensity.current) { EdgeRange.toPx() }
     val low = LocalConfiguration.current.screenHeightDp < LowWindow

@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import com.limelight.ui.glass.GlassLook
 
 /**
  * The black gradient that in-stream overlays sit on instead of a panel (liquid glass redesign):
@@ -27,10 +28,6 @@ class EdgeGradientView @JvmOverloads constructor(
     /** Under a page of the layout editor rather than the dock or the Control Deck panel. */
     var sheet = false
         set(value) { field = value; shader = null; invalidate() }
-
-    /** Multiplies every stop's alpha (1 = the prototype's values). */
-    var strength: Float = 1f
-        set(value) { field = value.coerceIn(0f, 1.2f); shader = null; invalidate() }
 
     private val paint = Paint()
     private var shader: Shader? = null
@@ -58,8 +55,7 @@ class EdgeGradientView @JvmOverloads constructor(
             else -> floatArrayOf(0.86f, 0.74f, 0.35f, 0f) to floatArrayOf(0f, SOLID, 0.86f, 1f)
         }
         val colors = IntArray(alphas.size) { i ->
-            val a = (alphas[i] * strength).coerceIn(0f, 1f)
-            ((a * 255f).toInt() shl 24)
+            ((GlassLook.shade(alphas[i]) * 255f).toInt() shl 24)
         }
         val (x0, y0, x1, y1) = when (edge) {
             Edge.BOTTOM -> listOf(0f, h, 0f, 0f)
