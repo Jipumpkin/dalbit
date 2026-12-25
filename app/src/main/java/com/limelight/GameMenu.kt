@@ -96,13 +96,15 @@ class GameMenu @JvmOverloads constructor(
 
     // --- Quick menu ---
 
-    override fun showMenu(device: GameInputDevice?) {
+    override fun showMenu(device: GameInputDevice?, from: View?) {
         this.device = device
-        quick()
+        quick(from)
     }
 
-    /** The dock at the bottom: what is being streamed, the ways out, and nine tools. */
-    private fun quick(): Unit = window.present(TintPage(TintGround.DOCK, name = "quick") { ui ->
+    private fun quick() = quick(null)
+
+    /** The dock at the bottom: what is being streamed, the ways out, and nine tools. It comes out of [from], a button on the stream. */
+    private fun quick(from: View?): Unit = window.present(TintPage(TintGround.DOCK, name = "quick") { ui ->
         val gyro = game.controllerHandler?.gyroAssistant
         val tiles = listOf(
             DockTile(str(R.string.game_menu_upload_clipboard), R.drawable.gl_ic_clip_up) { leaveFocused { game.sendClipboard(true) } },
@@ -130,7 +132,7 @@ class GameMenu @JvmOverloads constructor(
             DockExit(str(R.string.pc_sleep_confirm_title), R.drawable.gl_ic_moon, Tint.WARN_TEXT, Dock.WARN) { askSleep() },
         )
         Dock.build(ui, streamInfo(ui), exits, tiles)
-    })
+    }, from)
 
     /** The preset in use and its numbers; under them the PC and how fast it answers. */
     private fun streamInfo(ui: TintUi): View {

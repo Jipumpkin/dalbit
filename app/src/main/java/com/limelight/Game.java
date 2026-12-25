@@ -296,7 +296,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private NvHTTP httpConn;
 
     public interface GameMenuCallbacks {
-        void showMenu(GameInputDevice devic);
+        default void showMenu(GameInputDevice device) {
+            showMenu(device, null);
+        }
+        /** @param from the button on the stream it was asked for with, or null */
+        void showMenu(GameInputDevice device, View from);
         void hideMenu();
         boolean isMenuOpen();
     }
@@ -1048,7 +1052,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (floatingMenuButton != null) {
             com.limelight.ui.StreamButton.paint(floatingMenuButton, false);
             com.limelight.ui.StreamButton.setUp(floatingMenuButton, PreferenceManager.getDefaultSharedPreferences(this)
-                    .getInt("seekbar_floating_button_opacity", 70) / 100f, () -> showGameMenu(null));
+                    .getInt("seekbar_floating_button_opacity", 70) / 100f, () -> showGameMenu(null, floatingMenuButton));
         }
     }
 
@@ -4748,11 +4752,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void showGameMenu(GameInputDevice device) {
+        showGameMenu(device, null);
+    }
+
+    private void showGameMenu(GameInputDevice device, View from) {
         if(isOnExternalDisplay()) {
             ExternalDisplayControlActivity.toggleGameMenu();
         } else {
             if (gameMenuCallbacks != null) {
-                gameMenuCallbacks.showMenu(device);
+                gameMenuCallbacks.showMenu(device, from);
             }
         }
     }

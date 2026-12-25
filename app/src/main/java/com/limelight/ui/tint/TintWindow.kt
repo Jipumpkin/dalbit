@@ -17,10 +17,12 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
-import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
+import androidx.compose.ui.geometry.Rect
 import com.limelight.R
 import com.limelight.ui.UiDismissKeyHandler
+import com.limelight.ui.glass.MenuMotion
+import com.limelight.ui.glass.WindowMotion.Calm
 import kotlin.math.abs
 
 /** What lies between the stream and a page. DEEP is for where bright letters would show through: over the layout editor, or behind many rows. */
@@ -48,19 +50,30 @@ class TintPage(
  * gamepad input reaches the stream under it, and it stays up while one page follows another.
  *
  * When it closes it lets go of the input at once and only then fades, so an action that waits for the
- * stream's window to have the focus back runs without delay.
+ * stream's window to have the focus back runs without delay. Asked for again on its way, it turns round where it is.
+ *
+ * A dock opened with a button on the stream grows out of that and goes back into it; opened in any other way it comes up from
+ * the edge of the screen.
  */
 class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
-    private val scrim = View(context).apply { setBackgroundColor(0x47000000) }
-    private val dark = View(context).apply { setBackgroundColor(0x8C000000.toInt()) }
-    private val deep = View(context).apply { setBackgroundColor(0xBF000000.toInt()) }
+    private fun colour(argb: Int) = Shade(View(context).apply { setBackgroundColor(argb) })
+    private val scrim = colour(0x47000000)
+    private val dark = colour(0x8C000000.toInt())
+    private val deep = colour(0xBF000000.toInt())
     private val dock = EdgeGradientView(context).apply { edge = EdgeGradientView.Edge.BOTTOM }
     private val side = EdgeGradientView(context)
+    private val docked = Shade(dock)
+    private val sided = Shade(side)
+    private val shades = listOf(scrim, dark, deep, docked, sided)
+    private val drop = TintDrop(context)
     private val holder = FrameLayout(context)
     private val root = Root(context)
 
-    private var page: TintPage? = null
-    private var shown: View? = null
+    private val ticker = Ticker(context, ::step)
+    private var sheet: Sheet? = null
+    /** Pages that went before, fading over the one that followed. */
+    private val leaving = ArrayList<Sheet>()
+    private var home: Home? = null
     private var closing = false
     /** Which of a page's views had the focus, counted in order, by the page's name. */
     private val lastFocus = HashMap<String, Int>()
@@ -68,13 +81,78 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     /** On show and taking input. */
     val isOpen: Boolean get() = isShowing && !closing
 
+    /** Something that lies between the stream and a page. */
+    private class Shade(val view: View) {
+        private val there = Calm(0.004)
+        val still get() = there.still
+
+        fun turn(on: Boolean) { there.to = if (on) 1.0 else 0.0 }
+
+        fun clear() {
+            there.to = 0.0
+            there.settle()
+            view.alpha = 0f
+        }
+
+        fun step(t: Double) {
+            if (there.still) return
+            there.step(t, TintFeel.response(there.to == 1.0))
+            view.alpha = there.x.toFloat()
+        }
+    }
+
+    /** A page, its view once the window has a size, and how far it is in. */
+    private class Sheet(var page: TintPage) {
+        var view: View? = null
+        var ui: TintUi? = null
+        val motion = SheetMotion()
+        /** Not null: it comes out of the button, or goes back into it. */
+        var grow: MenuMotion? = null
+        /** Where it and what it is made of lie in the window; null after a layout. */
+        var box: Rect? = null
+        val parts = ArrayList<Pair<View, Rect>>()
+
+        fun turn(open: Boolean) {
+            grow?.turn(open)
+            if (grow == null) motion.turn(open)
+            else if (open) { motion.turn(true); motion.settle() }
+        }
+
+        val still get() = motion.still && grow?.still != false
+        val gone get() = view == null || motion.gone || grow?.let { !it.open && it.still } == true
+    }
+
+    /** The button on the stream that the window was opened with, as opaque as it is at rest. It is the dock while that is up. */
+    private class Home(val button: View, private val rest: Float) {
+        private val away = Calm(0.004)
+        val still get() = away.still
+        val shown get() = button.isShown && button.isEnabled && button.width > 0
+
+        fun hide(on: Boolean, atOnce: Boolean = false) {
+            away.to = if (on) 1.0 else 0.0
+            if (!atOnce) return
+            away.settle()
+            button.alpha = rest * (1 - away.x).toFloat()
+        }
+
+        fun step(t: Double) {
+            if (away.still) return
+            away.step(t, TintFeel.response(away.to == 1.0))
+            button.alpha = rest * (1 - away.x).toFloat()
+        }
+
+        /** How opaque what comes out of it is, [far] from it. */
+        fun solid(far: Float) = rest + (1 - rest) * far
+    }
+
     init {
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        for (v in listOf(scrim, dark, deep, dock, side)) {
+        for (v in shades.map { it.view }) {
             v.alpha = 0f
             v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             root.addView(v, fill)
         }
+        root.addView(drop, fill)
         root.addView(holder, fill)
     }
 
@@ -98,52 +176,63 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
-    /** Shows [next], opening the window if it is not up. */
-    fun present(next: TintPage) {
+    /** Shows [next], opening the window if it is not up. [from]: the button on the stream that asked for it. */
+    @JvmOverloads
+    fun present(next: TintPage, from: View? = null) {
         rememberFocus()
-        page = next
-        val wasOpen = isOpen
-        if (!wasOpen) open()
+        val fresh = !isShowing
+        if (!isOpen && !open()) return
         if (!isShowing) return
-        val from = shown
-        shown = null
-        if (from != null) leave(from)
-        if (root.width > 0) place(true) else root.pendingEnter = true
-        fun ground(v: View, on: Boolean) = v.animate().alpha(if (on) 1f else 0f).setDuration(if (on) ENTER_MS else LEAVE_MS).start()
-        ground(scrim, next.ground == TintGround.SCRIM)
-        ground(dark, next.ground == TintGround.DARK)
-        ground(deep, next.ground == TintGround.DEEP)
-        ground(dock, next.ground == TintGround.DOCK)
+        val before = sheet
+        // The same page again, or one that is still on its way out: it goes on from where it is
+        fun same(s: Sheet) = next.name != null && s.page.name == next.name && s.page.ground == next.ground
+        val now = before?.takeIf(::same) ?: leaving.find(::same) ?: Sheet(next)
+        now.page = next
+        if (before != null && before !== now) leave(before)
+        leaving.remove(now)
+        sheet = now
+        if (fresh && from != null && next.ground == TintGround.DOCK) {
+            home = Home(from, from.alpha)
+            now.grow = MenuMotion()
+        }
+        now.turn(true)
+        scrim.turn(next.ground == TintGround.SCRIM)
+        dark.turn(next.ground == TintGround.DARK)
+        deep.turn(next.ground == TintGround.DEEP)
+        docked.turn(next.ground == TintGround.DOCK)
         val edge = when (next.ground) {
             TintGround.RIGHT -> EdgeGradientView.Edge.RIGHT
             TintGround.LEFT -> EdgeGradientView.Edge.LEFT
             else -> null
         }
         if (edge != null && edge != side.edge) {
-            side.animate().cancel()
-            side.alpha = 0f
+            sided.clear()
             side.edge = edge
             side.requestLayout()
         }
-        ground(side, edge != null)
+        sided.turn(edge != null)
+        // With a grown dock it hides once that is drawn over it
+        if (now.grow == null || now.view != null) home?.hide(next.ground == TintGround.DOCK)
+        // Otherwise the window's size brings it in
+        if (root.width > 0) place() else ticker.go()
     }
 
-    private fun open() {
+    /** False: there is nothing to open it over. */
+    private fun open(): Boolean {
         val owner = (context as? android.content.ContextWrapper)?.baseContext as? Activity
-        if (owner != null && (owner.isFinishing || owner.isDestroyed)) return
+        if (owner != null && (owner.isFinishing || owner.isDestroyed)) return false
         if (closing) {
-            // Asked for again while it was fading: that window has let its input go, so start afresh
-            root.animate().cancel()
-            super.dismiss()
             closing = false
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            return true
         }
-        root.alpha = 1f
         // Not focusable until the bars are hidden, so they don't come up with the window
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         window?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         show()
         hideBars()
         window?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        return true
     }
 
     @Suppress("DEPRECATION")
@@ -162,74 +251,200 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         }
     }
 
-    /** Puts the current page's view in, made for the window's size now. */
-    private fun place(animate: Boolean) {
-        val p = page ?: return
+    /** Puts the current page's view in, made for the window's size now. It stands where the one before it stood. */
+    private fun place() {
+        val now = sheet ?: return
         // The same page for another size: keep the place on it
-        if (!animate) rememberFocus()
+        rememberFocus()
         val d = context.resources.displayMetrics.density
         val ui = TintUi(context, this, (root.width - holder.paddingLeft - holder.paddingRight) / d,
             (root.height - holder.paddingTop - holder.paddingBottom) / d)
-        val view = p.build(ui)
+        val view = now.page.build(ui)
+        now.view?.let { root.overlay.remove(it) }
         holder.removeAllViews()
         holder.addView(view)
-        shown = view
-        if (animate) {
-            view.alpha = 0f
-            if (p.ground.away != 0) {
-                view.translationX = p.ground.away * SIDE_DP * d
-            } else {
-                view.translationY = (if (p.ground == TintGround.DOCK) 48 else 24) * d
-            }
-            if (p.ground == TintGround.SCRIM || p.ground == TintGround.DARK || p.ground == TintGround.DEEP) {
-                view.scaleX = 0.97f
-                view.scaleY = 0.97f
-            }
-            view.animate().alpha(1f).translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
-                .setDuration(ENTER_MS).setInterpolator(UP).start()
-        }
-        val first = p.name?.let { lastFocus[it] }?.let { focusables(view).getOrNull(it) } ?: ui.firstFocus
+        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> now.box = null }
+        now.view = view
+        now.ui = ui
+        now.box = null
+        draw(now)
+        ticker.go()
+        val first = now.page.name?.let { lastFocus[it] }?.let { focusables(view).getOrNull(it) } ?: ui.firstFocus
         if (first != null) {
             if (Build.VERSION.SDK_INT >= 26) first.isFocusedByDefault = true
             // With a keyboard or gamepad in use, start where a choice is made, not on the back button
-            view.post { if (!view.isInTouchMode && shown === view) first.requestFocus() }
+            view.post { if (!view.isInTouchMode && sheet?.view === view) first.requestFocus() }
         }
     }
 
     private fun focusables(view: View): List<View> = view.getFocusables(View.FOCUS_FORWARD)
 
     private fun rememberFocus() {
-        val name = page?.name ?: return
-        val view = shown ?: return
+        val name = sheet?.page?.name ?: return
+        val view = sheet?.view ?: return
         val at = focusables(view).indexOf(view.findFocus() ?: return)
         if (at >= 0) lastFocus[name] = at
     }
 
     /** The page before fades out over the new one's entrance, taking no more input. */
-    private fun leave(view: View) {
-        view.animate().cancel()
+    private fun leave(before: Sheet) {
+        val view = before.view ?: return
+        before.motion.fade()
         root.overlay.add(view)
-        view.animate().alpha(0f).setDuration(LEAVE_MS).withEndAction { root.overlay.remove(view) }.start()
+        leaving += before
     }
 
-    /** Lets the input go, runs [then], and fades away. The dock and the side pages leave the way they came. */
-    fun close(then: Runnable? = null) {
+    /** Everything goes on by [t] seconds. True as long as something moves. */
+    private fun step(t: Double): Boolean {
+        for (shade in shades) shade.step(t)
+        for (old in leaving.toList()) {
+            advance(old, t)
+            if (old.gone) {
+                leaving.remove(old)
+                old.view?.let { root.overlay.remove(it) }
+            }
+        }
+        val now = sheet
+        if (now != null) advance(now, t)
+        home?.step(t)
+        if (closing && now?.gone != false && leaving.isEmpty() && shades.all { it.still }) {
+            finishClosing()
+            return false
+        }
+        return now != null && now.view != null && !now.still || leaving.isNotEmpty() || shades.any { !it.still } || home?.still == false
+    }
+
+    private fun advance(some: Sheet, t: Double) {
+        val view = some.view ?: return
+        // What grows needs to know how large it gets
+        if (some.grow != null && some === sheet && !measure(some, view)) return
+        some.grow?.step(t)
+        some.motion.step(t)
+        draw(some)
+    }
+
+    /** Shows [some] as far in as it is. */
+    private fun draw(some: Sheet) {
+        val view = some.view ?: return
+        val motion = some.motion
+        val grow = some.grow
+        if (grow != null) {
+            view.alpha = if (some.box == null && some === sheet) 0f else motion.all
+            if (some.box != null) grown(some, view, grow)
+            return
+        }
+        val off = SIDE_DP * context.resources.displayMetrics.density * motion.off
+        when (some.page.ground) {
+            TintGround.RIGHT -> view.translationX = off
+            TintGround.LEFT -> view.translationX = -off
+            TintGround.DOCK -> view.translationY = off
+            else -> {
+                val words = some.ui?.words
+                if (words != null && Build.VERSION.SDK_INT >= 29) {
+                    view.alpha = motion.face
+                    for (i in 0 until words.childCount) words.getChildAt(i).transitionAlpha = motion.ink
+                    return
+                }
+            }
+        }
+        view.alpha = motion.all
+    }
+
+    /** Looks up where [some] and its parts are. False before they have been laid out. */
+    private fun measure(some: Sheet, view: View): Boolean {
+        if (some.box != null) return true
+        if (view.width == 0 || view.isLayoutRequested || view.parent !== holder) return false
+        val at = android.graphics.Rect()
+        fun place(v: View): Rect {
+            at.set(0, 0, v.width, v.height)
+            root.offsetDescendantRectToMyCoords(v, at)
+            return Rect(at.left.toFloat(), at.top.toFloat(), at.right.toFloat(), at.bottom.toFloat())
+        }
+        some.parts.clear()
+        some.ui?.parts?.mapTo(some.parts) { it to place(it) }
+        // Around the tiles, not around the room beside them
+        val out = OUT * context.resources.displayMetrics.density
+        some.box = place(view).let {
+            Rect(it.left + view.paddingLeft - out, it.top, it.right - view.paddingRight + out, it.bottom - view.paddingBottom + out)
+        }
+        return true
+    }
+
+    private val spot = IntArray(2)
+
+    /** The dock on its way out of the button or back: the drop, and on it what there already is ground for. */
+    private fun grown(some: Sheet, view: View, grow: MenuMotion) {
+        val home = home ?: return
+        val menu = some.box ?: return
+        val d = context.resources.displayMetrics.density
+        val button = home.button
+        val parent = button.parent as? View ?: return
+        parent.getLocationOnScreen(spot)
+        val x = spot[0] + button.x
+        val y = spot[1] + button.y
+        root.getLocationOnScreen(spot)
+        val rest = Rect(x - spot[0], y - spot[1], x - spot[0] + button.width, y - spot[1] + button.height)
+        // As large as the press just now makes it
+        val more = rest.width * (button.scaleX - 1) / 2
+        val shape = grow.shape(rest, rest.inflate(more), menu, CORNER * d, d)
+        // Back in the button it draws itself together a little. By its share of a menu this wide that would leave nothing of it
+        val box = if (grow.far < 0) rest.inflate(rest.width * grow.far * 2) else shape.box
+
+        // It hangs at the side of the drop that is near the button, and is cut off at the other
+        val atX = (((rest.center.x - menu.left) / menu.width - 0.5f) * 1.2f + 0.5f).coerceIn(0f, 1f)
+        val fromX = menu.left + atX * menu.width
+        val toX = box.left + atX * box.width
+        // As high as the drop, so nothing hangs out of it above or below
+        val size = box.height / menu.height
+        view.pivotX = fromX - holder.left - view.left
+        view.pivotY = menu.center.y - holder.top - view.top
+        view.scaleX = size
+        view.scaleY = size
+        view.translationX = toX - fromX
+        view.translationY = box.center.y - menu.center.y
+        val arrived = grow.open && grow.still
+        for ((part, at) in some.parts) {
+            // How far inside the drop it is, at the side where that is least
+            val inside = minOf(toX + (at.left - fromX) * size - box.left, box.right - toX - (at.right - fromX) * size,
+                box.center.y + (at.top - menu.center.y) * size - box.top, box.bottom - box.center.y - (at.bottom - menu.center.y) * size)
+            part.alpha = if (arrived) 1f else shape.ink * TintFeel.part((inside / d).toDouble(), -8.0, 6.0).toFloat()
+        }
+        drop.show(box, minOf(shape.r, box.height / 2), (1 - TintFeel.part(grow.far.toDouble(), 0.78, 1.0).toFloat()) * home.solid(grow.away) * some.motion.all,
+            shape.own, button)
+        if (some === sheet) home.hide(grow.open || !grow.still, atOnce = grow.far < 0.5f)
+    }
+
+    /** Lets the input go, runs [then], and goes away: the dock into the button it came from, the others the way they came. */
+    fun close(then: Runnable? = null) = close(then, false)
+
+    /** @param down the dock was pulled down, and goes there */
+    private fun close(then: Runnable?, down: Boolean) {
         if (!isOpen) {
             then?.run()
             return
         }
         closing = true
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        shown?.animate()?.cancel()
-        val away = page?.ground?.away ?: 0
-        val docked = page?.ground == TintGround.DOCK
-        val d = context.resources.displayMetrics.density
-        val time = if (docked) CLOSE_DOCK_MS else CLOSE_MS
-        shown?.animate()?.apply {
-            if (away != 0) translationX(away * SIDE_DP * d) else translationY((if (docked) 48 else 16) * d)
-        }?.setInterpolator(if (docked) DOWN else null)?.setDuration(time)?.start()
-        root.animate().alpha(0f).setDuration(time).withEndAction { finishClosing() }.start()
+        sheet?.let {
+            wayHome(it, down)
+            it.turn(false)
+        }
+        if (sheet?.grow == null) home?.hide(false)
+        for (shade in shades) shade.turn(false)
+        ticker.go()
         then?.run()
+    }
+
+    /** At rest a dock can go either way: into the button if there is one, unless it is pulled down. */
+    private fun wayHome(now: Sheet, down: Boolean) {
+        if (now.page.ground != TintGround.DOCK) return
+        val back = !down && home?.shown == true
+        if (!back && now.grow?.still == true) {
+            now.grow = null
+            drop.hide()
+        } else if (back && now.grow == null && now.motion.there) {
+            now.grow = MenuMotion().apply { turn(true); settle() }
+        }
     }
 
     private fun finishClosing() {
@@ -240,30 +455,36 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
     /** At once, without fading; for when the screen under it goes away. */
     override fun dismiss() {
-        root.animate().cancel()
         super.dismiss()
         afterDismiss()
     }
 
     private fun afterDismiss() {
+        ticker.stop()
         closing = false
-        page = null
-        shown = null
+        sheet = null
+        for (old in leaving) old.view?.let { root.overlay.remove(it) }
+        leaving.clear()
+        home?.hide(false, atOnce = true)
+        home = null
         lastFocus.clear()
         holder.removeAllViews()
-        for (v in listOf(scrim, dark, deep, dock, side)) { v.animate().cancel(); v.alpha = 0f }
+        drop.hide()
+        for (shade in shades) shade.clear()
     }
 
     /** Closes without a choice: a tap outside, or Back on a page that has nothing before it. */
-    fun cancelPage() {
-        val p = page ?: return
+    fun cancelPage() = cancelPage(false)
+
+    private fun cancelPage(down: Boolean) {
+        val p = sheet?.page ?: return
         if (!p.cancelable) return
-        close(p.onCancel)
+        close(p.onCancel, down)
     }
 
     private fun goBack() {
         if (!isOpen) return
-        val p = page ?: return
+        val p = sheet?.page ?: return
         if (p.onBack != null) p.onBack.run() else cancelPage()
     }
 
@@ -278,8 +499,6 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
     @SuppressLint("ViewConstructor")
     private inner class Root(context: Context) : FrameLayout(context) {
-        var pendingEnter = false
-
         init {
             // Outside the page
             setOnClickListener { cancelPage() }
@@ -297,7 +516,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
         /** True once the finger clearly goes down. */
         private fun pulls(ev: MotionEvent): Boolean {
-            if (page?.ground != TintGround.DOCK || page?.cancelable != true || !isOpen) return false
+            val page = sheet?.page
+            if (page?.ground != TintGround.DOCK || !page.cancelable || !isOpen) return false
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.x
@@ -307,6 +527,46 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
                 MotionEvent.ACTION_MOVE -> if (ev.y - downY > slop && ev.y - downY > abs(ev.x - downX)) pulling = true
             }
             return pulling
+        }
+
+        // --- A page on its way in takes a touch where it will lie, not where it is just now ---
+
+        private var coming: View? = null
+        private var taken = false
+
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            val down = ev.actionMasked == MotionEvent.ACTION_DOWN
+            if (down) coming = if (isOpen && sheet?.still == false) sheet?.view else null
+            val view = coming ?: return super.dispatchTouchEvent(ev)
+            // Not laid out yet, or made anew since: this touch means nothing
+            if (view.width == 0 || view.parent !== holder) return true
+            if (down) {
+                pulls(ev)
+                taken = inPlace(view, ev) && pass(view, ev)
+            } else if (taken && pulls(ev)) {
+                taken = false
+                val cancel = MotionEvent.obtain(ev)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                pass(view, cancel)
+                cancel.recycle()
+            } else if (taken) {
+                pass(view, ev)
+            }
+            if (!taken) onTouchEvent(ev)
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) coming = null
+            return true
+        }
+
+        private fun inPlace(view: View, ev: MotionEvent): Boolean {
+            val x = ev.x - holder.left - view.left
+            val y = ev.y - holder.top - view.top
+            return x >= 0 && y >= 0 && x < view.width && y < view.height
+        }
+
+        private fun pass(view: View, ev: MotionEvent): Boolean {
+            val there = MotionEvent.obtain(ev)
+            there.offsetLocation(-(holder.left + view.left).toFloat(), -(holder.top + view.top).toFloat())
+            return view.dispatchTouchEvent(there).also { there.recycle() }
         }
 
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = pulls(ev)
@@ -322,7 +582,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
                 super.onTouchEvent(cancel)
                 cancel.recycle()
             }
-            if (ev.actionMasked != MotionEvent.ACTION_CANCEL && ev.y - downY > PULL_DP * resources.displayMetrics.density) cancelPage()
+            if (ev.actionMasked != MotionEvent.ACTION_CANCEL && ev.y - downY > PULL_DP * resources.displayMetrics.density) cancelPage(true)
             return true
         }
 
@@ -342,7 +602,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
                 val b = c?.safeInsetBottom ?: 0
                 if (l != holder.paddingLeft || t != holder.paddingTop || r != holder.paddingRight || b != holder.paddingBottom) {
                     holder.setPadding(l, t, r, b)
-                    if (width > 0) post { if (isOpen) place(false) }
+                    if (width > 0) post { if (isOpen) place() }
                 }
             }
             return insets
@@ -350,10 +610,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             super.onSizeChanged(w, h, oldw, oldh)
-            val enter = pendingEnter
-            pendingEnter = false
             // Not in the middle of a layout pass
-            post { if (isOpen && page != null) place(enter) }
+            post { if (isOpen) place() }
         }
 
         override fun onConfigurationChanged(newConfig: Configuration?) {
@@ -367,8 +625,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             if (side.edge == EdgeGradientView.Edge.LEFT) side.layout(0, 0, wide.coerceAtMost(right - left), bottom - top)
             else side.layout((right - left - wide).coerceAtLeast(0), 0, right - left, bottom - top)
             // The gradient covers the lower part only, as far up as the dock reaches
-            val dockH = shown?.height ?: 0
-            if (page?.ground == TintGround.DOCK && dockH > 0) {
+            val dockH = sheet?.view?.height ?: 0
+            if (sheet?.page?.ground == TintGround.DOCK && dockH > 0) {
                 val reach = (dockH + 150 * resources.displayMetrics.density).toInt().coerceAtMost(bottom - top)
                 dock.layout(0, bottom - top - reach, right - left, bottom - top)
             }
@@ -376,18 +634,16 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     }
 
     companion object {
+        /** About how long a page takes to come, and one that another follows to fade. */
         const val ENTER_MS = 340L
         internal const val LEAVE_MS = 130L
-        /** How far from its place a page at a side of the screen comes in. */
+        /** How far from its place a page at an edge of the screen comes in. */
         internal const val SIDE_DP = 48
         private const val SIDE_WIDTH = 600
-        /** Which way a page at a side of the screen leaves; 0 for the others. */
-        private val TintGround.away get() = when (this) { TintGround.RIGHT -> 1; TintGround.LEFT -> -1; else -> 0 }
-        private const val CLOSE_MS = 160L
-        private const val CLOSE_DOCK_MS = 220L
+        /** How far the drop reaches beyond the tiles, and the radius of its corners around theirs. */
+        private const val OUT = 12
+        private const val CORNER = 36
         /** How far down closes the dock. Short: its tiles are close to the bottom edge. */
         private const val PULL_DP = 32
-        internal val UP = PathInterpolator(0.3f, 1.3f, 0.5f, 1f)
-        private val DOWN = PathInterpolator(0.4f, 0f, 1f, 1f)
     }
 }

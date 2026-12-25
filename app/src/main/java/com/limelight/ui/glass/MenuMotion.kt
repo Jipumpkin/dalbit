@@ -76,6 +76,8 @@ internal class MenuMotion {
     private val end get() = if (open) 1.0 else 0.0
     val still: Boolean get() = p == end && speed == 0.0 && ink == end && sharp == end && body == end && glow == 0.0
 
+    /** How far it is out. */
+    val far: Float get() = p.toFloat()
     /** How far it has left the button, and what is behind that. */
     val away: Float get() = part(0.0, 0.22).toFloat()
     /** How much there is of the empty button that stays where it was. Not under a menu that is out: its rounder corner would show beyond the menu's. */
