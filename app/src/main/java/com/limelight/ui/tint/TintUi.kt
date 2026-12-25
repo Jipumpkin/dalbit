@@ -399,7 +399,8 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         gravity = Gravity.CENTER
         minHeight = dp(32)
         setPadding(dp(14), 0, dp(14), 0)
-        background = TintDrawable.create(context, -1f, 0x2EFFFFFF)
+        // Light, so no ground of its own: with less to be seen through it, that would get as white as the letters
+        background = TintDrawable.card(context, -1f, 0x2EFFFFFF)
     }
 
     /** [views] side by side in equal shares, [columns] to a line. */
