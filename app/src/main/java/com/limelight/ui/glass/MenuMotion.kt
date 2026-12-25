@@ -97,11 +97,22 @@ internal class MenuMotion {
     var asks = false
     private var ask = 0.0
 
-    private val end get() = if (open || melts) 1.0 else 0.0
+    /** How much of its way back a finger holds it. */
+    private var pulled = 0.0
+    /** The text is as small as the glass, which else would cut it off for as long as the finger stays. */
+    private var snug = 0.0
+    private val end get() = if (open) 1 - pulled else if (melts) 1.0 else 0.0
+    private val stay get() = open || melts
+    private val here get() = stay && wait == 0.0
+    private val inkTo get() = if (here) part(0.42, 0.62) else 0.0
+    // What a finger holds can still be read
+    private val sharpTo get() = if (here && pulled > 0) 1.0 else if (here) part(0.55, 0.94) else 0.0
+    private val bodyTo get() = if (stay) part(0.12, 0.66) else part(0.0, 0.24)
     private val stays get() = if (melts) 0.0 else 1.0
     val still: Boolean
-        get() = out.still(end) && edges.all { it.still(0.0) } && ink == end && sharp == end && body == end && glow == 0.0 && gone == 0.0 &&
+        get() = out.still(end) && edges.all { it.still(0.0) } && wait == 0.0 && ink == inkTo && sharp == sharpTo && body == bodyTo && glow == glowTo && gone == 0.0 &&
             there == stays && (!open || ask == asked)
+    private val glowTo get() = if (open) MenuFeel.Flash * (1 - part(0.04, 0.66)) else 0.0
     private val asked get() = if (asks) 1.0 else 0.0
     /** Nothing of it has been seen yet. */
     val unseen: Boolean get() = p == 0.0
@@ -116,15 +127,26 @@ internal class MenuMotion {
     /** @param melts for the way out: there is no button any more */
     fun turn(open: Boolean, melts: Boolean = false) {
         this.open = open
+        pulled = 0.0
         this.melts = melts && !open && !unseen
         if (unseen) ask = asked
     }
 
     /** At rest at once. */
     fun settle() {
-        out.rest(end); ink = end; sharp = end; body = end; glow = 0.0
+        out.rest(end)
         fits()
-        gone = 0.0; second = false; wait = 0.0; there = stays; ask = asked
+        gone = 0.0; second = false; wait = 0.0; snug = 0.0
+        ink = inkTo; sharp = sharpTo; body = bodyTo; glow = glowTo
+        there = stays; ask = asked
+    }
+
+    /** See [WindowMotion.pull]. */
+    fun pull(by: Float) {
+        if (!open) return
+        pulled = WindowFeel.Pull * by
+        // At rest it makes no difference
+        if (out.still(1.0)) snug = 1.0
     }
 
     /** It has gone where it was: the next time it comes out of its button again. */
@@ -159,20 +181,19 @@ internal class MenuMotion {
     fun step(t: Double) {
         val response = if (open) MenuFeel.OpenResponse else MenuFeel.ShutResponse
         val damping = if (open) MenuFeel.OpenDamping else MenuFeel.ShutDamping
-        out.step(t, end, response, damping)
+        if (pulled > 0) out.step(t, end, WindowFeel.PullResponse, 0.95) else out.step(t, end, response, damping)
         for (edge in edges) edge.step(t, 0.0, response, damping)
         // The text comes in the middle of the way, blurred, and goes first of all
-        val stay = open || melts
         val pace = if (!stay) 24.0 else if (second) 1 / MenuFeel.Coming else 14.0
-        val here = stay && wait == 0.0
-        ink = chase(ink, if (here) part(0.42, 0.62) else 0.0, pace * t)
-        sharp = chase(sharp, if (here) part(0.55, 0.94) else 0.0, pace * t)
+        ink = chase(ink, inkTo, pace * t)
+        sharp = chase(sharp, sharpTo, pace * t)
         gone = chase(gone, 0.0, t / MenuFeel.Gone)
+        if (!open) snug = chase(snug, 0.0, 10 * t)
         wait = maxOf(0.0, wait - t)
         if (wait < 1e-9) wait = 0.0
         if (sharp == 1.0) second = false
-        body = chase(body, if (stay) part(0.12, 0.66) else part(0.0, 0.24), 14 * t)
-        glow = chase(glow, if (open) MenuFeel.Flash * (1 - part(0.04, 0.66)) else 0.0, 22 * t)
+        body = chase(body, bodyTo, 14 * t)
+        glow = chase(glow, glowTo, 22 * t)
         there = chase(there, stays, t / MenuFeel.Melts)
         // As the glass gets back to its button it does not matter any more
         if (open) ask = chase(ask, asked, 6 * t)
@@ -200,11 +221,12 @@ internal class MenuMotion {
         val y = mix(pressed.top + atY.toFloat() * pressed.height, menu.top + atY.toFloat() * menu.height, p) - atY * h + lift
         val round = part(0.0, 0.25)
         val own = 1 - part(0.03, 0.2)
+        val size = (if (p >= 1) p else 1 - (1 - p.coerceAtLeast(0.0)).pow(1.7)).toFloat()
         return MenuShape(
             box = Rect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat()),
             r = minOf(mix(pressed.height / 2, corner, round), w / 2, h / 2).toFloat(),
             smooth = round.toFloat(),
-            size = (if (p >= 1) p else 1 - (1 - p.coerceAtLeast(0.0)).pow(1.7)).toFloat(),
+            size = size + (minOf(w / menu.width, h / menu.height).toFloat() - size) * snug.toFloat(),
             ink = ink.toFloat(), haze = (MenuFeel.Haze * (1 - sharp) * unit).toFloat(),
             body = body.toFloat(), glow = maxOf(glow, own * light).toFloat(),
             own = own.toFloat(), ownHaze = (MenuFeel.FaceHaze * part(0.0, 0.16) * unit).toFloat(),

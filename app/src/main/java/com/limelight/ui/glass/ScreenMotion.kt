@@ -37,10 +37,12 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.PI
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -69,7 +71,12 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
     private var here by mutableStateOf(Animatable(1f))
     /** 1 when the next screen is here. */
     private val covered = Animatable(0f)
-    private val moving by derivedStateOf { here.value < 1f || covered.value > 0f }
+    /** How far a back swipe has come. It stays there when the screen goes. */
+    private val pulled = Animatable(0f)
+    private val moving by derivedStateOf { here.value < 1f || covered.value > 0f || pulled.value > 0f }
+
+    /** It takes part in the changes between screens. */
+    var joined by mutableStateOf(false)
 
     private var content: LayoutCoordinates? = null
     private var lineAt = Offset.Zero
@@ -80,6 +87,7 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
     fun rise() { scope.launch { here.animateTo(1f, ScreenSpring) } }
     fun sink() { scope.launch { here.animateTo(0f, ScreenSpring) } }
     fun cover() { scope.launch { covered.animateTo(1f, ScreenSpring) } }
+    fun pull(by: Float) { scope.launch { if (by > 0f) pulled.snapTo(by) else pulled.animateTo(0f, ScreenSpring) } }
     fun uncover() {
         if (covered.targetValue != 0f) scope.launch { steadyFrames(); covered.animateTo(0f, ScreenSpring) }
     }
@@ -91,8 +99,9 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
      */
     fun Modifier.around(): Modifier = drawWithContent {
         val c = covered.value
-        page.alpha = 1f - part(c, 0f, 0.45f)
-        page.scaleX = lerp(1f, 0.985f, c)
+        val back = pulled.value
+        page.alpha = (1f - part(c, 0f, 0.45f)) * lerp(1f, 0.8f, back)
+        page.scaleX = lerp(1f, 0.985f, c) * lerp(1f, 0.94f, back)
         page.scaleY = page.scaleX
         page.translationY = 18.dp.toPx() * (1f - here.value)
         page.compositingStrategy = if (moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
@@ -166,6 +175,7 @@ internal fun JoinScreens() {
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(motion, lifecycle) {
+        motion.joined = true
         screens += motion
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -180,5 +190,39 @@ internal fun JoinScreens() {
             lifecycle.removeObserver(observer)
             screens -= motion
         }
+    }
+}
+
+/**
+ * Back, with [pull] for how far the swipe from the edge has come, from 0 to 1, and 0 again when the finger goes back. A button, a
+ * key and Android before 14 only do it.
+ */
+@Composable
+internal fun BackSwipe(enabled: Boolean, pull: (Float) -> Unit, onBack: () -> Unit) {
+    val activity = LocalActivity.current
+    PredictiveBackHandler(enabled) { swipe ->
+        try {
+            val follows = activity != null && animationsOn(activity)
+            swipe.collect { if (follows) pull(it.progress) }
+        } catch (e: CancellationException) {
+            pull(0f)
+            throw e
+        }
+        onBack()
+    }
+}
+
+/**
+ * Leaving a screen follows the finger: the content gets a little smaller and fainter, and goes from there. While a screen has this,
+ * Android does not show its own picture of what is behind. It has to come before the content, whose own ways back come first then.
+ */
+@Composable
+internal fun LeavesWithBack(motion: ScreenMotion, onBack: (() -> Unit)?) {
+    val activity = LocalActivity.current ?: return
+    // From the first screen Android goes home, and shows that itself
+    val enabled = motion.joined && (onBack != null || !activity.isTaskRoot)
+    BackSwipe(enabled, motion::pull) {
+        if (onBack != null) onBack() else activity.finish()
+        if (!activity.isFinishing) motion.pull(0f)
     }
 }

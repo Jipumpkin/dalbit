@@ -130,4 +130,25 @@ class WindowMotionTest {
         go(200)
         assertTrue(motion.still)
     }
+
+    @Test fun aSwipePullsAtItAndItGoesOnFromThere() {
+        motion.turn(true)
+        motion.settle()
+        val rest = motion.shape()
+        motion.pull(1f)
+        go(120)
+        assertTrue(motion.still)
+        assertTrue(motion.shape().body < 0.7f)
+        assertEquals(listOf(1f, 0f), motion.shape().run { listOf(ink, haze) })
+        motion.pull(0f)
+        go(240)
+        assertTrue(motion.still)
+        assertEquals(rest.body, motion.shape().body, 0f)
+        motion.pull(1f)
+        go(60)
+        motion.turn(false)
+        go(240)
+        assertTrue(motion.still)
+        assertEquals(0f, motion.shape().body, 0f)
+    }
 }

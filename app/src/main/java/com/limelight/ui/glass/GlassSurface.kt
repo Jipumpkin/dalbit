@@ -143,13 +143,14 @@ internal val LocalGlassLight = staticCompositionLocalOf<UISensor?> { null }
  * into a layer; every [glass] surface draws a blurred, refracted copy of the part behind it.
  * What stands over [content] is in [GlassOverlay] ([GlassPopup]); its glass samples the content as well. Without [tilt] the rim
  * light stays where it is.
- * Without [keys] the keyboard never comes in, and nothing can stand over it.
+ * Without [keys] the keyboard never comes in, and nothing can stand over it. [onBack]: how to leave it, if not only by finishing.
  */
 @Composable
 fun GlassScreen(
     modifier: Modifier = Modifier,
     tilt: Boolean = true,
     keys: Boolean = true,
+    onBack: (() -> Unit)? = null,
     wallpaper: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -161,6 +162,7 @@ fun GlassScreen(
     val light = if (tilt) rememberUISensor() else null
     StatusBarStaysHidden()
     GlassLook.Follow()
+    if (keys) LeavesWithBack(motion, onBack)
     Box(
         // A new modifier would draw everything again, and this is composed anew whenever something comes to stand over it
         remember(modifier, motion, overlay) {

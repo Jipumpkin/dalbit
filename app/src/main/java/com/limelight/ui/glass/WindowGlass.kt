@@ -202,6 +202,13 @@ internal class WindowGrowth(
         job?.join()
     }
 
+    override fun pull(by: Float) {
+        // Not before it has been seen
+        if (!out || motion.unseen) return
+        motion.pull(by)
+        go()
+    }
+
     override fun leave() {
         over = true
         job?.cancel()

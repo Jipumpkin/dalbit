@@ -223,6 +223,13 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
         job?.join()
     }
 
+    override fun pull(by: Float) {
+        // Not before it has been seen
+        if (!out || motion.unseen) return
+        motion.pull(by)
+        go()
+    }
+
     private fun listen() { listens = SystemClock.uptimeMillis() + if (wary) MenuFeel.WaryDeaf else MenuFeel.Deaf }
 
     private fun go() {

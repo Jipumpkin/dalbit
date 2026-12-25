@@ -216,6 +216,33 @@ class MenuMotionTest {
         assertTrue(MenuFeel.WaryDeaf >= 500)
     }
 
+    @Test fun aSwipePullsAtItAndItGoesOnFromThere() {
+        for (letsGo in listOf(true, false)) {
+            val motion = MenuMotion()
+            motion.turn(true)
+            motion.settle()
+            var last = motion.at(more)
+            fun go(steps: Int, most: Float) = repeat(steps) {
+                motion.step(1 / 120.0)
+                val now = motion.at(more)
+                assertTrue("the glass jumped", kotlin.math.abs(now.box.height - last.box.height) <= most * more.menu.height)
+                assertTrue("the text jumped by ${now.size - last.size}", now.ink < 0.05f || kotlin.math.abs(now.size - last.size) <= most)
+                last = now
+            }
+            for (i in 1..10) { motion.pull(i / 10f); go(2, 0.05f) }
+            go(120, 0.05f)
+            // It stays where the finger is, small enough for its text and as sharp as before
+            assertTrue(motion.still)
+            assertTrue(last.box.height < 0.85f * more.menu.height)
+            assertTrue(last.size * more.menu.height <= last.box.height + 0.5f && last.size * more.menu.width <= last.box.width + 0.5f)
+            assertEquals(listOf(1f, 0f), listOf(last.ink, last.haze))
+            if (letsGo) motion.turn(false) else motion.pull(0f)
+            go(240, 0.08f)
+            assertTrue(motion.still)
+            assertRect(if (letsGo) more.button else more.menu, motion.at(more).box)
+        }
+    }
+
     @Test fun aPressedButtonGoesOnFromTheSizeItHas() {
         val motion = MenuMotion()
         val pressed = more.button.inflate(4f)

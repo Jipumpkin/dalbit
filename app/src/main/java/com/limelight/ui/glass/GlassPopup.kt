@@ -3,7 +3,6 @@
 package com.limelight.ui.glass
 
 import android.app.Activity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -25,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -157,6 +157,9 @@ internal interface Growth {
 
     /** Goes there and is there when it returns. Another call goes on from where this one is. */
     suspend fun run(open: Boolean)
+
+    /** A back swipe has come this far, from 0 to 1. With 0 it goes back to where it was. */
+    fun pull(by: Float)
 
     /** It is gone for good. */
     fun leave()
@@ -320,7 +323,16 @@ internal fun <T : Any> GlassPopup(
         }.also { self = it }
     }
     // Here and not in the layer, which comes some frames later: a quick back must not leave the screen
-    BackHandler(enabled = item != null) { dismiss() }
+    val still by rememberUpdatedState(item)
+    BackSwipe(enabled = item != null, pull = { by -> for (one in shown) if (one.live) one.growth.pull(by) }) {
+        val last = still
+        dismiss()
+        // One that cannot be closed like this comes back
+        scope.launch {
+            repeat(2) { withFrameNanos {} }
+            if (still == last) for (one in shown) if (one.live) one.growth.pull(0f)
+        }
+    }
     LaunchedEffect(item) {
         if (item != null) {
             val button = when (looks(item)) {

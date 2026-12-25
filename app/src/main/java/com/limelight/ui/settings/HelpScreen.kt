@@ -51,12 +51,12 @@ fun showHelpScreen(activity: ComponentActivity, page: WebView, model: HelpModel,
 
 @Composable
 private fun HelpScreen(page: WebView, model: HelpModel, back: () -> Unit) {
-    // Only with a page to go back to: the system animates leaving the screen itself
-    BackHandler(enabled = model.canGoBack) { back() }
     val status = rememberDalbitStatus()
     LaunchedEffect(model.loading) { if (model.shown && !model.loading) page.requestFocus() }
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
+        // The page before this one, and the screen before that
+        BackHandler(enabled = model.canGoBack) { back() }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {

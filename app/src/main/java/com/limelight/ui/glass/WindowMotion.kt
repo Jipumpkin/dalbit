@@ -15,6 +15,10 @@ internal object WindowFeel {
     const val ShutResponse = 0.36
     /** For a window whose content gets larger or smaller. */
     const val ResizeResponse = 0.34
+    /** For a window or a menu that a back swipe pulls at. */
+    const val PullResponse = 0.10
+    /** How much of its way back a swipe can take it before the finger lets go. */
+    const val Pull = 0.30
     /** How far the text is blurred at most, in dp. */
     const val Haze = 6.0
 
@@ -53,19 +57,34 @@ internal class WindowMotion {
     private var second = false
     private var far = Size.Zero
 
-    private val end get() = if (open) 1.0 else 0.0
+    /** How much of its way back a finger holds it. */
+    private var pulled = 0.0
+    private val end get() = if (open) 1 - pulled else 0.0
+    private val comes get() = open && gone < 0.3
+    private val sized get() = if (second) 1 - maxOf(left(wide, far.width), left(high, far.height)) else 1.0
+    private val inkTo get() = if (comes) minOf(part(out.x, 0.22, 0.62), part(sized, 0.6, 0.95)) else 0.0
+    // What a finger holds can still be read
+    private val sharpTo get() = if (comes && pulled > 0) 1.0 else if (comes) minOf(part(out.x, 0.40, 0.90), part(sized, 0.75, 1.0)) else 0.0
     val still: Boolean
         get() = out.still && wide.still && high.still && round.still && low.still && slides.all { it.still } &&
-            ink == end && sharp == end && gone == 0.0
+            ink == inkTo && sharp == sharpTo && gone == 0.0
     /** Nothing of it has been seen yet. */
     val unseen: Boolean get() = out.x == 0.0
     val more: Size get() = Size(wide.x.toFloat(), high.x.toFloat())
 
     fun turn(open: Boolean) {
         this.open = open
+        pulled = 0.0
         out.to = end
         // Nobody sees the last of it, and what comes after takes a while: that is not to fall together with the end of the dim
         out.near = if (open) 0.0008 else 0.01
+    }
+
+    /** A back swipe has come this far, from 0 to 1: it goes a little of the way it would go, and stays there while the finger does. */
+    fun pull(by: Float) {
+        if (!open) return
+        pulled = WindowFeel.Pull * by
+        out.to = end
     }
 
     /**
@@ -108,15 +127,15 @@ internal class WindowMotion {
     fun settle() {
         out.settle()
         fits()
-        ink = end
-        sharp = end
         gone = 0.0
         second = false
+        ink = inkTo
+        sharp = sharpTo
     }
 
     /** Goes on by [t] seconds. */
     fun step(t: Double) {
-        out.step(t, if (open) WindowFeel.OpenResponse else WindowFeel.ShutResponse)
+        out.step(t, if (pulled > 0) WindowFeel.PullResponse else if (open) WindowFeel.OpenResponse else WindowFeel.ShutResponse)
         wide.step(t, WindowFeel.ResizeResponse)
         high.step(t, WindowFeel.ResizeResponse)
         round.step(t, WindowFeel.ResizeResponse)
@@ -124,11 +143,9 @@ internal class WindowMotion {
         for (slide in slides) slide.step(t, WindowFeel.ResizeResponse)
         // The text comes blurred when the glass is half there, and goes first of all
         gone = chase(gone, 0.0, 16 * t)
-        val comes = open && gone < 0.3
         // In a window that is there already it waits for that to have its size: it would be cut off at the sides
-        val sized = if (second) 1 - maxOf(left(wide, far.width), left(high, far.height)) else 1.0
-        ink = chase(ink, if (comes) minOf(part(out.x, 0.22, 0.62), part(sized, 0.6, 0.95)) else 0.0, (if (open) 14 else 16) * t)
-        sharp = chase(sharp, if (comes) minOf(part(out.x, 0.40, 0.90), part(sized, 0.75, 1.0)) else 0.0, (if (open) 14 else 16) * t)
+        ink = chase(ink, inkTo, (if (open) 14 else 16) * t)
+        sharp = chase(sharp, sharpTo, (if (open) 14 else 16) * t)
         if (sharp == 1.0) second = false
     }
 

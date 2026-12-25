@@ -122,8 +122,6 @@ internal val SettingGroup.icon: Int
 private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     val actions = rememberSettingActions(activity, model)
     val onClose = { leaveSettings(activity, model) }
-    // The first of the back handlers: those below come before it
-    BackHandler { onClose() }
     val input = LocalInputModeManager.current
     val show = { next: SettingsDialog? -> model.dialog = next }
     // Narrow windows show the categories first, then the settings of the one tapped
@@ -163,7 +161,7 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
         }
     }
 
-    GlassScreen(wallpaper = { NightWallpaper() }) {
+    GlassScreen(onBack = onClose, wallpaper = { NightWallpaper() }) {
         val keyboard = comingKeyboard(searching)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
