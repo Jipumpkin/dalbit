@@ -15,8 +15,10 @@ import java.util.UUID
  * - a preset linked to every app of a name: the same, for each known PC that has an app of
  *   that name (from the cached app lists); the link is then dropped;
  * - the active profile (a usage profile, or a network profile used on every network, a
- *   feature that was removed): its settings go into the main settings, so streams keep them.
- * Display presets (network profiles) are otherwise not touched.
+ *   feature that was removed): its settings go into the main settings, so streams keep them;
+ * - the other network profiles of that feature, those for no network at all, are deleted: nothing
+ *   shows or uses them any more (docs/ui/디자인-결정.md). The backup keeps them.
+ * Display presets (network profiles with a network) are not touched, nor is the active profile itself.
  *
  * [plan] only computes the result, so nothing is written if it fails; [ProfilesManager]
  * backs up the old files, then writes it.
@@ -43,8 +45,10 @@ object LayerMigration {
         val clearActive: Boolean,
         /** Name links that matched no known app; they are dropped (the backup keeps them). */
         val unmatchedNames: List<String>,
+        /** The profiles to delete: once used on every network, and not the active one. */
+        val unused: Set<UUID>,
     ) {
-        val isEmpty get() = layers.isEmpty() && mainSettings.isEmpty() && !clearActive
+        val isEmpty get() = layers.isEmpty() && mainSettings.isEmpty() && !clearActive && unused.isEmpty()
     }
 
     @JvmStatic
@@ -95,6 +99,10 @@ object LayerMigration {
             mainSettings = active?.let { kindOptions(it) } ?: emptyMap(),
             clearActive = active != null,
             unmatchedNames = unmatched,
+            // A preset in a PC's own list came after the feature was gone
+            unused = profiles.values.filter {
+                it.kind == SettingsProfile.KIND_NETWORK && it.networkMask == 0 && it.pcUuid == null && it.uuid != activeProfileId
+            }.mapTo(LinkedHashSet()) { it.uuid },
         )
     }
 

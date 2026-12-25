@@ -36,6 +36,8 @@ import org.robolectric.annotation.Config
 class PresetBookTest {
     private lateinit var context: Context
     private lateinit var main: SharedPreferences
+    /** The main settings as the first start leaves them. */
+    private lateinit var untouched: Map<String, Any?>
 
     private val local = NetworkProfileDetector.PROFILE_LOCAL
     private val remote = NetworkProfileDetector.PROFILE_REMOTE
@@ -59,6 +61,7 @@ class PresetBookTest {
         main.edit().clear().commit()
         context.getSharedPreferences(SettingsLayers.FILE, Context.MODE_PRIVATE).edit().clear().commit()
         ProfilesManager.getInstance().load(context)
+        untouched = main.all.toMap()
     }
 
     @After
@@ -90,7 +93,7 @@ class PresetBookTest {
         assertTrue(ProfileKeys.NETWORK.containsAll(preset.options.keys))
         assertEquals(preset.uuid, pcA.default(local)?.uuid)
         assertTrue(shared.presets.isEmpty())
-        assertTrue(main.all.isEmpty())
+        assertEquals(untouched, main.all)
         assertTrue(context.getSharedPreferences(SettingsLayers.FILE, 0).all.isEmpty())
     }
 
@@ -132,7 +135,7 @@ class PresetBookTest {
         assertNotEquals(before, bitrate)
         assertEquals(bitrate, draft.settings.value(spec("seekbar_bitrate_kbps")))
         assertEquals(before, pcA.edit(pcA.presets.single()).settings.value(spec("seekbar_bitrate_kbps")))
-        assertTrue(main.all.isEmpty())
+        assertEquals(untouched, main.all)
     }
 
     @Test

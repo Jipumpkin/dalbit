@@ -69,6 +69,7 @@ public class ProfilesOverlayTest {
 
         SettingsProfile profile = new SettingsProfile(UUID.randomUUID(), "Persist", System.currentTimeMillis(), System.currentTimeMillis(), patch);
         ProfilesManager pm = ProfilesManager.getInstance();
+        pm.load(context); // As the app does when it starts
         pm.add(profile);
         pm.save(context);
 

@@ -280,6 +280,108 @@ public class SettingsLayersTest {
         assertFalse(result.getMainSettings().containsKey(MOUSE));
     }
 
+    private static final String FORCED_ON = "55555555-5555-5555-5555-555555555555";
+    private static final String FORCED_OFF = "66666666-6666-6666-6666-666666666666";
+    private static final String OWN_UNTAGGED = "77777777-7777-7777-7777-777777777777";
+
+    /** As v20.2.6.7 saves it: two profiles used on every network, one of them on, beside presets of other kinds. */
+    private File writeForcedProfiles() throws Exception {
+        String five = "\"list_resolution\":\"1920x1080\",\"edit_diy_w_h\":\"\",\"list_fps\":\"60\",\"custom_refresh_rate\":\"\",\"seekbar_bitrate_kbps\":";
+        String json = "{\"profiles\":["
+                + "{\"uuid\":\"" + FORCED_OFF + "\",\"name\":\"Off\",\"kind\":0,\"networkMask\":0,\"options\":{" + five + "11000}},"
+                + "{\"uuid\":\"" + FORCED_ON + "\",\"name\":\"On\",\"kind\":0,\"networkMask\":0,\"options\":{" + five + "22000}},"
+                + "{\"uuid\":\"" + NETWORK_LAN + "\",\"name\":\"LAN\",\"kind\":0,\"networkMask\":1,\"defaultNetworkMask\":1,\"options\":{" + five + "33000}},"
+                + "{\"uuid\":\"" + OWN_UNTAGGED + "\",\"name\":\"Own\",\"kind\":0,\"networkMask\":0,\"pcUuid\":\"pc-a\",\"options\":{" + five + "44000}},"
+                + "{\"uuid\":\"" + USAGE_GAME + "\",\"name\":\"Game\",\"kind\":1,\"options\":{\"mouse_mode_list\":\"2\"}}"
+                + "],\"activeProfileId\":\"" + FORCED_ON + "\",\"appPresets\":{}}";
+        File file = writeOldProfiles();
+        try (Writer w = new FileWriter(file)) {
+            w.write(json);
+        }
+        return file;
+    }
+
+    private static String read(File file) throws Exception {
+        return new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private static ProfilesManager restart(Context context) {
+        ProfilesManager.instance = null;
+        ProfilesManager pm = ProfilesManager.getInstance();
+        assertTrue(pm.load(context));
+        return pm;
+    }
+
+    @Test
+    public void updateDeletesOnlyForcedProfilesThatAreOff() throws Exception {
+        File file = writeForcedProfiles();
+        String before = read(file);
+        ProfilesManager.directoryForTests = directory();
+        // The second start reads what the first one saved
+        for (int start = 0; start < 2; start++) {
+            ProfilesManager pm = restart(context);
+            assertNull(pm.getProfile(UUID.fromString(FORCED_OFF)));
+            for (String kept : new String[] {FORCED_ON, NETWORK_LAN, OWN_UNTAGGED, USAGE_GAME}) {
+                assertNotNull(kept, pm.getProfile(UUID.fromString(kept)));
+            }
+            assertEquals(33000.0, pm.getDefaultPresetForNetwork(0).getOptions().get(BITRATE));
+            // The one that was on goes on being used, as the main settings
+            assertEquals(22000, main.getInt(BITRATE, 0));
+        }
+        assertFalse(read(file).contains(FORCED_OFF));
+        assertFalse(read(file).contains("activeProfileId"));
+        // The backup is the file as it was
+        assertEquals(before, read(new File(file.getParentFile(), ProfilesManager.BACKUP_PROFILES)));
+    }
+
+    @Test
+    public void presetsOfANewInstallAreNeverTakenForForcedOnes() {
+        ProfilesManager pm = restart(context);
+        SettingsProfile untagged = network("New", 5000, 0);
+        pm.add(untagged);
+        assertNotNull(restart(context).getProfile(untagged.getUuid()));
+    }
+
+    @Test
+    public void forcedProfilesAloneAreBackedUpToo() throws Exception {
+        File file = writeForcedProfiles();
+        String before = read(file).replace("\"activeProfileId\":\"" + FORCED_ON + "\",", "");
+        try (Writer w = new FileWriter(file)) {
+            w.write(before);
+        }
+        ProfilesManager pm = restart(context);
+        assertNull(pm.getProfile(UUID.fromString(FORCED_OFF)));
+        assertNull(pm.getProfile(UUID.fromString(FORCED_ON)));
+        assertEquals(before, read(new File(file.getParentFile(), ProfilesManager.BACKUP_PROFILES)));
+        assertEquals(10000, main.getInt(BITRATE, 0));
+    }
+
+    @Test
+    public void nothingIsDeletedWithoutABackup() throws Exception {
+        for (String name : new String[] {ProfilesManager.BACKUP_PROFILES, ProfilesManager.BACKUP_MAIN}) {
+            setUp();
+            File file = writeForcedProfiles();
+            // A folder of that name: the backup cannot be written
+            File inTheWay = new File(file.getParentFile(), name);
+            assertTrue(inTheWay.mkdir());
+            ProfilesManager pm = restart(context);
+            for (String kept : new String[] {FORCED_OFF, FORCED_ON, NETWORK_LAN, OWN_UNTAGGED, USAGE_GAME}) {
+                assertNotNull(kept, pm.getProfile(UUID.fromString(kept)));
+            }
+            assertEquals(10000, main.getInt(BITRATE, 0));
+            assertEquals(0, main.getInt(LayerMigration.DONE_PREF, 0));
+
+            // Saved in the meantime, it still knows which one is on, so the next start does the same as the first would have
+            pm.add(network("New", 5000, 2));
+            assertTrue(inTheWay.delete());
+            pm = restart(context);
+            assertNull(pm.getProfile(UUID.fromString(FORCED_OFF)));
+            assertNotNull(pm.getProfile(UUID.fromString(FORCED_ON)));
+            assertEquals(22000, main.getInt(BITRATE, 0));
+            assertEquals(LayerMigration.VERSION, main.getInt(LayerMigration.DONE_PREF, 0));
+        }
+    }
+
     // --- Display presets of each PC ---
 
     private static SettingsProfile network(String name, int bitrate, int mask) {

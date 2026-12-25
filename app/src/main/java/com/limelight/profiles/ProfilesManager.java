@@ -83,6 +83,8 @@ public class ProfilesManager {
             File file = new File(dir, PROFILES_FILE);
             if (!file.exists()) {
                 // We don't want to warn user about profile not exist
+                // Nothing from before the layers: what is made from here on is never taken for something old
+                markMigrated(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this.appContext));
                 return true;
             }
             boolean migrated = false;
@@ -140,6 +142,8 @@ public class ProfilesManager {
                 data.profiles = new ArrayList<>(profiles.values());
 
                 data.appPresets = new LinkedHashMap<>(appPresets);
+                // Null once migrateToLayers() is through. Until then it tells which profile is not to be deleted
+                data.activeProfileId = activeProfileId;
                 gson.toJson(data, writer);
             } catch (IOException e) {
                 LimeLog.warning("ArtemisProfile: Failed to save profiles to file:" + e);
@@ -611,8 +615,8 @@ public class ProfilesManager {
 
     /**
      * Moves settings presets linked to apps into the apps' settings layers, once
-     * ([LayerMigration]). The profile file and the main settings are backed up first; nothing
-     * is changed if the move fails.
+     * ([LayerMigration]), and deletes the profiles nothing can use any more. The profile file and the
+     * main settings are backed up first; nothing is changed if that fails, and the next start tries again.
      */
     boolean migrateToLayers(Context context, File profilesFile) {
         SharedPreferences main = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
@@ -626,7 +630,6 @@ public class ProfilesManager {
             LimeLog.warning("Settings layers: migration failed, settings kept as they were: " + e);
             return false;
         }
-        activeProfileId = null;
         if (!result.isEmpty() || !appPresets.isEmpty()) {
             if (!backup(context, profilesFile, main)) {
                 LimeLog.warning("Settings layers: backup failed, migration skipped for now");
@@ -638,11 +641,21 @@ public class ProfilesManager {
             }
             SettingsLayers.writeSettings(main, new LinkedHashMap<>(result.getMainSettings()));
             appPresets.clear();
+            profiles.keySet().removeAll(result.getUnused());
             LimeLog.info("Settings layers: " + result.getLayers().size() + " apps got their settings, "
-                    + result.getUnmatchedNames().size() + " name links matched no app " + result.getUnmatchedNames());
+                    + result.getUnmatchedNames().size() + " name links matched no app " + result.getUnmatchedNames()
+                    + ", " + result.getUnused().size() + " unused profiles deleted");
         }
-        main.edit().putInt(LayerMigration.DONE_PREF, LayerMigration.VERSION).apply();
+        activeProfileId = null;
+        markMigrated(main);
         return true;
+    }
+
+    private static void markMigrated(SharedPreferences main) {
+        // Not each time: this runs at every start of an app without presets
+        if (main.getInt(LayerMigration.DONE_PREF, 0) < LayerMigration.VERSION) {
+            main.edit().putInt(LayerMigration.DONE_PREF, LayerMigration.VERSION).apply();
+        }
     }
 
     /** Names of the backups [migrateToLayers] leaves next to the profile file. */
