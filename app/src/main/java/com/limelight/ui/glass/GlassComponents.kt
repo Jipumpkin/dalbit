@@ -511,28 +511,20 @@ fun GlassFieldBox(
 
 // ---- menus and dialogs ----------------------------------------------------------------------
 
-/** The glass of what stands in a [GlassPopup]: it grows as that says, and a tap on it is not a tap beside it. */
-@Composable
-private fun PopupGlass(modifier: Modifier, shape: Shape, kind: GlassKind, surfaceModifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val motion = LocalPopupMotion.current
-    GlassPanel(
-        if (motion != null) modifier.pointerInput(Unit) { detectTapGestures { } } else modifier,
-        shape = shape, kind = kind, surfaceModifier = surfaceModifier,
-        layerBlock = motion?.layer, shade = motion?.shade ?: { 1f }, content = content,
-    )
-}
-
 /** A popover menu (`.menu`): strong glass, 38dp squircle, 8dp padding. Scrolls when it is higher than the room it gets. */
 @Composable
 fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val scroll = Modifier.verticalScroll(rememberScrollState())
+    val sized = modifier.widthIn(min = 260.dp)
+    val window = LocalWindowGrowth.current
     if (tinted || LocalOverButton.current) {
         val glass = if (tinted) Modifier.tint(GlassShapes.Menu) else Modifier
-        Column(modifier.widthIn(min = 260.dp).then(glass).then(scroll).padding(GlassShapes.MenuInset), content = content)
+        Column(sized.then(glass).then(scroll).padding(GlassShapes.MenuInset), content = content)
+    } else if (window != null) {
+        // Between two windows: in their glass
+        WindowCard(window, sized, GlassShapes.Menu) { Column(scroll.padding(GlassShapes.MenuInset), content = content) }
     } else {
-        PopupGlass(
-            modifier.widthIn(min = 260.dp), GlassShapes.Menu, GlassKind.Menu, scroll.padding(GlassShapes.MenuInset), content,
-        )
+        GlassPanel(sized, GlassShapes.Menu, GlassKind.Menu, surfaceModifier = scroll.padding(GlassShapes.MenuInset), content = content)
     }
 }
 
@@ -605,16 +597,18 @@ fun GlassDialogCard(
         return
     }
     // Catalog DialogContent: the glass is the dialog kind, and secondary text is added onto it.
-    PopupGlass(modifier, GlassShapes.Dialog, GlassKind.Dialog) {
+    val growth = checkNotNull(LocalWindowGrowth.current) { "A dialog needs a GlassPopup around it" }
+    WindowCard(growth, modifier, GlassShapes.Dialog) {
         CompositionLocalProvider(LocalGlassPlusText provides true) {
             Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
         }
     }
 }
 
+/** The last row of a dialog. [alone] false: it is in something larger that has [atWindowEnd] itself. */
 @Composable
-fun DialogActions(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), content = content)
+fun DialogActions(alone: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    Row((if (alone) Modifier.atWindowEnd() else Modifier).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), content = content)
 }
 
 @Composable

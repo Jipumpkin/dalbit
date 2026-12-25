@@ -87,14 +87,14 @@ private const val PressLight = 0.16f
 
 /** A menu on its way out of [button], or back into it. What it looks like is read while drawing. */
 @Stable
-internal class MenuGrowth(val button: PopupButton) {
+internal class MenuGrowth(val button: PopupButton) : Growth {
     private val motion = MenuMotion()
     /** Goes up with every step: the numbers of [motion] are not watched by themselves. */
     private var steps by mutableIntStateOf(0)
     private var last = 0L
 
-    /** There is something of it to be seen, and the button is only the glass that is left of it. */
-    var out by mutableStateOf(false)
+    /** The button is only the glass that is left of it. */
+    override var out by mutableStateOf(false)
         private set
     var moving by mutableStateOf(false)
         private set
@@ -144,8 +144,9 @@ internal class MenuGrowth(val button: PopupButton) {
     /** How much larger the button is drawn than it is laid out. */
     fun zoom(density: Density): Float = button.zoom * (button.press?.let { density.pressMove(it, from.size).scaleX } ?: 1f)
 
-    /** Goes there and is there when it returns. Another call goes on from where this one is. */
-    suspend fun run(open: Boolean) {
+    override suspend fun run(open: Boolean) {
+        // The first frames with it come late
+        if (open && !out) steadyFrames()
         motion.turn(open)
         if (open) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
         val pace = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
@@ -166,8 +167,7 @@ internal class MenuGrowth(val button: PopupButton) {
         if (!open) out = false
     }
 
-    /** It is gone for good. */
-    fun leave() { if (button.menu === this) button.menu = null }
+    override fun leave() { if (button.menu === this) button.menu = null }
 }
 
 /** Whether a [GlassMenu] is in the glass of an [OverButton], and needs none of its own. */
@@ -349,7 +349,7 @@ private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
 }
 
 /** A line from [from] to [to] pixels inside the edge. */
-private fun DrawScope.line(at: Rect, r: Float, from: Float, to: Float, color: Color, mode: BlendMode = BlendMode.SrcOver) {
+internal fun DrawScope.line(at: Rect, r: Float, from: Float, to: Float, color: Color, mode: BlendMode = BlendMode.SrcOver) {
     val middle = (from + to) / 2f
     val inside = at.deflate(middle)
     drawRoundRect(color, inside.topLeft, inside.size, CornerRadius((r - middle).coerceAtLeast(0f)), Stroke(to - from), blendMode = mode)
@@ -385,31 +385,46 @@ private fun BackdropEffectScope.menuEffect(now: MenuShape, corner: Offset, brigh
     renderEffect = all
     if (!GlassSupport.shader) return
     val at = now.box.translate(-corner)
-    val round = lerp(1f, SquircleReach, now.smooth)
-    val short = at.size.minDimension / 2f
+    val deep = minOf(lerp(GlassKind.Plain.lensHeightDp, GlassKind.Menu.lensHeightDp, t).dp.toPx(), at.size.minDimension / 2f)
+    boxEffect(at, now.r, now.smooth, deep, lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx(), now.fill(), now.glow, light)
+}
+
+/**
+ * The lens, the [fill] and the edge of glass that is only in [box] of its element, over the effects so far.
+ *
+ * @param smooth how much of a squircle its corners are
+ * @param deep how far in from the edge it bends what is behind, and by how much ([amount])
+ * @param edge how much there is of the lines around it
+ * @param even 1 for a light that is as bright all around, 0 for one that comes from where [light] says
+ */
+internal fun BackdropEffectScope.boxEffect(
+    box: Rect, r: Float, smooth: Float, deep: Float, amount: Float, fill: Color, glow: Float, light: UISensor?, edge: Float = 1f,
+    even: Float = 0f,
+) {
+    val round = lerp(1f, SquircleReach, smooth)
+    val short = box.size.minDimension / 2f
     // On a small one there is no room for the long corners
-    val reach = minOf(now.r * round, maxOf(short, now.r))
-    val deep = minOf(lerp(GlassKind.Plain.lensHeightDp, GlassKind.Menu.lensHeightDp, t).dp.toPx(), short)
+    val reach = minOf(r * round, maxOf(short, r))
     val angle = (light?.gravityAngle ?: 45f) * (PI / 180f).toFloat()
-    runtimeShaderEffect("Menu", MenuShader, "content") {
-        setFloatUniform("box", at.center.x, at.center.y, at.width / 2f, at.height / 2f)
-        setFloatUniform("corner", now.r, reach, 2f + (SquirclePower - 2f) * (reach / now.r - 1f) / (SquircleReach - 1f), minOf(now.r * 1.5f, short))
-        setFloatUniform("lens", deep, lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx())
-        setColorUniform("fill", now.fill())
-        setFloatUniform("glow", now.glow)
-        setFloatUniform("light", cos(angle), sin(angle))
-        setFloatUniform("line", RimLook.lightWide(this@menuEffect), RimLook.Light, RimLook.InnerWide.toPx(), RimLook.Inner)
-        setFloatUniform("dark", RimLook.DarkWide.toPx(), RimLook.Dark)
+    runtimeShaderEffect("Box", BoxShader, "content") {
+        setFloatUniform("box", box.center.x, box.center.y, box.width / 2f, box.height / 2f)
+        setFloatUniform("corner", r, reach, 2f + (SquirclePower - 2f) * (reach / r - 1f) / (SquircleReach - 1f), minOf(r * 1.5f, short))
+        setFloatUniform("lens", deep, amount)
+        setColorUniform("fill", fill)
+        setFloatUniform("glow", glow)
+        setFloatUniform("light", cos(angle), sin(angle), even)
+        setFloatUniform("line", RimLook.lightWide(this@boxEffect), RimLook.Light * edge, RimLook.InnerWide.toPx(), RimLook.Inner * edge)
+        setFloatUniform("dark", RimLook.DarkWide.toPx(), RimLook.Dark * edge)
     }
 }
 
-/** Darker by [dark], then the kit's colorControls with a saturation of 1.5. */
-private fun colors(dark: Float, brightness: Float, contrast: Float): ColorMatrix {
+/** Darker by [dark], then the kit's colorControls. */
+internal fun colors(dark: Float, brightness: Float = 0f, contrast: Float = 1f, saturation: Float = 1.5f): ColorMatrix {
     val c = contrast * dark
-    val r = c * 0.213f * -0.5f
-    val g = c * 0.715f * -0.5f
-    val b = c * 0.072f * -0.5f
-    val s = c * 1.5f
+    val r = c * 0.213f * (1f - saturation)
+    val g = c * 0.715f * (1f - saturation)
+    val b = c * 0.072f * (1f - saturation)
+    val s = c * saturation
     val t = (0.5f - contrast * 0.5f + brightness) * 255f
     return ColorMatrix(
         floatArrayOf(
@@ -429,14 +444,14 @@ private const val SquircleReach = 1.33f
 private const val SquirclePower = 2.8f
 
 /** box: its middle and half its size. corner: the radius, the reach and the power of its curve, and the radius the lens takes for the way out. */
-private const val MenuShader = """
+private const val BoxShader = """
 uniform shader content;
 uniform float4 box;
 uniform float4 corner;
 uniform float2 lens;
 layout(color) uniform half4 fill;
 uniform float glow;
-uniform float2 light;
+uniform float3 light;
 uniform float4 line;
 uniform float2 dark;
 
@@ -469,7 +484,7 @@ half4 main(float2 coord) {
     }
     float3 c = content.eval(at).rgb;
     c = mix(c, float3(fill.rgb), float(fill.a)) + glow;
-    float lit = 0.05 + 0.95 * pow(abs(dot(wayOut(p, arc), light)), 1.5);
+    float lit = mix(0.05 + 0.95 * pow(abs(dot(wayOut(p, arc), light.xy)), 1.5), 0.6, light.z);
     c += lit * (line.y * clamp(outside + line.x + 0.5, 0.0, 1.0) + line.w * clamp(outside + line.z + 0.5, 0.0, 1.0));
     return half4(half3(min(c, 1.0) * cover), cover + (1.0 - cover) * ring);
 }"""

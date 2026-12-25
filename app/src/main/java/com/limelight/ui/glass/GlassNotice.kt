@@ -139,7 +139,7 @@ fun GlassNoticeCard(
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { GlassText(text, GlassType.Body) }
         if (buttons != null) FlowRow(
-            Modifier.fillMaxWidth(),
+            Modifier.atWindowEnd().fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) { buttons() }
     }

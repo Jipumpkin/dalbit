@@ -355,11 +355,11 @@ private fun SliderDialog(editor: Editor, range: SliderRange) {
         }
         if (value == 0 && typed == null && spec.key == "seekbar_metered_bitrate_kbps") {
             GlassText(
-                valueText(editor.settings, spec, 0), GlassType.Small, Modifier.align(Alignment.CenterHorizontally),
+                valueText(editor.settings, spec, 0), GlassType.Small, Modifier.align(Alignment.CenterHorizontally).comesLater(),
                 color = GlassColors.T2,
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.makesWay(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             GlassSlider(thumb, {
                 focus.clearFocus()
                 typed = null
@@ -423,7 +423,7 @@ private fun TextDialog(
     }
     EditorFrame(editor, scrolls = true, onDone = done) {
         Field(text, { if (it.length <= maxLength) { text = it; wrong = false } }, Modifier.fillMaxWidth(), keyboard, onDone = done)
-        if (wrong && error != 0) GlassText(stringResource(error), GlassType.Small, color = GlassColors.DangerText)
+        if (wrong && error != 0) GlassText(stringResource(error), GlassType.Small, Modifier.comesLater(), color = GlassColors.DangerText)
     }
 }
 
@@ -501,12 +501,12 @@ private fun CustomSizesDialog(editor: Editor) {
             )
             GlassPill(stringResource(R.string.custom_resolution_add), { add() })
         }
-        error?.let { GlassText(it, GlassType.Small, color = GlassColors.DangerText) }
+        error?.let { GlassText(it, GlassType.Small, Modifier.comesLater(), color = GlassColors.DangerText) }
         if (sizes.isEmpty()) {
-            GlassText(stringResource(R.string.custom_resolution_empty), GlassType.Small, color = GlassColors.T3)
+            GlassText(stringResource(R.string.custom_resolution_empty), GlassType.Small, Modifier.makesWay(), color = GlassColors.T3)
         } else {
             val scroll = rememberScrollState()
-            GlassCard(Modifier.weight(1f, fill = false)) {
+            GlassCard(Modifier.weight(1f, fill = false).makesWay()) {
                 Column(Modifier.verticalScroll(scroll).padding(6.dp)) {
                     sizes.toList().forEach { size ->
                         Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -561,7 +561,7 @@ private fun TrackpadStepsDialog(editor: Editor) {
                 }
             }
         }
-        if (problem != 0) GlassText(stringResource(problem), GlassType.Small, color = GlassColors.DangerText)
+        if (problem != 0) GlassText(stringResource(problem), GlassType.Small, Modifier.comesLater(), color = GlassColors.DangerText)
     }
 }
 
@@ -680,9 +680,9 @@ private fun EditorFrame(
 @Composable
 internal fun Actions(compact: Boolean, start: (@Composable () -> Unit)?, end: @Composable () -> Unit) {
     if (compact && start != null) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.atWindowEnd(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             start()
-            DialogActions { end() }
+            DialogActions(alone = false) { end() }
         }
     } else {
         DialogActions {

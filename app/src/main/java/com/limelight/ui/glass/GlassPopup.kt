@@ -1,5 +1,5 @@
-// 참고: 뒤의 화면까지 비추는 방식은 Kyant 예제 ControlCenterContent(rememberCombinedBackdrop), 움직임은 시안 base.css의 .pop과
-// StatusPanel의 Drop. 사라지는 동안 터치를 뒤로 넘기는 것은 참고 없음: Kyant catalog, DELOS-STREAM, vplus-ref를 찾아봄.
+// 참고: 뒤의 화면까지 비추는 방식은 Kyant 예제 ControlCenterContent(rememberCombinedBackdrop), 움직임은 MenuGlass.kt와 WindowGlass.kt.
+// 사라지는 동안 터치를 뒤로 넘기는 것은 참고 없음: Kyant catalog, DELOS-STREAM, vplus-ref를 찾아봄.
 package com.limelight.ui.glass
 
 import android.app.Activity
@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -30,11 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -45,13 +44,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.limelight.ui.glass.liquid.InteractiveHighlight
@@ -125,35 +123,29 @@ internal fun GlassLayers(overlay: GlassOverlay, screen: Backdrop) {
 }
 
 /**
- * How a pop-up comes. [scale]: how large it is when it starts. [dim]: how dark the screen gets. [glassDim]: the same for what
- * its glass shows. That is more, so text can be read over a cover of any colour.
+ * How a pop-up comes. [dim]: how dark the screen gets. [glassDim]: the same for what its glass shows. That is more, so text can
+ * be read over a cover of any colour.
  */
-internal enum class PopupLook(val scale: Float, val dim: Float, val glassDim: Float) {
+internal enum class PopupLook(val dim: Float, val glassDim: Float) {
     /** Comes out of its button, which turns into it ([MenuGrowth]). */
-    Menu(1f, 0.18f, 0.45f),
-    /** In the middle of the screen. */
-    Window(0.93f, 0.45f, 0.56f),
-    /** Explains something that should stay in sight. */
-    Note(0.93f, 0.30f, 0.56f),
+    Menu(0.18f, 0.45f),
+    /** In the middle of the screen, where its glass gathers ([WindowGrowth]). */
+    Window(0.45f, 0.56f),
+    /** The same for what explains something that should stay in sight. */
+    Note(0.30f, 0.56f),
 }
 
-private val PopupSpring = calmSpring(0.3f)
+/** The glass of a pop-up, on its way or there. */
+internal interface Growth {
+    /** There is something of it to be seen. */
+    val out: Boolean
 
-/** Moves the glass of a window. Glass has to move in its own layer (Kyant docs), so [GlassDialogCard] asks for this. */
-internal class PopupMotion(private val out: () -> Float, private val scale: Float) {
-    val shade = { part(out(), 0.7f, 1f) }
+    /** Goes there and is there when it returns. Another call goes on from where this one is. */
+    suspend fun run(open: Boolean)
 
-    val layer: GraphicsLayerScope.() -> Unit = {
-        val p = out()
-        if (p < 1f) {
-            alpha = part(p, 0f, 0.5f)
-            scaleX = lerp(scale, 1f, p)
-            scaleY = scaleX
-        }
-    }
+    /** It is gone for good. */
+    fun leave()
 }
-
-internal val LocalPopupMotion = staticCompositionLocalOf<PopupMotion?> { null }
 
 /** Remembers where a button is, for what grows out of it. A button that turns into a menu is given this itself. */
 @Stable
@@ -213,19 +205,17 @@ internal class PopupButton {
     }
 }
 
-/** One [GlassPopup] can hold two for a moment: the one that goes and the one that takes its place. */
+/** One [GlassPopup] can hold two for a moment: a menu that goes and the window it has opened. */
 @Stable
-private class Shown<T>(item: T, val growth: MenuGrowth?) {
+private class Shown<T>(item: T, val growth: Growth) {
     var item by mutableStateOf(item)
-    val out = Animatable(0f)
     var live by mutableStateOf(true)
-    val focus = FocusReturn()
 }
 
 /**
  * Shows [content] over the whole screen while there is an [item]: a [GlassMenu] or a [GlassDialogCard], which move by
  * themselves. It is there until it has gone away, also when [item] is null long before. Another item takes the place of the
- * last one, and one that comes back while it goes turns round where it is. Has to be in a [GlassScreen].
+ * last one, a window in the same glass, and one that comes back while it goes turns round where it is. Has to be in a [GlassScreen].
  *
  * It holds the keyboard's focus. Back, Esc and a tap beside it call [onDismiss].
  *
@@ -251,6 +241,8 @@ internal fun <T : Any> GlassPopup(
     val body by rememberUpdatedState(content)
     val shown = remember { mutableStateListOf<Shown<T>>() }
     val dim = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val graphics = LocalGraphicsContext.current
     val layer = remember(overlay) {
         lateinit var self: GlassLayer
         GlassLayer(modal = true) {
@@ -258,13 +250,26 @@ internal fun <T : Any> GlassPopup(
             for (one in shown) key(one) {
                 // Takes the taps beside this one, and all that would reach one that is going away under it
                 if (one.live) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
-                Pop(one, looks(one.item)) {
-                    DialogFocus(
-                        { dismiss() }, firsts(one.item), active = one.live && overlay.top === self, returns = one.focus,
-                    ) {
+                val held = @Composable { content: @Composable () -> Unit ->
+                    val focus = remember { FocusReturn() }
+                    CompositionLocalProvider(LocalFocusReturn provides focus) {
+                        DialogFocus(
+                            { dismiss() }, firsts(one.item), active = one.live && overlay.top === self, returns = focus, content = content,
+                        )
+                    }
+                }
+                Box(
+                    Modifier.fillMaxSize()
+                        .focusProperties { onEnter = { if (!one.live) cancelFocusChange() } }
+                        .focusGroup(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when (val growth = one.growth) {
                         // The next menu of a button that has not come back yet is in the same glass
-                        val menu = @Composable { key(one.item) { body(one.item) } }
-                        if (one.growth != null) OverButton(one.growth, menu) else menu()
+                        is MenuGrowth -> held { OverButton(growth) { key(one.item) { body(one.item) } } }
+                        is WindowGrowth -> CompositionLocalProvider(LocalWindowGrowth provides growth) {
+                            key(one.item) { held { body(one.item) } }
+                        }
                     }
                 }
             }
@@ -276,9 +281,11 @@ internal fun <T : Any> GlassPopup(
         if (item != null) {
             val button = if (looks(item) == PopupLook.Menu) starts(item) ?: PopupButton() else null
             // The top one is the one that counts
-            val again = shown.firstOrNull { it.item == item } ?: shown.firstOrNull { it.growth != null && it.growth.button === button }
+            val again = shown.firstOrNull { it.item == item }
+                ?: shown.firstOrNull { it.growth.let { old -> if (old is MenuGrowth) old.button === button else button == null } }
             again?.item = item
-            if (again == null) shown += Shown(item, button?.let(::MenuGrowth)) else if (again !== shown.last()) { shown -= again; shown += again }
+            if (again == null) shown += Shown(item, if (button != null) MenuGrowth(button) else WindowGrowth(scope, graphics) { dim.value })
+            else if (again !== shown.last()) { shown -= again; shown += again }
         }
         for (one in shown) one.live = one.item == item
         layer.live = item != null
@@ -288,13 +295,11 @@ internal fun <T : Any> GlassPopup(
             if (layer !in overlay.layers) return@LaunchedEffect
             if (overlay.top == null && input.inputMode == InputMode.Keyboard) overlay.focus.back()
         }
-        val calm = if (shown.last().growth == null) PopupSpring else MenuFeel.spring(item != null)
+        val calm = if (shown.last().growth is MenuGrowth) MenuFeel.spring(item != null) else WindowFeel.spring(item != null)
         coroutineScope {
             for (one in shown.toList()) launch {
-                // The first frames with it come late
-                if (one.live && one.out.value == 0f && one.growth?.out != true) steadyFrames()
-                if (one.growth != null) one.growth.run(one.live) else one.out.animateTo(if (one.live) 1f else 0f, PopupSpring)
-                if (!one.live) { shown -= one; one.growth?.leave() }
+                one.growth.run(one.live)
+                if (!one.live) { shown -= one; one.growth.leave() }
             }
             launch {
                 if (item != null && dim.value == 0f) steadyFrames()
@@ -309,33 +314,8 @@ internal fun <T : Any> GlassPopup(
     DisposableEffect(layer) {
         onDispose {
             overlay.layers -= layer
-            for (one in shown) one.growth?.leave()
+            for (one in shown) one.growth.leave()
         }
-    }
-}
-
-@Composable
-private fun <T> Pop(one: Shown<T>, look: PopupLook, content: @Composable () -> Unit) {
-    val motion = remember(one) { PopupMotion({ one.out.value }, look.scale) }
-    val darker = remember(look) {
-        val draw: DrawScope.(DrawScope.() -> Unit) -> Unit = { drawBehind ->
-            drawBehind()
-            // Beyond the edges, where the blur looks too
-            drawRect(Color.Black, Offset(-size.width, -size.height), size * 3f, alpha = look.glassDim)
-        }
-        draw
-    }
-    val behind = LocalGlassBackdrop.current
-    Box(
-        Modifier.fillMaxSize()
-            .focusProperties { onEnter = { if (!one.live) cancelFocusChange() } }
-            .focusGroup(),
-        contentAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(
-            LocalPopupMotion provides motion, LocalFocusReturn provides one.focus,
-            LocalGlassBackdrop provides behind?.let { if (one.growth == null) rememberBackdrop(it, darker) else it }, content = content,
-        )
     }
 }
 

@@ -59,6 +59,7 @@ import com.limelight.ui.glass.GlassPill
 import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
+import com.limelight.ui.glass.comesLater
 import com.limelight.ui.glass.GlassWindow
 import com.limelight.ui.glass.SectionHeader
 import com.limelight.ui.glass.StatusDot
@@ -308,7 +309,7 @@ private fun EditCard(
             GlassText(current?.toString() ?: "", GlassType.Row)
         }
         message?.let { (res, error) ->
-            GlassText(stringResource(res), GlassType.Small, color = if (error) GlassColors.Danger else GlassColors.T2)
+            GlassText(stringResource(res), GlassType.Small, Modifier.comesLater(), color = if (error) GlassColors.Danger else GlassColors.T2)
         }
         DialogActions {
             if (e.hasValue) {
