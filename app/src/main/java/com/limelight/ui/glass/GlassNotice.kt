@@ -139,7 +139,8 @@ fun GlassNoticeCard(
             GlassText(title, GlassType.H2, Modifier.weight(1f))
             end()
         }
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { GlassText(text, GlassType.Body) }
+        val scroll = rememberScrollState()
+        Column(Modifier.weight(1f, fill = false).scrollEdgeFade(scroll, 24.dp).verticalScroll(scroll)) { GlassText(text, GlassType.Body) }
         if (buttons != null) FlowRow(
             Modifier.atWindowEnd().fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(10.dp),

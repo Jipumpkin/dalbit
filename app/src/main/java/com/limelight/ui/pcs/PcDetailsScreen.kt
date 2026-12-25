@@ -60,6 +60,7 @@ import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.comesLater
+import com.limelight.ui.glass.scrollEdgeFade
 import com.limelight.ui.glass.GlassWindow
 import com.limelight.ui.glass.SectionHeader
 import com.limelight.ui.glass.StatusDot
@@ -157,8 +158,9 @@ private fun DetailsCard(
             }
             GlassIconButton(R.drawable.gl_ic_x, stringResource(R.string.game_menu_close), close, size = 44.dp, iconSize = 18.dp)
         }
+        val scroll = rememberScrollState()
         Column(
-            Modifier.weight(1f, fill = false).heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f, fill = false).heightIn(max = 520.dp).scrollEdgeFade(scroll, 36.dp).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SectionHeader(stringResource(R.string.pc_details_addresses))

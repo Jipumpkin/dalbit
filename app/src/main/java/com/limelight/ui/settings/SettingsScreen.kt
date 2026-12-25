@@ -302,6 +302,8 @@ private fun String.short(max: Int = 14) = if (length <= max) this else take(max 
 private val CategoryInset = 12.dp
 private val CategoryShape = GlassShapes.Panel.inner(CategoryInset)
 internal val ListInset = 20.dp
+/** A row that gets the focus comes out from under the soft edges of the list. */
+internal val ListEdgeRoom = 48.dp
 /** Cards and rows of the settings panel. */
 internal val ListItemShape = GlassShapes.Panel.inner(ListInset)
 /** Not concentric on purpose: the card's padding is wider than its corner, which would make these square. */
@@ -359,16 +361,19 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
     val ready = rowsReady(shown, rows.size, atTop = list.firstVisibleItemIndex == 0)
     GlassPanel(modifier) {
         // Not clipped to the panel's shape: the panel does that, and a clip of this size costs a mask on each frame
-        Box(Modifier.fillMaxSize().melt(shown)) { key(shown) { LazyColumn(
-            Modifier.fillMaxSize(),
-            state = list,
-            contentPadding = PaddingValues(ListInset),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item("summary") { Summary(model, compact, openDialog) }
-            if (ready > 0 && rows.any { it.presetControlled }) item("presets") { Presets(model) { openDialog(SettingsDialog.Presets(model.presetBook())) } }
-            settingRows(model, actions, rows.take(ready), compact, openDialog)
-        } } }
+        Box(Modifier.fillMaxSize().melt(shown)) { key(shown) {
+            FocusScrollInsets(ListEdgeRoom, ListEdgeRoom) { LazyColumn(
+                Modifier.fillMaxSize(),
+                state = list,
+                contentPadding = PaddingValues(ListInset),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item("summary") { Summary(model, compact, openDialog) }
+                if (ready > 0 && rows.any { it.presetControlled }) item("presets") { Presets(model) { openDialog(SettingsDialog.Presets(model.presetBook())) } }
+                settingRows(model, actions, rows.take(ready), compact, openDialog)
+            } }
+            ListEdges(list, EdgeLook.Panel, EdgeLook.Panel)
+        } }
     }
 }
 

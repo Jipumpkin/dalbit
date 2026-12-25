@@ -269,46 +269,49 @@ internal fun SettingSearchResults(
         LaunchedEffect(list.isScrollInProgress) {
             if (list.isScrollInProgress && input.inputMode == InputMode.Touch) keyboard?.hide()
         }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            state = list,
-            contentPadding = PaddingValues(ListInset),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (compact) item("count") { ResultCount(model, results.here.size, Modifier.padding(start = 8.dp)) }
-            if (results.here.isEmpty()) item("none") {
-                GlassText(
-                    stringResource(R.string.settings_search_none, query.trim(), model.scopeText()),
-                    GlassType.Body, Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                )
-            }
-            for ((group, hits) in results.here.byGroup()) {
-                item("group ${group.name}") { GroupHeader(group) }
-                items(hits, key = { it.spec.key }) { hit ->
-                    OpeningSettingItem(
-                        model, actions, hit.spec, compact, openDialog, mark = hit.mark,
-                        note = hit.option?.let { stringResource(R.string.settings_search_option, it) } ?: hit.entry.summary.ifEmpty { null },
-                    )
-                }
-            }
-            if (results.onlyGlobal > 0) item("global") {
-                Row(
-                    Modifier.fillMaxWidth().clip(ListItemShape).background(Color.White.copy(alpha = 0.06f))
-                        .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
+        Box(Modifier.fillMaxSize()) {
+            FocusScrollInsets(ListEdgeRoom, ListEdgeRoom) { LazyColumn(
+                Modifier.fillMaxSize(),
+                state = list,
+                contentPadding = PaddingValues(ListInset),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (compact) item("count") { ResultCount(model, results.here.size, Modifier.padding(start = 8.dp)) }
+                if (results.here.isEmpty()) item("none") {
                     GlassText(
-                        pluralStringResource(R.plurals.settings_search_global, results.onlyGlobal, results.onlyGlobal),
-                        GlassType.Small, Modifier.weight(1f), color = GlassColors.T2,
+                        stringResource(R.string.settings_search_none, query.trim(), model.scopeText()),
+                        GlassType.Body, Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
                     )
-                    GlassPill(stringResource(R.string.settings_search_global_show), {
-                        // The button goes with the scope: keep the keyboard's place
-                        if (input.inputMode == InputMode.Keyboard) field.requestFocus()
-                        model.openGlobal()
-                    })
                 }
-            }
+                for ((group, hits) in results.here.byGroup()) {
+                    item("group ${group.name}") { GroupHeader(group) }
+                    items(hits, key = { it.spec.key }) { hit ->
+                        OpeningSettingItem(
+                            model, actions, hit.spec, compact, openDialog, mark = hit.mark,
+                            note = hit.option?.let { stringResource(R.string.settings_search_option, it) } ?: hit.entry.summary.ifEmpty { null },
+                        )
+                    }
+                }
+                if (results.onlyGlobal > 0) item("global") {
+                    Row(
+                        Modifier.fillMaxWidth().clip(ListItemShape).background(Color.White.copy(alpha = 0.06f))
+                            .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        GlassText(
+                            pluralStringResource(R.plurals.settings_search_global, results.onlyGlobal, results.onlyGlobal),
+                            GlassType.Small, Modifier.weight(1f), color = GlassColors.T2,
+                        )
+                        GlassPill(stringResource(R.string.settings_search_global_show), {
+                            // The button goes with the scope: keep the keyboard's place
+                            if (input.inputMode == InputMode.Keyboard) field.requestFocus()
+                            model.openGlobal()
+                        })
+                    }
+                }
+            } }
+            ListEdges(list, EdgeLook.Panel, EdgeLook.Panel, GlassKind.Strong.fallback)
         }
     }
 }

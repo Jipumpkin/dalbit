@@ -507,7 +507,7 @@ private fun CustomSizesDialog(editor: Editor) {
         } else {
             val scroll = rememberScrollState()
             GlassCard(Modifier.weight(1f, fill = false).makesWay()) {
-                Column(Modifier.verticalScroll(scroll).padding(6.dp)) {
+                Column(Modifier.scrollEdgeFade(scroll, 36.dp).verticalScroll(scroll).padding(6.dp)) {
                     sizes.toList().forEach { size ->
                         Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             GlassText(size.replace("x", " × "), GlassType.Row, Modifier.weight(1f))

@@ -1,11 +1,16 @@
 // 참고: 사용자가 고른 "스며들기"(ScreenMotion.kt)를 화면 안에서 작게 쓴다. 그림으로 움직이는 방식도 그 파일과 같다.
 package com.limelight.ui.glass
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -43,10 +49,10 @@ import kotlinx.coroutines.launch
  * Content that stays the same nodes has to be in a `key(key)`, or the picture changes with it.
  */
 @Composable
-internal fun Modifier.melt(key: Any?, back: Boolean = false): Modifier {
+internal fun Modifier.melt(key: Any?, back: Boolean = false, spring: AnimationSpec<Float> = MeltSpring): Modifier {
     val context = LocalGraphicsContext.current
     val scope = rememberCoroutineScope()
-    val melt = remember(context, scope) { Melt(context, scope, key) }
+    val melt = remember(context, scope, spring) { Melt(context, scope, spring, key) }
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     // After the new content is there and before it is drawn: the last picture is still the old one
@@ -77,6 +83,24 @@ internal fun Modifier.fade(alpha: () -> Float): Modifier {
         }
 }
 
+/**
+ * [content] for [value] while there is one. It fades in, rising by [rise], and fades out with the shadows of its glass; on its way
+ * out it still shows the last value. Turned round midway, it goes on from where it is.
+ */
+@Composable
+internal fun <T : Any> Appear(value: T?, modifier: Modifier = Modifier, rise: Dp = 0.dp, content: @Composable (T) -> Unit) {
+    var last by remember { mutableStateOf(value) }
+    if (value != null && value != last) last = value
+    val here = remember { Animatable(if (value != null) 1f else 0f) }
+    val gone by remember { derivedStateOf { here.value == 0f } }
+    LaunchedEffect(value != null) { here.animateTo(if (value != null) 1f else 0f, QuickSpring) }
+    val shown = value ?: last
+    if (shown == null || value == null && gone) return
+    Box(modifier.graphicsLayer { translationY = (rise.toPx() * (1f - here.value)).fastRoundToInt().toFloat() }.fade { here.value }) {
+        content(shown)
+    }
+}
+
 private fun ContentDrawScope.recordInto(picture: GraphicsLayer) {
     val bleed = Bleed.roundToPx()
     picture.record(IntSize(size.width.toInt() + bleed * 2, size.height.toInt() + bleed * 2)) {
@@ -86,12 +110,16 @@ private fun ContentDrawScope.recordInto(picture: GraphicsLayer) {
 }
 
 private val MeltSpring = calmSpring(0.3f)
+/** For what changes often, or is small. */
+internal val QuickSpring = calmSpring(0.22f)
 private val Rise = 10.dp
 /** Room around the content for the shadows of its glass: a picture that is not opaque ends at its edges. */
 private val Bleed = 40.dp
 
 @Stable
-private class Melt(private val context: GraphicsContext, private val scope: CoroutineScope, private var key: Any?) {
+private class Melt(
+    private val context: GraphicsContext, private val scope: CoroutineScope, private val spring: AnimationSpec<Float>, private var key: Any?,
+) {
     private var now by mutableStateOf(context.createGraphicsLayer())
     private var before: GraphicsLayer? by mutableStateOf(null)
     private var p by mutableFloatStateOf(1f)
@@ -122,7 +150,7 @@ private class Melt(private val context: GraphicsContext, private val scope: Coro
         run?.cancel()
         run = scope.launch {
             steadyFrames()
-            animate(0f, 1f, animationSpec = MeltSpring) { value, _ -> p = value }
+            animate(0f, 1f, animationSpec = spring) { value, _ -> p = value }
             p = 1f
             before?.let(context::releaseGraphicsLayer)
             before = null
