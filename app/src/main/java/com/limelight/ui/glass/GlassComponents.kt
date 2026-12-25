@@ -1,8 +1,15 @@
 package com.limelight.ui.glass
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +75,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -260,6 +268,8 @@ fun GlassPill(
     adaptive: Boolean = false,
     /** With [adaptive]: how bright it is there, for the first frame. */
     light: Float? = null,
+    /** For a button whose work takes a while. True while it does: a mark turns in it. Its width goes smoothly after its text. */
+    busy: Boolean? = null,
 ) {
     val press = rememberLiquidPress()
     val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance(light) else null
@@ -273,13 +283,28 @@ fun GlassPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        if (icon != null) GlassIcon(icon, 18.dp, textColor)
-        GlassText(
-            text,
-            if (large) GlassType.Label.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold) else GlassType.Label,
-            color = textColor,
-            maxLines = 2,
-        )
+        val face = @Composable { waits: Boolean, says: String ->
+            if (waits) GlassSpinner()
+            if (icon != null) GlassIcon(icon, 18.dp, textColor)
+            GlassText(
+                says,
+                if (large) GlassType.Label.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold) else GlassType.Label,
+                color = textColor,
+                maxLines = 2,
+            )
+        }
+        if (busy == null) face(false, text) else AnimatedContent(
+            busy to text,
+            transitionSpec = {
+                // The new text comes when there is room for it. What the button swells to is not cut off
+                fadeIn(tween(160, delayMillis = 90)) togetherWith fadeOut(tween(80)) using SizeTransform(clip = false) { _, _ ->
+                    spring(1f, 440f, IntSize.VisibilityThreshold)
+                }
+            },
+            contentAlignment = Alignment.Center, label = "busy",
+        ) { (waits, says) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { face(waits, says) }
+        }
     }
 }
 

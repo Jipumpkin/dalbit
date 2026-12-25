@@ -5,8 +5,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -42,6 +45,7 @@ import com.limelight.ui.glass.GlassColors
 import com.limelight.ui.glass.GlassDialogCard
 import com.limelight.ui.glass.GlassFieldBox
 import com.limelight.ui.glass.GlassIcon
+import com.limelight.ui.glass.GlassIconButton
 import com.limelight.ui.glass.GlassPill
 import com.limelight.ui.glass.GlassPopup
 import com.limelight.ui.glass.GlassScreen
@@ -91,63 +95,86 @@ internal fun AddPcPopup(adder: PcAdder?, onGone: () -> Unit = {}) {
     GlassPopup(adder, { adder?.cancel() }, first = { focus }, onGone = onGone) { AddPcCard(it.model, it, focus) }
 }
 
+/**
+ * With the on-screen keyboard up there may be little room. As in the settings' windows (EditorFrame) the
+ * buttons then move next to the title and what explains goes; with less yet they stand beside the field, which is all there is.
+ * The field stays in its place in the composition: anywhere else it would lose the focus, and the keyboard with it.
+ * The width stays as well: it would be cut off at the sides until the glass has grown.
+ */
 @Composable
-private fun AddPcCard(model: AddPcModel, actions: AddPcActions, focus: FocusRequester) {
-    var focused by remember { mutableStateOf(false) }
+private fun AddPcCard(model: AddPcModel, actions: AddPcActions, focus: FocusRequester) = BoxWithConstraints(contentAlignment = Alignment.Center) {
+    val short = maxHeight < 360.dp
+    val tiny = maxHeight < 190.dp
     // By touch too: the on-screen keyboard comes up with the window
     LaunchedEffect(Unit) { focus.requestFocus() }
-    GlassDialogCard(Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth()) {
-        // Above the keyboard there may be little room, with large text above all: the buttons stay whole
+    val buttons: @Composable RowScope.() -> Unit = {
+        GlassPill(stringResource(R.string.cancel), actions::cancel, tone = ButtonTone.Ghost)
+        GlassPill(
+            stringResource(if (model.busy) R.string.addpc_adding else R.string.addpc_add),
+            actions::submit, tone = ButtonTone.Accent, enabled = !model.busy, busy = model.busy,
+        )
+    }
+    GlassDialogCard(Modifier.padding(if (short) 8.dp else 16.dp).widthIn(max = 520.dp).fillMaxWidth()) {
+        // Large text may need more than there is: the buttons stay whole
         val scroll = rememberScrollState()
         Column(
             Modifier.weight(1f, fill = false).scrollEdgeFade(scroll, 24.dp).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!tiny) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     Modifier.size(44.dp).clip(GlassShapes.Field).background(GlassColors.Fill2),
                     contentAlignment = Alignment.Center,
                 ) { GlassIcon(R.drawable.gl_ic_plus, 22.dp) }
-                GlassText(stringResource(R.string.pcs_add), GlassType.H2)
+                GlassText(stringResource(R.string.pcs_add), GlassType.H2, Modifier.padding(start = 2.dp).weight(1f))
+                if (short) buttons()
             }
-            GlassText(stringResource(R.string.addpc_body), GlassType.Body)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassText(stringResource(R.string.addpc_label), GlassType.Small, color = GlassColors.T2)
-                GlassFieldBox(Modifier.fillMaxWidth(), focused = focused) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (model.host.isEmpty()) {
-                            GlassText(stringResource(R.string.addpc_hint), GlassType.Row, color = GlassColors.T3, maxLines = 1)
-                        }
-                        BasicTextField(
-                            value = model.host,
-                            onValueChange = { model.host = it },
-                            enabled = !model.busy,
-                            singleLine = true,
-                            textStyle = GlassType.Row,
-                            cursorBrush = SolidColor(GlassColors.Accent),
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.None,
-                                autoCorrectEnabled = false,
-                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
-                                imeAction = ImeAction.Done,
-                            ),
-                            keyboardActions = KeyboardActions(onDone = { actions.submit() }),
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
-                        )
-                    }
-                }
-            }
+            if (!short) GlassText(stringResource(R.string.addpc_body), GlassType.Body)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!short) GlassText(stringResource(R.string.addpc_label), GlassType.Small, color = GlassColors.T2)
+                    AddressField(model, actions, focus)
+                }
+                if (tiny) buttons()
+            }
+            if (!short) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GlassIcon(R.drawable.gl_ic_info, 16.dp, GlassColors.T3)
                 GlassText(stringResource(R.string.addpc_port_hint), GlassType.Small)
             }
         }
-        DialogActions {
-            GlassPill(stringResource(R.string.cancel), actions::cancel, tone = ButtonTone.Ghost)
-            GlassPill(
-                stringResource(if (model.busy) R.string.addpc_adding else R.string.addpc_add),
-                actions::submit, tone = ButtonTone.Accent, enabled = !model.busy,
+        if (!short) DialogActions(content = buttons)
+    }
+}
+
+@Composable
+private fun AddressField(model: AddPcModel, actions: AddPcActions, focus: FocusRequester) {
+    var focused by remember { mutableStateOf(false) }
+    GlassFieldBox(Modifier.fillMaxWidth(), focused = focused) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (model.host.isEmpty()) {
+                GlassText(stringResource(R.string.addpc_hint), GlassType.Row, color = GlassColors.T3, maxLines = 1)
+            }
+            BasicTextField(
+                value = model.host,
+                onValueChange = { model.host = it },
+                enabled = !model.busy,
+                singleLine = true,
+                textStyle = GlassType.Row,
+                cursorBrush = SolidColor(GlassColors.Accent),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { actions.submit() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
             )
         }
+        if (model.host.isNotEmpty() && !model.busy) GlassIconButton(
+            R.drawable.gl_ic_x, stringResource(R.string.settings_search_clear), { model.host = ""; focus.requestFocus() },
+            // As far from the end of the field as from its upper and lower edge
+            Modifier.offset(x = 12.dp), size = 44.dp, tone = ButtonTone.Fill2, iconSize = 16.dp,
+        )
     }
 }

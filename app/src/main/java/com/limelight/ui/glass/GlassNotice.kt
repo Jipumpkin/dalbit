@@ -42,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -62,14 +63,15 @@ fun GlassSpinner(size: Dp = 16.dp, width: Dp = 2.dp) {
     val turn by rememberInfiniteTransition(label = "spin").animateFloat(
         0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "turn",
     )
-    Canvas(Modifier.size(size)) {
+    // Only the layer turns: what it is in is not drawn again
+    Canvas(Modifier.size(size).graphicsLayer { rotationZ = turn }) {
         val w = width.toPx()
         // Inside the box, unlike a stroke on its edge
         val arc = this.size.minDimension - w
         val corner = androidx.compose.ui.geometry.Offset(w / 2, w / 2)
         val box = androidx.compose.ui.geometry.Size(arc, arc)
         drawArc(Color.White.copy(alpha = 0.25f), 0f, 360f, false, corner, box, style = Stroke(w))
-        drawArc(Color.White, turn, 90f, false, corner, box, style = Stroke(w))
+        drawArc(Color.White, 0f, 90f, false, corner, box, style = Stroke(w))
     }
 }
 
