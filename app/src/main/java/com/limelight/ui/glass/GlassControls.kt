@@ -196,8 +196,9 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
     ) {
         val trackWidth = constraints.maxWidth
         val animationScope = rememberCoroutineScope()
+        val pull = rememberSliderPull()
         var didDrag by remember { mutableStateOf(false) }
-        val drag = remember(animationScope) {
+        val drag = remember(animationScope, pull) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = current,
@@ -205,11 +206,14 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = 1.5f,
-                onDragStarted = {},
-                onDragStopped = { if (didDrag) onValueChange(targetValue) },
+                onDragStarted = { pull.grab(targetValue, trackWidth.toFloat()) },
+                onDragStopped = {
+                    pull.release()
+                    if (didDrag) onValueChange(targetValue)
+                },
                 onDrag = { _, dragAmount ->
                     if (!didDrag) didDrag = dragAmount.x != 0f
-                    onValueChange((targetValue + dragAmount.x / trackWidth).coerceIn(range))
+                    if (didDrag) onValueChange(pull.move(dragAmount.x, trackWidth.toFloat()))
                 },
             )
         }
@@ -217,7 +221,8 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
             snapshotFlow { current }.collectLatest { if (drag.targetValue != it) drag.updateValue(it) }
         }
 
-        Box(Modifier.layerBackdrop(trackBackdrop)) {
+        // The layer of the pull is inside, so the lens over the track sees it as well
+        Box(Modifier.layerBackdrop(trackBackdrop)) { Box(Modifier.graphicsLayer { with(pull) { track(size.width) } }) {
             Box(
                 Modifier
                     .clip(GlassShapes.Pill)
@@ -243,13 +248,13 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                         layout(width, placeable.height) { placeable.place(0, 0) }
                     }
             )
-        }
+        } }
 
         Box(
             Modifier
                 .graphicsLayer {
                     translationX = (-size.width / 2f + trackWidth * drag.progress)
-                        .fastCoerceIn(-size.width / 4f, trackWidth - size.width * 3f / 4f)
+                        .fastCoerceIn(-size.width / 4f, trackWidth - size.width * 3f / 4f) + pull.out
                 }
                 .then(drag.modifier)
                 .drawBackdrop(

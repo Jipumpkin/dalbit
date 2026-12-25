@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -396,25 +397,32 @@ internal fun FlatToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier:
 /** Track with accent fill and a white 28dp knob; [value] is 0..1. */
 @Composable
 internal fun FlatSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    val change by rememberUpdatedState(onChange)
+    val pull = rememberSliderPull()
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(36.dp)
             .padding(horizontal = 14.dp)
             .pointerInput(Unit) {
-                detectTapGestures { onChange((it.x / size.width).coerceIn(0f, 1f)) }
+                detectTapGestures { change((it.x / size.width).coerceIn(0f, 1f)) }
             }
-            .pointerInput(Unit) {
-                detectDragGestures { change, _ -> onChange((change.position.x / size.width).coerceIn(0f, 1f)) }
+            .pointerInput(pull) {
+                detectDragGestures(onDragEnd = pull::release, onDragCancel = pull::release) { finger, _ ->
+                    change(pull.to(finger.position.x, size.width.toFloat()))
+                }
             },
         contentAlignment = Alignment.CenterStart,
     ) {
         val w = maxWidth
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.18f)))
-        Box(Modifier.width(w * value.coerceIn(0f, 1f)).height(6.dp).clip(GlassShapes.Pill).background(GlassColors.Accent))
+        Box(Modifier.graphicsLayer { with(pull) { track(size.width) } }) {
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.18f)))
+            Box(Modifier.width(w * value.coerceIn(0f, 1f)).height(6.dp).clip(GlassShapes.Pill).background(GlassColors.Accent))
+        }
         Box(
             Modifier
                 .offset(x = w * value.coerceIn(0f, 1f) - 14.dp)
+                .graphicsLayer { translationX = pull.out }
                 .size(28.dp)
                 .shadow(4.dp, CircleShape)
                 .clip(CircleShape)

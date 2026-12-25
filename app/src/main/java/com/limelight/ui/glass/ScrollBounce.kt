@@ -33,6 +33,21 @@ private const val PULL = 0.55f
 private const val RETURN_RATE = (2 * PI / 0.575).toFloat()
 private const val STIFFNESS = RETURN_RATE * RETURN_RATE
 
+/** How far something is out when the finger is [pulled] past its end: less and less, never a whole [length]. */
+internal fun rubber(pulled: Float, length: Float): Float {
+    val x = abs(pulled) * PULL
+    return if (length > 0f) sign(pulled) * length * x / (length + x) else 0f
+}
+
+/** The finger's distance for something that is [out]: [rubber] the other way round. */
+internal fun unrubber(out: Float, length: Float): Float {
+    val o = abs(out).coerceAtMost(length * 0.99f)
+    return if (length > 0f) sign(out) * length * o / (length - o) / PULL else 0f
+}
+
+/** The way back of all that was pulled past its end. */
+internal val BounceSpring = spring(stiffness = STIFFNESS, visibilityThreshold = 0.5f)
+
 /**
  * What every scrolling list does at its ends: the content moves on as one piece, following the finger less
  * the further it goes, and comes back, instead of Android's stretching. [GlassScreen] provides it to
@@ -94,24 +109,15 @@ internal class ScrollBounce : OverscrollEffect {
     private suspend fun comeBack(velocity: Float) {
         val mine = ++turn
         val side = sign(if (offset != 0f) offset else velocity)
-        AnimationState(offset, velocity).animateTo(0f, spring(stiffness = STIFFNESS, visibilityThreshold = 0.5f)) {
+        AnimationState(offset, velocity).animateTo(0f, BounceSpring) {
             // A flick back can carry the spring through the end; the content stops there.
             if (turn == mine && value * side >= 0f) offset = value else cancelAnimation()
         }
         if (turn == mine) offset = 0f
     }
 
-    /** How far the content is out when the finger is [pulled] past the end: less and less, never a whole [length]. */
-    private fun shown(pulled: Float): Float {
-        val x = abs(pulled) * PULL
-        return if (length > 0f) sign(pulled) * length * x / (length + x) else 0f
-    }
-
-    /** The finger's distance for the current [offset]. */
-    private fun pulled(): Float {
-        val o = abs(offset).coerceAtMost(length * 0.99f)
-        return if (length > 0f) sign(offset) * length * o / (length - o) / PULL else 0f
-    }
+    private fun shown(pulled: Float) = rubber(pulled, length)
+    private fun pulled() = unrubber(offset, length)
 
     /** The slope of [shown] at the current [offset]. */
     private fun follow(): Float {
