@@ -13,9 +13,7 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Shader
 import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
@@ -93,13 +91,7 @@ class WheelPad(attributesMap: Map<String, Any>,
     private var centerText: String
     private var segmentValues: MutableList<String>
     private var segmentNames: MutableList<String>
-    private var normalColor: Int
-    private var pressedColor: Int
-    private var backgroundColor: Int
     private var thick: Int
-    private var normalTextColor: Int = 0
-    private var pressedTextColor: Int = 0
-    private var centerTextColor: Int = 0
     private var textSizePercent: Int = 0
     private var centerTextSizePercent: Int = 0
     private var triggerTextSizePercent: Int = 0
@@ -107,12 +99,11 @@ class WheelPad(attributesMap: Map<String, Any>,
     private val screenWidth: Int
     private val screenHeight: Int
 
-    private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintText = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintCenterText = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val paintGlassFill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val paintGlassStroke = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintSlice = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintLine = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintAccentArc = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintPointer = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textMeasurePaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -124,21 +115,7 @@ class WheelPad(attributesMap: Map<String, Any>,
     private val segmentPath = Path()
     private val pointerPath = Path()
 
-    // 渐变着色器缓存，避免频繁 GC
-    private var cachedNormalShader: Shader? = null
-    private var cachedPressedShader: Shader? = null
-    private var lastShaderCx = 0f
-    private var lastShaderCy = 0f
-    private var lastShaderInnerR = 0f
-    private var lastShaderOuterR = 0f
-    private var lastShaderBgColor = 0
-    private var lastShaderPressedColor = 0
-
-    private var cachedTriggerShader: Shader? = null
-    private var lastTrigCx = 0f
-    private var lastTrigCy = 0f
-    private var lastTrigR = 0f
-    private var lastTrigBgColor = 0
+    private val openerPress = PressFade()
 
     // 动画过渡状态
     private var popupAnimProgress = 1.0f
@@ -170,7 +147,6 @@ class WheelPad(attributesMap: Map<String, Any>,
         heightMax = displayMetrics.heightPixels
         heightMin = TRIGGER_MIN_DIAMETER
 
-        paintBackground.style = Paint.Style.FILL
         paintText.setColor(0xFFFFFFFF.toInt())
         paintText.textSize = 30f
         paintText.textAlign = Paint.Align.CENTER
@@ -182,8 +158,8 @@ class WheelPad(attributesMap: Map<String, Any>,
         paintCenterText.textAlign = Paint.Align.CENTER
         paintCenterText.isFakeBoldText = true
 
-        paintGlassFill.style = Paint.Style.FILL
-        paintGlassStroke.style = Paint.Style.STROKE
+        paintSlice.style = Paint.Style.FILL
+        paintLine.style = Paint.Style.STROKE
         paintAccentArc.style = Paint.Style.STROKE
         paintAccentArc.strokeCap = Paint.Cap.ROUND
         paintPointer.style = Paint.Style.FILL
@@ -198,9 +174,6 @@ class WheelPad(attributesMap: Map<String, Any>,
         this.isPopupMode = !this.centerText.isEmpty()
 
         thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
-        normalColor = (attributesMap.get(COLUMN_INT_ELEMENT_NORMAL_COLOR) as Long).toInt()
-        pressedColor = (attributesMap.get(COLUMN_INT_ELEMENT_PRESSED_COLOR) as Long).toInt()
-        backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
         segmentCount = Math.max(2, (attributesMap.get(COLUMN_INT_ELEMENT_MODE) as Long).toInt())
         innerRadiusPercent = (attributesMap.get(COLUMN_INT_ELEMENT_SENSE) as Long).toInt()
 
@@ -216,12 +189,6 @@ class WheelPad(attributesMap: Map<String, Any>,
                 try {
                     val extraAttrs = Gson().fromJson(extraAttrsJsonString, JsonObject::class.java)
 
-                    this.normalTextColor = if (extraAttrs.has("normalTextColor"))
-                        extraAttrs.get("normalTextColor").asInt else 0xFFFFFFFF.toInt()
-                    this.centerTextColor = if (extraAttrs.has("centerTextColor"))
-                        extraAttrs.get("centerTextColor").asInt else 0xFFFFFFFF.toInt()
-                    this.pressedTextColor = if (extraAttrs.has("pressedTextColor"))
-                        extraAttrs.get("pressedTextColor").asInt else 0xFFFFFFFF.toInt()
                     this.textSizePercent = if (extraAttrs.has("textSizePercent"))
                         extraAttrs.get("textSizePercent").asInt else 35
                     this.centerTextSizePercent = if (extraAttrs.has("centerTextSizePercent"))
@@ -276,9 +243,6 @@ class WheelPad(attributesMap: Map<String, Any>,
     }
 
     private fun initializeDefaultFontAttributes() {
-        this.normalTextColor = 0xFFFFFFFF.toInt()
-        this.pressedTextColor = 0xFFFFFFFF.toInt()
-        this.centerTextColor = 0xFFFFFFFF.toInt()
         this.textSizePercent = 35
         this.centerTextSizePercent = 60
         this.triggerTextSizePercent = 40
@@ -448,13 +412,6 @@ class WheelPad(attributesMap: Map<String, Any>,
         }
     }
 
-    /** 让玻璃描边的透明度跟随用户选色的 Alpha，全透明颜色不会仍有描边显示。 */
-    private fun scaleAlpha(color: Int, targetOpaqueAlpha: Int): Int {
-        val scaled = (Color.alpha(color) * targetOpaqueAlpha) / 255
-        return Color.argb(scaled.coerceIn(0, 255),
-            Color.red(color), Color.green(color), Color.blue(color))
-    }
-
     private fun drawInactivePopupCenter(canvas: Canvas) {
         val centerX = width / 2.0f
         val centerY = height / 2.0f
@@ -464,15 +421,16 @@ class WheelPad(attributesMap: Map<String, Any>,
         val triggerSize = triggerRadius * 2f
         val triggerSave = canvas.save()
         canvas.translate(centerX - triggerRadius, centerY - triggerRadius)
-        surfaceRenderer.drawButtonSurface(
-            canvas, triggerSize, triggerSize, triggerRadius, thick.toFloat(), density,
-            normalColor, pressedColor, backgroundColor, if (isPressed) 1f else 0f, currentMaterialTheme
-        )
+        // On this spot the wheel comes out of it; in the middle of the screen the opener stays and shows it is held
+        val inUse = elementController.getMode() === ElementController.Mode.Normal
+        if (openerPress.step(inUse && (isPressed || isWheelActive), SystemClock.uptimeMillis())) postInvalidateOnAnimation()
+        val press = openerPress.value
+        surfaceRenderer.drawButtonSurface(canvas, triggerSize, triggerSize, triggerRadius, density, glassTint, opacity, press)
         canvas.restoreToCount(triggerSave)
 
-        paintCenterText.setColor(this.centerTextColor)
+        paintCenterText.setColor(surfaceRenderer.inkColor(press, opacity))
         val triggerTextSize = (triggerRadius * 2f) * (this.triggerTextSizePercent / 100.0f)
-        paintCenterText.setShadowLayer(Math.max(2f, thick * 0.35f), 0f, 1.5f, 0x99000000.toInt())
+        paintCenterText.setShadowLayer(Math.max(2f, thick * 0.35f), 0f, 1.5f, shadowOf(0x99, press))
         drawFittedCenterText(canvas, centerText, centerX, centerY, triggerRadius, triggerTextSize, paintCenterText)
     }
 
@@ -508,46 +466,14 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         for (i in 0 until segmentCount) {
             val targetPop = if (i == activeIndex) 1f else 0f
-            if (Math.abs(targetPop - segPopProgress[i]) > 0.01f) {
+            if (isEditPreview) {
+                segPopProgress[i] = targetPop
+            } else if (Math.abs(targetPop - segPopProgress[i]) > 0.01f) {
                 segPopProgress[i] += (targetPop - segPopProgress[i]) * Math.min(1f, step * 1.6f)
                 needNextFrame = true
             } else {
                 segPopProgress[i] = targetPop
             }
-        }
-
-        val maxOuterForShader = fillOuterRadius + popOutMax
-        if (cachedNormalShader == null || cachedPressedShader == null ||
-            lastShaderCx != centerX || lastShaderCy != centerY ||
-            lastShaderInnerR != fillInnerRadius || lastShaderOuterR != maxOuterForShader ||
-            lastShaderBgColor != backgroundColor || lastShaderPressedColor != pressedColor) {
-
-            val bgA = Color.alpha(backgroundColor)
-            val bgInner = Color.argb(Math.round(bgA * 0.55f),
-                Color.red(backgroundColor), Color.green(backgroundColor), Color.blue(backgroundColor))
-            val bgOuter = Color.argb(Math.round(bgA * 0.88f),
-                Color.red(backgroundColor), Color.green(backgroundColor), Color.blue(backgroundColor))
-            cachedNormalShader = RadialGradient(centerX, centerY, Math.max(1f, maxOuterForShader),
-                intArrayOf(bgInner, bgOuter),
-                floatArrayOf(Math.min(0.95f, fillInnerRadius / Math.max(1f, maxOuterForShader)), 1f),
-                Shader.TileMode.CLAMP)
-
-            val prA = Color.alpha(pressedColor)
-            val prInner = Color.argb(Math.round(prA * 0.28f),
-                Color.red(pressedColor), Color.green(pressedColor), Color.blue(pressedColor))
-            val prOuter = Color.argb(Math.round(prA * 0.68f),
-                Color.red(pressedColor), Color.green(pressedColor), Color.blue(pressedColor))
-            cachedPressedShader = RadialGradient(centerX, centerY, Math.max(1f, maxOuterForShader),
-                intArrayOf(prInner, prOuter),
-                floatArrayOf(Math.min(0.95f, fillInnerRadius / Math.max(1f, maxOuterForShader)), 1f),
-                Shader.TileMode.CLAMP)
-
-            lastShaderCx = centerX
-            lastShaderCy = centerY
-            lastShaderInnerR = fillInnerRadius
-            lastShaderOuterR = maxOuterForShader
-            lastShaderBgColor = backgroundColor
-            lastShaderPressedColor = pressedColor
         }
 
         canvas.save()
@@ -557,47 +483,32 @@ class WheelPad(attributesMap: Map<String, Any>,
         val sweepAngle = WheelPadGeometry.sweepAngleDegrees(segmentCount)
         val halfGap = GLASS_SEGMENT_GAP_DEG / 2.0f
         val drawSweep = Math.max(1f, sweepAngle - halfGap * 2f)
-        val glassStroke = Math.max(1.2f, thick * 0.35f)
+        val density = resources.displayMetrics.density
 
-        // 1. 镂空毛玻璃扇区
+        // One plate of glass for the whole wheel, the slices parted by thin lines
+        surfaceRenderer.drawStickBase(canvas, centerX, centerY, fillOuterRadius, density, glassTint, opacity)
+        val innerDiscR = Math.max(0f, fillInnerRadius - 1.5f)
+
+        // The chosen slice turns white as a pressed button does
         for (i in 0 until segmentCount) {
-            val pop = segPopProgress[i]
-            val isAct = i == activeIndex
-            val startAngle = WheelPadGeometry.segmentStartAngleDegrees(i, segmentCount, alignSegmentEdge) + halfGap
-            val segInnerR = fillInnerRadius + 1.5f
-            val segOuterR = fillOuterRadius + pop * (popOutMax * 0.65f)
-
-            buildAnnularSectorPath(segmentPath, centerX, centerY, segInnerR, segOuterR, startAngle, drawSweep)
-
-            paintGlassFill.shader = if (isAct) cachedPressedShader else cachedNormalShader
-            canvas.drawPath(segmentPath, paintGlassFill)
-            paintGlassFill.shader = null
-
-            paintGlassStroke.strokeWidth = if (isAct) Math.max(1.8f, glassStroke * 1.4f) else glassStroke
-            paintGlassStroke.color = if (isAct) scaleAlpha(pressedColor, 215) else scaleAlpha(normalColor, 130)
-            canvas.drawPath(segmentPath, paintGlassStroke)
-
-            if (pop > 0.05f) {
-                val accentR = segOuterR + 2.5f
-                tempOuterRect.set(centerX - accentR, centerY - accentR, centerX + accentR, centerY + accentR)
-                val padDeg = Math.min(4f, drawSweep * 0.12f)
-                paintAccentArc.strokeWidth = Math.max(2.5f, thick * 0.65f)
-                paintAccentArc.color = Color.argb(Math.round(230 * pop), 255, 255, 255)
-                paintAccentArc.setShadowLayer(8f * pop, 0f, 0f, pressedColor)
-                canvas.drawArc(tempOuterRect, startAngle + padDeg,
-                    Math.max(1f, drawSweep - padDeg * 2f), false, paintAccentArc)
-                paintAccentArc.setShadowLayer(0f, 0f, 0f, 0)
-            }
+            val chosen = segPopProgress[i]
+            if (chosen <= 0f) continue
+            buildAnnularSectorPath(segmentPath, centerX, centerY, innerDiscR, fillOuterRadius,
+                WheelPadGeometry.segmentStartAngleDegrees(i, segmentCount, alignSegmentEdge), sweepAngle)
+            paintSlice.color = whiteOf(0.90f * chosen)
+            canvas.drawPath(segmentPath, paintSlice)
         }
 
-        // 2. 通透半透明中心底盘
-        val innerDiscR = Math.max(0f, fillInnerRadius - 1.5f)
-        paintBackground.setColor(0x5A0B0F17)
-        canvas.drawCircle(centerX, centerY, innerDiscR, paintBackground)
-
-        paintGlassStroke.strokeWidth = Math.max(1.2f, glassStroke)
-        paintGlassStroke.color = if (activeIndex != -1) scaleAlpha(pressedColor, 190) else scaleAlpha(normalColor, 130)
-        canvas.drawCircle(centerX, centerY, innerDiscR, paintGlassStroke)
+        paintLine.strokeWidth = Math.max(1f, density)
+        paintLine.color = whiteOf(0.15f)
+        for (i in 0 until segmentCount) {
+            val angle = Math.toRadians(WheelPadGeometry.segmentStartAngleDegrees(i, segmentCount, alignSegmentEdge).toDouble())
+            val dx = Math.cos(angle).toFloat()
+            val dy = Math.sin(angle).toFloat()
+            canvas.drawLine(centerX + dx * innerDiscR, centerY + dy * innerDiscR,
+                centerX + dx * fillOuterRadius, centerY + dy * fillOuterRadius, paintLine)
+        }
+        if (innerDiscR > 0f) canvas.drawCircle(centerX, centerY, innerDiscR, paintLine)
 
         // 3. 中心随动方向指针
         if (activeIndex != -1 && innerDiscR > 14f) {
@@ -607,7 +518,6 @@ class WheelPad(attributesMap: Map<String, Any>,
         // 4. 分区文字（1~2 行智能自适应，按扇区真实径向空间限宽）
         val ringThickness = fillOuterRadius - fillInnerRadius
         val baseSegmentTextSize = ringThickness * (this.textSizePercent / 100.0f)
-        paintText.setShadowLayer(3f, 0f, 1.5f, 0xAA000000.toInt())
 
         for (i in 0 until segmentCount) {
             if (i >= segmentValues.size) continue
@@ -621,18 +531,18 @@ class WheelPad(attributesMap: Map<String, Any>,
                 getDisplayStringForValue(segmentValues[i])
             }
 
-            paintText.color = if (i == activeIndex) this.pressedTextColor else this.normalTextColor
+            paintText.color = surfaceRenderer.inkColor(pop, opacity)
+            paintText.setShadowLayer(3f, 0f, 1.5f, shadowOf(0xAA, pop))
             paintText.isFakeBoldText = (i == activeIndex)
 
             val drawInnerR = fillInnerRadius + 1.5f
-            val drawOuterR = (fillOuterRadius + pop * (popOutMax * 0.65f)).coerceAtLeast(drawInnerR + 1f)
+            val drawOuterR = fillOuterRadius.coerceAtLeast(drawInnerR + 1f)
             // 内边距随可绘环带厚度缩放，极薄环不会被固定 2.5px 挤没
             val radialInset = minOf(2.5f, (drawOuterR - drawInnerR) * 0.12f)
             val segInnerR = drawInnerR + radialInset
             val segOuterR = (drawOuterR - radialInset).coerceAtLeast(segInnerR + 0.5f)
             // 放到环带中线，内外两侧留白对称
-            val textRadius = fillInnerRadius + ringThickness * 0.50f + pop * (popOutMax * 0.35f)
-            val targetSize = baseSegmentTextSize + pop * 2.0f
+            val textRadius = fillInnerRadius + ringThickness * 0.50f
             val maxHeight = ((segOuterR - segInnerR) * 0.90f).coerceAtLeast(2f)
 
             val textRad = Math.toRadians(textAngle.toDouble())
@@ -642,7 +552,7 @@ class WheelPad(attributesMap: Map<String, Any>,
             drawAdaptiveSectorText(
                 canvas, displayName, centerX, centerY, tx, ty,
                 segInnerR, segOuterR, drawInnerR, drawOuterR,
-                startAngle, drawSweep, targetSize, maxHeight
+                startAngle, drawSweep, baseSegmentTextSize, maxHeight
             )
         }
 
@@ -661,10 +571,10 @@ class WheelPad(attributesMap: Map<String, Any>,
                 displayName = context.getString(R.string.crown_preview)
             }
 
-            paintCenterText.setColor(this.centerTextColor)
+            paintCenterText.setColor(surfaceRenderer.inkColor(0f, opacity))
             val centerTextSize = fillInnerRadius * 2f * (this.centerTextSizePercent / 100.0f)
             paintCenterText.setShadowLayer(Math.max(2f, centerTextSize * 0.06f), 0f,
-                Math.max(1f, centerTextSize * 0.04f), 0x99000000.toInt())
+                Math.max(1f, centerTextSize * 0.04f), shadowOf(0x99, 0f))
             drawFittedCenterText(canvas, displayName, centerX, centerY, innerDiscR, centerTextSize, paintCenterText)
         }
 
@@ -674,6 +584,11 @@ class WheelPad(attributesMap: Map<String, Any>,
             postOnAnimation { invalidateWheel() }
         }
     }
+
+    private fun whiteOf(part: Float) = Color.argb((255 * part * opacity).toInt(), 255, 255, 255)
+
+    /** Dark letters on white need none. */
+    private fun shadowOf(alpha: Int, press: Float) = Color.argb((alpha * (1f - press) * opacity).toInt(), 0, 0, 0)
 
     private fun buildAnnularSectorPath(path: Path, cx: Float, cy: Float,
                                        innerR: Float, outerR: Float,
@@ -690,10 +605,8 @@ class WheelPad(attributesMap: Map<String, Any>,
         val arcR = Math.max(4f, innerR - 3f)
         tempInnerRect.set(cx - arcR, cy - arcR, cx + arcR, cy + arcR)
         paintAccentArc.strokeWidth = 3.2f
-        paintAccentArc.color = 0xEEFFFFFF.toInt()
-        paintAccentArc.setShadowLayer(6f, 0f, 0f, pressedColor)
+        paintAccentArc.color = whiteOf(0.93f)
         canvas.drawArc(tempInnerRect, angleDeg - 18f, 36f, false, paintAccentArc)
-        paintAccentArc.setShadowLayer(0f, 0f, 0f, 0)
 
         canvas.save()
         canvas.translate(cx, cy)
@@ -703,7 +616,7 @@ class WheelPad(attributesMap: Map<String, Any>,
         pointerPath.lineTo(innerR - 6f, -4.5f)
         pointerPath.lineTo(innerR - 6f, 4.5f)
         pointerPath.close()
-        paintPointer.color = 0xFFFFFFFF.toInt()
+        paintPointer.color = whiteOf(1f)
         canvas.drawPath(pointerPath, paintPointer)
         canvas.restore()
     }
@@ -1302,10 +1215,10 @@ class WheelPad(attributesMap: Map<String, Any>,
                 number(R.string.deck_in_opener, { TRIGGER_MIN_DIAMETER }, { minOf(TRIGGER_MAX_DIAMETER, widthMax, heightMax) }, { triggerDiameter }) { setTriggerDiameter(it) }
             }
             opacity()
+            glass()
         }
         advanced {
             position()
-            number(R.string.deck_in_border, 0..20, { thick }) { setElementThick(it) }
             layer()
             number(R.string.deck_in_slice_text, 10..100, { textSizePercent }, { "$it%" }) {
                 textSizePercent = it
@@ -1321,14 +1234,6 @@ class WheelPad(attributesMap: Map<String, Any>,
                     invalidateWheel()
                 }
             }
-            colors(
-                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
-                Inspector.Tone(R.string.deck_in_color_pressed_part, { pressedColor }) { setElementPressedColor(it) },
-                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
-                Inspector.Tone(R.string.deck_in_slice_text, { normalTextColor }) { setElementNormalTextColor(it) },
-                Inspector.Tone(R.string.deck_in_color_text_pressed, { pressedTextColor }) { setElementPressedTextColor(it) },
-                Inspector.Tone(R.string.deck_in_hub_text, { centerTextColor }) { setElementCenterTextColor(it) },
-            )
             styles()
         }
     }
@@ -1412,14 +1317,12 @@ class WheelPad(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
         contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-        contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         contentValues.put(COLUMN_INT_ELEMENT_MODE, segmentCount)
         contentValues.put(COLUMN_INT_ELEMENT_SENSE, innerRadiusPercent)
         contentValues.put(COLUMN_INT_ELEMENT_FLAG1, if (popupAtScreenCenter) 1 else 0)
 
-        contentValues.put("extra_attributes", Gson().toJson(buildExtraAttributes()))
+        putExtras()
+        contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
 
         contentValues.put(COLUMN_STRING_ELEMENT_VALUE, serializeSegmentValues())
         elementController.updateElement(elementId!!, contentValues)
@@ -1437,26 +1340,18 @@ class WheelPad(attributesMap: Map<String, Any>,
         invalidateWheel()
     }
 
-    private fun buildExtraAttributes(): JsonObject {
-        val extraAttrs = JsonObject()
-        extraAttrs.addProperty("normalTextColor", this.normalTextColor)
-        extraAttrs.addProperty("pressedTextColor", this.pressedTextColor)
-        extraAttrs.addProperty("centerTextColor", this.centerTextColor)
-        extraAttrs.addProperty("textSizePercent", this.textSizePercent)
-        extraAttrs.addProperty("centerTextSizePercent", this.centerTextSizePercent)
-        extraAttrs.addProperty("triggerTextSizePercent", this.triggerTextSizePercent)
-        extraAttrs.addProperty("previewGroupChildren", this.previewGroupChildren)
-        extraAttrs.addProperty(EXTRA_SEGMENT_ALIGNMENT,
+    /** Next to what [Element] keeps there; the old colours of the letters stay as they are. */
+    private fun putExtras() {
+        setCrownExtra("textSizePercent", this.textSizePercent)
+        setCrownExtra("centerTextSizePercent", this.centerTextSizePercent)
+        setCrownExtra("triggerTextSizePercent", this.triggerTextSizePercent)
+        setCrownExtra("previewGroupChildren", this.previewGroupChildren)
+        setCrownExtra(EXTRA_SEGMENT_ALIGNMENT,
             if (this.alignSegmentEdge) SEGMENT_ALIGNMENT_EDGE else SEGMENT_ALIGNMENT_CENTER)
-        extraAttrs.addProperty(EXTRA_WHEEL_DIAMETER, this.diameter)
-        extraAttrs.addProperty(EXTRA_TRIGGER_DIAMETER, this.triggerDiameter)
+        setCrownExtra(EXTRA_WHEEL_DIAMETER, this.diameter)
+        setCrownExtra(EXTRA_TRIGGER_DIAMETER, this.triggerDiameter)
         // 名称单独存 JSON 数组，避免用户输入逗号把 element_value 的分区结构撑坏
-        val namesArray = com.google.gson.JsonArray()
-        for (i in 0 until segmentCount) {
-            namesArray.add(if (i < segmentNames.size) segmentNames[i] else "")
-        }
-        extraAttrs.add(EXTRA_SEGMENT_NAMES, namesArray)
-        return extraAttrs
+        setCrownExtra(EXTRA_SEGMENT_NAMES, List(segmentCount) { segmentNames.getOrElse(it) { "" } })
     }
 
     /** element_value 只存纯键位，空位保留为空串，保证索引与分区一一对应。 */
@@ -1486,41 +1381,6 @@ class WheelPad(attributesMap: Map<String, Any>,
         invalidateWheel()
     }
 
-    protected fun setElementThick(thick: Int) {
-        this.thick = thick
-        invalidateWheel()
-    }
-
-    fun setElementNormalColor(normalColor: Int) {
-        this.normalColor = normalColor
-        invalidateWheel()
-    }
-
-    fun setElementPressedColor(pressedColor: Int) {
-        this.pressedColor = pressedColor
-        invalidateWheel()
-    }
-
-    fun setElementBackgroundColor(backgroundColor: Int) {
-        this.backgroundColor = backgroundColor
-        invalidateWheel()
-    }
-
-    fun setElementNormalTextColor(normalTextColor: Int) {
-        this.normalTextColor = normalTextColor
-        invalidateWheel()
-    }
-
-    fun setElementPressedTextColor(pressedTextColor: Int) {
-        this.pressedTextColor = pressedTextColor
-        invalidateWheel()
-    }
-
-    fun setElementCenterTextColor(centerTextColor: Int) {
-        this.centerTextColor = centerTextColor
-        invalidateWheel()
-    }
-
     override fun onCornerResized(newWidth: Int, newHeight: Int) {
         val size = minOf(newWidth, newHeight)
         if (isPopupMode && popupAtScreenCenter) {
@@ -1530,52 +1390,22 @@ class WheelPad(attributesMap: Map<String, Any>,
         }
     }
 
-    override fun getCrownStyle(): CrownElementStyle {
-        return CrownElementStyle(
-            normalColor = normalColor,
-            pressedColor = pressedColor,
-            backgroundColor = backgroundColor,
-            normalTextColor = normalTextColor,
-            pressedTextColor = pressedTextColor,
-            radius = null,
-            thick = thick,
-            textSizePercent = textSizePercent
-        )
-    }
+    override fun getCrownStyle(): CrownElementStyle = super.getCrownStyle().copy(textSizePercent = textSizePercent)
 
     override fun applyCrownStyle(style: CrownElementStyle) {
-        normalColor = style.normalColor
-        pressedColor = style.pressedColor
-        backgroundColor = style.backgroundColor
-        style.normalTextColor?.let {
-            normalTextColor = it
-            centerTextColor = it
-        }
-        style.pressedTextColor?.let { pressedTextColor = it }
-        style.thick?.let { thick = it }
         style.textSizePercent?.let { textSizePercent = it }
+        super.applyCrownStyle(style)
         invalidateWheel()
-        updatePage()
     }
 
-    override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
+    override fun setGlassTint(tint: Int) {
+        super.setGlassTint(tint)
+        invalidateWheel()
     }
 
     override fun setOverallOpacityPercent(percent: Int) {
-        val p = percent.coerceIn(10, 100)
-        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
-        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
-        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else groundAlpha(p, 0x88)
-        val textAlpha = (p * 255f / 100f).toInt().coerceIn(50, 255)
-        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
-        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
-        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
-        normalTextColor = (normalTextColor and 0x00FFFFFF) or (textAlpha shl 24)
-        pressedTextColor = (pressedTextColor and 0x00FFFFFF) or (textAlpha shl 24)
-        centerTextColor = (centerTextColor and 0x00FFFFFF) or (textAlpha shl 24)
+        super.setOverallOpacityPercent(percent)
         invalidateWheel()
-        updatePage()
     }
 
     protected fun setCenterText(text: String?) {

@@ -40,7 +40,7 @@ class EditGridView(context: Context) : View(context) {
 
     private var verticalGuide = NO_GUIDE
     private var horizontalGuide = NO_GUIDE
-    private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
+    private var safeAreaEnabled: Boolean = ElementController.keptSafeArea(context)
     /** How many pixels apart buttons stop; 0 for no grid. */
     private var gridStep = 0
 

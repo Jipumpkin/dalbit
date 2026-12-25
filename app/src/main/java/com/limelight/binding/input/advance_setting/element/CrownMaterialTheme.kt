@@ -6,116 +6,27 @@
 package com.limelight.binding.input.advance_setting.element
 
 import android.content.ContentValues
-import android.content.Context
-import android.graphics.Color
-import android.preference.PreferenceManager
-import androidx.annotation.StringRes
-import com.limelight.R
+import kotlin.math.roundToInt
 
 /**
- * Unified Crown button material presets and global visual preferences.
- * Combines layered glassmorphism with OEM-safe explicit banding so controls
- * read crisply across bright and dark streamed scenes without per-frame allocations.
+ * The colours the buttons had in the themes there were before the glass. New buttons are still saved with those of
+ * [FROSTED_GLASS], as the columns are there and older versions read them, and by them a button from back then shows
+ * how visible it was ([shownBefore]).
  */
 enum class CrownMaterialTheme(
     val id: String,
-    @StringRes val labelRes: Int,
     val defaultNormalColor: Int,
     val defaultPressedColor: Int,
     val defaultBackgroundColor: Int,
     val defaultNormalTextColor: Int,
-    val defaultPressedTextColor: Int,
-    val glossStrength: Float,
-    val backdropFallbackAlpha: Int,
-    val innerRimAlpha: Int,
-    val pressFillAlpha: Int,
-    val glowAlpha: Int
+    val defaultPressedTextColor: Int
 ) {
-    FROSTED_GLASS(
-        id = "frosted_glass",
-        labelRes = R.string.crown_theme_frosted,
-        defaultNormalColor = 0xCC9AA6B8.toInt(),
-        defaultPressedColor = 0xFF64B5F6.toInt(),
-        defaultBackgroundColor = 0x3C111622,
-        defaultNormalTextColor = 0xF2FFFFFF.toInt(),
-        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
-        glossStrength = 0.16f,
-        backdropFallbackAlpha = 0x34,
-        innerRimAlpha = 0x2E,
-        pressFillAlpha = 0x48,
-        glowAlpha = 0x26
-    ),
-    STEALTH_OUTLINE(
-        id = "stealth_outline",
-        labelRes = R.string.crown_theme_stealth,
-        defaultNormalColor = 0x70DCE3EC.toInt(),
-        defaultPressedColor = 0xEEFFFFFF.toInt(),
-        defaultBackgroundColor = 0x100B0F17,
-        defaultNormalTextColor = 0xC8F0F4FA.toInt(),
-        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
-        glossStrength = 0.05f,
-        backdropFallbackAlpha = 0x0E,
-        innerRimAlpha = 0x14,
-        pressFillAlpha = 0x38,
-        glowAlpha = 0x18
-    ),
-    CYBER_GLOW(
-        id = "cyber_glow",
-        labelRes = R.string.crown_theme_cyber,
-        defaultNormalColor = 0xD94CE8FF.toInt(),
-        defaultPressedColor = 0xFFFF6B9D.toInt(),
-        defaultBackgroundColor = 0x52090D16,
-        defaultNormalTextColor = 0xF5EBF8FF.toInt(),
-        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
-        glossStrength = 0.14f,
-        backdropFallbackAlpha = 0x46,
-        innerRimAlpha = 0x38,
-        pressFillAlpha = 0x5C,
-        glowAlpha = 0x48
-    ),
-    TACTILE_CAP(
-        id = "tactile_cap",
-        labelRes = R.string.crown_theme_tactile,
-        defaultNormalColor = 0xE6CFD6E2.toInt(),
-        defaultPressedColor = 0xFFFFB74D.toInt(),
-        defaultBackgroundColor = 0x8A1B202C.toInt(),
-        defaultNormalTextColor = 0xFFF7F8FA.toInt(),
-        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
-        glossStrength = 0.24f,
-        backdropFallbackAlpha = 0x78,
-        innerRimAlpha = 0x42,
-        pressFillAlpha = 0x58,
-        glowAlpha = 0x22
-    ),
-    // The last two are Dalbit's, after ui-prototype/build/src/ThemePop.html
-    DARK(
-        id = "dark",
-        labelRes = R.string.crown_theme_dark,
-        defaultNormalColor = 0x4DFFFFFF,
-        defaultPressedColor = 0xE6FFFFFF.toInt(),
-        defaultBackgroundColor = 0x99000000.toInt(),
-        defaultNormalTextColor = 0xFFFFFFFF.toInt(),
-        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
-        glossStrength = 0.06f,
-        backdropFallbackAlpha = 0x86,
-        innerRimAlpha = 0x14,
-        pressFillAlpha = 0x4C,
-        glowAlpha = 0x18
-    ),
-    VIOLET(
-        id = "violet",
-        labelRes = R.string.crown_theme_violet,
-        defaultNormalColor = 0xFF9D86FF.toInt(),
-        defaultPressedColor = 0xFFD2C6FF.toInt(),
-        defaultBackgroundColor = 0x807C5CFF.toInt(),
-        defaultNormalTextColor = 0xFFFFFFFF.toInt(),
-        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
-        glossStrength = 0.10f,
-        backdropFallbackAlpha = 0x46,
-        innerRimAlpha = 0x30,
-        pressFillAlpha = 0x5C,
-        glowAlpha = 0x30
-    );
+    FROSTED_GLASS("frosted_glass", 0xCC9AA6B8.toInt(), 0xFF64B5F6.toInt(), 0x3C111622, 0xF2FFFFFF.toInt(), 0xFFFFFFFF.toInt()),
+    STEALTH_OUTLINE("stealth_outline", 0x70DCE3EC.toInt(), 0xEEFFFFFF.toInt(), 0x100B0F17, 0xC8F0F4FA.toInt(), 0xFFFFFFFF.toInt()),
+    CYBER_GLOW("cyber_glow", 0xD94CE8FF.toInt(), 0xFFFF6B9D.toInt(), 0x52090D16, 0xF5EBF8FF.toInt(), 0xFFFFFFFF.toInt()),
+    TACTILE_CAP("tactile_cap", 0xE6CFD6E2.toInt(), 0xFFFFB74D.toInt(), 0x8A1B202C.toInt(), 0xFFF7F8FA.toInt(), 0xFFFFFFFF.toInt()),
+    DARK("dark", 0x4DFFFFFF, 0xE6FFFFFF.toInt(), 0x99000000.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()),
+    VIOLET("violet", 0xFF9D86FF.toInt(), 0xFFD2C6FF.toInt(), 0x807C5CFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt());
 
     fun applyColorsToContentValues(values: ContentValues) {
         values.put(Element.COLUMN_INT_ELEMENT_NORMAL_COLOR, defaultNormalColor)
@@ -125,71 +36,39 @@ enum class CrownMaterialTheme(
         values.put(Element.COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, defaultPressedTextColor)
     }
 
-    fun scaleColorAlpha(color: Int, targetAlpha: Int): Int {
-        return (color and 0x00FFFFFF) or (targetAlpha.coerceIn(0, 255) shl 24)
-    }
-
     companion object {
-        private const val PREF_CROWN_MATERIAL_THEME = "crown_material_theme_v2"
-        private const val PREF_CROWN_IDLE_FADE_ENABLED = "crown_idle_fade_enabled"
-        private const val PREF_CROWN_SAFE_AREA_ENABLED = "crown_safe_area_enabled"
+        /** What buttons had that were never given a theme. */
+        private const val PLAIN = 0xF0888888.toInt()
+        private const val PLAIN_GROUND = 0x48000000
+        internal const val INFO_TEXT = 0xB3FFFFFF.toInt()
+        internal const val INFO_GROUND = 0xB8111622.toInt()
 
         @JvmStatic
-        fun fromId(id: String?): CrownMaterialTheme {
-            if (id == null) return FROSTED_GLASS
-            return values().firstOrNull { it.id == id } ?: FROSTED_GLASS
+        fun fromId(id: String?): CrownMaterialTheme = values().firstOrNull { it.id == id } ?: FROSTED_GLASS
+
+        /** How visible a button from before the glass was at rest, 0..100: its colours against those it began with. */
+        internal fun shownBefore(saved: Map<String, Any?>, preset: String?, icon: String?): Int {
+            fun color(column: String): Int? = (saved[column] as? Number)?.toInt()
+            val type = (saved[Element.COLUMN_INT_ELEMENT_TYPE] as? Number)?.toInt()
+            val border = color(Element.COLUMN_INT_ELEMENT_NORMAL_COLOR) ?: return 100
+            val ground = color(Element.COLUMN_INT_ELEMENT_BACKGROUND_COLOR) ?: 0
+            if (type == Element.ELEMENT_TYPE_SIMPLIFY_PERFORMANCE) {
+                return percent(intArrayOf(border, ground), intArrayOf(INFO_TEXT, INFO_GROUND))
+            }
+            val theme = preset?.let(::fromId)
+            val now = arrayListOf(border, ground)
+            val full = arrayListOf(theme?.defaultNormalColor ?: PLAIN, theme?.defaultBackgroundColor ?: PLAIN_GROUND)
+            // The other kinds write in a color of their own, or not at all
+            val writes = type != null && type <= Element.ELEMENT_TYPE_GROUP_BUTTON
+            val label = (saved[Element.COLUMN_STRING_ELEMENT_TEXT] as? String).orEmpty()
+            val value = saved[Element.COLUMN_STRING_ELEMENT_VALUE] as? String
+            if (writes && (label.isNotEmpty() || icon != null || CrownSurfaceRenderer.inferIconFromTag(value, label) != null)) {
+                now += color(Element.COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR) ?: border
+                full += theme?.defaultNormalTextColor ?: PLAIN
+            }
+            return percent(now.toIntArray(), full.toIntArray())
         }
 
-        @JvmStatic
-        fun current(context: Context): CrownMaterialTheme {
-            val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-            return fromId(prefs.getString(PREF_CROWN_MATERIAL_THEME, FROSTED_GLASS.id))
-        }
-
-        @JvmStatic
-        fun setCurrent(context: Context, theme: CrownMaterialTheme) {
-            PreferenceManager.getDefaultSharedPreferences(context)
-                .edit()
-                .putString(PREF_CROWN_MATERIAL_THEME, theme.id)
-                .apply()
-        }
-
-        @JvmStatic
-        fun isIdleFadeEnabled(context: Context): Boolean {
-            return PreferenceManager.getDefaultSharedPreferences(context)
-                .getBoolean(PREF_CROWN_IDLE_FADE_ENABLED, false)
-        }
-
-        @JvmStatic
-        fun setIdleFadeEnabled(context: Context, enabled: Boolean) {
-            PreferenceManager.getDefaultSharedPreferences(context)
-                .edit()
-                .putBoolean(PREF_CROWN_IDLE_FADE_ENABLED, enabled)
-                .apply()
-        }
-
-        @JvmStatic
-        fun isSafeAreaEnabled(context: Context): Boolean {
-            return PreferenceManager.getDefaultSharedPreferences(context)
-                .getBoolean(PREF_CROWN_SAFE_AREA_ENABLED, true)
-        }
-
-        @JvmStatic
-        fun setSafeAreaEnabled(context: Context, enabled: Boolean) {
-            PreferenceManager.getDefaultSharedPreferences(context)
-                .edit()
-                .putBoolean(PREF_CROWN_SAFE_AREA_ENABLED, enabled)
-                .apply()
-        }
-
-        @JvmStatic
-        fun mixColor(startColor: Int, endColor: Int, t: Float): Int {
-            val fraction = t.coerceIn(0f, 1f)
-            val a = (Color.alpha(startColor) + (Color.alpha(endColor) - Color.alpha(startColor)) * fraction).toInt()
-            val r = (Color.red(startColor) + (Color.red(endColor) - Color.red(startColor)) * fraction).toInt()
-            val g = (Color.green(startColor) + (Color.green(endColor) - Color.green(startColor)) * fraction).toInt()
-            val b = (Color.blue(startColor) + (Color.blue(endColor) - Color.blue(startColor)) * fraction).toInt()
-            return Color.argb(a, r, g, b)
-        }
+        private fun percent(saved: IntArray, full: IntArray) = (DeckGlass.opacityFrom(saved, full) * 100).roundToInt()
     }
 }

@@ -62,8 +62,9 @@ internal class ColorPicker(private val context: Context) {
         fun byHsv() { rgb = Color.HSVToColor(hsv) }
     }
 
-    fun pick(title: CharSequence, before: Int, onPick: (Int) -> Unit) {
-        val now = Now(before)
+    /** [proposed] is where it begins, if that is not the colour there is. */
+    fun pick(title: CharSequence, before: Int, proposed: Int = before, onPick: (Int) -> Unit) {
+        val now = Now(proposed)
         val window = window ?: TintWindow(context).also { window = it }
         window.present(TintPage(TintGround.DEEP) { ui ->
             val code = ui.field()

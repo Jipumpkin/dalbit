@@ -14,6 +14,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Color
 import android.graphics.RectF
+import android.os.SystemClock
 import android.view.MotionEvent
 
 import com.limelight.R
@@ -28,7 +29,8 @@ class DigitalPad(attributesMap: Map<String, Any>,
         const val DIGITAL_PAD_DIRECTION_UP = 2
         const val DIGITAL_PAD_DIRECTION_RIGHT = 4
         const val DIGITAL_PAD_DIRECTION_DOWN = 8
-        private const val DPAD_MARGIN = 5
+        /** In the order [CrownSurfaceRenderer.drawPad] takes them. */
+        private val ARMS = intArrayOf(DIGITAL_PAD_DIRECTION_LEFT, DIGITAL_PAD_DIRECTION_UP, DIGITAL_PAD_DIRECTION_RIGHT, DIGITAL_PAD_DIRECTION_DOWN)
 
         @JvmStatic
         fun getInitialInfo(): ContentValues {
@@ -52,6 +54,8 @@ class DigitalPad(attributesMap: Map<String, Any>,
     }
 
     var direction = DIGITAL_PAD_DIRECTION_NO_DIRECTION
+    private val armPress = Array(ARMS.size) { PressFade() }
+    private val arms = FloatArray(ARMS.size)
     private var listener: DigitalPadListener? = null
 
     private var superConfigDatabaseHelper: SuperConfigDatabaseHelper? = null
@@ -65,10 +69,6 @@ class DigitalPad(attributesMap: Map<String, Any>,
     private var downValue: String?
     private var leftValue: String?
     private var rightValue: String?
-    private var thick: Int
-    private var normalColor: Int
-    private var pressedColor: Int
-    private var backgroundColor: Int
 
 
     //加上这个防止一些无用的按键多次触发，发送大量数据，导致卡顿
@@ -100,10 +100,6 @@ class DigitalPad(attributesMap: Map<String, Any>,
         paintEdit.strokeWidth = EDIT_OUTLINE_WIDTH_DP * resources.displayMetrics.density
         paintEdit.pathEffect = DashPathEffect(FloatArray(2) { EDIT_OUTLINE_DASH_DP * resources.displayMetrics.density }, 0f)
 
-        thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
-        normalColor = (attributesMap.get(COLUMN_INT_ELEMENT_NORMAL_COLOR) as Long).toInt()
-        pressedColor = (attributesMap.get(COLUMN_INT_ELEMENT_PRESSED_COLOR) as Long).toInt()
-        backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
         upValue = attributesMap.get(COLUMN_STRING_ELEMENT_UP_VALUE) as String?
         downValue = attributesMap.get(COLUMN_STRING_ELEMENT_DOWN_VALUE) as String?
         leftValue = attributesMap.get(COLUMN_STRING_ELEMENT_LEFT_VALUE) as String?
@@ -137,16 +133,12 @@ class DigitalPad(attributesMap: Map<String, Any>,
         val density = resources.displayMetrics.density
         val w = width.toFloat()
         val h = height.toFloat()
-
-        surfaceRenderer.drawModernDpad(
-            canvas, w, h, thick.toFloat(), density,
-            direction,
-            DIGITAL_PAD_DIRECTION_LEFT,
-            DIGITAL_PAD_DIRECTION_UP,
-            DIGITAL_PAD_DIRECTION_RIGHT,
-            DIGITAL_PAD_DIRECTION_DOWN,
-            normalColor, pressedColor, backgroundColor, currentMaterialTheme
-        )
+        val now = SystemClock.uptimeMillis()
+        for (i in ARMS.indices) {
+            if (armPress[i].step(direction and ARMS[i] != 0, now)) postInvalidateOnAnimation()
+            arms[i] = armPress[i].value
+        }
+        surfaceRenderer.drawPad(canvas, w, h, density, glassTint, opacity, arms)
 
         val mode = elementController.getMode()
         if (mode === ElementController.Mode.Select ||
@@ -181,17 +173,12 @@ class DigitalPad(attributesMap: Map<String, Any>,
         card(R.string.deck_size_title, beside = true) {
             size()
             opacity()
+            glass()
             keepRatio()
         }
         advanced {
             position()
-            border({ thick }) { setElementThick(it) }
             layer()
-            colors(
-                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
-                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
-                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
-            )
             styles()
         }
     }
@@ -207,10 +194,6 @@ class DigitalPad(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-        contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-        contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         elementController.updateElement(elementId!!, contentValues)
     }
 
@@ -232,64 +215,6 @@ class DigitalPad(attributesMap: Map<String, Any>,
     fun setElementRightValue(rightValue: String?) {
         this.rightValue = rightValue
         rightValueSenderHandler = elementController.getSendEventHandler(rightValue)
-    }
-
-    fun setElementThick(thick: Int) {
-        this.thick = thick
-        invalidate()
-    }
-
-    fun setElementNormalColor(normalColor: Int) {
-        this.normalColor = normalColor
-        invalidate()
-    }
-
-    fun setElementPressedColor(pressedColor: Int) {
-        this.pressedColor = pressedColor
-        invalidate()
-    }
-
-    fun setElementBackgroundColor(backgroundColor: Int) {
-        this.backgroundColor = backgroundColor
-        invalidate()
-    }
-
-    override fun getCrownStyle(): CrownElementStyle {
-        return CrownElementStyle(
-            normalColor = normalColor,
-            pressedColor = pressedColor,
-            backgroundColor = backgroundColor,
-            normalTextColor = null,
-            pressedTextColor = null,
-            radius = null,
-            thick = thick,
-            textSizePercent = null
-        )
-    }
-
-    override fun applyCrownStyle(style: CrownElementStyle) {
-        normalColor = style.normalColor
-        pressedColor = style.pressedColor
-        backgroundColor = style.backgroundColor
-        style.thick?.let { thick = it }
-        invalidate()
-        updatePage()
-    }
-
-    override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
-    }
-
-    override fun setOverallOpacityPercent(percent: Int) {
-        val p = percent.coerceIn(10, 100)
-        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
-        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
-        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else groundAlpha(p, 0x48)
-        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
-        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
-        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
-        invalidate()
-        updatePage()
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {

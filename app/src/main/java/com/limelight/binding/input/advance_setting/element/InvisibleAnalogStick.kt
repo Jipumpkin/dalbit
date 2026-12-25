@@ -195,8 +195,6 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private var radius = 0
     private var deadZoneRadius = 0 //dead zone radius
     private var thick = 0
-    private var normalColor = 0
-    private var pressedColor = 0
     private var backgroundColor = 0
 
 
@@ -240,8 +238,6 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
         deadZoneRadius = (attributesMap.get(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS) as Long).toInt()
         thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
-        normalColor = (attributesMap.get(COLUMN_INT_ELEMENT_NORMAL_COLOR) as Long).toInt()
-        pressedColor = (attributesMap.get(COLUMN_INT_ELEMENT_PRESSED_COLOR) as Long).toInt()
         backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
         value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String?
         middleValue = attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as String?
@@ -304,17 +300,13 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             number(R.string.deck_in_radius, { 10 }, { minOf(getElementWidth(), getElementHeight()) / 2 }, { radius }) { setElementRadius(it) }
             number(R.string.deck_in_dead_zone, 0..100, { deadZoneRadius }, { "$it%" }) { setElementDeadZoneRadius(it) }
             opacity()
+            glass()
+            ground({ backgroundColor }, CrownMaterialTheme.FROSTED_GLASS.defaultBackgroundColor) { backgroundColor = it }
             keepRatio()
         }
         advanced {
             position()
-            border({ thick }) { setElementThick(it) }
             layer()
-            colors(
-                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
-                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
-                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
-            )
             styles()
         }
     }
@@ -331,8 +323,6 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
         contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         elementController.updateElement(elementId!!, contentValues)
     }
@@ -344,9 +334,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         val outerR = radius_complete.coerceAtLeast(10f)
 
         if (Color.alpha(backgroundColor) > 0) {
-            paintBackground.color = backgroundColor
-            rect.set(0f, 0f, w, h)
-            canvas.drawRoundRect(rect, 16f * density, 16f * density, paintBackground)
+            surfaceRenderer.drawButtonSurface(canvas, w, h, 16f * density, density, glassTint, opacity, 0f)
         }
 
         val mode = elementController.getMode()
@@ -361,15 +349,9 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             }
             val cx = w * 0.5f
             val cy = h * 0.5f
-            surfaceRenderer.drawStickBase(
-                canvas, cx, cy, outerR, radius_dead_zone, thick.toFloat(), density,
-                normalColor, pressedColor, backgroundColor, 0f,
-                true, 0f, 0f, currentMaterialTheme
-            )
-            surfaceRenderer.drawStickCap(
-                canvas, cx, cy, maxOf(radius_analog_stick, outerR * 0.27f),
-                thick.toFloat(), density, normalColor, pressedColor, 0f, currentMaterialTheme
-            )
+            surfaceRenderer.drawStickBase(canvas, cx, cy, outerR, density, glassTint, opacity)
+            surfaceRenderer.drawStickDeadZone(canvas, cx, cy, radius_dead_zone, density, opacity)
+            surfaceRenderer.drawStickCap(canvas, cx, cy, maxOf(radius_analog_stick, outerR * 0.27f), density, opacity)
         }
 
         if (!isPressed) return
@@ -378,16 +360,8 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             stick_state === InvisibleAnalogStick.STICK_STATE.MOVED_ACTIVE
         val knobX = if (isMoving) position_stick_x else circleCenterX
         val knobY = if (isMoving) position_stick_y else circleCenterY
-        val activeProgress = if (isMoving) 0.88f else 0.55f
-        surfaceRenderer.drawStickBase(
-            canvas, circleCenterX, circleCenterY, outerR, radius_dead_zone, thick.toFloat(), density,
-            normalColor, pressedColor, backgroundColor, activeProgress,
-            false, knobX - circleCenterX, knobY - circleCenterY, currentMaterialTheme
-        )
-        surfaceRenderer.drawStickCap(
-            canvas, knobX, knobY, maxOf(radius_analog_stick, outerR * 0.27f),
-            thick.toFloat(), density, normalColor, pressedColor, activeProgress, currentMaterialTheme
-        )
+        surfaceRenderer.drawStickBase(canvas, circleCenterX, circleCenterY, outerR, density, glassTint, opacity)
+        surfaceRenderer.drawStickCap(canvas, knobX, knobY, maxOf(radius_analog_stick, outerR * 0.27f), density, opacity)
     }
 
     private fun updatePosition(eventTime: Long) {
@@ -520,22 +494,6 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         invalidate()
     }
 
-    fun setElementThick(thick: Int) {
-        this.thick = thick
-        updateStickGeometry()
-        invalidate()
-    }
-
-    fun setElementNormalColor(normalColor: Int) {
-        this.normalColor = normalColor
-        invalidate()
-    }
-
-    fun setElementPressedColor(pressedColor: Int) {
-        this.pressedColor = pressedColor
-        invalidate()
-    }
-
     fun setElementBackgroundColor(backgroundColor: Int) {
         this.backgroundColor = backgroundColor
         invalidate()
@@ -551,42 +509,4 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         invalidate()
     }
 
-    override fun getCrownStyle(): CrownElementStyle {
-        return CrownElementStyle(
-            normalColor = normalColor,
-            pressedColor = pressedColor,
-            backgroundColor = backgroundColor,
-            normalTextColor = null,
-            pressedTextColor = null,
-            radius = null,
-            thick = thick,
-            textSizePercent = null
-        )
-    }
-
-    override fun applyCrownStyle(style: CrownElementStyle) {
-        normalColor = style.normalColor
-        pressedColor = style.pressedColor
-        backgroundColor = style.backgroundColor
-        style.thick?.let { thick = it }
-        updateStickGeometry()
-        invalidate()
-        updatePage()
-    }
-
-    override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
-    }
-
-    override fun setOverallOpacityPercent(percent: Int) {
-        val p = percent.coerceIn(10, 100)
-        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
-        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
-        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else groundAlpha(p, 0x36)
-        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
-        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
-        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
-        invalidate()
-        updatePage()
-    }
 }

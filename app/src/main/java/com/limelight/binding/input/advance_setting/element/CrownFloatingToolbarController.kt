@@ -72,7 +72,7 @@ class CrownFloatingToolbarController(
     private lateinit var multiItem: TintBar.Item
     private lateinit var tapBindItem: TintBar.Item
     private lateinit var gridItem: TintBar.Item
-    private lateinit var themeItem: TintBar.Item
+    private lateinit var glassItem: TintBar.Item
     private lateinit var undoItem: TintBar.Item
     private lateinit var redoItem: TintBar.Item
     private var topBarFolded = false
@@ -628,14 +628,14 @@ class CrownFloatingToolbarController(
             dismissPopovers()
             elementController.switchGrid(!elementController.gridOn)
         }
-        themeItem = topBar.text(str(R.string.crown_toolbar_theme), R.drawable.gl_ic_palette) { toggleThemePopover() }
+        glassItem = topBar.text(str(R.string.deck_glass_tint), R.drawable.gl_ic_palette) { toggleGlassPopover() }
         undoItem = topBar.mark(R.drawable.gl_ic_undo, str(R.string.crown_toolbar_undo)) {
-            // The theme window stays open: it is where one theme after another gets tried
+            // The window with the glass stays open: it is where one colour after another gets tried
             if (popoverElement != null) dismissPopovers()
             elementController.undo()
         }
         redoItem = topBar.mark(R.drawable.gl_ic_redo, str(R.string.crown_toolbar_redo)) {
-            // The theme window stays open: it is where one theme after another gets tried
+            // The window with the glass stays open: it is where one colour after another gets tried
             if (popoverElement != null) dismissPopovers()
             elementController.redo()
         }
@@ -788,9 +788,9 @@ class CrownFloatingToolbarController(
         openPopover(popovers.icon(element, room, ::dismissPopovers), ctxIcon, element, opener)
     }
 
-    private fun toggleThemePopover() {
-        if (popoverItem === themeItem) dismissPopovers()
-        else openPopover(popovers.theme(::dismissPopovers), themeItem, null)
+    private fun toggleGlassPopover() {
+        if (popoverItem === glassItem) dismissPopovers()
+        else openPopover(popovers.glass(::dismissPopovers), glassItem, null)
     }
 
     /** Under [item] of the bar at [bar], or over it where there is more room. */

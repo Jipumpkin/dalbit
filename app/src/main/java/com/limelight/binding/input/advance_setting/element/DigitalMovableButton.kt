@@ -148,13 +148,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     private var text: String?
     private var value: String?
     private var radius: Int
-    private var thick: Int
-    private var normalColor: Int
-    private var pressedColor: Int
-    private var backgroundColor: Int
     // New member variables
-    private var normalTextColor: Int
-    private var pressedTextColor: Int
     private var textSizePercent: Int
     private val game: Game?
 
@@ -229,10 +223,6 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         // Standard properties
         text = attributesMap.get(COLUMN_STRING_ELEMENT_TEXT) as String?
         radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
-        thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
-        normalColor = (attributesMap.get(COLUMN_INT_ELEMENT_NORMAL_COLOR) as Long).toInt()
-        pressedColor = (attributesMap.get(COLUMN_INT_ELEMENT_PRESSED_COLOR) as Long).toInt()
-        backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
         value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String?
         sense = (attributesMap.get(COLUMN_INT_ELEMENT_SENSE) as Long).toInt()
 
@@ -269,21 +259,6 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             }
         }
 
-        // 读取文本颜色等属性
-        if (attributesMap.containsKey(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR)) {
-            normalTextColor = (attributesMap.get(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR) as Long).toInt()
-        } else {
-            // Default to old behavior: use border color
-            normalTextColor = normalColor
-        }
-
-        if (attributesMap.containsKey(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR)) {
-            pressedTextColor = (attributesMap.get(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR) as Long).toInt()
-        } else {
-            // Default to old behavior: use border color
-            pressedTextColor = pressedColor
-        }
-
         if (attributesMap.containsKey(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT)) {
             textSizePercent = (attributesMap.get(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT) as Long).toInt()
         } else {
@@ -317,25 +292,16 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     }
 
     override fun onElementDraw(canvas: Canvas) {
-        val density = resources.displayMetrics.density
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val pressProgress = getPressVisualProgress()
-
-        surfaceRenderer.drawButtonSurface(
-            canvas, w, h, radius.toFloat(), thick.toFloat(), density,
-            normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme
-        )
-        drawCrownButtonContent(
-            canvas, w, h, density, text, effectiveValue(),
-            textSizePercent, normalTextColor, pressedTextColor, pressProgress
-        )
+        drawButton(canvas, radius, text, effectiveValue(), textSizePercent)
 
         val mode = elementController.getMode()
         if (mode === ElementController.Mode.Select ||
             (mode === ElementController.Mode.Edit &&
                 !elementController.isSelectedElement(this) &&
                 !elementController.isInMultiSelection(this))) {
+            val density = resources.displayMetrics.density
+            val w = width.toFloat()
+            val h = height.toFloat()
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
@@ -592,13 +558,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
-        contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
         contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-        contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, normalTextColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, pressedTextColor)
         contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, textSizePercent)
 
         // --- 合并保存 extra_attributes，保留材质/图标/锚点等通用字段 ---
@@ -649,19 +609,12 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             corners({ radius }) { setElementRadius(it) }
             textSize({ textSizePercent }) { setElementTextSizePercent(it) }
             opacity()
+            glass()
             keepRatio()
         }
         advanced {
             position()
-            border({ thick }) { setElementThick(it) }
             layer()
-            colors(
-                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
-                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
-                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
-                Inspector.Tone(R.string.deck_in_color_text, { normalTextColor }) { setElementNormalTextColor(it) },
-                Inspector.Tone(R.string.deck_in_color_text_pressed, { pressedTextColor }) { setElementPressedTextColor(it) },
-            )
             styles()
         }
     }
@@ -692,85 +645,17 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         invalidate()
     }
 
-    fun setElementThick(thick: Int) {
-        this.thick = thick
-        invalidate()
-    }
-
-    fun setElementNormalColor(normalColor: Int) {
-        this.normalColor = normalColor
-        invalidate()
-    }
-
-    fun setElementPressedColor(pressedColor: Int) {
-        this.pressedColor = pressedColor
-        invalidate() // Added invalidate() for immediate visual feedback
-    }
-
-    fun setElementBackgroundColor(backgroundColor: Int) {
-        this.backgroundColor = backgroundColor
-        invalidate()
-    }
-
-    // New setters for text properties
-    fun setElementNormalTextColor(normalTextColor: Int) {
-        this.normalTextColor = normalTextColor
-        invalidate()
-    }
-
-    fun setElementPressedTextColor(pressedTextColor: Int) {
-        this.pressedTextColor = pressedTextColor
-        invalidate()
-    }
-
     fun setElementTextSizePercent(textSizePercent: Int) {
         this.textSizePercent = textSizePercent
         invalidate()
     }
 
-    override fun getCrownStyle(): CrownElementStyle {
-        return CrownElementStyle(
-            normalColor = normalColor,
-            pressedColor = pressedColor,
-            backgroundColor = backgroundColor,
-            normalTextColor = normalTextColor,
-            pressedTextColor = pressedTextColor,
-            radius = radius,
-            thick = thick,
-            textSizePercent = textSizePercent
-        )
-    }
+    override fun getCrownStyle(): CrownElementStyle = super.getCrownStyle().copy(radius = radius, textSizePercent = textSizePercent)
 
     override fun applyCrownStyle(style: CrownElementStyle) {
-        normalColor = style.normalColor
-        pressedColor = style.pressedColor
-        backgroundColor = style.backgroundColor
-        style.normalTextColor?.let { normalTextColor = it }
-        style.pressedTextColor?.let { pressedTextColor = it }
         style.radius?.let { radius = it.coerceAtMost(minOf(getElementWidth(), getElementHeight()) / 2) }
-        style.thick?.let { thick = it }
         style.textSizePercent?.let { textSizePercent = it }
-        invalidate()
-        updatePage()
-    }
-
-    override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
-    }
-
-    override fun setOverallOpacityPercent(percent: Int) {
-        val p = percent.coerceIn(10, 100)
-        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
-        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
-        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else groundAlpha(p, 0x48)
-        val textAlpha = (p * 255f / 100f).toInt().coerceIn(50, 255)
-        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
-        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
-        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
-        normalTextColor = (normalTextColor and 0x00FFFFFF) or (textAlpha shl 24)
-        pressedTextColor = (pressedTextColor and 0x00FFFFFF) or (textAlpha shl 24)
-        invalidate()
-        updatePage()
+        super.applyCrownStyle(style)
     }
 
     override fun setRoundedPreset(preset: Int) {

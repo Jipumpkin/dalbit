@@ -117,7 +117,6 @@
     <string name="crown_toolbar_multiselect">여러 개</string>
     <string name="crown_toolbar_tap_bind">빠른 키 지정</string>
     <string name="crown_toolbar_grid">격자</string>
-    <string name="crown_toolbar_theme">테마</string>
     <string name="crown_toolbar_undo">실행 취소</string>
     <string name="crown_toolbar_redo">다시 실행</string>
     <string name="crown_toolbar_done">완료</string>
@@ -137,8 +136,6 @@
     <string name="crown_radius_pill">부드럽게</string>
     <string name="crown_radius_round">둥글게</string>
     <string name="crown_popover_opacity">투명도</string>
-    <string name="crown_auto_color_all_action">화면 색으로 버튼 맞추기</string>
-    <string name="crown_theme_upgrade_classic">기존 버튼을 새 스타일로</string>
     <string name="crown_idle_fade_switch">사용 안 할 때 흐리게</string>
     <string name="crown_safe_area_switch">안전 영역 경고</string>
     <string name="crown_icon_title">아이콘과 내용</string>
@@ -173,8 +170,6 @@
     <string name="crown_fill_abxy">A-B-X-Y</string>
     <string name="crown_bind_hint">화면의 버튼을 누른 뒤 아래에서 키를 누르세요</string>
     <string name="crown_move_bar">막대 옮기기</string>
-    <string name="crown_theme_dark">어둡게</string>
-    <string name="crown_theme_violet">보라</string>
     <string name="deck_bind_all_keys">전체 키보드</string>
     <string name="deck_multi_content">글자와 아이콘</string>
     <string name="deck_multi_fill_hint">고른 버튼에 왼쪽 위부터 차례로 넣습니다</string>
@@ -187,16 +182,10 @@
     <string name="deck_in_height">높이</string>
     <string name="deck_in_text">글자</string>
     <string name="deck_in_advanced">고급</string>
-    <string name="deck_in_advanced_hint">위치, 테두리, 색</string>
+    <string name="deck_in_advanced_hint">위치, 겹침 순서</string>
     <string name="deck_in_x">가로 위치</string>
     <string name="deck_in_y">세로 위치</string>
-    <string name="deck_in_border">테두리</string>
     <string name="deck_in_layer">겹침 순서</string>
-    <string name="deck_in_color_border">테두리</string>
-    <string name="deck_in_color_pressed">누를 때 테두리</string>
-    <string name="deck_in_color_ground">바탕</string>
-    <string name="deck_in_color_text">글자</string>
-    <string name="deck_in_color_text_pressed">누를 때 글자</string>
     <string name="deck_in_style_same">같은 종류 버튼에 이 모양 적용</string>
     <string name="deck_in_style_all">모든 버튼에 이 모양 적용</string>
     <string name="deck_in_min_tilt">최소 기울기</string>
@@ -251,7 +240,7 @@
     <string name="deck_in_children_move">함께 옮기기</string>
     <string name="deck_in_children_move_hint">이 버튼을 옮기면 하위 버튼도 같은 거리만큼 움직입니다</string>
     <string name="deck_in_children_look">모양도 함께 바꾸기</string>
-    <string name="deck_in_children_look_hint">여기서 바꾼 크기, 테두리, 색, 겹침 순서를 하위 버튼에도 넣습니다. 스틱과 방향키는 그대로입니다</string>
+    <string name="deck_in_children_look_hint">여기서 바꾼 크기, 모서리, 유리 색, 겹침 순서를 하위 버튼에도 넣습니다. 스틱과 방향키의 크기는 그대로입니다</string>
     <string name="deck_in_in_use">쓸 때</string>
     <string name="deck_in_group_hidden">이 버튼 숨기기</string>
     <string name="deck_in_group_hidden_hint">휠 메뉴로만 여는 그룹일 때 켭니다</string>
@@ -272,15 +261,12 @@
     <string name="deck_in_slice_text">칸 글자</string>
     <string name="deck_in_hub_text">가운데 글자</string>
     <string name="deck_in_opener_text">여는 버튼 글자</string>
-    <string name="deck_in_color_pressed_part">누를 때</string>
     <string name="deck_in_group">그룹</string>
     <string name="deck_in_group_settings">그룹 설정 열기</string>
     <string name="deck_in_slice_empty">이 칸에는 아직 키가 없습니다</string>
     <string name="deck_in_slice_hint">키가 여럿이면 함께 눌립니다</string>
     <string name="deck_in_slice_key">키 %1$d</string>
     <string name="deck_in_slice_group">키 대신 그룹 열기</string>
-    <string name="deck_theme_title">버튼 테마</string>
-    <string name="deck_theme_from_screen">지금 게임 화면 색으로 맞추기</string>
     <string name="deck_edit_back">Control Deck 패널로 돌아가기</string>
     <string name="deck_edit_close">배치 편집 패널 닫기</string>
     <string name="deck_edit_hint">끌어서 이동 · 두 손가락으로 크기 조절</string>
@@ -313,13 +299,6 @@
     <string name="deck_add_wheel">휠 메뉴</string>
     <string name="deck_add_info">스트림 정보</string>
     <string name="crown_expand_toolbar">편집 도구 펼치기</string>
-    <string name="crown_theme_frosted">반투명 유리</string>
-    <string name="crown_theme_stealth">얇은 외곽선</string>
-    <string name="crown_theme_cyber">사이버 발광</string>
-    <string name="crown_theme_tactile">입체 키캡</string>
-    <string name="crown_auto_color_unsupported">자동 색은 Android 8.0 이상에서 쓸 수 있습니다</string>
-    <string name="crown_auto_color_no_frame">자동 색에 쓸 스트리밍 화면이 없습니다</string>
-    <string name="crown_auto_color_failed">현재 화면 색을 읽지 못했습니다</string>
     <string name="crown_bundle_gamepad">게임패드 기본 세트</string>
     <string name="crown_bundle_fps">FPS·TPS 마우스·키보드 세트</string>
     <string name="crown_bundle_moba">MOBA·ARPG 스킬 세트</string>
@@ -327,15 +306,11 @@
     <string name="crown_bundle_canvas_too_small">화면이 너무 작아 세트를 넣을 수 없습니다</string>
     <string name="crown_bundle_added">%1$s 추가함</string>
     <string name="crown_edit_done">완료</string>
-    <string name="crown_auto_color_done">자동 색을 적용했습니다</string>
-    <string name="crown_auto_color_all_done">버튼 %1$d개에 자동 색을 적용했습니다</string>
-    <string name="crown_auto_color_no_supported_elements">자동 색을 쓸 수 있는 버튼이 없습니다</string>
     <string name="crown_brush_cancelled">스타일 복사를 취소했습니다</string>
     <string name="crown_brush_applied">스타일을 적용했습니다</string>
     <string name="crown_brush_armed">스타일을 복사했습니다. 적용할 버튼을 누르세요</string>
     <string name="crown_bind_unsupported">이 버튼은 빠른 키 지정을 지원하지 않습니다</string>
     <string name="crown_bind_applied">%1$s 키로 지정했습니다</string>
-    <string name="crown_theme_applied">%1$s 테마를 적용했습니다</string>
     <string name="crown_style_applied_count">버튼 %1$d개에 스타일을 적용했습니다</string>
     <string name="crown_multi_mirrored">버튼 %1$d개를 좌우 대칭했습니다</string>
     <string name="crown_multi_fill_applied">버튼 %1$d개에 키를 채웠습니다</string>
@@ -453,8 +428,6 @@
     </string-array>
     <string name="deck_menu_open_panel">Control Deck 패널 열기</string>
     <string name="deck_close_panel">Control Deck 패널 닫기</string>
-    <string name="crown_auto_color_all_summary">지금 게임 화면의 대표 색을 뽑아 모든 버튼의 바탕·눌림·글자 색을 맞춥니다.</string>
-    <string name="crown_auto_color_apply">적용</string>
     <string name="crown_cfg_touch_summary">버튼 밖 화면을 터치해 PC를 조작합니다</string>
     <string name="crown_cfg_trackpad_summary">화면을 트랙패드처럼 써서 커서를 움직입니다</string>
     <string name="crown_cfg_multitouch_summary">켜면 터치를 그대로, 끄면 마우스 클릭으로 보냅니다</string>
@@ -509,4 +482,13 @@
     <string name="gyro_while_held">누르는 동안</string>
     <string name="gyro_each_press">누를 때마다 전환</string>
     <string name="summary_gyro_toggle">트리거를 한 번 누르면 자이로 조준이 켜지고, 다시 누르면 꺼집니다. 끄면 누르는 동안에만 조준합니다.</string>
+    <string name="deck_glass_tint">유리 색</string>
+    <string name="deck_glass_title">버튼 유리 색</string>
+    <string name="deck_glass_clear">무색</string>
+    <string name="deck_glass_blue">파랑</string>
+    <string name="deck_glass_violet">보라</string>
+    <string name="deck_glass_red">빨강</string>
+    <string name="deck_glass_green">초록</string>
+    <string name="deck_glass_own">직접 고르기</string>
+    <string name="deck_glass_ground">바탕 보이기</string>
 </resources>

@@ -100,12 +100,6 @@ class EditPanel(private val context: Context, private val editor: ElementControl
                 switchState = { editor.isIdleFadeEnabled() }
                 onSwitch = { editor.setIdleFadeEnabled(it) }
             },
-            TintRow(str(R.string.crown_auto_color_all_action)).apply {
-                icon = R.drawable.gl_ic_palette
-                detail = str(R.string.crown_auto_color_all_summary)
-                end = ui.pill(str(R.string.crown_auto_color_apply))
-                onClick = { editor.applyScreenColorsToAll() }
-            },
             TintRow(str(R.string.deck_edit_grid)).apply {
                 caption = str(R.string.deck_edit_grid_hint)
                 switchState = { editor.gridOn }

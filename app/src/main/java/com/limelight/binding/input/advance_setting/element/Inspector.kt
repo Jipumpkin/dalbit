@@ -460,24 +460,37 @@ class Inspector(private val context: Context, private val editor: ElementControl
         }
     })
 
-    class Tone(val label: Int, val get: () -> Int, val set: (Int) -> Unit)
-
-    /** Colours, each with a dot of what it is now. */
-    fun colors(vararg tones: Tone) {
-        rows.addView(ui.grid(tones.map { tone ->
-            val dot = Dot(context)
-            ui.keep { dot.color = tone.get() }
-            ui.pressable(ui.line(10).apply {
-                minimumHeight = ui.dp(50)
-                setPadding(ui.dp(12), ui.dp(4), ui.dp(8), ui.dp(4))
-                addView(dot, LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)))
-                addView(ui.text(str(tone.label), 13f).apply { maxLines = 2 }, share())
-            }, TintUi.FIELD, TintUi.FIELD_RADIUS, true) {
+    /** The colour of the glass, and the way back to none. */
+    fun glass() {
+        val dot = Dot(context)
+        fun tile(first: View?, label: Int, onClick: () -> Unit) = ui.pressable(ui.line(10).apply {
+            minimumHeight = ui.dp(50)
+            setPadding(ui.dp(12), ui.dp(4), ui.dp(8), ui.dp(4))
+            if (first != null) addView(first, LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)))
+            addView(ui.text(str(label), 13f).apply { maxLines = 2; if (first == null) gravity = Gravity.CENTER }, share())
+        }, TintUi.FIELD, TintUi.FIELD_RADIUS, true, onClick = onClick)
+        val clear = tile(null, R.string.deck_glass_clear) { once { element.setGlassTint(0) } }
+        ui.keep {
+            dot.color = element.glassTint
+            ui.usable(clear, element.glassTint != 0)
+        }
+        rows.addView(ui.grid(listOf(
+            tile(dot, R.string.deck_glass_tint) {
                 flush()
-                editor.colors.pick(str(tone.label), tone.get()) { color -> once { tone.set(color) } }
-            }
-        }, 2), wide())
+                editor.pickGlassTint(element.glassTint) { color -> once { element.setGlassTint(color) } }
+            },
+            clear,
+        ), 2), wide())
     }
+
+    /** Whether something is drawn under what is there in any case; [saved] is the old colour of that, see-through for no. */
+    fun ground(saved: () -> Int, some: Int, set: (Int) -> Unit) =
+        switch(R.string.deck_glass_ground, get = { Color.alpha(saved()) != 0 }) {
+            // What was saved with an old button also says how visible it is, so from here on it has that by itself
+            element.setOverallOpacityPercent(element.getOverallOpacityPercent())
+            set(if (it) some else some and 0xFFFFFF)
+            element.invalidate()
+        }
 
     // --- What most buttons have ---
 
@@ -513,8 +526,7 @@ class Inspector(private val context: Context, private val editor: ElementControl
     fun textSize(get: () -> Int, set: (Int) -> Unit) = number(R.string.deck_in_text, 10..150, get, set = set)
 
     fun opacity() {
-        if (element.getOverallOpacityPercent() == null) return
-        number(R.string.crown_popover_opacity, 10..100, { element.getOverallOpacityPercent() ?: 100 }, { "$it%" }) { element.setOverallOpacityPercent(it) }
+        number(R.string.crown_popover_opacity, 10..100, { element.getOverallOpacityPercent() }, { "$it%" }) { element.setOverallOpacityPercent(it) }
     }
 
     fun icon() {
@@ -536,8 +548,6 @@ class Inspector(private val context: Context, private val editor: ElementControl
         number(R.string.deck_in_y, { element.rangeY.first }, { element.rangeY.last }, { element.getElementCentralY() }) { element.setElementCentralY(it) }
     }
 
-    fun border(get: () -> Int, set: (Int) -> Unit) = number(R.string.deck_in_border, 0..10, get, set = set)
-
     /** Which of two buttons on top of each other is above. The button leaves the screen for a moment, so only at rest. */
     fun layer() {
         var next: Int? = null
@@ -547,10 +557,8 @@ class Inspector(private val context: Context, private val editor: ElementControl
         rows.addView(bar, wide())
     }
 
-    /** Taking colours from the picture, and giving this button's look to others. */
+    /** Giving this button's look to others. */
     fun styles() {
-        if (element.supportsCrownAutoColors()) action(R.string.deck_theme_from_screen, R.drawable.gl_ic_palette) { editor.applyScreenColors(element) }
-        if (element.getCrownStyle() == null) return
         action(R.string.deck_in_style_same, R.drawable.gl_ic_copy) { editor.applyStyleToAll(element, true) }
         action(R.string.deck_in_style_all, R.drawable.gl_ic_copy) { editor.applyStyleToAll(element, false) }
     }

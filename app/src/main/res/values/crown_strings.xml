@@ -33,7 +33,6 @@
     <string name="crown_toolbar_multiselect">Multi</string>
     <string name="crown_toolbar_tap_bind">Quick Bind</string>
     <string name="crown_toolbar_grid">Grid</string>
-    <string name="crown_toolbar_theme">Theme</string>
     <string name="crown_toolbar_undo">Undo</string>
     <string name="crown_toolbar_redo">Redo</string>
     <string name="crown_toolbar_done">Done</string>
@@ -52,8 +51,6 @@
     <string name="crown_radius_pill">Soft</string>
     <string name="crown_radius_round">Round</string>
     <string name="crown_popover_opacity">Opacity</string>
-    <string name="crown_auto_color_all_action">Match buttons to the screen</string>
-    <string name="crown_theme_upgrade_classic">Upgrade classic controls</string>
     <string name="crown_idle_fade_switch">Idle auto-fade</string>
     <string name="crown_safe_area_switch">Safe area warnings</string>
     <string name="crown_icon_title">Icon &amp; Content</string>
@@ -88,8 +85,6 @@
     <string name="crown_fill_abxy">A-B-X-Y</string>
     <string name="crown_bind_hint">Tap a canvas button, then tap a key below</string>
     <string name="crown_move_bar">Move the bar</string>
-    <string name="crown_theme_dark">Dark</string>
-    <string name="crown_theme_violet">Violet</string>
     <string name="deck_bind_all_keys">All keys</string>
     <string name="deck_multi_content">Text and icon</string>
     <string name="deck_multi_fill_hint">Goes to the picked buttons in order, from the top left</string>
@@ -102,16 +97,10 @@
     <string name="deck_in_height">Height</string>
     <string name="deck_in_text">Text</string>
     <string name="deck_in_advanced">More</string>
-    <string name="deck_in_advanced_hint">Place, border, colors</string>
+    <string name="deck_in_advanced_hint">Place and layer</string>
     <string name="deck_in_x">Across</string>
     <string name="deck_in_y">Down</string>
-    <string name="deck_in_border">Border</string>
     <string name="deck_in_layer">Layer</string>
-    <string name="deck_in_color_border">Border</string>
-    <string name="deck_in_color_pressed">Border, pressed</string>
-    <string name="deck_in_color_ground">Background</string>
-    <string name="deck_in_color_text">Text</string>
-    <string name="deck_in_color_text_pressed">Text, pressed</string>
     <string name="deck_in_style_same">Use this look on buttons of this kind</string>
     <string name="deck_in_style_all">Use this look on all buttons</string>
     <string name="deck_in_min_tilt">Least tilt</string>
@@ -166,7 +155,7 @@
     <string name="deck_in_children_move">Move together</string>
     <string name="deck_in_children_move_hint">Its buttons move as far as this one does</string>
     <string name="deck_in_children_look">Change looks together</string>
-    <string name="deck_in_children_look_hint">Size, border, colors and layer changed here go to its buttons too, but not to sticks and D-pads</string>
+    <string name="deck_in_children_look_hint">Size, corners, glass color and layer changed here go to its buttons too. Sticks and D-pads keep their size</string>
     <string name="deck_in_in_use">While playing</string>
     <string name="deck_in_group_hidden">Hide this button</string>
     <string name="deck_in_group_hidden_hint">For a group that is only opened from a wheel menu</string>
@@ -187,15 +176,12 @@
     <string name="deck_in_slice_text">Slice text</string>
     <string name="deck_in_hub_text">Center text</string>
     <string name="deck_in_opener_text">Open button text</string>
-    <string name="deck_in_color_pressed_part">Pressed</string>
     <string name="deck_in_group">Group</string>
     <string name="deck_in_group_settings">Group settings</string>
     <string name="deck_in_slice_empty">This slice has no key yet</string>
     <string name="deck_in_slice_hint">With more than one, they are pressed together</string>
     <string name="deck_in_slice_key">Key %1$d</string>
     <string name="deck_in_slice_group">Open a group instead</string>
-    <string name="deck_theme_title">Button theme</string>
-    <string name="deck_theme_from_screen">Match the game screen now</string>
     <string name="deck_edit_back">Back to the Control Deck panel</string>
     <string name="deck_edit_close">Close the layout panel</string>
     <string name="deck_edit_hint">Drag to move · two fingers to resize</string>
@@ -228,13 +214,6 @@
     <string name="deck_add_wheel">Wheel menu</string>
     <string name="deck_add_info">Stream info</string>
     <string name="crown_expand_toolbar">Expand editing toolbar</string>
-    <string name="crown_theme_frosted">Frosted Glass</string>
-    <string name="crown_theme_stealth">Stealth Outline</string>
-    <string name="crown_theme_cyber">Cyber Glow</string>
-    <string name="crown_theme_tactile">Tactile Cap</string>
-    <string name="crown_auto_color_unsupported">Auto color requires Android 8.0 or later</string>
-    <string name="crown_auto_color_no_frame">No stream frame available for auto color</string>
-    <string name="crown_auto_color_failed">Could not sample the current screen</string>
     <string name="crown_bundle_gamepad">Gamepad Standard Bundle</string>
     <string name="crown_bundle_fps">FPS / TPS Mouse-Key Bundle</string>
     <string name="crown_bundle_moba">MOBA / ARPG Skill Bundle</string>
@@ -244,15 +223,11 @@
     <string name="crown_bundle_canvas_too_small">The canvas is too small for a template</string>
     <string name="crown_bundle_added">Added %1$s</string>
     <string name="crown_edit_done">Done</string>
-    <string name="crown_auto_color_done">Auto colors applied</string>
-    <string name="crown_auto_color_all_done">Auto colors applied to %1$d controls</string>
-    <string name="crown_auto_color_no_supported_elements">No controls support auto color</string>
     <string name="crown_brush_cancelled">Style brush cancelled</string>
     <string name="crown_brush_applied">Style applied</string>
     <string name="crown_brush_armed">Style copied — tap any control to apply</string>
     <string name="crown_bind_unsupported">This control does not support quick binding</string>
     <string name="crown_bind_applied">Bound to %1$s</string>
-    <string name="crown_theme_applied">Applied %1$s theme</string>
     <string name="crown_style_applied_count">Applied style to %1$d controls</string>
     <string name="crown_multi_mirrored">Mirrored %1$d controls</string>
     <string name="crown_multi_fill_applied">Filled %1$d controls</string>
@@ -453,8 +428,6 @@
     </string-array>
     <string name="deck_menu_open_panel">Open Control Deck panel</string>
     <string name="deck_close_panel">Close Control Deck panel</string>
-    <string name="crown_auto_color_all_summary">Picks the main colours of the game screen right now and sets every button\'s fill, pressed and text colours to match.</string>
-    <string name="crown_auto_color_apply">Apply</string>
     <string name="crown_cfg_touch_summary">Touch outside the buttons controls the PC</string>
     <string name="crown_cfg_trackpad_summary">Use the screen as a trackpad that moves the cursor</string>
     <string name="crown_cfg_multitouch_summary">On: touches go to the PC as is. Off: as mouse clicks</string>
@@ -519,4 +492,13 @@
     <string name="gyro_while_held">While held</string>
     <string name="gyro_each_press">Each press switches</string>
     <string name="summary_gyro_toggle">One press of the trigger turns gyro aiming on, the next turns it off. Off: it aims only while the trigger is held.</string>
+    <string name="deck_glass_tint">Glass color</string>
+    <string name="deck_glass_title">Button glass color</string>
+    <string name="deck_glass_clear">Clear</string>
+    <string name="deck_glass_blue">Blue</string>
+    <string name="deck_glass_violet">Violet</string>
+    <string name="deck_glass_red">Red</string>
+    <string name="deck_glass_green">Green</string>
+    <string name="deck_glass_own">Your own</string>
+    <string name="deck_glass_ground">Show background</string>
 </resources>

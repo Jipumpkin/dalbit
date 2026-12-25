@@ -25,15 +25,12 @@ class CrownEditHistoryManager {
         data class FullConfig(
             val before: List<ContentValues>,
             val after: List<ContentValues>,
-            val focusElementId: Long? = null,
-            val themeBefore: String? = null,
-            val themeAfter: String? = null
+            val focusElementId: Long? = null
         ) : HistoryEntry()
     }
 
     data class ReplayResult(
-        val focusElementId: Long?,
-        val theme: String? = null
+        val focusElementId: Long?
     )
 
     private val undoStack = ArrayDeque<HistoryEntry>()
@@ -72,17 +69,15 @@ class CrownEditHistoryManager {
     fun commitFullConfig(
         before: List<ContentValues>,
         after: List<ContentValues>,
-        focusElementId: Long? = null,
-        themeBefore: String? = null,
-        themeAfter: String? = null
+        focusElementId: Long? = null
     ) {
         val clonedBefore = before.map { ContentValues(it) }
         val clonedAfter = after.map { ContentValues(it) }
-        if (themeBefore == themeAfter && clonedBefore.size == clonedAfter.size &&
+        if (clonedBefore.size == clonedAfter.size &&
             clonedBefore.indices.all { contentValuesEqual(clonedBefore[it], clonedAfter[it]) }) {
             return
         }
-        pushUndo(HistoryEntry.FullConfig(clonedBefore, clonedAfter, focusElementId, themeBefore, themeAfter))
+        pushUndo(HistoryEntry.FullConfig(clonedBefore, clonedAfter, focusElementId))
     }
 
     fun undo(dbHelper: SuperConfigDatabaseHelper, configId: Long): ReplayResult? {
@@ -110,7 +105,7 @@ class CrownEditHistoryManager {
             is HistoryEntry.FullConfig -> {
                 val rows = if (undo) entry.before else entry.after
                 if (!dbHelper.restoreElements(configId, rows)) return null
-                ReplayResult(entry.focusElementId, if (undo) entry.themeBefore else entry.themeAfter)
+                ReplayResult(entry.focusElementId)
             }
         }
         source.removeLast()

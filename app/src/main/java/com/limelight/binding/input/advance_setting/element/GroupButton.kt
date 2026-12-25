@@ -94,14 +94,8 @@ class GroupButton(attributesMap: Map<String, Any>,
     private var text: String?
     private var value: String?
     private var radius: Int
-    private var thick: Int
     private var childVisibility: Int
-    private var normalColor: Int
-    private var pressedColor: Int
-    private var backgroundColor: Int
     // New member variables for text properties
-    private var normalTextColor: Int
-    private var pressedTextColor: Int
     private var textSizePercent: Int
 
     private var lastX = 0f
@@ -170,27 +164,8 @@ class GroupButton(attributesMap: Map<String, Any>,
 
         text = attributesMap.get(COLUMN_STRING_ELEMENT_TEXT) as String?
         radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
-        thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
         childVisibility = (attributesMap.get(COLUMN_INT_CHILD_VISIBILITY) as Long).toInt()
-        normalColor = (attributesMap.get(COLUMN_INT_ELEMENT_NORMAL_COLOR) as Long).toInt()
-        pressedColor = (attributesMap.get(COLUMN_INT_ELEMENT_PRESSED_COLOR) as Long).toInt()
-        backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
         value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String? // 仅仅读取 value 字符串，后续的链接操作将由 linkChildElements 方法完成
-
-        // Load new text properties with backward compatibility
-        if (attributesMap.containsKey(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR)) {
-            normalTextColor = (attributesMap.get(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR) as Long).toInt()
-        } else {
-            // Default to old behavior: use border color
-            normalTextColor = normalColor
-        }
-
-        if (attributesMap.containsKey(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR)) {
-            pressedTextColor = (attributesMap.get(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR) as Long).toInt()
-        } else {
-            // Default to old behavior: use border color
-            pressedTextColor = pressedColor
-        }
 
         if (attributesMap.containsKey(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT)) {
             textSizePercent = (attributesMap.get(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT) as Long).toInt()
@@ -280,25 +255,16 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun onElementDraw(canvas: Canvas) {
-        val density = resources.displayMetrics.density
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val pressProgress = getPressVisualProgress()
-
-        surfaceRenderer.drawButtonSurface(
-            canvas, w, h, radius.toFloat(), thick.toFloat(), density,
-            normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme
-        )
-        drawCrownButtonContent(
-            canvas, w, h, density, text, "group",
-            textSizePercent, normalTextColor, pressedTextColor, pressProgress
-        )
+        drawButton(canvas, radius, text, "group", textSizePercent)
 
         val currentMode = elementController.getMode()
         if (currentMode === ElementController.Mode.Select ||
             (currentMode === ElementController.Mode.Edit &&
                 !elementController.isSelectedElement(this) &&
                 !elementController.isInMultiSelection(this))) {
+            val density = resources.displayMetrics.density
+            val w = width.toFloat()
+            val h = height.toFloat()
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = when {
@@ -429,15 +395,8 @@ class GroupButton(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
-        contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
         contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-        contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         contentValues.put(COLUMN_INT_ELEMENT_FLAG1, if (hidden) 1 else 0) // hidden remains in its own column
-        // Save new text properties
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, normalTextColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, pressedTextColor)
         contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, textSizePercent)
 
         setCrownExtra("movableInNormalMode", this.movableInNormalMode)
@@ -492,19 +451,12 @@ class GroupButton(attributesMap: Map<String, Any>,
             corners({ radius }) { setElementRadius(it) }
             textSize({ textSizePercent }) { setElementTextSizePercent(it) }
             opacity()
+            glass()
             keepRatio()
         }
         advanced {
             position()
-            border({ thick }) { setElementThick(it) }
             layer()
-            colors(
-                Inspector.Tone(R.string.deck_in_color_border, { normalColor }) { setElementNormalColor(it) },
-                Inspector.Tone(R.string.deck_in_color_pressed, { pressedColor }) { setElementPressedColor(it) },
-                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
-                Inspector.Tone(R.string.deck_in_color_text, { normalTextColor }) { setElementNormalTextColor(it) },
-                Inspector.Tone(R.string.deck_in_color_text_pressed, { pressedTextColor }) { setElementPressedTextColor(it) },
-            )
             styles()
         }
     }
@@ -844,30 +796,9 @@ class GroupButton(attributesMap: Map<String, Any>,
         }
     }
 
-    protected fun setElementThick(thick: Int) {
-        this.thick = thick
-        invalidate()
-        if (childOtherAttributeFollow) {
-            for (element in childElementList) {
-                if (element is GroupButton) {
-                    (element as GroupButton).setElementThick(thick)
-                } else {
-                    when (element.elementType) {
-                        ELEMENT_TYPE_DIGITAL_COMMON_BUTTON -> (element as DigitalCommonButton).setElementThick(thick)
-                        ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON -> (element as DigitalSwitchButton).setElementThick(thick)
-                        ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON -> (element as DigitalCombineButton).setElementThick(thick)
-                        ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON -> (element as DigitalMovableButton).setElementThick(thick)
-                        ELEMENT_TYPE_DIGITAL_PAD -> (element as DigitalPad).setElementThick(thick)
-                        ELEMENT_TYPE_ANALOG_STICK -> (element as AnalogStick).setElementThick(thick)
-                        ELEMENT_TYPE_DIGITAL_STICK -> (element as DigitalStick).setElementThick(thick)
-                        ELEMENT_TYPE_INVISIBLE_ANALOG_STICK -> (element as InvisibleAnalogStick).setElementThick(thick)
-                        ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK -> (element as InvisibleDigitalStick).setElementThick(thick)
-                        else -> {
-                        }
-                    }
-                }
-            }
-        }
+    override fun setGlassTint(tint: Int) {
+        super.setGlassTint(tint)
+        if (childOtherAttributeFollow) childElementList.forEach { it.setGlassTint(tint) }
     }
 
     override fun setElementLayer(layer: Int) {
@@ -877,122 +808,6 @@ class GroupButton(attributesMap: Map<String, Any>,
                 // 直接调用子元素的 setElementLayer，因为 GroupButton 自己的这个方法
                 // 已经被重写为递归的，所以能自动形成递归链。
                 element.setElementLayer(layer)
-            }
-        }
-    }
-
-    fun setElementNormalColor(normalColor: Int) {
-        this.normalColor = normalColor
-        invalidate()
-        if (childOtherAttributeFollow) {
-            for (element in childElementList) {
-                if (element is GroupButton) {
-                    (element as GroupButton).setElementNormalColor(normalColor)
-                } else {
-                    when (element.elementType) {
-                        ELEMENT_TYPE_DIGITAL_COMMON_BUTTON -> (element as DigitalCommonButton).setElementNormalColor(normalColor)
-                        ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON -> (element as DigitalSwitchButton).setElementNormalColor(normalColor)
-                        ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON -> (element as DigitalCombineButton).setElementNormalColor(normalColor)
-                        ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON -> (element as DigitalMovableButton).setElementNormalColor(normalColor)
-                        ELEMENT_TYPE_DIGITAL_PAD -> (element as DigitalPad).setElementNormalColor(normalColor)
-                        ELEMENT_TYPE_ANALOG_STICK -> (element as AnalogStick).setElementNormalColor(normalColor)
-                        ELEMENT_TYPE_DIGITAL_STICK -> (element as DigitalStick).setElementNormalColor(normalColor)
-                        ELEMENT_TYPE_INVISIBLE_ANALOG_STICK -> (element as InvisibleAnalogStick).setElementNormalColor(normalColor)
-                        ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK -> (element as InvisibleDigitalStick).setElementNormalColor(normalColor)
-                        else -> {
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    fun setElementPressedColor(pressedColor: Int) {
-        this.pressedColor = pressedColor
-        invalidate()
-        if (childOtherAttributeFollow) {
-            for (element in childElementList) {
-                if (element is GroupButton) {
-                    (element as GroupButton).setElementPressedColor(pressedColor)
-                } else {
-                    when (element.elementType) {
-                        ELEMENT_TYPE_DIGITAL_COMMON_BUTTON -> (element as DigitalCommonButton).setElementPressedColor(pressedColor)
-                        ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON -> (element as DigitalSwitchButton).setElementPressedColor(pressedColor)
-                        ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON -> (element as DigitalCombineButton).setElementPressedColor(pressedColor)
-                        ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON -> (element as DigitalMovableButton).setElementPressedColor(pressedColor)
-                        ELEMENT_TYPE_DIGITAL_PAD -> (element as DigitalPad).setElementPressedColor(pressedColor)
-                        ELEMENT_TYPE_ANALOG_STICK -> (element as AnalogStick).setElementPressedColor(pressedColor)
-                        ELEMENT_TYPE_DIGITAL_STICK -> (element as DigitalStick).setElementPressedColor(pressedColor)
-                        ELEMENT_TYPE_INVISIBLE_ANALOG_STICK -> (element as InvisibleAnalogStick).setElementPressedColor(pressedColor)
-                        ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK -> (element as InvisibleDigitalStick).setElementPressedColor(pressedColor)
-                        else -> {
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    fun setElementBackgroundColor(backgroundColor: Int) {
-        this.backgroundColor = backgroundColor
-        invalidate()
-        if (childOtherAttributeFollow) {
-            for (element in childElementList) {
-                if (element is GroupButton) {
-                    (element as GroupButton).setElementBackgroundColor(backgroundColor)
-                } else {
-                    when (element.elementType) {
-                        ELEMENT_TYPE_DIGITAL_COMMON_BUTTON -> (element as DigitalCommonButton).setElementBackgroundColor(backgroundColor)
-                        ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON -> (element as DigitalSwitchButton).setElementBackgroundColor(backgroundColor)
-                        ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON -> (element as DigitalCombineButton).setElementBackgroundColor(backgroundColor)
-                        ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON -> (element as DigitalMovableButton).setElementBackgroundColor(backgroundColor)
-                        ELEMENT_TYPE_DIGITAL_PAD -> (element as DigitalPad).setElementBackgroundColor(backgroundColor)
-                        ELEMENT_TYPE_ANALOG_STICK -> (element as AnalogStick).setElementBackgroundColor(backgroundColor)
-                        ELEMENT_TYPE_DIGITAL_STICK -> (element as DigitalStick).setElementBackgroundColor(backgroundColor)
-                        ELEMENT_TYPE_INVISIBLE_ANALOG_STICK -> (element as InvisibleAnalogStick).setElementBackgroundColor(backgroundColor)
-                        ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK -> (element as InvisibleDigitalStick).setElementBackgroundColor(backgroundColor)
-                        else -> {
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    fun setElementNormalTextColor(normalTextColor: Int) {
-        this.normalTextColor = normalTextColor
-        invalidate()
-        if (childOtherAttributeFollow) {
-            for (element in childElementList) {
-                if (element is GroupButton) {
-                    (element as GroupButton).setElementNormalTextColor(normalTextColor)
-                } else {
-                    when (element.elementType) {
-                        ELEMENT_TYPE_DIGITAL_COMMON_BUTTON -> (element as DigitalCommonButton).setElementNormalTextColor(normalTextColor)
-                        ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON -> (element as DigitalSwitchButton).setElementNormalTextColor(normalTextColor)
-                        ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON -> (element as DigitalCombineButton).setElementNormalTextColor(normalTextColor)
-                        ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON -> (element as DigitalMovableButton).setElementNormalTextColor(normalTextColor)
-                    }
-                }
-            }
-        }
-    }
-
-    fun setElementPressedTextColor(pressedTextColor: Int) {
-        this.pressedTextColor = pressedTextColor
-        invalidate()
-        if (childOtherAttributeFollow) {
-            for (element in childElementList) {
-                if (element is GroupButton) {
-                    (element as GroupButton).setElementPressedTextColor(pressedTextColor)
-                } else {
-                    when (element.elementType) {
-                        ELEMENT_TYPE_DIGITAL_COMMON_BUTTON -> (element as DigitalCommonButton).setElementPressedTextColor(pressedTextColor)
-                        ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON -> (element as DigitalSwitchButton).setElementPressedTextColor(pressedTextColor)
-                        ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON -> (element as DigitalCombineButton).setElementPressedTextColor(pressedTextColor)
-                        ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON -> (element as DigitalMovableButton).setElementPressedTextColor(pressedTextColor)
-                    }
-                }
             }
         }
     }
@@ -1016,49 +831,12 @@ class GroupButton(attributesMap: Map<String, Any>,
         }
     }
 
-    override fun getCrownStyle(): CrownElementStyle {
-        return CrownElementStyle(
-            normalColor = normalColor,
-            pressedColor = pressedColor,
-            backgroundColor = backgroundColor,
-            normalTextColor = normalTextColor,
-            pressedTextColor = pressedTextColor,
-            radius = radius,
-            thick = thick,
-            textSizePercent = textSizePercent
-        )
-    }
+    override fun getCrownStyle(): CrownElementStyle = super.getCrownStyle().copy(radius = radius, textSizePercent = textSizePercent)
 
     override fun applyCrownStyle(style: CrownElementStyle) {
-        normalColor = style.normalColor
-        pressedColor = style.pressedColor
-        backgroundColor = style.backgroundColor
-        style.normalTextColor?.let { normalTextColor = it }
-        style.pressedTextColor?.let { pressedTextColor = it }
         style.radius?.let { radius = it.coerceAtMost(minOf(getElementWidth(), getElementHeight()) / 2) }
-        style.thick?.let { thick = it }
         style.textSizePercent?.let { textSizePercent = it }
-        invalidate()
-        updatePage()
-    }
-
-    override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
-    }
-
-    override fun setOverallOpacityPercent(percent: Int) {
-        val p = percent.coerceIn(10, 100)
-        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
-        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
-        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else groundAlpha(p, 0x48)
-        val textAlpha = (p * 255f / 100f).toInt().coerceIn(50, 255)
-        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
-        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
-        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
-        normalTextColor = (normalTextColor and 0x00FFFFFF) or (textAlpha shl 24)
-        pressedTextColor = (pressedTextColor and 0x00FFFFFF) or (textAlpha shl 24)
-        invalidate()
-        updatePage()
+        super.applyCrownStyle(style)
     }
 
     override fun setRoundedPreset(preset: Int) {

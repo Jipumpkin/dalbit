@@ -95,14 +95,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var dragEditEnabled = false
 
     val surfaceRenderer = CrownSurfaceRenderer()
-    var materialTheme: CrownMaterialTheme = CrownMaterialTheme.current(context)
     private val historyManager = CrownEditHistoryManager()
     private val multiSelection = LinkedHashSet<Element>()
     // Toolbars at the Control Deck scale (smaller on phones)
     private val floatingToolbarController = CrownFloatingToolbarController(context, this)
 
-    private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
-    private var idleFadeEnabled: Boolean = CrownMaterialTheme.isIdleFadeEnabled(context)
+    private var safeAreaEnabled: Boolean = keptSafeArea(context)
+    private var idleFadeEnabled: Boolean = PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_IDLE_FADE, false)
     private var lastGeneratedElementId = 0L
 
     private var multiSelectMode = false
@@ -223,6 +222,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     companion object {
+        private const val PREF_IDLE_FADE = "crown_idle_fade_enabled"
+        private const val PREF_SAFE_AREA = "crown_safe_area_enabled"
+
+        internal fun keptSafeArea(context: Context): Boolean =
+            PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_SAFE_AREA, true)
 
         // 空按键
         private const val SPECIAL_KEY_NULL = "null"
@@ -336,7 +340,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun setSafeAreaEnabled(enabled: Boolean) {
         safeAreaEnabled = enabled
-        CrownMaterialTheme.setSafeAreaEnabled(context, enabled)
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(PREF_SAFE_AREA, enabled).apply()
         editGridView.setSafeAreaEnabled(enabled)
         editPanel.page.sync()
         if (mode === Mode.Edit) {
@@ -346,7 +350,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun setIdleFadeEnabled(enabled: Boolean) {
         idleFadeEnabled = enabled
-        CrownMaterialTheme.setIdleFadeEnabled(context, enabled)
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(PREF_IDLE_FADE, enabled).apply()
         handler.removeCallbacks(idleFadeRunnable)
         applyIdleFadeToElements(false)
         if (enabled && mode === Mode.Normal) {
@@ -441,7 +445,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val cv = ContentValues(template)
         val elType = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_TYPE)
         if (elType != Element.ELEMENT_TYPE_SIMPLIFY_PERFORMANCE) {
-            materialTheme.applyColorsToContentValues(cv)
+            val ground = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_BACKGROUND_COLOR)
+            CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(cv)
+            // These two begin without any glass where they catch the finger
+            if (elType == Element.ELEMENT_TYPE_INVISIBLE_ANALOG_STICK || elType == Element.ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK) {
+                cv.put(Element.COLUMN_INT_ELEMENT_BACKGROUND_COLOR, ground)
+            }
             if (cv.getAsInteger(Element.COLUMN_INT_ELEMENT_RADIUS) == 24) {
                 cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, dp(14))
             }
@@ -454,7 +463,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 Gson().fromJson<Map<String, Any>>(rawExtras, type)
             }.getOrNull()?.let { mergedExtras.putAll(it) }
         }
-        mergedExtras[Element.CROWN_EXTRA_MATERIAL_PRESET] = materialTheme.id
+        mergedExtras[Element.CROWN_EXTRA_MATERIAL_PRESET] = CrownMaterialTheme.FROSTED_GLASS.id
+        mergedExtras[Element.CROWN_EXTRA_GLASS_OPACITY] = 100
         cv.put(Element.COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(mergedExtras))
         val w = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_WIDTH) ?: dp(56)
         val h = cv.getAsInteger(Element.COLUMN_INT_ELEMENT_HEIGHT) ?: dp(56)
@@ -474,15 +484,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
             context = context,
             screenWidth = canvasW,
             screenHeight = canvasH,
-            density = context.resources.displayMetrics.density,
-            theme = materialTheme
+            density = context.resources.displayMetrics.density
         ) { cv -> addElement(cv) }
         if (created.isEmpty()) {
             showToast(context.getString(R.string.crown_bundle_canvas_too_small))
             return
         }
         for (element in created) {
-            element.setCrownExtra(Element.CROWN_EXTRA_MATERIAL_PRESET, materialTheme.id)
+            element.setCrownExtra(Element.CROWN_EXTRA_MATERIAL_PRESET, CrownMaterialTheme.FROSTED_GLASS.id)
+            element.setOverallOpacityPercent(100)
             element.persistCrownExtras()
             element.persistCrownLayoutExtras()
         }
@@ -749,8 +759,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     /** Saves a button as it is; its place only if it was meant for this shape of screen ([Element.withoutBorrowedPlace]). */
-    fun updateElement(elementId: Long, contentValues: ContentValues) =
-        storeElement(elementId, findElementById(elementId)?.withoutBorrowedPlace(contentValues) ?: contentValues)
+    fun updateElement(elementId: Long, contentValues: ContentValues) {
+        val element = findElementById(elementId) ?: return storeElement(elementId, contentValues)
+        val values = ContentValues(element.withoutBorrowedPlace(contentValues))
+        // Its glass is in there, which each kind of button would else have to save by itself
+        if (!values.containsKey(Element.COLUMN_STRING_EXTRA_ATTRIBUTES)) {
+            values.put(Element.COLUMN_STRING_EXTRA_ATTRIBUTES, element.crownExtrasJson())
+        }
+        storeElement(elementId, values)
+    }
 
     internal fun storeElement(elementId: Long, contentValues: ContentValues) {
         controllerManager.superConfigDatabaseHelper!!.updateElement(currentConfigId, elementId, contentValues)
@@ -1058,22 +1075,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun openIconWindow(element: Element) {
         setSelectedElement(element)
         floatingToolbarController.showIconPicker()
-    }
-
-    /** Colours for [element] taken from what the PC shows now. */
-    fun applyScreenColors(element: Element) {
-        val game = context as? Game ?: return showToast(context.getString(R.string.crown_auto_color_no_frame))
-        CrownScreenColorSampler.sample(game, object : CrownScreenColorSampler.Callback {
-            override fun onPalette(palette: CrownAutoColorPalette) {
-                val before = captureSnapshot(element) ?: return
-                if (!element.applyCrownAutoColors(palette)) return showToast(context.getString(R.string.crown_auto_color_failed))
-                element.save()
-                commitElementChange(element, before)
-                showToast(context.getString(R.string.crown_auto_color_done))
-            }
-
-            override fun onError(message: String) = showToast(message)
-        })
     }
 
     /** Opens the settings of [element], or closes them. */
@@ -1420,10 +1421,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private fun replayHistoryResult(result: CrownEditHistoryManager.ReplayResult) {
         val selectedIds = multiSelection.mapNotNull { it.elementId }.toSet()
         val inspected = openInspector()
-        result.theme?.let { id ->
-            materialTheme = CrownMaterialTheme.fromId(id)
-            CrownMaterialTheme.setCurrent(context, materialTheme)
-        }
         loadAllElement(currentConfigId)
         for (el in elementList) {
             el.onModeChanged(mode)
@@ -1643,7 +1640,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             showToast(context.getString(R.string.crown_brush_cancelled))
             return
         }
-        val style = element.getCrownStyle() ?: return
+        val style = element.getCrownStyle()
         armedStyle = style
         editGridView.setMarqueeEnabled(true)
         floatingToolbarController.refresh()
@@ -1951,95 +1948,27 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.refresh()
     }
 
-    fun applyMaterialThemeToAll(theme: CrownMaterialTheme) {
-        val previousTheme = materialTheme
-        materialTheme = theme
-        CrownMaterialTheme.setCurrent(context, theme)
-        val db = controllerManager.superConfigDatabaseHelper
-        val before = db?.let { historyManager.captureConfigSnapshot(it, currentConfigId) }
-        for (el in elementList) {
-            el.markCrownMaterial(theme)
-            if (el is SimplifyPerformance) {
-                el.save()
-                continue
-            }
-            val currentStyle = el.getCrownStyle() ?: continue
-            el.applyCrownStyle(
-                CrownElementStyle(
-                    normalColor = theme.defaultNormalColor,
-                    pressedColor = theme.defaultPressedColor,
-                    backgroundColor = theme.defaultBackgroundColor,
-                    normalTextColor = currentStyle.normalTextColor?.let { theme.defaultNormalTextColor },
-                    pressedTextColor = currentStyle.pressedTextColor?.let { theme.defaultPressedTextColor },
-                    radius = currentStyle.radius,
-                    thick = currentStyle.thick,
-                    textSizePercent = currentStyle.textSizePercent
-                )
-            )
-            el.updatePage()
+    /** The colour of the glass of all buttons, or of those picked out. One step to undo. */
+    fun setGlassTint(tint: Int, onlySelection: Boolean) {
+        val elements = if (onlySelection) multiSelection.toList() else elementList.toList()
+        val before = captureAll() ?: return
+        for (el in elements) {
+            el.setGlassTint(tint)
             el.save()
         }
-        if (db != null && before != null) {
-            val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-            historyManager.commitFullConfig(before, after, selectedElement?.elementId, previousTheme.id, theme.id)
-        }
+        historyManager.commitFullConfig(before, captureAll() ?: return, selectedElement?.elementId)
         floatingToolbarController.refresh()
-        showToast(context.getString(R.string.crown_theme_applied, context.getString(theme.labelRes)))
     }
 
-    fun hasClassicElements(): Boolean = elementList.any { it.crownMaterialPresetId() == null }
+    /** Clear glass begins with a blue that lets half of the picture through. */
+    fun pickGlassTint(now: Int?, onPick: (Int) -> Unit) =
+        colors.pick(context.getString(R.string.deck_glass_tint), now ?: 0, now?.takeIf { it != 0 } ?: 0x800A84FF.toInt(), onPick)
 
-    fun upgradeClassicElements() {
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        var count = 0
-        for (el in elementList) {
-            if (el.crownMaterialPresetId() != null) continue
-            el.markCrownMaterial(materialTheme)
-            val currentStyle = el.getCrownStyle()
-            if (currentStyle != null && el !is SimplifyPerformance) {
-                el.applyCrownStyle(
-                    CrownElementStyle(
-                        normalColor = materialTheme.defaultNormalColor,
-                        pressedColor = materialTheme.defaultPressedColor,
-                        backgroundColor = materialTheme.defaultBackgroundColor,
-                        normalTextColor = currentStyle.normalTextColor?.let { materialTheme.defaultNormalTextColor },
-                        pressedTextColor = currentStyle.pressedTextColor?.let { materialTheme.defaultPressedTextColor },
-                        radius = currentStyle.radius,
-                        thick = currentStyle.thick,
-                        textSizePercent = currentStyle.textSizePercent
-                    )
-                )
-            }
-            el.updatePage()
-            el.save()
-            count++
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
-        showToast(context.getString(R.string.crown_theme_applied, context.getString(materialTheme.labelRes)))
-    }
-
-    /** Colours for all buttons taken from what the PC shows now. */
-    fun applyScreenColorsToAll() {
-        val game = context as? Game ?: return showToast(context.getString(R.string.crown_auto_color_no_frame))
-        CrownScreenColorSampler.sample(game, object : CrownScreenColorSampler.Callback {
-            override fun onPalette(palette: CrownAutoColorPalette) {
-                val before = captureAll() ?: return
-                val count = elementList.count { it.supportsCrownAutoColors() && it.applyCrownAutoColors(palette) }
-                if (count == 0) return showToast(context.getString(R.string.crown_auto_color_no_supported_elements))
-                historyManager.commitFullConfig(before, captureAll() ?: return, selectedElement?.elementId)
-                floatingToolbarController.refresh()
-                showToast(context.getString(R.string.crown_auto_color_all_done, count))
-            }
-
-            override fun onError(message: String) = showToast(message)
-        })
-    }
+    /** The colour that all buttons have, or null if they differ. */
+    fun glassTintOfAll(): Int? = elementList.map { it.glassTint }.distinct().let { if (it.size == 1) it[0] else null }
 
     fun applyStyleToAll(source: Element, sameTypeOnly: Boolean) {
-        val style = source.getCrownStyle() ?: return
+        val style = source.getCrownStyle()
         val db = controllerManager.superConfigDatabaseHelper
         val before = db?.let { historyManager.captureConfigSnapshot(it, currentConfigId) }
         var count = 0
@@ -2150,9 +2079,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun unifyMultiSelectionOpacity() {
         if (multiSelection.size < 2) return
-        val reference = selectedElement?.getOverallOpacityPercent()
-            ?: multiSelection.firstOrNull()?.getOverallOpacityPercent()
-            ?: 100
+        val reference = (selectedElement ?: multiSelection.first()).getOverallOpacityPercent()
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         for (el in multiSelection) {
@@ -2263,10 +2190,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.refresh()
     }
 
-    fun multiSelectionOpacityPercent(): Int {
-        val selectedOpacity = multiAnchor()?.getOverallOpacityPercent()
-        return selectedOpacity ?: multiSelection.firstNotNullOfOrNull { it.getOverallOpacityPercent() } ?: 100
-    }
+    fun multiSelectionOpacityPercent(): Int = multiAnchor()?.getOverallOpacityPercent() ?: 100
 
     /** The one of several that shows what they are like: the last one picked. */
     fun multiAnchor(): Element? = selectedElement?.takeIf { it in multiSelection } ?: multiSelection.firstOrNull()
@@ -2286,8 +2210,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun hasElements(): Boolean = elementList.isNotEmpty()
 
-    /** How solid the buttons are, by the first that has a say in it. */
-    fun opacityOfAll(): Int = elementList.firstNotNullOfOrNull { it.getOverallOpacityPercent() } ?: 100
+    /** How solid the buttons are, by the first. */
+    fun opacityOfAll(): Int = elementList.firstOrNull()?.getOverallOpacityPercent() ?: 100
 
     private var beforeOpacity: List<ContentValues>? = null
 
@@ -2320,7 +2244,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
         for (el in elements) {
             el.updatePage()
             el.save()
-            el.persistCrownLayoutExtras()
         }
         val after = historyManager.captureConfigSnapshot(db, currentConfigId)
         historyManager.commitFullConfig(before, after, selectedElement?.elementId)
@@ -2370,16 +2293,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun applyAnchorStyleToMultiSelection() {
         if (multiSelection.isEmpty()) return
         val anchor = selectedElement?.takeIf { multiSelection.contains(it) } ?: multiSelection.firstOrNull() ?: return
-        val style = anchor.getCrownStyle() ?: return
-        val preset = anchor.crownMaterialPresetId()
+        val style = anchor.getCrownStyle()
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         for (el in multiSelection) {
             el.applyCrownStyle(style)
-            if (preset != null) {
-                el.setCrownExtra(Element.CROWN_EXTRA_MATERIAL_PRESET, preset)
-                el.persistCrownExtras()
-            }
             el.updatePage()
             el.save()
         }
@@ -2387,37 +2305,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
         historyManager.commitFullConfig(before, after, anchor.elementId)
         floatingToolbarController.refresh()
         showToast(context.getString(R.string.crown_brush_applied))
-    }
-
-    fun applyMaterialThemeToSelection(theme: CrownMaterialTheme) {
-        if (multiSelection.isEmpty()) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        for (el in multiSelection) {
-            el.markCrownMaterial(theme)
-            if (el is SimplifyPerformance) {
-                el.save()
-                continue
-            }
-            val currentStyle = el.getCrownStyle() ?: continue
-            el.applyCrownStyle(
-                CrownElementStyle(
-                    normalColor = theme.defaultNormalColor,
-                    pressedColor = theme.defaultPressedColor,
-                    backgroundColor = theme.defaultBackgroundColor,
-                    normalTextColor = currentStyle.normalTextColor?.let { theme.defaultNormalTextColor },
-                    pressedTextColor = currentStyle.pressedTextColor?.let { theme.defaultPressedTextColor },
-                    radius = currentStyle.radius,
-                    thick = currentStyle.thick,
-                    textSizePercent = currentStyle.textSizePercent
-                )
-            )
-            el.updatePage()
-            el.save()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
     }
 
     fun applyQuickFillToSelection(entries: List<Pair<String, String>>) {

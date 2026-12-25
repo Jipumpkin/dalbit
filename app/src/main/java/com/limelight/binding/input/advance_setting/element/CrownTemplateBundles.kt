@@ -31,7 +31,6 @@ object CrownTemplateBundles {
         screenWidth: Int,
         screenHeight: Int,
         density: Float,
-        theme: CrownMaterialTheme,
         insertElement: (ContentValues) -> Element
     ): List<Element> {
         if (screenWidth < 50 || screenHeight < 50) return emptyList()
@@ -61,7 +60,7 @@ object CrownTemplateBundles {
             heightDp: Int = 38
         ) {
             val cv = DigitalCombineButton.getInitialInfo()
-            theme.applyColorsToContentValues(cv)
+            CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(cv)
             cv.put(Element.COLUMN_STRING_ELEMENT_TEXT, label)
             cv.put(Element.COLUMN_STRING_ELEMENT_VALUE, keys.getOrNull(0) ?: "null")
             cv.put(Element.COLUMN_STRING_ELEMENT_UP_VALUE, keys.getOrNull(1) ?: "null")
@@ -89,7 +88,7 @@ object CrownTemplateBundles {
             roundPill: Boolean = true
         ) {
             val cv = DigitalCommonButton.getInitialInfo()
-            theme.applyColorsToContentValues(cv)
+            CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(cv)
             val bw = dpPx(widthDp)
             val bh = dpPx(heightDp)
             cv.put(Element.COLUMN_STRING_ELEMENT_TEXT, label)
@@ -107,7 +106,7 @@ object CrownTemplateBundles {
             BundleType.GAMEPAD -> {
                 val lsSize = dpPx(112)
                 val ls = AnalogStick.getInitialInfo()
-                theme.applyColorsToContentValues(ls)
+                CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(ls)
                 ls.put(Element.COLUMN_STRING_ELEMENT_VALUE, "LS")
                 ls.put(Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "g64")
                 ls.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
@@ -118,7 +117,7 @@ object CrownTemplateBundles {
                 created.add(insertElement(ls))
 
                 val rs = AnalogStick.getInitialInfo()
-                theme.applyColorsToContentValues(rs)
+                CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(rs)
                 rs.put(Element.COLUMN_STRING_ELEMENT_VALUE, "RS")
                 rs.put(Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "g128")
                 rs.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
@@ -130,7 +129,7 @@ object CrownTemplateBundles {
 
                 val dpadSize = dpPx(96)
                 val dpad = DigitalPad.getInitialInfo()
-                theme.applyColorsToContentValues(dpad)
+                CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(dpad)
                 dpad.put(Element.COLUMN_STRING_ELEMENT_UP_VALUE, "g1")
                 dpad.put(Element.COLUMN_STRING_ELEMENT_DOWN_VALUE, "g2")
                 dpad.put(Element.COLUMN_STRING_ELEMENT_LEFT_VALUE, "g4")
@@ -160,7 +159,7 @@ object CrownTemplateBundles {
             BundleType.FPS -> {
                 val stickSize = dpPx(112)
                 val wasd = DigitalStick.getInitialInfo()
-                theme.applyColorsToContentValues(wasd)
+                CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(wasd)
                 wasd.put(Element.COLUMN_STRING_ELEMENT_UP_VALUE, "k${KeyEvent.KEYCODE_W}")
                 wasd.put(Element.COLUMN_STRING_ELEMENT_DOWN_VALUE, "k${KeyEvent.KEYCODE_S}")
                 wasd.put(Element.COLUMN_STRING_ELEMENT_LEFT_VALUE, "k${KeyEvent.KEYCODE_A}")
@@ -174,7 +173,7 @@ object CrownTemplateBundles {
                 created.add(insertElement(wasd))
 
                 val fire = DigitalMovableButton.getInitialInfo()
-                theme.applyColorsToContentValues(fire)
+                CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(fire)
                 val fireSize = dpPx(60)
                 fire.put(Element.COLUMN_STRING_ELEMENT_TEXT, "FIRE")
                 fire.put(Element.COLUMN_STRING_ELEMENT_VALUE, "m1")
@@ -199,7 +198,7 @@ object CrownTemplateBundles {
             BundleType.MOBA -> {
                 val lsSize = dpPx(110)
                 val ls = AnalogStick.getInitialInfo()
-                theme.applyColorsToContentValues(ls)
+                CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(ls)
                 ls.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
                 ls.put(Element.COLUMN_INT_ELEMENT_HEIGHT, lsSize)
                 ls.put(Element.COLUMN_INT_ELEMENT_RADIUS, lsSize / 2)

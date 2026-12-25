@@ -57,8 +57,8 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, 100)
             contentValues.put(COLUMN_INT_ELEMENT_RADIUS, 19)
             contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE, 30)
-            contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR, 0xB3FFFFFF.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0xB8111622.toInt())
+            contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR, CrownMaterialTheme.INFO_TEXT)
+            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, CrownMaterialTheme.INFO_GROUND)
             return contentValues
         }
     }
@@ -73,7 +73,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     private var radius: Int
     private var verticalPadding = 10 // 给一个默认的垂直内边距，使文本看起来更舒适
     private var horizontalPadding = 10 // 增加一个水平内边距
-    private var textColor: Int
     private var textSize: Int
     private var backgroundColor: Int
 
@@ -128,7 +127,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         preParseText = attributesMap[COLUMN_INT_SIMPLIFY_PERFORMANCE_PRE_PARSE_TEXT] as? String ?: context.getString(R.string.crown_performance_default)
         radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
         textSize = (attributesMap.get(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE) as Long).toInt()
-        textColor = (attributesMap.get(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR) as Long).toInt()
         backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
 
         // 检查是否包含时钟占位符
@@ -193,7 +191,9 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         val singleLineHeight = fontMetrics.bottom - fontMetrics.top
         val totalTextHeight = (singleLineHeight * lines.size).toInt()
 
-        val width = maxWidth.toInt() + horizontalPadding * 2
+        // In steps: the glass is painted anew for each width, and the numbers change every second
+        val step = (8 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val width = (maxWidth.toInt() + horizontalPadding * 2 + step - 1) / step * step
         val height = totalTextHeight + verticalPadding * 2
         setElementWidth(width)
         setElementHeight(height)
@@ -207,23 +207,21 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         val h = getElementHeight().toFloat()
         val r = radius.toFloat().coerceAtMost(minOf(w, h) * 0.5f)
 
-        val theme = currentMaterialTheme
-        if (theme != null || Color.alpha(backgroundColor) != 0) {
-            surfaceRenderer.drawButtonSurface(
-                canvas, w, h, r, 0.9f * density, density,
-                0x28FFFFFF, 0x28FFFFFF, backgroundColor, 0f, theme
-            )
+        if (Color.alpha(backgroundColor) != 0) {
+            surfaceRenderer.drawButtonSurface(canvas, w, h, r, density, glassTint, opacity, 0f)
         }
 
-        paintText.color = textColor
-        paintText.setShadowLayer(2f * density, 0f, 1f * density, 0x99000000.toInt())
+        paintText.color = surfaceRenderer.inkColor(0f, opacity)
+        paintText.setShadowLayer(2f * density, 0f, 1f * density, (0x99 * opacity).toInt() shl 24)
         val lines = afterParseText.split("\n")
         val fontMetrics = paintText.fontMetrics
         val lineHeight = fontMetrics.bottom - fontMetrics.top
         val startY = verticalPadding - fontMetrics.top
+        // What the steps of the width add goes to both sides
+        val startX = maxOf(horizontalPadding.toFloat(), (w - lines.maxOf(paintText::measureText)) / 2f)
         for (i in lines.indices) {
             val currentY = startY + (i * lineHeight)
-            canvas.drawText(lines[i], horizontalPadding.toFloat(), currentY, paintText)
+            canvas.drawText(lines[i], startX, currentY, paintText)
         }
         paintText.clearShadowLayer()
 
@@ -255,14 +253,12 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
             number(R.string.deck_in_text, 10..50, { textSize }) { setElementTextSize(it) }
             corners({ radius }) { setElementRadius(it) }
             opacity()
+            glass()
+            ground({ backgroundColor }, CrownMaterialTheme.INFO_GROUND) { backgroundColor = it }
         }
         advanced {
             position()
             layer()
-            colors(
-                Inspector.Tone(R.string.deck_in_color_text, { textColor }) { setElementTextColor(it) },
-                Inspector.Tone(R.string.deck_in_color_ground, { backgroundColor }) { setElementBackgroundColor(it) },
-            )
             styles()
         }
     }
@@ -280,7 +276,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
         contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE, textSize)
-        contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR, textColor)
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         return contentValues
     }
@@ -306,54 +301,16 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         invalidate()
     }
 
-    fun setElementTextColor(textColor: Int) {
-        this.textColor = textColor
-        invalidate()
-    }
-
     fun setElementTextSize(textSize: Int) {
         this.textSize = textSize
         changeSize()
     }
 
-    fun setElementBackgroundColor(backgroundColor: Int) {
-        this.backgroundColor = backgroundColor
-        invalidate()
-    }
-
-    override fun getCrownStyle(): CrownElementStyle {
-        return CrownElementStyle(
-            normalColor = textColor,
-            pressedColor = textColor,
-            backgroundColor = backgroundColor,
-            normalTextColor = textColor,
-            pressedTextColor = textColor,
-            radius = radius,
-            thick = null,
-            textSizePercent = null
-        )
-    }
+    override fun getCrownStyle(): CrownElementStyle = super.getCrownStyle().copy(radius = radius)
 
     override fun applyCrownStyle(style: CrownElementStyle) {
-        style.normalTextColor?.let { textColor = it }
-        backgroundColor = style.backgroundColor
         style.radius?.let { radius = it.coerceAtMost(minOf(getElementWidth(), getElementHeight()) / 2) }
-        invalidate()
-        updatePage()
-    }
-
-    override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(textColor) * 100 + 127) / 255).coerceIn(10, 100)
-    }
-
-    override fun setOverallOpacityPercent(percent: Int) {
-        val p = percent.coerceIn(10, 100)
-        val textAlpha = p * 255 / 100
-        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0xB8 * p / 100f).toInt().coerceIn(12, 220)
-        textColor = (textColor and 0x00FFFFFF) or (textAlpha shl 24)
-        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
-        invalidate()
-        updatePage()
+        super.applyCrownStyle(style)
     }
 
     // --- 其他 ---

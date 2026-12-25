@@ -25,15 +25,12 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+/** The look of a button, to be given to others. What is null, a button of its kind doesn't have. */
 data class CrownElementStyle(
-    val normalColor: Int,
-    val pressedColor: Int,
-    val backgroundColor: Int,
-    val normalTextColor: Int?,
-    val pressedTextColor: Int?,
-    val radius: Int?,
-    val thick: Int?,
-    val textSizePercent: Int?
+    val glassTint: Int,
+    val glassOpacity: Int,
+    val radius: Int? = null,
+    val textSizePercent: Int? = null
 )
 
 abstract class Element(attributesMap: Map<String, Any>, elementController: ElementController, context: Context) : View(context) {
@@ -89,8 +86,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val ELEMENT_TYPE_WHEEL_PAD = 54
 
         private const val DRAG_EDIT_LONG_PRESS_TIMEOUT = 250L
-        private const val PRESS_IN_DURATION_MS = 45f
-        private const val PRESS_OUT_DURATION_MS = 110f
 
         private const val CORNER_NONE = 0
         private const val CORNER_TOP_LEFT = 1
@@ -99,6 +94,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         private const val CORNER_BOTTOM_RIGHT = 4
 
         const val CROWN_EXTRA_MATERIAL_PRESET = "materialPreset"
+        /** The colour of the glass with its strength as alpha, 0 for none. */
+        const val CROWN_EXTRA_GLASS_TINT = "glassTint"
+        /** 0..100. A button without it is from before the glass: [CrownMaterialTheme.shownBefore]. */
+        const val CROWN_EXTRA_GLASS_OPACITY = "glassOpacity"
         const val CROWN_EXTRA_ICON = "iconId"
         const val CROWN_EXTRA_CONTENT_MODE = "contentMode"
         const val CROWN_EXTRA_ASPECT_LOCK = "aspectLock"
@@ -185,8 +184,32 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     protected val surfaceRenderer: CrownSurfaceRenderer
         get() = elementController.surfaceRenderer
 
-    protected val currentMaterialTheme: CrownMaterialTheme?
-        get() = crownMaterialPresetId()?.let(CrownMaterialTheme::fromId)
+    /** The colour the glass has, with its strength as alpha; 0 is clear glass. */
+    var glassTint: Int = crownExtraInt(CROWN_EXTRA_GLASS_TINT)
+        private set
+
+    private var glassOpacity: Int = if (CROWN_EXTRA_GLASS_OPACITY in crownExtras) crownExtraInt(CROWN_EXTRA_GLASS_OPACITY, 100).coerceIn(0, 100)
+        else CrownMaterialTheme.shownBefore(attributesMap, crownMaterialPresetId(), crownIconId())
+
+    /** [glassOpacity] as what things are drawn with, 0..1. */
+    protected val opacity: Float get() = glassOpacity / 100f
+
+    /** Until [save]. A new strength of 0 takes the colour away. */
+    open fun setGlassTint(tint: Int) {
+        glassTint = if (Color.alpha(tint) == 0) 0 else tint
+        setCrownExtra(CROWN_EXTRA_GLASS_TINT, glassTint.takeIf { it != 0 })
+        invalidate()
+    }
+
+    fun getOverallOpacityPercent(): Int = glassOpacity
+
+    /** Until [save]. */
+    open fun setOverallOpacityPercent(percent: Int) {
+        glassOpacity = percent.coerceIn(0, 100)
+        setCrownExtra(CROWN_EXTRA_GLASS_OPACITY, glassOpacity)
+        invalidate()
+        updatePage()
+    }
 
     private fun parseCrownExtras(raw: String?): MutableMap<String, Any> {
         if (raw.isNullOrBlank()) return mutableMapOf()
@@ -234,22 +257,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     fun crownMaterialPresetId(): String? = crownExtraString(CROWN_EXTRA_MATERIAL_PRESET)
-
-    fun markCrownMaterial(theme: CrownMaterialTheme) {
-        setCrownExtra(CROWN_EXTRA_MATERIAL_PRESET, theme.id)
-        persistCrownExtras()
-    }
-
-    /**
-     * How solid the ground is while the border is at [percent]: as far apart as the button's theme has the two.
-     * [plain]: of a button without a theme, at 100.
-     */
-    protected fun groundAlpha(percent: Int, plain: Int): Int {
-        val full = currentMaterialTheme?.let {
-            Color.alpha(it.defaultBackgroundColor) * 255f / Color.alpha(it.defaultNormalColor)
-        } ?: plain.toFloat()
-        return (full * percent / 100f).toInt().coerceIn(8, 235)
-    }
 
     fun crownIconId(): String? = crownExtraString(CROWN_EXTRA_ICON)
 
@@ -417,21 +424,15 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         updatePage()
     }
 
-    protected fun drawCrownButtonContent(
-        canvas: Canvas,
-        width: Float,
-        height: Float,
-        density: Float,
-        text: String?,
-        valueTag: String?,
-        textSizePercent: Int,
-        normalTextColor: Int,
-        pressedTextColor: Int,
-        pressProgress: Float
-    ) {
+    /** The glass of a button that fills the view, with its name or icon on it. */
+    protected fun drawButton(canvas: Canvas, radius: Int, text: String?, valueTag: String?, textSizePercent: Int, lit: Boolean = false) {
+        val density = resources.displayMetrics.density
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val press = getPressVisualProgress()
+        surfaceRenderer.drawButtonSurface(canvas, w, h, radius.toFloat(), density, glassTint, opacity, press, lit)
         surfaceRenderer.drawButtonContent(
-            canvas, width, height, density, text, valueTag, crownIconId(),
-            textSizePercent, normalTextColor, pressedTextColor, pressProgress, crownContentMode()
+            canvas, w, h, density, text, valueTag, crownIconId(), textSizePercent, opacity, press, crownContentMode()
         )
     }
 
@@ -474,11 +475,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     private var aspectLockedOverride: Boolean? = crownExtraBoolean(CROWN_EXTRA_ASPECT_LOCK)
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat().coerceAtLeast(4f)
 
-    // Smooth press compression & rebound animation state
-    private var pressVisualProgress = 0f
-    private var pressAnimStartValue = 0f
-    private var pressAnimStartTimeMs = 0L
-    private var lastVisualPressed = false
+    private val press = PressFade()
 
     @JvmField
     var editColor = EDIT_COLOR_EDIT
@@ -605,37 +602,20 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         this.elementSelectedCallBack = elementSelectedCallBack
     }
 
-    protected open fun getPressVisualProgress(): Float = pressVisualProgress
+    /** Whether it looks pressed, which for a switch is not the same as being on. */
+    protected open val held: Boolean get() = isPressed
 
-    private fun updatePressAnimation() {
-        val now = SystemClock.uptimeMillis()
-        val targetPressed = isPressed && elementController.getMode() == ElementController.Mode.Normal
-        if (targetPressed != lastVisualPressed) {
-            lastVisualPressed = targetPressed
-            pressAnimStartValue = pressVisualProgress
-            pressAnimStartTimeMs = now
-        }
-        val targetValue = if (targetPressed) 1f else 0f
-        if (abs(pressVisualProgress - targetValue) > 0.005f) {
-            val duration = if (targetPressed) PRESS_IN_DURATION_MS else PRESS_OUT_DURATION_MS
-            val rawT = ((now - pressAnimStartTimeMs) / duration).coerceIn(0f, 1f)
-            val easedT = 1f - (1f - rawT) * (1f - rawT)
-            pressVisualProgress = pressAnimStartValue + (targetValue - pressAnimStartValue) * easedT
-            if (rawT < 1f) {
-                postInvalidateOnAnimation()
-            } else {
-                pressVisualProgress = targetValue
-            }
-        } else {
-            pressVisualProgress = targetValue
-        }
-    }
+    protected fun getPressVisualProgress(): Float = press.value
+
+    /** The buttons' light and shadow go beyond their box; drawn on a layer of that size to fade, they would be cut off. */
+    override fun hasOverlappingRendering(): Boolean = false
 
     /** A picture of it elsewhere, drawn along with it. */
     internal var mirror: View? = null
 
     override fun onDraw(canvas: Canvas) {
-        updatePressAnimation()
+        val inUse = elementController.getMode() == ElementController.Mode.Normal
+        if (press.step(held && inUse, SystemClock.uptimeMillis())) postInvalidateOnAnimation()
         onElementDraw(canvas)
         val mode = elementController.getMode()
         mirror?.invalidate()
@@ -844,7 +824,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         elementController.getHandler().removeCallbacks(longPressRunnable)
         if (newMode != ElementController.Mode.Normal && isPressed) {
             isPressed = false
-            pressVisualProgress = 0f
+            press.reset()
         }
     }
 
@@ -1110,13 +1090,18 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     protected open fun onCornerResized(newWidth: Int, newHeight: Int) {
     }
 
-    open fun getCrownStyle(): CrownElementStyle? = null
+    open fun getCrownStyle(): CrownElementStyle = CrownElementStyle(glassTint, glassOpacity)
 
-    open fun applyCrownStyle(style: CrownElementStyle) {}
-
-    open fun getOverallOpacityPercent(): Int? = null
-
-    open fun setOverallOpacityPercent(percent: Int) {}
+    /** Until [save]. */
+    open fun applyCrownStyle(style: CrownElementStyle) {
+        // This button only: a group doesn't pass on what it is given here
+        glassTint = style.glassTint
+        glassOpacity = style.glassOpacity
+        setCrownExtra(CROWN_EXTRA_GLASS_TINT, glassTint.takeIf { it != 0 })
+        setCrownExtra(CROWN_EXTRA_GLASS_OPACITY, glassOpacity)
+        invalidate()
+        updatePage()
+    }
 
     open fun setRoundedPreset(preset: Int) {
         // 0 = sharp, 1 = soft pill/rounded, 2 = full round
@@ -1169,14 +1154,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     abstract fun save()
-
-    fun supportsCrownAutoColors(): Boolean {
-        return CrownAutoColorApplier.supports(this)
-    }
-
-    fun applyCrownAutoColors(palette: CrownAutoColorPalette): Boolean {
-        return CrownAutoColorApplier.apply(this, palette)
-    }
 
     abstract fun onElementDraw(canvas: Canvas)
 

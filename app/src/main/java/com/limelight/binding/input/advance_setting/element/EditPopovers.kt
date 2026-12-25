@@ -79,14 +79,12 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
             switchState = { element.isAspectRatioLocked() }
             onSwitch = { edits.once { element.setAspectRatioLocked(it) } }
         }), false), wide())
-        if (element.getCrownStyle()?.radius != null) addView(ui.column(8).apply {
+        if (element.getCrownStyle().radius != null) addView(ui.column(8).apply {
             addView(label(ui, R.string.crown_popover_radius))
             addView(segments(ui, CORNERS, { cornersOf(element) }) { edits.once { element.setRoundedPreset(it) } })
         }, wide())
-        if (element.getOverallOpacityPercent() != null) {
-            addView(ui.slider(str(R.string.crown_popover_opacity), { 10 }, { 100 }, { element.getOverallOpacityPercent() ?: 100 },
-                { "$it%" }, onRest = { edits.rest() }) { edits.during { element.setOverallOpacityPercent(it) } }, wide())
-        }
+        addView(ui.slider(str(R.string.crown_popover_opacity), { 10 }, { 100 }, { element.getOverallOpacityPercent() },
+            { "$it%" }, onRest = { edits.rest() }) { edits.during { element.setOverallOpacityPercent(it) } }, wide())
     }
 
     fun icon(element: Element, roomDp: Float, close: () -> Unit): Window {
@@ -113,22 +111,14 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
         }
     }
 
-    fun theme(close: () -> Unit): Window = window(R.string.deck_theme_title, 400, close) { ui ->
-        addView(themes(ui, { editor.materialTheme }) { editor.applyMaterialThemeToAll(it) }, wide())
+    /** The glass of all buttons: its colour and how much of it there is. */
+    fun glass(close: () -> Unit): Window = window(R.string.deck_glass_title, 400, close) { ui ->
+        val colors = tints(ui, { editor.glassTintOfAll() }) { editor.setGlassTint(it, false) }
+        addView(colors, wide())
         val opacity = ui.slider(str(R.string.crown_popover_opacity), { 10 }, { 100 }, { editor.opacityOfAll() }, { "$it%" },
             onRest = { editor.commitOpacityOfAll() }) { editor.previewOpacityOfAll(it) }
         addView(opacity, wide())
-        ui.keep { ui.usable(opacity, editor.hasElements()) }
-        addView(ui.button(TintAction(str(R.string.deck_theme_from_screen), TintAction.Style.PLAIN, R.drawable.gl_ic_palette) {
-            close()
-            editor.applyScreenColorsToAll()
-        }), wide())
-        val upgrade = ui.button(TintAction(str(R.string.crown_theme_upgrade_classic), TintAction.Style.PLAIN) {
-            close()
-            editor.upgradeClassicElements()
-        })
-        addView(upgrade, wide())
-        ui.keep { upgrade.visibility = if (editor.hasClassicElements()) View.VISIBLE else View.GONE }
+        ui.keep { for (view in listOf(colors, opacity)) ui.usable(view, editor.hasElements()) }
     }
 
     /** One of a few things to do: a tile with only words on it. */
@@ -178,10 +168,8 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
             }) { editor.applyContentModeToMultiSelection(MODES[it].first) })
         }
         addView(content, wide())
-        addView(label(ui, R.string.crown_toolbar_theme))
-        addView(themes(ui, { editor.multiAnchor()?.crownMaterialPresetId()?.let(CrownMaterialTheme::fromId) }) {
-            editor.applyMaterialThemeToSelection(it)
-        }, wide())
+        addView(label(ui, R.string.deck_glass_tint))
+        addView(tints(ui, { editor.multiAnchor()?.glassTint }) { editor.setGlassTint(it, true) }, wide())
         addView(ui.button(TintAction(str(R.string.crown_multi_sync_style)) { editor.applyAnchorStyleToMultiSelection() }), wide())
     }
 
@@ -203,22 +191,31 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
         }, 2), wide())
     }
 
-    /** A tile for each theme with a small button in its look; the one in use has a ring. */
-    private fun themes(ui: TintUi, current: () -> CrownMaterialTheme?, onPick: (CrownMaterialTheme) -> Unit): View =
-        ui.grid(CrownMaterialTheme.values().map { theme ->
-            val tile = ui.column(8).apply {
+    /** A tile for each of a few colours with a small button in it, and one for any other; the one in use has a ring. */
+    private fun tints(ui: TintUi, current: () -> Int?, onPick: (Int) -> Unit): View {
+        fun tile(name: Int, tint: () -> Int, chosen: () -> Boolean, act: () -> Unit): View {
+            val sample = Sample()
+            val tile = ui.column(6).apply {
                 gravity = Gravity.CENTER
-                minimumHeight = ui.dp(92)
-                setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8))
-                contentDescription = str(theme.labelRes)
-                addView(Sample(theme), LinearLayout.LayoutParams(ui.dp(60), ui.dp(46)))
-                addView(ui.text(str(theme.labelRes), 12f, Tint.TEXT2).apply { gravity = Gravity.CENTER; maxLines = 2 })
+                minimumHeight = ui.dp(if (ui.compact) 76 else 88)
+                setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(6))
+                contentDescription = str(name)
+                addView(sample, LinearLayout.LayoutParams(ui.dp(60), ui.dp(46)))
+                addView(ui.text(str(name), 12f, Tint.TEXT2).apply { gravity = Gravity.CENTER; maxLines = 2 })
             }
-            ui.pressable(tile, 0x14FFFFFF, 24f, true) { onPick(theme) }
+            ui.pressable(tile, 0x14FFFFFF, 24f, true) { act() }
             val ground = tile.background as TintPressDrawable
-            ui.keep { ground.chosen = current() == theme; tile.isSelected = ground.chosen }
-            tile
-        }, 3, 10)
+            ui.keep {
+                sample.tint = tint()
+                ground.chosen = chosen()
+                tile.isSelected = ground.chosen
+            }
+            return tile
+        }
+        fun own() = current()?.takeIf { now -> TINTS.none { it.first == now } }
+        return ui.grid(TINTS.map { (tint, name) -> tile(name, { tint }, { current() == tint }) { onPick(tint) } } +
+            tile(R.string.deck_glass_own, { own() ?: OWN }, { own() != null }) { editor.pickGlassTint(current(), onPick) }, 3, 10)
+    }
 
     /** Which of [MODES] [element] is in. */
     private fun modeOf(element: Element): Int = when (element.crownContentMode()) {
@@ -228,7 +225,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
 
     /** Which of the three corner shapes [element] is nearest to. */
     private fun cornersOf(element: Element): Int {
-        val radius = element.getCrownStyle()?.radius ?: return -1
+        val radius = element.getCrownStyle().radius ?: return -1
         val most = minOf(element.getElementWidth(), element.getElementHeight()) / 2
         return when {
             radius >= most * 0.8f -> 2
@@ -253,15 +250,11 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
         }
     }
 
-    /** A button in the look of [theme] over a bit of picture, without which the see-through ones look alike. */
-    private inner class Sample(private val theme: CrownMaterialTheme) : View(context) {
+    /** A button with its glass in [tint], over a bit of picture that shows through. */
+    private inner class Sample : View(context) {
+        var tint = 0
+            set(value) { if (field != value) { field = value; invalidate() } }
         private val picture = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.defaultNormalTextColor
-            textAlign = Paint.Align.CENTER
-            textSize = 13 * resources.displayMetrics.scaledDensity
-            isFakeBoldText = true
-        }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             picture.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
@@ -274,16 +267,24 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
             val side = height - 6 * d
             canvas.save()
             canvas.translate((width - side) / 2f, 3 * d)
-            editor.surfaceRenderer.drawButtonSurface(canvas, side, side, 12 * d, 1.5f * d, d,
-                theme.defaultNormalColor, theme.defaultPressedColor, theme.defaultBackgroundColor, 0f, theme)
+            editor.surfaceRenderer.drawButtonSurface(canvas, side, side, 12 * d, d, tint, 1f, 0f)
+            editor.surfaceRenderer.drawButtonContent(canvas, side, side, d, "A", null, null, 40, 1f, 0f, Element.CROWN_CONTENT_MODE_TEXT)
             canvas.restore()
-            canvas.drawText("A", width / 2f, height / 2f - (ink.ascent() + ink.descent()) / 2f, ink)
         }
     }
 
     private companion object {
         const val ICON = 48
         const val GAP = 4
+        /** The last of the tiles until a colour of one's own is chosen. */
+        val OWN = 0x80FF9F0A.toInt()
+        val TINTS = listOf(
+            0 to R.string.deck_glass_clear,
+            0x800A84FF.toInt() to R.string.deck_glass_blue,
+            0x807C5CFF.toInt() to R.string.deck_glass_violet,
+            0x80FF453A.toInt() to R.string.deck_glass_red,
+            0x8030D158.toInt() to R.string.deck_glass_green,
+        )
         val CORNERS = listOf(R.string.crown_radius_sharp, R.string.crown_radius_pill, R.string.crown_radius_round)
         val MODES = listOf(
             Element.CROWN_CONTENT_MODE_TEXT to R.string.crown_content_mode_text,
