@@ -115,6 +115,7 @@ public class PreferenceConfiguration {
     private static final String USB_DRIVER_PREF_SRING = "checkbox_usb_driver";
     private static final String VIDEO_FORMAT_PREF_STRING = "video_format";
     public static final String CROWN_PREF_STRING = "checkbox_enable_crown";
+    public static final String DECK_GLASS_PREF_STRING = "list_deck_glass";
     private static final String LEGACY_DISABLE_FRAME_DROP_PREF_STRING = "checkbox_disable_frame_drop";
     private static final String ENABLE_HDR_PREF_STRING = "checkbox_enable_hdr";
     private static final String ENABLE_PIP_PREF_STRING = "checkbox_enable_pip";
@@ -299,6 +300,8 @@ public class PreferenceConfiguration {
     public int renderMode;
     public boolean smallIconMode, multiController, usbDriver, flipFaceButtons;
     public boolean enableCrownFeatures;
+    /** The Control Deck's glass blurs the game behind it. */
+    public boolean deckGlassBlur;
     public boolean enableBatteryReport;
     public boolean forceQwerty;
     public boolean backAsMeta;
@@ -1018,6 +1021,8 @@ private static int getFramePacingValue(Context context) {
                 break;
         }
         config.enableCrownFeatures = prefs.getBoolean(CROWN_PREF_STRING, false);
+        config.deckGlassBlur = "blur".equals(prefs.getString(DECK_GLASS_PREF_STRING, "clear"))
+                && com.limelight.ui.StreamBackdrop.isOffered(context);
         config.enableHdr = prefs.getBoolean(ENABLE_HDR_PREF_STRING, DEFAULT_ENABLE_HDR) && !isShieldAtvFirmwareWithBrokenHdr();
         config.enablePip = prefs.getBoolean(ENABLE_PIP_PREF_STRING, DEFAULT_ENABLE_PIP);
         config.enablePerfOverlay = prefs.getBoolean(ENABLE_PERF_OVERLAY_STRING, DEFAULT_ENABLE_PERF_OVERLAY);

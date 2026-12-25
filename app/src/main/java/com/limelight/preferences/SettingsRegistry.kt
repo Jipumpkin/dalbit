@@ -79,6 +79,7 @@ enum class SettingRequirement {
     VIBRATOR,
     AMPLITUDE_CONTROL,
     HDR10,
+    STREAM_BLUR,
 }
 
 class SliderRange(
@@ -237,6 +238,11 @@ object SettingsRegistry {
             "control_deck_profiles", SettingKind.ACTION, section, group,
             R.string.deck_profiles_title, R.string.deck_profiles_summary,
             dependency = "checkbox_enable_crown", requires = touch,
+        )
+        choice(
+            PreferenceConfiguration.DECK_GLASS_PREF_STRING, R.string.deck_button_glass_title, R.string.deck_button_glass_summary,
+            R.array.deck_button_glass_names, R.array.deck_button_glass_values, "clear",
+            dependency = "checkbox_enable_crown", requires = SettingRequirement.STREAM_BLUR,
         )
         choice(
             "list_deck_veil", R.string.deck_veil_title, R.string.deck_veil_summary,

@@ -67,8 +67,9 @@ public final class ProfileKeys {
             // What the PC does
             "checkbox_enable_sops",
             "checkbox_host_audio",
-            // Control Deck: on or off, and which of its profiles
+            // Control Deck: on or off, its glass, and which of its profiles
             "checkbox_enable_crown",
+            "list_deck_glass",
             "current_config_id");
 
     public static Set<String> forKind(int kind) {

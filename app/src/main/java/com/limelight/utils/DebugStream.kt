@@ -13,6 +13,7 @@ import com.limelight.Game
 import com.limelight.binding.video.PerfSample
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
+import com.limelight.ui.StreamBackdrop
 import com.limelight.ui.glass.GlassLook
 import com.limelight.ui.glass.GlassSupport
 import kotlin.math.roundToInt
@@ -29,6 +30,9 @@ import kotlin.math.roundToInt
  * `--ez dalbit_debug_full true` its card has all the buttons of a real PC, which do nothing. With `--activity-single-top` both
  * also change a list that is up, as does `--es dalbit_debug_pcs 1,3,4`: which pretend PCs there are. 1 is the one meant above, the
  * others only stand in the list.
+ * `--ez dalbit_debug_blur true` offers the "Button glass" setting before it is ready for all (stored), and with
+ * `--ei dalbit_debug_motion 1` the test picture moves, as a game does; 2 is that picture standing still. `--es dalbit_debug_video <file>` plays a video
+ * there instead, which is drawn by a decoder as a real stream is.
  * `--ei dalbit_debug_glass 0` draws the screens as Android 11 and older do, 1 as Android 12, 2 as this device can.
  */
 object DebugStream {
@@ -73,6 +77,15 @@ object DebugStream {
         }
         if (intent != null && intent.hasExtra("dalbit_debug_full")) full = intent.getBooleanExtra("dalbit_debug_full", false)
         if (intent != null && intent.hasExtra("dalbit_debug_glass")) GlassSupport.most = intent.getIntExtra("dalbit_debug_glass", 2)
+        if (intent != null && intent.hasExtra("dalbit_debug_motion")) motion = intent.getIntExtra("dalbit_debug_motion", 0)
+        intent?.getStringExtra("dalbit_debug_video")?.let { file ->
+            // The player can't read where adb puts files, but it can read ours
+            video = java.io.File(context.cacheDir, "debug-video").also { java.io.File(file).copyTo(it, overwrite = true) }.path
+        }
+        if (intent != null && intent.hasExtra(StreamBackdrop.PREF_TRY)) {
+            PreferenceManager.getDefaultSharedPreferences(context).edit()
+                .putBoolean(StreamBackdrop.PREF_TRY, intent.getBooleanExtra(StreamBackdrop.PREF_TRY, false)).apply()
+        }
         // 0 to 100, as the setting but not stored. Below 0: what is stored
         if (intent != null && intent.hasExtra("dalbit_debug_clear")) GlassLook.tried = intent.getIntExtra("dalbit_debug_clear", -1).takeIf { it >= 0 }
         if (intent == null || !intent.hasExtra(EXTRA_ENABLE)) return false
@@ -210,10 +223,67 @@ object DebugStream {
         "video stream establishment"
     )
 
+    private var video: String? = null
+    private var player: android.media.MediaPlayer? = null
+
+    private fun playVideo(surface: Surface, file: String) {
+        if (movedOn === surface) return
+        movedOn = surface
+        player?.release()
+        player = android.media.MediaPlayer().apply {
+            try {
+                java.io.FileInputStream(file).use { setDataSource(it.fd) }
+                setSurface(surface)
+                isLooping = true
+                prepare()
+                start()
+            } catch (e: Exception) {
+                com.limelight.LimeLog.warning("Debug video: $e")
+            }
+        }
+    }
+
+    /** 1: the test picture moves. 2: it stands still. */
+    private var motion = 0
+    private var movedOn: Surface? = null
+
+    /** A night drive, more or less: small lights, a bright sign and dark blocks go by at 60 pictures a second until the surface is gone. */
+    @androidx.annotation.RequiresApi(26)
+    private fun moveTestPicture(surface: Surface) {
+        if (movedOn === surface) return
+        movedOn = surface
+        kotlin.concurrent.thread(name = "DebugPicture") {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            val colors = intArrayOf(Color.rgb(255, 200, 90), Color.rgb(90, 200, 255), Color.WHITE, Color.rgb(255, 80, 90), Color.rgb(120, 255, 150))
+            while (movedOn === surface && surface.isValid) {
+                val canvas = try { surface.lockHardwareCanvas() } catch (e: Exception) { break }
+                val w = canvas.width.toFloat()
+                val h = canvas.height.toFloat()
+                val way = if (motion == 2) h else android.os.SystemClock.uptimeMillis() % 100_000 / 1000f * h * 0.25f
+                canvas.drawColor(Color.rgb(20, 26, 44))
+                for (i in 0 until 12) {
+                    val x = (((i * 0.31f * h - way) % (w * 1.4f)) + w * 1.4f) % (w * 1.4f) - w * 0.2f
+                    paint.color = if (i == 5) Color.rgb(250, 250, 240) else Color.rgb(34 + i * 6, 40 + i * 3, 70 - i * 2)
+                    canvas.drawRect(x, h * (0.15f + i % 4 * 0.17f), x + h * 0.22f, h, paint)
+                }
+                for (i in 0 until 60) {
+                    val x = (((i * 0.137f * h - way * (1.2f + i % 3 * 0.3f)) % (w * 1.1f)) + w * 1.1f) % (w * 1.1f)
+                    paint.color = colors[i % colors.size]
+                    canvas.drawCircle(x, h * (0.1f + (i * 37 % 85) / 100f), h * (0.004f + i % 4 * 0.004f), paint)
+                }
+                try { surface.unlockCanvasAndPost(canvas) } catch (e: Exception) { break }
+                if (motion == 2) break
+            }
+            if (movedOn === surface) movedOn = null
+        }
+    }
+
     /** A stand-in picture: a dark gradient with a grid, so overlays read as they would on a game. */
     @JvmStatic
     fun drawTestPicture(surface: Surface?) {
         if (surface == null || !surface.isValid) return
+        video?.let { return playVideo(surface, it) }
+        if (motion > 0 && android.os.Build.VERSION.SDK_INT >= 26) return moveTestPicture(surface)
         val canvas: Canvas = try { surface.lockCanvas(null) } catch (e: Exception) { return }
         try {
             val w = canvas.width.toFloat()

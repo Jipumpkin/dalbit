@@ -1770,6 +1770,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (controllerManager != null && controllerManager.getElementController() != null) {
             controllerManager.getElementController().cancelDirectConfigSwitch();
             controllerManager.getElementController().dismissWindows();
+            controllerManager.getElementController().closeBackdrop();
         }
 
         instance = null;

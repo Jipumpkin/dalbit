@@ -616,7 +616,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     override fun onDraw(canvas: Canvas) {
         val inUse = elementController.getMode() == ElementController.Mode.Normal
         if (press.step(held && inUse, SystemClock.uptimeMillis())) postInvalidateOnAnimation()
-        onElementDraw(canvas)
+        elementController.overPicture(this) { onElementDraw(canvas) }
         val mode = elementController.getMode()
         mirror?.invalidate()
         if (mode === ElementController.Mode.Edit) {

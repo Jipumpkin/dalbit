@@ -36,6 +36,7 @@ import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.superpage.DeckPage
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
+import com.limelight.ui.StreamBackdrop
 import com.limelight.ui.tint.TintPage
 import com.limelight.ui.tint.TintWindow
 import java.util.ArrayList
@@ -96,6 +97,28 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var dragEditEnabled = false
 
     val surfaceRenderer = CrownSurfaceRenderer()
+
+    /** The game's picture for blurred glass, null where the glass is clear. */
+    private val backdrop: StreamBackdrop? = game?.takeIf { Build.VERSION.SDK_INT >= 31 && it.prefConfig.deckGlassBlur }
+        ?.let { StreamBackdrop(context, it::getStreamView, ::redrawGlass) }
+
+    private fun redrawGlass() {
+        for (element in elementList) if (element.isShown) element.invalidate()
+    }
+
+    /** Lets [draw], by which [element] draws itself, show the game's picture through its glass. Not while the layout is edited. */
+    internal fun overPicture(element: Element, draw: () -> Unit) {
+        if (backdrop != null && mode === Mode.Normal) {
+            surfaceRenderer.behind = { canvas, opacity -> backdrop.behind(element, canvas, opacity, veilNow) }
+        }
+        draw()
+        surfaceRenderer.behind = null
+    }
+
+    /** For when the stream goes away. */
+    fun closeBackdrop() {
+        backdrop?.close()
+    }
     private val historyManager = CrownEditHistoryManager()
     private val multiSelection = LinkedHashSet<Element>()
     // Toolbars at the Control Deck scale (smaller on phones)
@@ -597,6 +620,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun dispose() {
         lastInspector?.flush()
         dismissWindows()
+        closeBackdrop()
         handler.removeCallbacksAndMessages(null)
         game?.setLayoutEditing(false)
         removeAllElementsOnScreen()
@@ -1158,6 +1182,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             addUpdateListener {
                 veilNow = it.animatedValue as Int
                 veil.setBackgroundColor(veilNow)
+                if (backdrop != null) redrawGlass()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {

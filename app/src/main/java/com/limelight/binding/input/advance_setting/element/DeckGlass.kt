@@ -26,8 +26,9 @@ import kotlin.math.sin
 /**
  * The clear glass of the Control Deck: a dark pane, a rim of light, and a soft shadow.
  *
- * The game's picture cannot be read here, so everything is laid over it. Each look is painted
- * once into a bitmap and then only copied, because every press redraws the whole deck.
+ * All of it is laid over the game's picture, which stays sharp unless a blurred one is laid under the glass first
+ * ([com.limelight.ui.StreamBackdrop]). Each look is painted once into a bitmap and then only copied, because every
+ * press redraws the whole deck.
  */
 internal class DeckGlass(val density: Float) {
 
@@ -48,16 +49,34 @@ internal class DeckGlass(val density: Float) {
     /**
      * Draws one piece of glass whose box starts at 0, 0.
      *
-     * [tint] is the colour with its strength as alpha, 0 for none. [lit] is a switch that is on.
+     * [tint] is the colour with its strength as alpha, 0 for none. [lit] is a switch that is on. [behind] paints what is
+     * seen through it, null for the sharp picture that is there anyway.
      */
     fun draw(
-        canvas: Canvas, shape: Shape, w: Float, h: Float, radius: Float, tint: Int, lit: Boolean, press: Float, opacity: Float
+        canvas: Canvas, shape: Shape, w: Float, h: Float, radius: Float, tint: Int, lit: Boolean, press: Float, opacity: Float,
+        behind: Paint? = null
     ) {
         if (w < 2f || h < 2f || opacity <= 0f) return
+        if (behind != null) {
+            if (shape == Shape.PAD) canvas.drawPath(cross(w, h, radius), behind)
+            else radius.coerceAtMost(min(w, h) / 2).let { canvas.drawRoundRect(0f, 0f, w, h, it, it, behind) }
+        }
         copy(canvas, look(shape, w, h, radius, tint, lit, false), opacity)
         if (press > 0f && shape == Shape.BUTTON) {
             copy(canvas, look(shape, w, h, radius, 0, false, true), opacity * press.coerceIn(0f, 1f))
         }
+    }
+
+    private var crossFor: Triple<Float, Float, Float>? = null
+    private val crossPath = Path()
+
+    private fun cross(w: Float, h: Float, radius: Float): Path {
+        val now = Triple(w, h, radius)
+        if (crossFor != now) {
+            crossFor = now
+            Outline(Shape.PAD, w / 2, h / 2, radius, INNER * density).path(0f).offset(w / 2, h / 2, crossPath)
+        }
+        return crossPath
     }
 
     /** Whitens the held arms of the pad, over [draw]. [arms] is left, up, right, down, each 0..1. */
@@ -98,7 +117,7 @@ internal class DeckGlass(val density: Float) {
         bitmap.density = Bitmap.DENSITY_NONE
         val canvas = Canvas(bitmap)
         canvas.translate(m + key.w / 2f, m + key.h / 2f)
-        val outline = Outline(shape, key.w / 2f, key.h / 2f, radius, 7f * density)
+        val outline = Outline(shape, key.w / 2f, key.h / 2f, radius, INNER * density)
         when {
             pressed && shape == Shape.PAD -> paintHeldArms(canvas, outline)
             pressed -> paintHeld(canvas, outline)
@@ -280,6 +299,7 @@ internal class DeckGlass(val density: Float) {
         private const val MARGIN = 21f
         private const val RIM_STOPS = 96
         private const val ARM = .34f
+        private const val INNER = 7f
         private const val SUN_X = -.6097f
         private const val SUN_Y = -.7926f
 

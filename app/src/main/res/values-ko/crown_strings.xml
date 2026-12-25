@@ -464,6 +464,12 @@
     <string name="movable_output_left_stick">왼쪽 스틱</string>
     <string name="movable_output_stick_hint">손가락을 빨리 끌수록 스틱이 많이 기울고, 멈추면 가운데로 돌아옵니다.\n마우스처럼 시점을 돌릴 수 있습니다.\n탭하면 위에서 고른 키를 누릅니다.</string>
     <string name="movable_stick_min_hint">천천히 끌 때 반응이 없으면 올리세요.\n게임의 스틱 데드존을 건너뜁니다.</string>
+    <string name="deck_button_glass_title">버튼 유리</string>
+    <string name="deck_button_glass_summary">Control Deck 버튼 뒤로 게임이 보이는 모습을 정합니다. 맑은 유리는 뒤의 게임이 또렷하게 보이고, 흐린 유리는 흐려 보입니다. 흐린 유리는 배터리를 더 씁니다. 다음 스트리밍부터 적용됩니다.</string>
+    <string-array name="deck_button_glass_names">
+        <item>맑은 유리</item>
+        <item>흐린 유리</item>
+    </string-array>
     <string name="deck_veil_title">패널을 열 때 화면 밝기 조정</string>
     <string name="deck_veil_summary">Control Deck 패널이나 배치 편집을 여는 동안 버튼이 잘 보이게 게임 화면을 덮습니다. 배치를 편집할 때는 어둡게, 패널을 열 때는 다크 테마에서 밝게, 라이트 테마에서 어둡게 덮습니다. 평소 플레이에는 적용되지 않습니다.</string>
     <string-array name="deck_veil_names">

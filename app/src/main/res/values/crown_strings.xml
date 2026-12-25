@@ -464,6 +464,16 @@
     <string name="movable_output_left_stick">Left stick</string>
     <string name="movable_output_stick_hint">The faster you drag, the further the stick tilts; it returns to center when you stop, so the camera turns like a mouse. A tap presses the key chosen above.</string>
     <string name="movable_stick_min_hint">Raise this if slow drags do nothing. It skips past the game\'s stick dead zone.</string>
+    <string name="deck_button_glass_title">Button glass</string>
+    <string name="deck_button_glass_summary">How the Control Deck\'s buttons show the game behind them. Clear glass leaves it sharp; blurred glass softens it and uses more battery. Applies from the next stream.</string>
+    <string-array name="deck_button_glass_names">
+        <item>Clear glass</item>
+        <item>Blurred glass</item>
+    </string-array>
+    <string-array name="deck_button_glass_values" translatable="false">
+        <item>clear</item>
+        <item>blur</item>
+    </string-array>
     <string name="deck_veil_title">Adjust the picture behind panels</string>
     <string name="deck_veil_summary">While the Control Deck panel or layout editing is open, a veil covers the game picture so the buttons stand out: a dark one while the layout is edited; under the panel, a light one in the dark theme and a dark one in the light theme. Normal play is not affected.</string>
     <string-array name="deck_veil_names">

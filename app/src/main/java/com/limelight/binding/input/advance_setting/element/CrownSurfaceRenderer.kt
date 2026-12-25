@@ -40,6 +40,9 @@ class CrownSurfaceRenderer {
     private var iconShadow = 1f
     private var glass: DeckGlass? = null
 
+    /** What is to be seen through glass drawn on a canvas, at this opacity, while a button is drawing itself. */
+    internal var behind: ((Canvas, Float) -> Paint?)? = null
+
     private fun glass(density: Float): DeckGlass =
         glass?.takeIf { it.density == density } ?: DeckGlass(density).also { glass = it }
 
@@ -61,7 +64,8 @@ class CrownSurfaceRenderer {
         val h = height - inset * 2f
         val checkpoint = canvas.save()
         canvas.translate(inset, inset)
-        glass(density).draw(canvas, DeckGlass.Shape.BUTTON, w, h, radiusPx, tint, lit, pressProgress, opacity)
+        glass(density).draw(canvas, DeckGlass.Shape.BUTTON, w, h, radiusPx, tint, lit, pressProgress, opacity,
+            behind?.invoke(canvas, opacity))
         canvas.restoreToCount(checkpoint)
     }
 
@@ -187,7 +191,9 @@ class CrownSurfaceRenderer {
         if (radius <= 2f) return
         val checkpoint = canvas.save()
         canvas.translate(cx - radius, cy - radius)
-        glass(density).draw(canvas, shape, radius * 2f, radius * 2f, radius, tint, false, 0f, opacity)
+        glass(density).draw(canvas, shape, radius * 2f, radius * 2f, radius, tint, false, 0f, opacity,
+            // The knob is on a plate that already has it
+            if (shape == DeckGlass.Shape.KNOB) null else behind?.invoke(canvas, opacity))
         canvas.restoreToCount(checkpoint)
     }
 
@@ -279,7 +285,7 @@ class CrownSurfaceRenderer {
         canvas.translate(pad, pad)
         val radius = min(w, h) * 0.08f
         glass(density).run {
-            draw(canvas, DeckGlass.Shape.PAD, w, h, radius, tint, false, 0f, opacity)
+            draw(canvas, DeckGlass.Shape.PAD, w, h, radius, tint, false, 0f, opacity, behind?.invoke(canvas, opacity))
             drawArms(canvas, w, h, radius, arms, opacity)
         }
         val size = min(w * 0.32f, h * 0.32f) * 0.24f
