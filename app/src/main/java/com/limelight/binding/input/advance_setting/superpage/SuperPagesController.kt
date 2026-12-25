@@ -114,9 +114,9 @@ class SuperPagesController(
         boxPosition = position
         val page = pageNow
         if (page === pageNull || page.parent !== superPagesBox) return
+        fadeCopy(page)
         page.endAnimator()
         closingPages.toList().forEach { it.endAnimator() }
-        fadeCopy(page)
         settle(page)
         makeRoom()
         val by = TintWindow.SIDE_DP * context.resources.displayMetrics.density
@@ -132,6 +132,9 @@ class SuperPagesController(
         copy.scaleType = ImageView.ScaleType.FIT_XY
         copy.setImageBitmap(page.drawToBitmap())
         copy.layout(page.left, page.top, page.right, page.bottom)
+        copy.translationX = page.translationX
+        copy.translationY = page.translationY
+        copy.alpha = page.alpha
         superPagesBox.overlay.add(copy)
         copy.animate().alpha(0f).setDuration(TintWindow.LEAVE_MS).withEndAction { superPagesBox.overlay.remove(copy) }.start()
     }
@@ -163,8 +166,7 @@ class SuperPagesController(
         page.lastPage = old.lastPage
         pageNow = page
         put(page, old.fitToViewport)
-        page.translationX = 0f
-        page.translationY = 0f
+        page.put(0f)
         onPageChanged?.invoke()
         if (byKeys) takeFocus()
     }
@@ -186,8 +188,6 @@ class SuperPagesController(
     private fun openPage(pageNew: SuperPageLayout, fitToViewport: Boolean, rememberCurrentPage: Boolean) {
         if (pageNew === pageNow) return
 
-        // A page coming back while it still slides out jumps to its end first
-        if (pageNew in closingPages) pageNew.endAnimator()
         if (pageNew === pageNull) {
             home?.let { boxPosition = it }
             home = null
@@ -208,12 +208,11 @@ class SuperPagesController(
     }
 
     private fun leave(page: SuperPageLayout) {
-        // From where it is, even halfway in
-        page.endAnimatorQuietly()
         closingPages.add(page)
         stopTyping(page)
         page.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        page.slide(if (page.sheet) page.translationY else page.translationX, away(page)) {
+        // From where it is, even halfway in
+        page.slide(away(page)) {
             closingPages.remove(page)
             if (page !== pageNow) superPagesBox.removeView(page)
         }
@@ -227,8 +226,13 @@ class SuperPagesController(
     }
 
     private fun enter(page: SuperPageLayout, fitToViewport: Boolean) {
+        // Still on its way out to the same side: it turns round where it is
+        val back = page in closingPages && page.side == boxPosition
+        if (!back) page.endAnimator()
+        closingPages.remove(page)
         put(page, fitToViewport)
-        page.slide(away(page), 0f) {}
+        if (!back) page.put(away(page))
+        page.slide(0f) {}
     }
 
     private fun put(page: SuperPageLayout, fitToViewport: Boolean) {

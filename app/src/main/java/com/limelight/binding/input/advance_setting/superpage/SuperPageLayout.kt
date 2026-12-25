@@ -5,17 +5,13 @@
  */
 package com.limelight.binding.input.advance_setting.superpage
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
-import android.animation.TimeInterpolator
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
-import android.view.View
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
+import com.limelight.ui.glass.WindowMotion.Calm
+import com.limelight.ui.tint.Ticker
+import com.limelight.ui.tint.TintFeel
 import com.limelight.ui.tint.TintWindow
 import kotlin.math.abs
 
@@ -35,7 +31,13 @@ open class SuperPageLayout @JvmOverloads constructor(
     internal var onTwoFingerSwipe: ((toLeft: Boolean) -> Unit)? = null
     private var returnListener: ReturnListener? = null
     private var disableTouch = false
-    private var animator: ObjectAnimator? = null
+    /** How far off its place it is, in pixels, and how much of it is there. */
+    private val place = Calm(0.5)
+    private val seen = Calm(0.004).apply { x = 1.0; to = 1.0 }
+    private val ticker = Ticker(context, ::step)
+    private var coming = true
+    /** What to do once it is there; null: it does not move. */
+    private var onEnd: (() -> Unit)? = null
     var lastPage: SuperPageLayout? = null
     internal var fitToViewport = false
     /** As tall as its content (up to the screen) instead of the full screen height. */
@@ -96,57 +98,89 @@ open class SuperPageLayout @JvmOverloads constructor(
     }
 
     /**
-     * Slides the page from so far off its place in the layout to so far off it. At rest that is 0, so a
-     * keyboard's focus, which goes by the layout alone, finds the page where it is seen.
+     * Slides the page to so far off its place in the layout, from where it is just now and as fast as it goes. At rest that is 0,
+     * so a keyboard's focus, which goes by the layout alone, finds the page where it is seen.
      */
-    fun slide(from: Float, to: Float, onEnd: () -> Unit) {
-        move(from, to, PropertyValuesHolder.ofFloat(View.ALPHA, 1f), 300, AccelerateDecelerateInterpolator(), onEnd)
+    internal fun slide(to: Float, onEnd: () -> Unit) {
+        seen.to = 1.0
+        place.to = to.toDouble()
+        coming = to == 0f
+        move(onEnd)
+    }
+
+    /** Puts the page so far off its place, for a [slide] that begins there. */
+    internal fun put(from: Float) {
+        endAnimatorQuietly()
+        place.to = from.toDouble()
+        place.settle()
+        show()
     }
 
     /** Fades in at its place from so far off it, as a page at the side of a [TintWindow] does. */
-    fun appear(from: Float) {
-        move(from, 0f, PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f), TintWindow.ENTER_MS, TintWindow.UP) {}
+    internal fun appear(from: Float) {
+        put(from)
+        seen.x = 0.0
+        slide(0f) {}
     }
 
-    private fun move(from: Float, to: Float, fade: PropertyValuesHolder, time: Long, pace: TimeInterpolator, onEnd: () -> Unit) {
-        val property = if (sheet) View.TRANSLATION_Y else View.TRANSLATION_X
-        if (sheet) translationX = 0f else translationY = 0f
-        val next = ObjectAnimator.ofPropertyValuesHolder(this, PropertyValuesHolder.ofFloat(property, from, to), fade).apply {
-            duration = time
-            interpolator = pace
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    if (animator === animation) animator = null
-                    disableTouch = false
-                    property.set(this@SuperPageLayout, to)
-                    alpha = 1f
-                    onEnd()
-                }
-            })
-        }
-        property.set(this, from)
-        animator = next
+    private fun move(end: () -> Unit) {
+        onEnd = end
         disableTouch = true
-        next.start()
+        show()
+        ticker.go()
+    }
+
+    private fun step(t: Double): Boolean {
+        val response = TintFeel.response(coming)
+        place.step(t, response)
+        seen.step(t, response)
+        show()
+        // It takes a finger before the last of its way, which is long
+        if (coming && abs(place.x) < SETTLED * resources.displayMetrics.density) disableTouch = false
+        if (!place.still || !seen.still) return true
+        finish()
+        return false
+    }
+
+    private fun show() {
+        val by = place.x.toFloat()
+        translationX = if (sheet) 0f else by
+        translationY = if (sheet) by else 0f
+        alpha = seen.x.toFloat()
+    }
+
+    private fun finish() {
+        val end = onEnd
+        onEnd = null
+        disableTouch = false
+        end?.invoke()
     }
 
     /** Stops the running slide where it is, without its end actions. */
     fun endAnimatorQuietly() {
-        val currentAnimator = animator ?: return
-        animator = null
-        currentAnimator.removeAllListeners()
-        currentAnimator.cancel()
+        if (onEnd == null) return
+        ticker.stop()
+        onEnd = null
+        seen.x = 1.0
+        seen.settle()
+        place.to = place.x
+        place.settle()
         alpha = 1f
         disableTouch = false
     }
 
     fun endAnimator() {
-        val currentAnimator = animator ?: return
-        animator = null
-        currentAnimator.end()
+        if (onEnd == null) return
+        ticker.stop()
+        place.settle()
+        seen.settle()
+        show()
+        finish()
     }
 
     companion object {
         private const val SWIPE_THRESHOLD = 70
+        /** So close to its place, in dp, what is on it can be hit. */
+        private const val SETTLED = 24
     }
 }

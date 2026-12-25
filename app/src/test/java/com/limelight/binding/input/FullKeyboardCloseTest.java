@@ -21,8 +21,10 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowLooper;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -42,6 +44,9 @@ public class FullKeyboardCloseTest {
 
     @Before
     public void setUp() {
+        // Otherwise every frame of the keyboard's way in pushes the clock on, past the time of a long press
+        ShadowChoreographer.setPaused(true);
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
         Activity activity = Robolectric.buildActivity(Activity.class).get();
         activity.setTheme(R.style.StreamTheme);
         root = new FrameLayout(activity);
