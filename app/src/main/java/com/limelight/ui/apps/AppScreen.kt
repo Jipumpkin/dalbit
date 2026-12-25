@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,6 +84,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
+import com.limelight.ui.glass.Appear
 import com.limelight.ui.glass.ButtonTone
 import com.limelight.ui.glass.GlassCapsule
 import com.limelight.ui.glass.GlassColors
@@ -111,10 +113,13 @@ import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.ProvideGlassBackdrop
+import com.limelight.ui.glass.QuickSpring
 import com.limelight.ui.glass.focusRing
 import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
+import com.limelight.ui.glass.melt
+import com.limelight.ui.glass.scrollEdgeFade
 
 /*
  * The app list (prototype "앱 목록", "숨긴 앱 보기", "앱 세부정보"): the selected app's cover art as
@@ -144,6 +149,8 @@ private val RowHeight = 340.dp
 /** A window that cannot hold the cards and the text of [SelectedInfo] under them (a phone): the cards get smaller and the text one line. */
 private val LowWindow = 576.dp
 private val InfoLine = 44.dp
+/** Of [SelectedInfo] with a name of two lines. */
+private val InfoHeight = 168.dp
 private val MenuWidth = 350.dp
 private val FadeStart = 32.dp
 private val FadeEnd = 64.dp
@@ -233,23 +240,18 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 }
 
                 // The menu of a card opens over it
-                AnimatedVisibility(
-                    selected != null && menuFor == null && !model.showHidden, Modifier.align(Alignment.BottomStart),
-                    enter = fadeIn(), exit = fadeOut(),
-                ) {
-                    if (selected != null) SelectedInfo(
-                        selected, model, actions, low, Modifier.padding(start = 40.dp, end = 40.dp, bottom = if (low) 10.dp else 40.dp),
-                    )
+                Appear(selected.takeIf { menuFor == null && !model.showHidden }, Modifier.align(Alignment.BottomStart)) {
+                    SelectedInfo(it, model, actions, low, Modifier.padding(start = 40.dp, end = 40.dp, bottom = if (low) 10.dp else 40.dp))
                 }
-                if (model.showHidden) {
-                    HiddenBanner(model, Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) 4.dp else 32.dp))
+                Appear(
+                    model.hiddenCount.takeIf { model.showHidden },
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) 4.dp else 32.dp), rise = 8.dp,
+                ) { HiddenBanner(it) { model.showHidden = false } }
+                // Which of the two it says is settled when it starts: the app is running before the mark is gone
+                val launching = remember(model.launchingId) {
+                    model.apps.firstOrNull { it.app.appId == model.launchingId }?.let { it to (it.app.appId == model.runningId) }
                 }
-                val launching = model.apps.firstOrNull { it.app.appId == model.launchingId }
-                AnimatedVisibility(
-                    launching != null,
-                    Modifier.align(Alignment.TopCenter).offset(y = rowTop - 60.dp),
-                    enter = fadeIn(), exit = fadeOut(),
-                ) { if (launching != null) LaunchingPill(launching, model.runningId == launching.app.appId) }
+                Appear(launching, Modifier.align(Alignment.TopCenter).offset(y = rowTop - 60.dp)) { (card, resuming) -> LaunchingPill(card, resuming) }
             }
 
             GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.app.appId] }) { card ->
@@ -419,47 +421,54 @@ private fun SelectedInfo(card: AppCard, model: AppListModel, actions: AppScreenA
         virtual -> R.string.applist_sub_vdisplay
         else -> R.string.applist_sub_primary
     })
+    val hint = stringResource(when {
+        isRunning -> R.string.applist_hint_resume
+        other -> R.string.applist_hint_other
+        else -> R.string.applist_hint_start
+    })
+    val says = Triple(card.app.appId, sub, hint)
     if (oneLine) {
         LimitTextScale {
-            Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassText(card.name, GlassType.Row.copy(fontWeight = FontWeight.Bold), Modifier.weight(1f, fill = false), maxLines = 1)
-                GlassText(sub, GlassType.Small, maxLines = 1)
-            }
+            Box(modifier.fillMaxWidth().melt(says, spring = QuickSpring)) { key(says) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassText(card.name, GlassType.Row.copy(fontWeight = FontWeight.Bold), Modifier.weight(1f, fill = false), maxLines = 1)
+                    GlassText(sub, GlassType.Small, maxLines = 1)
+                }
+            } }
         }
         return
     }
-    Column(modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        GlassText(card.name, GlassType.H1.copy(fontSize = 36.sp, letterSpacing = (-0.5).sp), maxLines = 2)
-        GlassText(sub, GlassType.Body)
-        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            GlassIcon(R.drawable.gl_ic_play, 16.dp, GlassColors.T3)
-            GlassText(
-                stringResource(when {
-                    isRunning -> R.string.applist_hint_resume
-                    other -> R.string.applist_hint_other
-                    else -> R.string.applist_hint_start
-                }),
-                GlassType.Small,
-            )
+    // One height for all names: it stands on its lower edge, and what goes away would jump with the upper one
+    Box(
+        modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = InfoHeight * LocalDensity.current.fontScale).melt(says, spring = QuickSpring),
+        contentAlignment = Alignment.BottomStart,
+    ) { key(says) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassText(card.name, GlassType.H1.copy(fontSize = 36.sp, letterSpacing = (-0.5).sp), maxLines = 2)
+            GlassText(sub, GlassType.Body)
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GlassIcon(R.drawable.gl_ic_play, 16.dp, GlassColors.T3)
+                GlassText(hint, GlassType.Small)
+            }
         }
-    }
+    } }
 }
 
 @Composable
-private fun HiddenBanner(model: AppListModel, modifier: Modifier) {
+private fun HiddenBanner(count: Int, onHide: () -> Unit) {
     Row(
-        modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(start = 18.dp, end = 6.dp),
+        Modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         GlassIcon(R.drawable.gl_ic_eye, 18.dp)
         GlassText(
-            stringResource(R.string.applist_hidden_banner, model.hiddenCount), GlassType.Label.copy(fontSize = 14.sp),
+            stringResource(R.string.applist_hidden_banner, count), GlassType.Label.copy(fontSize = 14.sp),
             Modifier.weight(1f, fill = false), maxLines = 2,
         )
         Box(
             Modifier.heightIn(min = 32.dp).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.14f))
-                .clickable { model.showHidden = false }.padding(horizontal = 14.dp),
+                .clickable(onClick = onHide).padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) { GlassText(stringResource(R.string.applist_hidden_banner_hide), GlassType.Label.copy(fontSize = 13.sp)) }
     }
@@ -619,7 +628,8 @@ private fun DetailsDialog(card: AppCard, model: AppListModel, actions: AppScreen
             .widthIn(max = 700.dp)
             .padding(horizontal = 24.dp),
     ) {
-        Row(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+        val scroll = rememberScrollState()
+        Row(Modifier.scrollEdgeFade(scroll, 24.dp).verticalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             Box(Modifier.width(168.dp).height(240.dp).clip(GlassShapes.Dialog.inner(GlassShapes.DialogInset))) {
                 val art = card.art
                 if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Placeholder(card.name)
