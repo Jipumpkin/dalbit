@@ -26,7 +26,8 @@ import kotlin.math.roundToInt
  * `--es dalbit_debug_status good` (or `poor`) the status panel shows a pretend device and network.
  * `--es dalbit_debug_state unknown` (or `offline`, `unpaired`, `online`) is what the PC list knows of it, and with
  * `--ez dalbit_debug_full true` its card has all the buttons of a real PC, which do nothing. With `--activity-single-top` both
- * also change a list that is up.
+ * also change a list that is up, as does `--es dalbit_debug_pcs 1,3,4`: which pretend PCs there are. 1 is the one meant above, the
+ * others only stand in the list.
  * `--ei dalbit_debug_glass 0` draws the screens as Android 11 and older do, 1 as Android 12, 2 as this device can.
  */
 object DebugStream {
@@ -44,6 +45,9 @@ object DebugStream {
 
     /** Null: online. */
     private var state: String? = null
+
+    /** Which pretend PCs there are. */
+    private var numbers = listOf(1)
 
     /** All the buttons of a real PC on its card. */
     @JvmField
@@ -63,6 +67,9 @@ object DebugStream {
         if (intent != null && intent.hasExtra("dalbit_debug_running")) running = intent.getIntExtra("dalbit_debug_running", 0)
         if (intent != null && intent.hasExtra("dalbit_debug_status")) sample = intent.getStringExtra("dalbit_debug_status")
         if (intent != null && intent.hasExtra("dalbit_debug_state")) state = intent.getStringExtra("dalbit_debug_state")
+        if (intent != null && intent.hasExtra("dalbit_debug_pcs")) {
+            numbers = intent.getStringExtra("dalbit_debug_pcs").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }
+        }
         if (intent != null && intent.hasExtra("dalbit_debug_full")) full = intent.getBooleanExtra("dalbit_debug_full", false)
         if (intent != null && intent.hasExtra("dalbit_debug_glass")) GlassSupport.most = intent.getIntExtra("dalbit_debug_glass", 2)
         if (intent == null || !intent.hasExtra(EXTRA_ENABLE)) return false
@@ -73,26 +80,31 @@ object DebugStream {
     }
 
     @JvmStatic
-    fun isDebugPc(details: ComputerDetails?): Boolean = details?.uuid == PC_UUID
+    fun isDebugPc(details: ComputerDetails?): Boolean = isDebugPc(details?.uuid)
 
     /** A private address that stands in for the Debug PC where one is needed (the Profile pill's dot). */
     const val LAN_ADDRESS = "192.168.0.2"
 
     @JvmStatic
-    fun pcDetails(): ComputerDetails = ComputerDetails().apply {
-        uuid = PC_UUID
-        name = "Debug PC"
+    fun pcs(): List<ComputerDetails> = numbers.map(::pcDetails)
+
+    @JvmStatic
+    fun pcDetails(): ComputerDetails = pcDetails(1)
+
+    private fun pcDetails(number: Int): ComputerDetails = ComputerDetails().apply {
+        uuid = if (number == 1) PC_UUID else "$PC_UUID-$number"
+        name = if (number == 1) "Debug PC" else "Debug PC $number"
         state = when (this@DebugStream.state) {
             "unknown" -> ComputerDetails.State.UNKNOWN
             "offline" -> ComputerDetails.State.OFFLINE
             else -> ComputerDetails.State.ONLINE
         }
         pairState = if (this@DebugStream.state == "unpaired") PairingManager.PairState.NOT_PAIRED else PairingManager.PairState.PAIRED
-        runningGameId = running
+        runningGameId = if (number == 1) running else 0
     }
 
     @JvmStatic
-    fun isDebugPc(uuid: String?): Boolean = uuid == PC_UUID
+    fun isDebugPc(uuid: String?): Boolean = uuid?.startsWith(PC_UUID) == true
 
     @JvmStatic
     fun perfSample(fps: Float, bitrateKbps: Int): PerfSample {

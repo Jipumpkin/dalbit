@@ -349,17 +349,14 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
         com.limelight.utils.DebugStream.applyIntent(this, getIntent());
         // Not set up yet (first start shows its own screens first)
         if (model == null) return;
-        boolean on = com.limelight.utils.DebugStream.isEnabled(this);
-        PcCard existing = null;
-        for (PcCard c : model.getPcs()) {
-            if (com.limelight.utils.DebugStream.isDebugPc(c.getDetails())) existing = c;
+        java.util.Map<String, ComputerDetails> wanted = new java.util.LinkedHashMap<>();
+        if (com.limelight.utils.DebugStream.isEnabled(this)) {
+            for (ComputerDetails d : com.limelight.utils.DebugStream.pcs()) wanted.put(d.uuid, d);
         }
-        if (existing != null) {
-            if (on) updateComputer(com.limelight.utils.DebugStream.pcDetails());
-            else model.remove(existing.getUuid());
-            return;
+        for (PcCard c : new java.util.ArrayList<>(model.getPcs())) {
+            if (com.limelight.utils.DebugStream.isDebugPc(c.getUuid()) && !wanted.containsKey(c.getUuid())) model.remove(c.getUuid());
         }
-        if (on) updateComputer(com.limelight.utils.DebugStream.pcDetails());
+        for (ComputerDetails d : wanted.values()) updateComputer(d);
     }
 
     @Override
