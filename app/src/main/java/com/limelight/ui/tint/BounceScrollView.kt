@@ -4,6 +4,7 @@ package com.limelight.ui.tint
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.os.Build
 import android.os.SystemClock
 import android.util.AttributeSet
@@ -80,6 +81,17 @@ open class BounceScrollView @JvmOverloads constructor(
     }
 
     private val length get() = height.toFloat()
+
+    /**
+     * A pressed row that grows takes the clipping off the views around it ([TintPress]). What is scrolled
+     * away still ends at the top and the bottom here; only the sides are open.
+     */
+    override fun dispatchDraw(canvas: Canvas) {
+        val before = canvas.save()
+        canvas.clipRect(-width, scrollY, 2 * width, scrollY + height)
+        super.dispatchDraw(canvas)
+        canvas.restoreToCount(before)
+    }
 
     @SuppressLint("Recycle")
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {

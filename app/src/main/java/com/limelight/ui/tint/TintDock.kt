@@ -54,11 +54,14 @@ object Dock {
             setPadding(ui.dp(side), ui.dp(8), ui.dp(side), ui.dp(if (ui.compact) 14 else 26))
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
         }
-        dock.addView(View(ui.context).apply { background = TintDrawable.card(ui.context, -1f, 0x73FFFFFF) },
-            LinearLayout.LayoutParams(ui.dp(44), ui.dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        dock.addView(View(ui.context).apply {
+            background = TintDrawable.card(ui.context, -1f, 0x73FFFFFF)
+            ui.parts += this
+        }, LinearLayout.LayoutParams(ui.dp(44), ui.dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        ui.parts += info
 
         val pills = ui.line(10)
-        for (e in exits) pills.addView(exit(ui, e), if (tall) LinearLayout.LayoutParams(0, ui.dp(48), 1f)
+        for (e in exits) pills.addView(exit(ui, e).also { ui.parts += it }, if (tall) LinearLayout.LayoutParams(0, ui.dp(48), 1f)
             else LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(48)))
         if (tall) {
             dock.addView(info, wide())
@@ -87,6 +90,7 @@ object Dock {
                 for (t in line) {
                     val view = tile(ui, t, size, labels)
                     if (ui.firstFocus == null) ui.firstFocus = view
+                    ui.parts += view
                     addView(view, LinearLayout.LayoutParams(0, height, 1f))
                 }
                 // Every label keeps the room of the tallest (two lines, or Korean beside Latin), so the icons stay level
@@ -186,7 +190,9 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
     private var holding = false
 
     init {
-        background = LayerDrawable(arrayOf(ground, TintPressDrawable(0, Tint.PRESS, radius, density)))
+        val press = TintPressDrawable(0, Tint.PRESS, radius, density)
+        background = LayerDrawable(arrayOf(ground, press))
+        TintPress(this, press, TintPress.HIGH, TintPress.WIDE)
         setWillNotDraw(false)
         isClickable = true
         isLongClickable = true

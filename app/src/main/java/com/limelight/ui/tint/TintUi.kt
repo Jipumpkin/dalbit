@@ -1,8 +1,5 @@
 package com.limelight.ui.tint
 
-import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
-import android.animation.StateListAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -108,6 +105,11 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     /** Where a keyboard or gamepad starts on this page. */
     var firstFocus: View? = null
 
+    /** What is on a panel: it comes after the panel's ground. */
+    internal var words: ViewGroup? = null
+    /** What a page is made of that can grow out of a button: each comes when there is ground under it. */
+    internal val parts = ArrayList<View>()
+
     private val syncs = ArrayList<() -> Unit>()
 
     /** Runs [update] now and at every [sync]. */
@@ -175,21 +177,17 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         }
     }
 
-    /** Makes [view] something to press: its ground, the focus ring and, with [shrink], the kit's press. */
-    fun <T : View> pressable(view: T, fill: Int, radiusDp: Float, shrink: Boolean, onClick: (() -> Unit)?): T {
-        view.background = TintPressDrawable(fill, Tint.PRESS, if (radiusDp < 0f) -1f else radiusDp * density, density)
+    /**
+     * Makes [view] something to press: its ground, the focus ring and the press. A [button] grows more than a row and is lit more
+     * under the finger. [highDp]: how much higher it gets, for where there is less room than usual.
+     */
+    fun <T : View> pressable(view: T, fill: Int, radiusDp: Float, button: Boolean, highDp: Float = TintPress.HIGH, onClick: (() -> Unit)?): T {
+        val ground = TintPressDrawable(fill, Tint.PRESS, if (radiusDp < 0f) -1f else radiusDp * density, density, card = !button)
+        view.background = ground
+        TintPress(view, ground, highDp, if (button) TintPress.WIDE else TintPress.ROW)
         view.isFocusable = true
         if (Build.VERSION.SDK_INT >= 26) view.defaultFocusHighlightEnabled = false
         if (onClick != null) view.setOnClickListener { onClick() }
-        if (shrink) view.stateListAnimator = StateListAnimator().apply {
-            fun to(s: Float, ms: Long) = AnimatorSet().apply {
-                playTogether(ObjectAnimator.ofFloat(view, View.SCALE_X, s), ObjectAnimator.ofFloat(view, View.SCALE_Y, s))
-                duration = ms
-                interpolator = android.view.animation.PathInterpolator(0.3f, 1.4f, 0.5f, 1f)
-            }
-            addState(intArrayOf(android.R.attr.state_pressed), to(0.95f, 120))
-            addState(intArrayOf(), to(1f, 220))
-        }
         return view
     }
 
@@ -202,7 +200,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             setPadding(pad, pad, pad, pad)
             contentDescription = description
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
-        }, fill, -1f, true, onClick)
+        }, fill, -1f, true, onClick = onClick)
     }
 
     /** `.pill.lg` in the kit. */
@@ -222,7 +220,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             setPadding(dp(20), dp(8), dp(20), dp(8))
             if (action.icon != 0) addView(icon(action.icon, 18, ink))
             addView(text(action.label, 16f, ink, bold).apply { gravity = Gravity.CENTER })
-        }, fill, -1f, true, action.onClick)
+        }, fill, -1f, true, onClick = action.onClick)
     }
 
     private val panelMargin get() = dp(if (compact) 12 else 24)
@@ -233,6 +231,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         val pad = dp(if (compact) 16 else 22)
         content.setPadding(pad, pad, pad, pad)
         content.background = TintDrawable.create(context, if (compact) 34f else 44f)
+        words = content
         // Swallows the taps that would otherwise count as outside
         content.setOnTouchListener { _, _ -> true }
         return FrameLayout(context).apply {
@@ -306,7 +305,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
                 maxLines = 3
                 ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }, 0x14FFFFFF, 24f, true, onClick)
+        }, 0x14FFFFFF, 24f, true, onClick = onClick)
 
     /**
      * A slider for the whole numbers from [min] to [max] with its name and value over it or, [inline], beside it.
@@ -331,7 +330,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             value.text = say(get())
         }
         if (onType != null) {
-            pressable(value, 0, 14f, true, onType)
+            pressable(value, 0, 14f, true, onClick = onType)
             // Right of the bar, which has the arrow keys to itself
             value.isFocusable = false
             bar.setOnClickListener { onType() }

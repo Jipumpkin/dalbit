@@ -3,12 +3,16 @@ package com.limelight.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.graphics.drawable.LayerDrawable
+import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintDrawable
+import com.limelight.ui.tint.TintPress
+import com.limelight.ui.tint.TintPressDrawable
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -18,7 +22,19 @@ object StreamButton {
 
     @JvmStatic
     fun paint(button: View, on: Boolean) {
-        button.background = TintDrawable.create(button.context, -1f, if (on) Tint.ACCENT else FILL)
+        val fill = if (on) Tint.ACCENT else FILL
+        val now = (button.background as? LayerDrawable)?.getDrawable(0) as? TintDrawable
+        if (now != null) {
+            now.fillColor = fill
+            return
+        }
+        val press = TintPressDrawable(0, Tint.PRESS, -1f, button.resources.displayMetrics.density)
+        // The drawables bring a padding of their own, which is none
+        val pad = intArrayOf(button.paddingLeft, button.paddingTop, button.paddingRight, button.paddingBottom)
+        button.background = LayerDrawable(arrayOf(TintDrawable.create(button.context, -1f, fill), press))
+        button.setPadding(pad[0], pad[1], pad[2], pad[3])
+        if (Build.VERSION.SDK_INT >= 26) button.defaultFocusHighlightEnabled = false
+        TintPress(button, press, TintPress.HIGH, TintPress.WIDE)
     }
 
     /** A tap runs [onTap]; a drag moves the button, and it never ends up off the screen. */
@@ -38,6 +54,8 @@ object StreamButton {
                 MotionEvent.ACTION_DOWN -> {
                     // Fully visible while touched
                     view.alpha = 1f
+                    view.drawableHotspotChanged(event.x, event.y)
+                    view.isPressed = true
                     startX = event.rawX
                     startY = event.rawY
                     fromX = view.x
@@ -52,9 +70,13 @@ object StreamButton {
                 }
                 MotionEvent.ACTION_UP -> {
                     view.alpha = idleAlpha
+                    view.isPressed = false
                     if (!moving) view.performClick()
                 }
-                MotionEvent.ACTION_CANCEL -> view.alpha = idleAlpha
+                MotionEvent.ACTION_CANCEL -> {
+                    view.alpha = idleAlpha
+                    view.isPressed = false
+                }
             }
             true
         }

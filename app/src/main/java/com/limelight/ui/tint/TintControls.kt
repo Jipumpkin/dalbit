@@ -124,8 +124,9 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(-1)
-                background = TintPressDrawable(0, Tint.PRESS, -1f, d)
-                    .let { android.graphics.drawable.InsetDrawable(it, 0, gap, 0, gap) }
+                val ground = TintPressDrawable(0, Tint.PRESS, -1f, d)
+                background = android.graphics.drawable.InsetDrawable(ground, 0, gap, 0, gap)
+                TintPress(this, ground, 4f, TintPress.ROW)
                 // After the background, which brings a padding of its own
                 val pad = ((if (fill) 6 else 16) * d).roundToInt()
                 setPadding(pad, 0, pad, 0)

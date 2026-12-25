@@ -3,10 +3,12 @@ package com.limelight.ui.tint
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
@@ -14,6 +16,7 @@ import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.toPath
+import com.limelight.ui.glass.liquid.PressFeel
 
 /** An iOS-like rounded rectangle; [radius] < 0 makes a capsule (fully round ends, as the kit's pills). */
 internal fun squircle(path: Path, left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
@@ -127,18 +130,28 @@ class TintDrawable(
 }
 
 /**
- * The ground of something to press inside a tint surface: [fill] at rest, [pressed] added under a finger
- * or a mouse pointer, and a white ring while the keyboard or a gamepad is on it (a view that is
- * focusable, but not in touch mode, is only ever focused then).
+ * The ground of something to press inside a tint surface: [fill] at rest, [hover] over it under a mouse pointer, light around the
+ * finger while it is pressed ([TintPress]), and a white ring while the keyboard or a gamepad is on it (a view that is focusable,
+ * but not in touch mode, is only ever focused then). [card]: there is text on it, or it is as large as a row.
  */
 class TintPressDrawable(
     fill: Int,
-    private val pressed: Int,
+    private val hover: Int,
     private val radiusPx: Float,
     private val density: Float,
+    private val card: Boolean = false,
 ) : Drawable() {
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
-    private val pressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pressed }
+    private val hoverPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = hover }
+    private val glow by lazy(LazyThreadSafetyMode.NONE) { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1 } }
+    private val finger by lazy(LazyThreadSafetyMode.NONE) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            // `smoothstep`, which the light of the other screens fades with
+            shader = RadialGradient(0f, 0f, 1f, IntArray(FADE.size) { ((FADE[it] * 255).toInt() shl 24) or 0xFFFFFF },
+                null, Shader.TileMode.CLAMP)
+        }
+    }
+    private val place = Matrix()
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = -1
         style = Paint.Style.STROKE
@@ -147,7 +160,17 @@ class TintPressDrawable(
     private val path = Path()
     private val ringPath = Path()
     private var down = false
+    private var hovered = false
     private var focused = false
+    private var x = Float.NaN
+    private var y = 0f
+
+    /** Told when a press begins and ends. */
+    internal var onPress: ((Boolean) -> Unit)? = null
+
+    /** How far it is pressed. */
+    internal var level = 0f
+        set(value) { if (field != value) { field = value; invalidateSelf() } }
 
     /** The one in use out of several: it gets a ring in the accent colour. */
     var chosen = false
@@ -161,16 +184,29 @@ class TintPressDrawable(
 
     override fun onStateChange(state: IntArray): Boolean {
         var d = false
+        var h = false
         var f = false
         for (s in state) when (s) {
-            android.R.attr.state_pressed, android.R.attr.state_hovered -> d = true
+            android.R.attr.state_pressed -> d = true
+            android.R.attr.state_hovered -> h = true
             android.R.attr.state_focused -> f = true
         }
-        if (d == down && f == focused) return false
-        down = d
+        if (d != down) {
+            down = d
+            onPress?.invoke(d)
+        }
+        if (h == hovered && f == focused) return false
+        hovered = h
         focused = f
         invalidateSelf()
         return true
+    }
+
+    /** Where the finger is. */
+    override fun setHotspot(x: Float, y: Float) {
+        this.x = x
+        this.y = y
+        if (level > 0f) invalidateSelf()
     }
 
     override fun onBoundsChange(bounds: Rect) {
@@ -185,7 +221,20 @@ class TintPressDrawable(
 
     override fun draw(canvas: Canvas) {
         if (fillPaint.alpha != 0) canvas.drawPath(path, fillPaint)
-        if (down) canvas.drawPath(path, pressPaint)
+        if (hovered) canvas.drawPath(path, hoverPaint)
+        if (level > 0f) {
+            glow.alpha = ((if (card) PressFeel.CardGlow else PressFeel.Glow) * level * 255).toInt().coerceIn(0, 255)
+            canvas.drawPath(path, glow)
+            val b = bounds
+            val reach = minOf(b.width(), b.height()) * if (card) 4f else PressFeel.Reach
+            place.setScale(reach, reach)
+            // The confirm key says nothing of where
+            place.postTranslate(if (x.isNaN()) b.exactCenterX() else x.coerceIn(b.left.toFloat(), b.right.toFloat()),
+                if (x.isNaN()) b.exactCenterY() else y.coerceIn(b.top.toFloat(), b.bottom.toFloat()))
+            finger.shader.setLocalMatrix(place)
+            finger.alpha = ((if (card) PressFeel.CardFinger else PressFeel.Finger) * level * 255).toInt().coerceIn(0, 255)
+            canvas.drawPath(path, finger)
+        }
         if (chosen || focused) {
             ring.color = if (focused) -1 else Tint.ACCENT
             canvas.drawPath(ringPath, ring)
@@ -202,4 +251,9 @@ class TintPressDrawable(
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    private companion object {
+        /** From the finger outwards. */
+        val FADE = floatArrayOf(1f, 0.844f, 0.5f, 0.156f, 0f)
+    }
 }

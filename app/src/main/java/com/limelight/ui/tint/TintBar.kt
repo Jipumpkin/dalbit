@@ -91,8 +91,9 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
             set(value) { view.visibility = if (value) VISIBLE else GONE }
     }
 
-    private fun press(view: View, fill: Int, onClick: () -> Unit): TintPressDrawable {
-        ui.pressable(view, fill, -1f, true, onClick)
+    /** The bar cuts off what is outside it, so what is on it only grows up to its edge. */
+    private fun press(view: View, fill: Int, highDp: Float = 4f, onClick: () -> Unit): TintPressDrawable {
+        ui.pressable(view, fill, -1f, true, highDp, onClick)
         val ground = view.background as TintPressDrawable
         // Drawn smaller than it is; the inset would otherwise become the view's padding
         val pad = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
@@ -113,7 +114,7 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
             addView(words)
         }
         val fill = if (accent) Tint.ACCENT else 0
-        val item = Item(view, press(view, fill, onClick), words, fill)
+        val item = Item(view, press(view, fill, onClick = onClick), words, fill)
         put(view, LayoutParams.WRAP_CONTENT)
         return item
     }
@@ -126,7 +127,7 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
             addView(ui.icon(icon, 18, ink))
         }
         ViewCompat.setTooltipText(view, description)
-        val item = Item(view, press(view, 0, onClick), null, 0)
+        val item = Item(view, press(view, 0, onClick = onClick), null, 0)
         put(view, ui.dp(48))
         return item
     }
@@ -145,8 +146,7 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
             contentDescription = description
             addView(ui.icon(R.drawable.gl_ic_grid, 16, Tint.TEXT3))
         }
-        val item = Item(view, press(view, 0) { onTap?.invoke() }, null, 0)
-        view.stateListAnimator = null
+        val item = Item(view, press(view, 0, 0f) { onTap?.invoke() }, null, 0)
         if (onTap == null) {
             // Nothing to do without moving it, so no stop for a keyboard
             view.isFocusable = false
