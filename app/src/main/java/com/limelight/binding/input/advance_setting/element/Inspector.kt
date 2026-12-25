@@ -387,7 +387,7 @@ class Inspector(private val context: Context, private val editor: ElementControl
             setPadding(ui.dp(14), 0, ui.dp(12), 0)
             addView(value, share())
             addView(ui.icon(icon, 16, Tint.TEXT3))
-        }, TintUi.FIELD, TintUi.FIELD_RADIUS, false, onClick)
+        }, TintUi.FIELD, TintUi.FIELD_RADIUS, false, onClick = onClick)
         ui.keep {
             value.text = get()
             box.contentDescription = "$label, ${value.text}"
@@ -483,18 +483,21 @@ class Inspector(private val context: Context, private val editor: ElementControl
 
     /** With the ratio kept, each of the two takes the other along. */
     fun size() {
-        number(R.string.deck_in_width, { element.widthRange.first }, { reach(mostWide(), element.getElementWidth()) },
+        number(R.string.deck_in_width, ::leastWide, { reach(mostWide(), element.getElementWidth()) },
             { element.getElementWidth() }, most = ::mostWide) {
             if (element.isAspectRatioLocked()) element.resizeFromWidth(it, edits.startWidth, edits.startHeight)
             else element.resizeTo(it, element.getElementHeight())
         }
-        number(R.string.deck_in_height, { element.heightRange.first }, { reach(mostHigh(), element.getElementHeight()) },
+        number(R.string.deck_in_height, ::leastHigh, { reach(mostHigh(), element.getElementHeight()) },
             { element.getElementHeight() }, most = ::mostHigh) {
             if (element.isAspectRatioLocked()) element.resizeFromWidth((it.toFloat() * edits.startWidth / edits.startHeight).roundToInt(), edits.startWidth, edits.startHeight)
             else element.resizeTo(element.getElementWidth(), it)
         }
     }
 
+    private fun leastWide() = element.leastWidth(element.getElementWidth(), element.getElementHeight())
+    private fun leastHigh() = if (!element.isAspectRatioLocked()) element.heightRange.first
+        else (leastWide().toFloat() * element.getElementHeight() / maxOf(1, element.getElementWidth())).roundToInt()
     private fun mostWide() = element.getSliderWidthLimit(element.getElementWidth(), element.getElementHeight())
     private fun mostHigh() = if (!element.isAspectRatioLocked()) element.heightRange.last
         else mostWide() * element.getElementHeight() / maxOf(1, element.getElementWidth())

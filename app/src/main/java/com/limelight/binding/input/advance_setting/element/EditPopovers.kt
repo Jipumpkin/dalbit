@@ -69,7 +69,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
 
     fun size(element: Element, close: () -> Unit): Window = window(R.string.deck_size_title, 340, close) { ui ->
         val edits = ElementEdits(editor, element)
-        addView(ui.slider(str(R.string.crown_ctx_size), { LEAST_SIZE },
+        addView(ui.slider(str(R.string.crown_ctx_size), { element.leastWidth(element.getElementWidth(), element.getElementHeight()) },
             // As far as a button mostly goes, so a finger can hit a size; the handles take it further
             { minOf(element.getSliderWidthLimit(element.getElementWidth(), element.getElementHeight()), maxOf(ui.dp(320), element.getElementWidth())) },
             { element.getElementWidth() }, { "${element.getElementWidth()} × ${element.getElementHeight()}" }, onRest = { edits.rest() }) {
@@ -137,7 +137,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
             gravity = Gravity.CENTER
             minHeight = ui.dp(50)
             setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
-        }, 0x14FFFFFF, 18f, true, onClick)
+        }, 0x14FFFFFF, 18f, true, onClick = onClick)
 
     /** For several buttons at once; it stays open, since one step seldom does it. */
     fun align(close: () -> Unit): Window = window(R.string.crown_multi_popup_align, 440, close) { ui ->
@@ -282,7 +282,6 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
     }
 
     private companion object {
-        const val LEAST_SIZE = 40
         const val ICON = 48
         const val GAP = 4
         val CORNERS = listOf(R.string.crown_radius_sharp, R.string.crown_radius_pill, R.string.crown_radius_round)

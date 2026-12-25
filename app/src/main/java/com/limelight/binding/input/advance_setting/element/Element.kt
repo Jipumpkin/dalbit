@@ -1015,9 +1015,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val deltaW = (rawDx * signX).roundToInt()
         val deltaH = (rawDy * signY).roundToInt()
         val density = resources.displayMetrics.density
-        val minSide = (36f * density).roundToInt()
-        val minW = maxOf(widthMin, minSide).coerceAtMost(widthMax)
-        val minH = maxOf(heightMin, minSide).coerceAtMost(heightMax)
+        val minW = widthRange.first
+        val minH = heightRange.first
         val maxW = if (elementType == ELEMENT_TYPE_WHEEL_PAD) widthMax
         else minOf(widthMax, (260f * density).roundToInt()).coerceAtLeast(minW)
         val maxH = if (elementType == ELEMENT_TYPE_WHEEL_PAD) heightMax
@@ -1055,8 +1054,18 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     fun getMaxWidthLimit(): Int = widthMax
 
-    val widthRange: IntRange get() = maxOf(widthMin, 36)..widthMax
-    val heightRange: IntRange get() = maxOf(heightMin, 36)..heightMax
+    /** A finger still hits this. A button that is smaller already, as some of the templates' are, stays so until its size is changed. */
+    private val leastSide get() = (36f * resources.displayMetrics.density).roundToInt()
+
+    /** What the corners, the sliders and a number typed in can make of it. */
+    val widthRange: IntRange get() = maxOf(widthMin, leastSide).coerceAtMost(widthMax)..widthMax
+    val heightRange: IntRange get() = maxOf(heightMin, leastSide).coerceAtMost(heightMax)..heightMax
+
+    /** The least width [resizeFromWidth] goes to: with the ratio kept, the height may be there first. */
+    fun leastWidth(startWidth: Int, startHeight: Int): Int {
+        if (!isAspectRatioLocked() || startWidth <= 0 || startHeight <= 0) return widthRange.first
+        return maxOf(widthRange.first, kotlin.math.ceil(heightRange.first.toDouble() * startWidth / startHeight).toInt())
+    }
 
     fun getSliderWidthLimit(startWidth: Int, startHeight: Int): Int {
         if (!isAspectRatioLocked() || startWidth <= 0 || startHeight <= 0) return widthMax
@@ -1065,17 +1074,28 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     fun resizeFromWidth(targetWidth: Int, startWidth: Int, startHeight: Int) {
         if (!isAspectRatioLocked() || startWidth <= 0 || startHeight <= 0) {
-            resizeTo(targetWidth, startHeight)
+            resizeTo(targetWidth.coerceAtLeast(widthRange.first), startHeight)
             return
         }
         val ratio = startHeight.toDouble() / startWidth
         val maxWidth = getSliderWidthLimit(startWidth, startHeight)
-        val minWidth = maxOf(widthMin, 36, kotlin.math.ceil(maxOf(heightMin, 36) / ratio).toInt())
+        val minWidth = leastWidth(startWidth, startHeight)
         if (maxWidth < minWidth) return
         val width = targetWidth.coerceIn(minWidth, maxWidth)
         resizeTo(width, (width * ratio).roundToInt())
     }
 
+    /** Larger or smaller in its shape, until one side is as short as it can be made. */
+    fun scaleBy(factor: Float) {
+        val w = getElementWidth()
+        val h = getElementHeight()
+        if (w <= 0 || h <= 0) return
+        val f = if (factor >= 1f) factor
+            else maxOf(factor, widthRange.first.toFloat() / w, heightRange.first.toFloat() / h).coerceAtMost(1f)
+        resizeTo((w * f).roundToInt(), (h * f).roundToInt())
+    }
+
+    /** Also brings back what was saved, so it does not mind how small that is. */
     fun resizeTo(targetWidth: Int, targetHeight: Int) {
         val maxW = widthMax.coerceAtLeast(widthMin.coerceAtLeast(36))
         val maxH = heightMax.coerceAtLeast(heightMin.coerceAtLeast(36))

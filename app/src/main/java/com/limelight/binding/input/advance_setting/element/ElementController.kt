@@ -2170,9 +2170,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         for (el in multiSelection) {
-            val newW = (el.getElementWidth() * factor).roundToInt()
-            val newH = (el.getElementHeight() * factor).roundToInt()
-            el.resizeTo(newW, newH)
+            el.scaleBy(factor)
             el.save()
             el.persistCrownLayoutExtras()
         }
