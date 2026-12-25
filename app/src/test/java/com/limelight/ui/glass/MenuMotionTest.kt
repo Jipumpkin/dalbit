@@ -151,6 +151,71 @@ class MenuMotionTest {
         }
     }
 
+    /** A question in the place of the menu, as [MenuGrowth] does it. */
+    private fun MenuMotion.asks(spot: Spot, question: Rect) {
+        moved(spot.menu, question)
+        swap()
+        asks = true
+    }
+
+    @Test fun turnsIntoAQuestionAndBackAtAnyMomentWithoutAJump() {
+        for (spot in listOf(more, chip, card)) {
+            val question = Rect(overButton(spot.button, Question, Screen, 24f), Question)
+            // The old text and the new one count together: at the change one takes the place of the other
+            fun MenuShape.all() = listOf(box.left, box.top, box.right, box.bottom, r, ink + gone, body, glow, own, ask, there)
+            val most = FloatArray(11)
+            fun MenuMotion.go(steps: Int, place: Rect, look: (Int, Float) -> Unit) {
+                var last = shape(spot.button, spot.button, place, 38f).all()
+                repeat(steps) {
+                    step(1 / 240.0)
+                    val now = shape(spot.button, spot.button, place, 38f).all()
+                    for (i in now.indices) look(i, abs(now[i] - last[i]))
+                    last = now
+                }
+            }
+            MenuMotion().run {
+                val watch = { i: Int, much: Float -> most[i] = maxOf(most[i], much) }
+                turn(true); go(400, spot.menu, watch)
+                asks(spot, question); go(400, question, watch)
+                turn(false); go(400, question, watch)
+            }
+            for (first in 1..160 step 5) for (second in listOf(1, 7, 20, 45, 90)) for (melts in listOf(false, true)) {
+                val motion = MenuMotion()
+                fun go(steps: Int, place: Rect) = motion.go(steps, place) { i, much ->
+                    // To melt is not on the way that was watched
+                    val limit = if (i == 10) 0.04f else most[i] * 1.6f + 0.02f
+                    assertTrue("$first, $second, $melts: number $i changed by $much, not more than $limit", much <= limit)
+                }
+                motion.turn(true); go(first, spot.menu)
+                val before = motion.at(spot).box
+                motion.asks(spot, question)
+                assertRect(before, motion.shape(spot.button, spot.button, question, 38f).box, 0.6f)
+                go(second, question)
+                motion.turn(false, melts); go(3, question)
+                motion.turn(true); go(6, question)
+                motion.turn(false, melts); go(700, question)
+                assertTrue(motion.still)
+                if (melts) assertEquals(0f, motion.shape(spot.button, spot.button, question, 38f).there, 0f)
+                motion.again()
+                assertRect(spot.button, motion.shape(spot.button, spot.button, question, 38f).box)
+            }
+        }
+    }
+
+    /** Why [MenuFeel.WaryDeaf] is there: the second tap of a double one on "End session", the last item but one, could hit the red button. */
+    @Test fun theRedButtonCanBeWhereTheItemWas() {
+        val room = Size(1423f, 889f)
+        val menu = Size(320f, 420f)
+        val hit = listOf(Offset(60f, 60f), Offset(1310f, 60f), Offset(60f, 780f), Offset(1310f, 780f)).map { corner ->
+            val button = Rect(corner, Size(52f, 52f))
+            val item = Rect(overButton(button, menu, room, 24f) + Offset(8f, menu.height - 8 - 52 * 2), Size(menu.width - 16, 52f))
+            val red = Rect(overButton(button, Question, room, 24f) + Offset(22f, Question.height - 22 - 52 * 2 - 10), Size(Question.width - 44, 52f))
+            red.overlaps(item)
+        }
+        assertEquals(listOf(false, false, true, true), hit)
+        assertTrue(MenuFeel.WaryDeaf >= 500)
+    }
+
     @Test fun aPressedButtonGoesOnFromTheSizeItHas() {
         val motion = MenuMotion()
         val pressed = more.button.inflate(4f)
@@ -175,14 +240,16 @@ class MenuMotionTest {
         assertEquals(Offset(24f, 24f), overButton(Rect(Offset(-20f, 10f), Size(52f, 52f)), Size(320f, 200f), room, 24f))
     }
 
-    private fun assertRect(expected: Rect, actual: Rect) {
-        assertEquals(expected.left, actual.left, 0.02f)
-        assertEquals(expected.top, actual.top, 0.02f)
-        assertEquals(expected.right, actual.right, 0.02f)
-        assertEquals(expected.bottom, actual.bottom, 0.02f)
+    private fun assertRect(expected: Rect, actual: Rect, near: Float = 0.02f) {
+        assertEquals(expected.left, actual.left, near)
+        assertEquals(expected.top, actual.top, near)
+        assertEquals(expected.right, actual.right, near)
+        assertEquals(expected.bottom, actual.bottom, near)
     }
 
     private companion object {
         val Screen = Size(568f, 880f)
+        /** That of a question with one line of text. */
+        val Question = Size(320f, 214f)
     }
 }

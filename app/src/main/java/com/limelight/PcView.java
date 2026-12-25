@@ -269,25 +269,6 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
         }
     }
 
-    /** Overflow: things rarely needed (help) and the update check. */
-    /** The ⋮ of the PC and app list headers: update check, help, bug report. */
-    static void showHomeMoreMenu(android.app.Activity activity) {
-        java.util.List<com.limelight.ui.DeckDialog.Item> items = new java.util.ArrayList<>();
-        items.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.update_check), () ->
-                com.limelight.utils.UpdateChecker.check(activity), null, false,
-                com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_action_reset));
-        if (!activity.getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
-            items.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.help), () ->
-                    HelpLauncher.launchSetupGuide(activity), null, false,
-                    com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_info));
-        }
-        items.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.report_bug), () ->
-                openBugReport(activity), null, false,
-                com.limelight.ui.DeckDialog.TONE_NORMAL, R.drawable.phc_bug));
-        items.add(new com.limelight.ui.DeckDialog.Item(activity.getString(R.string.game_menu_close), null));
-        com.limelight.ui.DeckDialog.list(activity, activity.getString(R.string.home_more), items, null).show();
-    }
-
     /** Opens the bug report form with the app version and the device already filled in. */
     private static void openBugReport(android.app.Activity activity) {
         String version = "";
@@ -484,91 +465,22 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
         }).start();
     }
 
-    private void doOTPPair(final ComputerDetails computer) {
-        Context context = PcView.this;
-
-        LinearLayout layout = new LinearLayout(context);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(50, 40, 50, 40);
-
-        final EditText otpInput = new EditText(context);
-        otpInput.setHint("PIN");
-        otpInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-        otpInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        otpInput.setFilters(new InputFilter[] { new InputFilter.LengthFilter(4) });
-
-        final EditText passphraseInput = new EditText(context);
-        passphraseInput.setHint(getString(R.string.pair_passphrase_hint));
-        passphraseInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        passphraseInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-
-        layout.addView(otpInput);
-        layout.addView(passphraseInput);
-
-        AlertDialog.Builder dialogBuilder = new AlertDialog.Builder(context);
-        dialogBuilder.setTitle(R.string.pcview_menu_pair_pc_otp);
-        dialogBuilder.setView(layout);
-
-        dialogBuilder.setPositiveButton(getString(R.string.proceed), null);
-
-        dialogBuilder.setNegativeButton(getString(R.string.cancel), (dialog, which) -> dialog.dismiss());
-        AlertDialog dialog = dialogBuilder.create();
-        dialog.show();
-
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String pin = otpInput.getText().toString();
-            String passphrase = passphraseInput.getText().toString();
-            if (pin.length() != 4) {
-                Toast.makeText(context, getString(R.string.pair_pin_length_msg), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (passphrase.length() < 4 ) {
-                Toast.makeText(context, getString(R.string.pair_passphrase_length_msg), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            doPair(computer, pin, passphrase);
-            dialog.dismiss(); // Manually dismiss the dialog if the input is valid
-        });
-    }
-
     /**
-     * Power button of a PC card: wakes an offline PC, puts an online one to sleep (quitting the
-     * running app first), or pairs it. Runs right away unless the main settings ask to confirm.
+     * What the power button of a PC card does: wakes an offline PC, puts an online one to sleep (quitting the running app
+     * first), or pairs it.
      */
-    private void onPowerButton(ComputerDetails details) {
-        if (com.limelight.utils.DebugStream.isDebugPc(details)) return;
-        if (details.state == ComputerDetails.State.OFFLINE || details.state == ComputerDetails.State.UNKNOWN) {
-            confirmPowerAction(R.string.pc_wake_confirm_title, R.string.pc_wake_confirm_message,
-                    R.string.pc_wake_confirm_button, () -> doWakeOnLan(details));
-        }
-        else if (details.state == ComputerDetails.State.ONLINE && details.pairState != PairState.PAIRED) {
-            doPair(details, null, null);
-        }
-        else if (details.state == ComputerDetails.State.ONLINE) {
-            if (managerBinder == null) {
-                Toast.makeText(this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
-                return;
-            }
-            final boolean quitFirst = details.runningGameId != 0;
-            confirmPowerAction(R.string.pc_sleep_confirm_title,
-                    quitFirst ? R.string.pc_sleep_confirm_message_quit : R.string.pc_sleep_confirm_message,
-                    R.string.pc_sleep_confirm_button,
-                    () -> ServerHelper.doSleep(PcView.this, details, managerBinder, quitFirst));
-        }
+    private static PcAction powerAction(ComputerDetails details) {
+        if (details.state != ComputerDetails.State.ONLINE) return PcAction.WOL;
+        if (details.pairState != PairState.PAIRED) return PcAction.PAIR;
+        return details.runningGameId != 0 ? PcAction.QUIT_AND_SLEEP : PcAction.SLEEP;
     }
 
-    private void confirmPowerAction(int title, int message, int button, Runnable action) {
-        if (!PreferenceManager.getDefaultSharedPreferences(this)
-                .getBoolean(com.limelight.profiles.ProfilesManager.CONFIRM_PC_POWER_PREF, false)) {
-            action.run();
-            return;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(title)
-                .setMessage(message)
-                .setPositiveButton(button, (d, w) -> action.run())
-                .setNegativeButton(R.string.no, null)
-                .show();
+    @Override
+    public PcAction asksPower(PcCard card) {
+        PcAction action = powerAction(card.getDetails());
+        if (action == PcAction.PAIR || !PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean(com.limelight.profiles.ProfilesManager.CONFIRM_PC_POWER_PREF, false)) return null;
+        return action;
     }
 
     private void doWakeOnLan(final ComputerDetails computer) {
@@ -676,7 +588,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
                 return;
 
             case PAIR_OTP:
-                doOTPPair(details);
+                com.limelight.ui.pcs.OtpWindow.open(this, (pin, passphrase) -> doPair(details, pin, passphrase));
                 return;
 
             case UNPAIR:
@@ -692,16 +604,11 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
                     LimeLog.info("Ignoring delete PC request from monkey");
                     return;
                 }
-                UiHelper.displayDeletePcConfirmationDialog(this, details, new Runnable() {
-                    @Override
-                    public void run() {
-                        if (managerBinder == null) {
-                            Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        removeComputer(details);
-                    }
-                }, null);
+                if (managerBinder == null) {
+                    Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                removeComputer(details);
                 return;
 
             case RESUME:
@@ -717,14 +624,17 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
                     Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
                     return;
                 }
-                // Display a confirmation dialog first
-                UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
-                    @Override
-                    public void run() {
-                        ServerHelper.doQuit(PcView.this, details,
-                                new NvApp("app", null, 0, false), managerBinder, null);
-                    }
-                }, null);
+                ServerHelper.doQuit(this, details, new NvApp("app", null, 0, false), managerBinder, null);
+                return;
+
+            case SLEEP:
+            case QUIT_AND_SLEEP:
+                if (com.limelight.utils.DebugStream.isDebugPc(details)) return;
+                if (managerBinder == null) {
+                    Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                ServerHelper.doSleep(this, details, managerBinder, action == PcAction.QUIT_AND_SLEEP);
                 return;
 
             case DETAILS:
@@ -870,7 +780,8 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
     public void power(PcCard card) {
         // A tap right after the button turned into sleep is ignored (see PcCard.powerArmed)
         if (!card.powerArmed()) return;
-        onPowerButton(card.getDetails());
+        if (com.limelight.utils.DebugStream.isDebugPc(card.getDetails())) return;
+        runPcAction(card.getDetails(), powerAction(card.getDetails()));
     }
 
     @Override

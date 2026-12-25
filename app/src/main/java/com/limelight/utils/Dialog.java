@@ -38,6 +38,7 @@ public class Dialog implements Runnable {
 
             rundownDialogs.clear();
         }
+        com.limelight.ui.glass.MessageWindow.closeAll();
     }
 
     public static void displayDialog(final Activity activity, String title, String message, final boolean endAfterDismiss)
@@ -61,6 +62,10 @@ public class Dialog implements Runnable {
     public void run() {
         // If we're dying, don't bother creating a dialog
         if (activity.isFinishing())
+            return;
+
+        // Without a screen of glass there is nothing its glass could show: the system's own window
+        if (com.limelight.ui.glass.MessageWindow.show(activity, title, message, runOnDismiss))
             return;
 
         alert = new AlertDialog.Builder(activity).create();

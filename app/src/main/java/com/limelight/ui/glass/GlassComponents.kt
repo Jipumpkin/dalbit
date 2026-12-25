@@ -49,6 +49,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,9 +70,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -198,6 +203,14 @@ enum class ButtonTone(val fill: Color?, val text: Color, val glassTint: Color? =
     Ghost(Color.Transparent, GlassColors.T1),
 }
 
+/** What a button of this tone is painted with, for a menu that comes out of it. Null for plain glass. */
+@Composable
+internal fun ButtonTone.paint(): (() -> Color)? {
+    if (this == ButtonTone.Glass) return null
+    val glassOn = LocalGlassBackdrop.current != null && GlassSupport.blur && !LocalOnGlass.current
+    return remember(this, glassOn) { { if (glassOn && glassTint != null) GlassLook.dye(glassTint, tintAlpha) else fill!! } }
+}
+
 @Composable
 private fun Modifier.buttonSurface(
     tone: ButtonTone,
@@ -246,7 +259,7 @@ internal fun GlassIconButton(
     }
     Box(
         modifier
-            .then(menu?.place(press, luminance) ?: Modifier)
+            .then(menu?.place(press, luminance, tone.paint()) ?: Modifier)
             .size(size)
             .buttonSurface(tone, CircleShape, press, luminance)
             .liquidClickable(press, onClick, label = label)
@@ -257,7 +270,7 @@ internal fun GlassIconButton(
 
 /** Capsule button with optional leading icon: 44 dp, or 52 dp bold when [large]. */
 @Composable
-fun GlassPill(
+internal fun GlassPill(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -271,15 +284,19 @@ fun GlassPill(
     light: Float? = null,
     /** For a button whose work takes a while. True while it does: a mark turns in it. Its width goes smoothly after its text. */
     busy: Boolean? = null,
+    /** For a button that turns into a question. */
+    menu: PopupButton? = null,
 ) {
     val press = rememberLiquidPress()
     val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance(light) else null
     val textColor = luminance?.contentColor ?: tone.text
     Row(
         modifier
+            .then(menu?.place(press, luminance, tone.paint()) ?: Modifier)
             .heightIn(min = if (large) 52.dp else 44.dp)
             .buttonSurface(tone, GlassShapes.Pill, press, luminance)
             .liquidClickable(press, onClick, enabled)
+            .then(menu?.face() ?: Modifier)
             .padding(horizontal = if (large) 24.dp else 18.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -523,6 +540,8 @@ fun SettingRow(
 fun GlassFieldBox(
     modifier: Modifier = Modifier,
     focused: Boolean = false,
+    /** What is in it cannot be used. */
+    wrong: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -531,8 +550,8 @@ fun GlassFieldBox(
             .clip(GlassShapes.Field)
             .background(Color.White.copy(alpha = 0.08f))
             .border(
-                if (focused) 2.dp else 1.dp,
-                if (focused) GlassColors.Accent else Color.White.copy(alpha = 0.14f),
+                if (focused || wrong) 2.dp else 1.dp,
+                if (wrong) GlassColors.DangerText else if (focused) GlassColors.Accent else Color.White.copy(alpha = 0.14f),
                 GlassShapes.Field,
             )
             .padding(horizontal = 16.dp),

@@ -134,6 +134,8 @@ internal fun GlassLayers(overlay: GlassOverlay, screen: Backdrop) {
 internal enum class PopupLook(val dim: Float, val glassDim: Float, val clearDim: Float) {
     /** Comes out of its button, which turns into it ([MenuGrowth]). */
     Menu(0.18f, 0.45f, 0.50f),
+    /** A question ([GlassAsk]) in the same way, or in the glass of the menu that led to it. Without a button it is a [Window]. */
+    Ask(0.28f, 0.56f, 0.52f),
     /** In the middle of the screen, where its glass gathers ([WindowGrowth]). */
     Window(0.45f, 0.56f, 0.52f),
     /** The same for what explains something that should stay in sight. */
@@ -147,6 +149,9 @@ internal interface Growth {
 
     /** Until then a finger does nothing here: it may be the second tap of a double one, which was meant for what was here before. */
     val deaf: Long
+
+    /** That lasts longer: a red button of it may be where the finger was. */
+    var wary: Boolean
 
     /** Goes there and is there when it returns. Another call goes on from where this one is. */
     suspend fun run(open: Boolean)
@@ -177,6 +182,11 @@ internal class PopupButton {
 
     /** The menu it has turned into, also while that is on its way back. */
     var menu: MenuGrowth? by mutableStateOf(null)
+    /** It will be gone with what it belongs to: what it has turned into goes where it is. Until the next time that one comes. */
+    var leaves = false
+    /** Its colour, where it is not plain glass. */
+    var paint: (() -> Color)? = null
+        private set
     var press: InteractiveHighlight? = null
         private set
     var glass: GlassLuminance? = null
@@ -198,11 +208,19 @@ internal class PopupButton {
 
     /** On the outside of the glass: while the menu is out, only an empty button is left here, or nothing. */
     @Composable
-    fun place(press: InteractiveHighlight, glass: GlassLuminance?): Modifier {
+    fun place(press: InteractiveHighlight, glass: GlassLuminance?, paint: (() -> Color)? = null): Modifier {
         this.press = press
         this.glass = glass
+        this.paint = paint
         behind = LocalGlassBackdrop.current
         return rest
+    }
+
+    /** For a button that is not glass of its own but part of a larger one: its place and its colour only. It stays where it is. */
+    fun over(press: InteractiveHighlight, paint: (() -> Color)?): Modifier {
+        this.press = press
+        this.paint = paint
+        return here
     }
 
     /** On what is on the glass: the menu takes it along. */
@@ -230,13 +248,14 @@ private class Shown<T>(item: T, val growth: Growth) {
 }
 
 /**
- * Shows [content] over the whole screen while there is an [item]: a [GlassMenu] or a [GlassDialogCard], which move by
+ * Shows [content] over the whole screen while there is an [item]: a [GlassMenu], a [GlassAsk] or a [GlassDialogCard], which move by
  * themselves. It is there until it has gone away, also when [item] is null long before. Another item takes the place of the
  * last one, a window in the same glass, and one that comes back while it goes turns round where it is. Has to be in a [GlassScreen].
  *
  * It holds the keyboard's focus. Back, Esc and a tap beside it call [onDismiss].
  *
- * @param from the button that turns into it, for [PopupLook.Menu]
+ * @param from the button that turns into it, for [PopupLook.Menu] and [PopupLook.Ask]
+ * @param wary it has a button that deletes or ends something: no finger gets to it for longer. An [PopupLook.Ask] always is
  * @param first where the keyboard starts; without it, on the first item
  */
 @Composable
@@ -245,6 +264,7 @@ internal fun <T : Any> GlassPopup(
     look: (T) -> PopupLook = { PopupLook.Window },
     from: (T) -> PopupButton? = { null },
     first: (T) -> FocusRequester? = { null },
+    wary: (T) -> Boolean = { false },
     onGone: () -> Unit = {},
     content: @Composable (T) -> Unit,
 ) {
@@ -255,6 +275,7 @@ internal fun <T : Any> GlassPopup(
     val looks by rememberUpdatedState(look)
     val starts by rememberUpdatedState(from)
     val firsts by rememberUpdatedState(first)
+    val warns by rememberUpdatedState(wary)
     val body by rememberUpdatedState(content)
     val shown = remember { mutableStateListOf<Shown<T>>() }
     val dim = remember { Animatable(0f) }
@@ -266,14 +287,16 @@ internal fun <T : Any> GlassPopup(
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Color.Black))
             for (one in shown) key(one) {
                 // Takes the taps beside this one, and all that would reach one that is going away under it
-                // A menu covers its button. A window does not, and the second tap of a double one would close it again
-                val beside = one.growth.let { if (it is WindowGrowth) Modifier.deaf(it) else Modifier }
+                // A menu covers its button. A window does not, nor does a question all of the menu it was in: the second tap of a
+                // double one would close it again
+                val beside = if (one.growth is WindowGrowth || looks(one.item) == PopupLook.Ask) Modifier.deaf(one.growth) else Modifier
                 if (one.live) Box(Modifier.fillMaxSize().then(beside).pointerInput(Unit) { detectTapGestures { dismiss() } })
                 val held = @Composable { content: @Composable () -> Unit ->
                     val focus = remember { FocusReturn() }
                     CompositionLocalProvider(LocalFocusReturn provides focus) {
                         DialogFocus(
-                            { dismiss() }, firsts(one.item), active = one.live && overlay.top === self, returns = focus, content = content,
+                            { dismiss() }, firsts(one.item), active = one.live && overlay.top === self, returns = focus, page = one.item,
+                            content = content,
                         )
                     }
                 }
@@ -285,7 +308,7 @@ internal fun <T : Any> GlassPopup(
                 ) {
                     when (val growth = one.growth) {
                         // The next menu of a button that has not come back yet is in the same glass
-                        is MenuGrowth -> held { OverButton(growth) { key(one.item) { body(one.item) } } }
+                        is MenuGrowth -> held { OverButton(growth, one.item) { body(one.item) } }
                         is WindowGrowth -> CompositionLocalProvider(LocalWindowGrowth provides growth) {
                             key(one.item) { held { body(one.item) } }
                         }
@@ -298,13 +321,21 @@ internal fun <T : Any> GlassPopup(
     BackHandler(enabled = item != null) { dismiss() }
     LaunchedEffect(item) {
         if (item != null) {
-            val button = if (looks(item) == PopupLook.Menu) starts(item) ?: PopupButton() else null
+            val button = when (looks(item)) {
+                PopupLook.Menu -> starts(item) ?: PopupButton()
+                PopupLook.Ask -> starts(item)
+                else -> null
+            }
             // The top one is the one that counts
             val again = shown.firstOrNull { it.item == item }
                 ?: shown.firstOrNull { it.growth.let { old -> if (old is MenuGrowth) old.button === button else button == null } }
             again?.item = item
-            if (again == null) shown += Shown(item, if (button != null) MenuGrowth(button) else WindowGrowth(scope, graphics) { dim.value })
+            if (again == null) shown += Shown(item, if (button != null) MenuGrowth(button, scope, graphics) else WindowGrowth(scope, graphics) { dim.value })
             else if (again !== shown.last()) { shown -= again; shown += again }
+            shown.last().growth.let {
+                it.wary = looks(item) == PopupLook.Ask || warns(item)
+                if (it is MenuGrowth) it.asks = looks(item) == PopupLook.Ask
+            }
         }
         for (one in shown) one.live = one.item == item
         layer.live = item != null
@@ -325,7 +356,9 @@ internal fun <T : Any> GlassPopup(
             }
             launch {
                 if (item != null && dim.value == 0f || follows()) steadyFrames()
-                dim.animateTo(if (item != null) looks(item).dim else 0f, calm)
+                // A question without a button is a window
+                val look = item?.let { if (shown.last().growth is WindowGrowth && looks(it) == PopupLook.Ask) PopupLook.Window else looks(it) }
+                dim.animateTo(look?.dim ?: 0f, calm)
             }
         }
         if (item == null) {
@@ -355,7 +388,7 @@ internal fun GlassWindows(overlay: GlassOverlay) {
     for (window in overlay.windows) key(window) {
         GlassPopup(
             if (window.open) Page(window, window.step) else null, window::dismiss,
-            first = { window.first(it.step) }, onGone = { overlay.windows -= window },
+            first = { window.first(it.step) }, wary = { window.wary }, onGone = { overlay.windows -= window },
         ) { window.Content(it.step) }
     }
 }
@@ -374,6 +407,9 @@ abstract class GlassWindow(protected val activity: Activity) {
 
     /** Where the keyboard starts. */
     internal open fun first(step: Any?): FocusRequester? = null
+
+    /** It has a button that deletes or ends something. */
+    internal open val wary: Boolean get() = false
 
     /** Back, Esc and a tap beside it. */
     internal open fun dismiss() = close()
@@ -406,6 +442,8 @@ abstract class GlassWindow(protected val activity: Activity) {
     internal companion object {
         inline fun <reified W : GlassWindow> isOpen(activity: Activity) = over(activity).any { it is W && it.open }
 
-        fun over(activity: Activity): List<GlassWindow> = overlays[activity]?.windows.orEmpty()
+        fun over(activity: Activity): List<GlassWindow> = overlays[activity]?.windows.orEmpty().toList()
+
+        fun everywhere(): List<GlassWindow> = overlays.values.flatMap { it.windows }
     }
 }

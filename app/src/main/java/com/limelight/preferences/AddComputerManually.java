@@ -13,7 +13,6 @@ import com.limelight.ui.pcs.AddPcScreenKt;
 import com.limelight.utils.PcAdder;
 import com.limelight.utils.UiHelper;
 
-import android.app.AlertDialog;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Context;
@@ -137,20 +136,7 @@ public class AddComputerManually extends AppCompatActivity {
                 hostName = server;
             }
 
-            AlertDialog.Builder builder = new AlertDialog.Builder(this);
-            builder.setTitle(R.string.pair_pc_confirm_title);
-            builder.setMessage(getString(R.string.pair_pc_confirm_message, hostName));
-
-            builder.setPositiveButton(getString(R.string.proceed), (dialog, which) -> {
-                dialog.dismiss();
-                finish();
-                adder.add(server + '?' + query);
-            });
-
-            builder.setNegativeButton(getString(R.string.cancel), (dialog, which) -> dialog.dismiss());
-
-            AlertDialog dialog = builder.create();
-            dialog.show();
+            adder.ask(server + '?' + query, hostName);
         }
     }
 }

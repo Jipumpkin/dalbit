@@ -94,6 +94,7 @@ class PcCard(details: ComputerDetails) {
 /** What the card menu (and the long press) asks PcView to do. */
 enum class PcAction {
     PAIR, PAIR_OTP, UNPAIR, WOL, DELETE, RESUME, QUIT, DETAILS, TEST_NETWORK, GAMESTREAM_EOL, MANAGEMENT_PAGE,
+    SLEEP, QUIT_AND_SLEEP,
 }
 
 interface PcScreenActions {
@@ -114,6 +115,9 @@ interface PcScreenActions {
     fun primary(card: PcCard)
     /** The orange sleep button (and wake/pair when the power button is asked for). */
     fun power(card: PcCard)
+    /** What [power] would do that the settings want a question before, or null. */
+    fun asksPower(card: PcCard): PcAction?
+    /** Does it. What cannot be undone has been asked about by then. */
     fun action(card: PcCard, action: PcAction)
     /** Whether the PC is the debug PC (no power or pairing). */
     fun isDebug(card: PcCard): Boolean

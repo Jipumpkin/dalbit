@@ -21,6 +21,7 @@ import com.limelight.ui.status.StatusPcs;
 import com.limelight.ui.apps.AppAction;
 import com.limelight.ui.apps.AppCard;
 import com.limelight.ui.apps.AppListModel;
+import com.limelight.ui.apps.AppAsk;
 import com.limelight.ui.apps.AppScreenActions;
 import com.limelight.ui.apps.AppScreenKt;
 import com.limelight.ui.apps.ChipPreset;
@@ -31,7 +32,6 @@ import com.limelight.utils.NetworkPresetPicker;
 import com.limelight.utils.NetworkProfileDetector;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
-import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
 
 import android.app.Activity;
@@ -64,7 +64,6 @@ public class AppView extends AppCompatActivity {
 
     private ComputerDetails computer;
     private ComputerManagerService.ApplistPoller poller;
-    private SpinnerDialog blockingLoadSpinner;
     private String lastRawApplist;
     private int lastRunningAppId;
     private boolean suspendGridUpdates;
@@ -210,10 +209,7 @@ public class AppView extends AppCompatActivity {
                     updateUiWithAppList(NvHTTP.getAppListByReader(new StringReader(details.rawAppList)));
                     updateUiWithServerinfo(details);
 
-                    if (blockingLoadSpinner != null) {
-                        blockingLoadSpinner.dismiss();
-                        blockingLoadSpinner = null;
-                    }
+                    runOnUiThread(() -> model.setLoading(false));
                 } catch (XmlPullParserException | IOException e) {
                     e.printStackTrace();
                 }
@@ -318,33 +314,36 @@ public class AppView extends AppCompatActivity {
             refreshChip();
         }
 
+        @NonNull
         @Override
-        public void launch(@NonNull AppCard card) {
-            if (computer == null) return;
+        public java.util.List<AppAsk> asks(@NonNull AppCard card, @NonNull AppAction action) {
+            java.util.List<AppAsk> asks = new java.util.ArrayList<>();
+            if (computer == null) return asks;
             NvApp app = card.getApp();
-            if (com.limelight.utils.DebugStream.isDebugPc(uuidString)) {
-                Intent start = com.limelight.utils.DebugStream.startIntent(
-                        AppView.this, app.getAppName(), app.getAppId());
-                if (!NetworkPresetPicker.isEnabled(AppView.this)) {
-                    startActivity(start);
-                    return;
-                }
-                ComputerDetails pc = com.limelight.utils.DebugStream.pcDetails();
-                pc.activeAddress = new ComputerDetails.AddressTuple(chipAddress(), com.limelight.nvstream.http.NvHTTP.DEFAULT_HTTP_PORT);
-                NetworkPresetPicker.pick(AppView.this, app, pc, extras -> {
-                    if (extras != null) start.putExtras(extras);
-                    startActivity(start);
-                });
-                return;
-            }
             // Its settings decide whether it starts on a virtual display
-            boolean virtual = ServerHelper.usesVirtualDisplay(AppView.this, computer, app);
-            if (lastRunningAppId == app.getAppId()) {
-                // Resume is the same as start for us
-                ServerHelper.doStart(AppView.this, app, computer, managerBinder, virtual);
-            } else {
-                startApp(app, virtual, lastRunningAppId != 0);
+            boolean virtual = usesVirtualDisplay(card);
+            boolean starts = false;
+            switch (action) {
+                case QUIT:
+                    asks.add(AppAsk.QUIT);
+                    break;
+                case EXPORT_LAUNCHER:
+                    if (app.getAppUUID() == null || app.getAppUUID().isEmpty()) asks.add(AppAsk.EXPORT);
+                    break;
+                case START_OTHER_DISPLAY:
+                case QUIT_AND_START_OTHER_DISPLAY:
+                    virtual = !virtual;
+                    // fall through
+                case START:
+                case QUIT_AND_START:
+                    starts = true;
+                    break;
             }
+            if (starts && virtual && !virtualDisplayReady()) {
+                asks.add(computer.vDisplaySupported ? AppAsk.VIRTUAL_DISPLAY_NOT_READY : AppAsk.NO_VIRTUAL_DISPLAY);
+            }
+            if (starts && lastRunningAppId != 0 && lastRunningAppId != app.getAppId()) asks.add(AppAsk.QUIT);
+            return asks;
         }
 
         @Override
@@ -369,15 +368,23 @@ public class AppView extends AppCompatActivity {
         }
     };
 
-    /** Starts an app, asking first if a running app must quit or the virtual display isn't ready. */
-    private void startApp(NvApp app, boolean virtualDisplay, boolean quitFirst) {
-        Runnable go = () -> ServerHelper.doStart(this, app, computer, managerBinder, virtualDisplay);
-        Runnable confirmed = quitFirst ? () -> UiHelper.displayQuitConfirmationDialog(this, go, null) : go;
-        if (virtualDisplay && !(computer.vDisplaySupported && computer.vDisplayDriverReady)) {
-            UiHelper.displayVdisplayConfirmationDialog(this, computer, confirmed, null);
-        } else {
-            confirmed.run();
+    /** Starts an app, or goes on with it: for the PC that is the same. */
+    private void startApp(NvApp app, boolean virtualDisplay) {
+        if (!com.limelight.utils.DebugStream.isDebugPc(uuidString)) {
+            ServerHelper.doStart(this, app, computer, managerBinder, virtualDisplay);
+            return;
         }
+        Intent start = com.limelight.utils.DebugStream.startIntent(this, app.getAppName(), app.getAppId());
+        if (!NetworkPresetPicker.isEnabled(this)) {
+            startActivity(start);
+            return;
+        }
+        ComputerDetails pc = com.limelight.utils.DebugStream.pcDetails();
+        pc.activeAddress = new ComputerDetails.AddressTuple(chipAddress(), com.limelight.nvstream.http.NvHTTP.DEFAULT_HTTP_PORT);
+        NetworkPresetPicker.pick(this, app, pc, extras -> {
+            if (extras != null) start.putExtras(extras);
+            startActivity(start);
+        });
     }
 
     private void onAppAction(AppCard card, AppAction action) {
@@ -386,31 +393,28 @@ public class AppView extends AppCompatActivity {
         boolean virtual = ServerHelper.usesVirtualDisplay(this, computer, app);
         switch (action) {
             case START:
-                actions.launch(card);
+            case RESUME:
+            case QUIT_AND_START:
+                startApp(app, virtual);
                 break;
             case START_OTHER_DISPLAY:
-                startApp(app, !virtual, false);
-                break;
-            case RESUME:
-                ServerHelper.doStart(this, app, computer, managerBinder, virtual);
-                break;
-            case QUIT_AND_START:
-                startApp(app, virtual, true);
-                break;
             case QUIT_AND_START_OTHER_DISPLAY:
-                startApp(app, !virtual, true);
+                startApp(app, !virtual);
                 break;
             case QUIT:
-                UiHelper.displayQuitConfirmationDialog(this, () -> {
-                    suspendGridUpdates = true;
-                    ServerHelper.doQuit(AppView.this, computer, app, managerBinder, () -> {
-                        // Trigger a poll immediately
-                        suspendGridUpdates = false;
-                        if (poller != null) {
-                            poller.pollNow();
-                        }
-                    });
-                }, null);
+                if (com.limelight.utils.DebugStream.isDebugPc(uuidString)) {
+                    com.limelight.utils.DebugStream.running = 0;
+                    updateUiWithServerinfo(com.limelight.utils.DebugStream.pcDetails());
+                    break;
+                }
+                suspendGridUpdates = true;
+                ServerHelper.doQuit(this, computer, app, managerBinder, () -> {
+                    // Trigger a poll immediately
+                    suspendGridUpdates = false;
+                    if (poller != null) {
+                        poller.pollNow();
+                    }
+                });
                 break;
             case APP_SETTINGS:
                 // The app's settings are stored under its PC, so there are none before that is known
@@ -421,9 +425,6 @@ public class AppView extends AppCompatActivity {
                                     app.getAppName()));
                 }
                 break;
-            case DETAILS:
-                Dialog.displayDialog(this, getResources().getString(R.string.title_details), app.toString(), false);
-                break;
             case SHORTCUT:
                 if (card.getArtBitmap() == null
                         || !shortcutHelper.createPinnedGameShortcut(computer, app, card.getArtBitmap())) {
@@ -431,19 +432,7 @@ public class AppView extends AppCompatActivity {
                 }
                 break;
             case EXPORT_LAUNCHER:
-                if (app.getAppUUID() == null || app.getAppUUID().isEmpty()) {
-                    UiHelper.displayConfirmationDialog(
-                            this,
-                            getResources().getString(R.string.title_export_sunshine_launcher_file),
-                            getResources().getString(R.string.message_export_sunshine_launcher_file),
-                            getResources().getString(R.string.proceed),
-                            getResources().getString(R.string.cancel),
-                            () -> shortcutHelper.exportLauncherFile(computer, app),
-                            null
-                    );
-                } else {
-                    shortcutHelper.exportLauncherFile(computer, app);
-                }
+                shortcutHelper.exportLauncherFile(computer, app);
                 break;
             case TOGGLE_HIDDEN:
                 if (card.getHidden()) {
@@ -550,20 +539,14 @@ public class AppView extends AppCompatActivity {
             }
             LimeLog.info("Loading applist from the network");
             // We'll need to load from the network
-            runOnUiThread(this::loadAppsBlocking);
+            runOnUiThread(() -> model.setLoading(true));
         }
-    }
-
-    private void loadAppsBlocking() {
-        blockingLoadSpinner = SpinnerDialog.displayDialog(this, getResources().getString(R.string.applist_refresh_title),
-                getResources().getString(R.string.applist_refresh_msg), true);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
 
-        SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
         model.dispose();
 
@@ -619,6 +602,7 @@ public class AppView extends AppCompatActivity {
     }
 
     private void updateUiWithServerinfo(final ComputerDetails details) {
+        lastRunningAppId = details.runningGameId;
         runOnUiThread(() -> {
             model.setRunningId(details.runningGameId);
             for (AppCard card : model.getApps()) {

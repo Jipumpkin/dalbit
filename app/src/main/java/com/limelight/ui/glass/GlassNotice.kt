@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Turns while it is shown: take it out of the composition when the wait is over, or the screen never rests. */
 @Composable
@@ -75,14 +77,26 @@ fun GlassSpinner(size: Dp = 16.dp, width: Dp = 2.dp) {
     }
 }
 
+/** Something goes on, and there is nothing to see of it yet. */
+@Composable
+internal fun BusyPill(text: String, modifier: Modifier = Modifier) = Row(
+    modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(start = 16.dp, top = 4.dp, end = 20.dp, bottom = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    GlassSpinner()
+    GlassText(text, GlassType.Label.copy(fontSize = 14.sp), maxLines = 2)
+}
+
 /**
  * The keyboard's side of a window: the focus stays in it, Esc calls [onDismiss]. While not [active] it leaves the focus
- * alone. When it is active again the focus goes to where it was, by [returns]. The focus starts on [first], or on the first item;
+ * alone. When it is active again the focus goes to where it was, by [returns]. The focus starts on [first], or on the first item,
+ * and does so again with another [page] in it;
  * a text field that wants it by touch too has to ask for it itself.
  */
 @Composable
 internal fun DialogFocus(
-    onDismiss: () -> Unit, first: FocusRequester? = null, active: Boolean = true, returns: FocusReturn? = null,
+    onDismiss: () -> Unit, first: FocusRequester? = null, active: Boolean = true, returns: FocusReturn? = null, page: Any? = null,
     content: @Composable () -> Unit,
 ) {
     val input = LocalInputModeManager.current
@@ -91,9 +105,11 @@ internal fun DialogFocus(
     val frame = remember { FocusRequester() }
     var bare by remember { mutableStateOf(true) }
     var within by remember { mutableStateOf(false) }
-    LaunchedEffect(input.inputMode, active) {
+    val at = remember { arrayOf<Any?>(null) }
+    LaunchedEffect(input.inputMode, active, page) {
         // The first key on a keyboard ends the touch mode: whoever types stays in the field
-        if (!active || within) return@LaunchedEffect
+        if (!active || within && at[0] == page) return@LaunchedEffect
+        at[0] = page
         val keys = input.inputMode == InputMode.Keyboard
         if (!keys || !(returns?.back() == true || first?.requestFocus(FocusDirection.Enter) == true || inside.requestFocus(FocusDirection.Enter))) {
             bare = true

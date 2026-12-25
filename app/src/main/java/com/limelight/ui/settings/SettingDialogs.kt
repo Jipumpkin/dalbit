@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -74,7 +75,8 @@ internal sealed interface SettingsDialog {
     val parent: SettingsDialog? get() = null
 
     data object PickPc : SettingsDialog
-    data object ResetAll : SettingsDialog
+    /** Asked by [button], in its glass. */
+    class ResetAll(val button: PopupButton) : SettingsDialog
     /** Takes over the settings of another app. */
     class ImportApp(val sources: List<ImportSource>) : SettingsDialog {
         val scroll = ScrollState(0)
@@ -117,12 +119,22 @@ internal fun SettingsDialogs(model: SettingsModel, actions: SettingActions, comp
 }
 
 @Composable
-private fun Dialogs(model: SettingsModel, actions: SettingActions, compact: Boolean, show: (SettingsDialog?) -> Unit) = GlassPopup(
+private fun Dialogs(
+    model: SettingsModel, actions: SettingActions, compact: Boolean, show: (SettingsDialog?) -> Unit, cancel: FocusRequester = remember { FocusRequester() },
+) = GlassPopup(
     model.dialog, { show(model.dialog?.back()) },
-    // An explanation leaves what it explains in sight
-    look = { if (it is SettingsDialog.Info) PopupLook.Note else PopupLook.Window },
+    look = {
+        when (it) {
+            // An explanation leaves what it explains in sight
+            is SettingsDialog.Info -> PopupLook.Note
+            is SettingsDialog.ResetAll -> PopupLook.Ask
+            else -> PopupLook.Window
+        }
+    },
+    from = { (it as? SettingsDialog.ResetAll)?.button },
     // Back in a dialog: to what was open on top of it
-    first = { (it as? SettingsDialog.Base)?.run { focus.takeIf { opened != null } } },
+    first = { if (it is SettingsDialog.ResetAll) cancel else (it as? SettingsDialog.Base)?.run { focus.takeIf { opened != null } } },
+    wary = { it is SettingsDialog.PresetLeave || it is SettingsDialog.PresetDelete },
 ) { dialog ->
     val close = { show(dialog.back()) }
     when (dialog) {
@@ -134,22 +146,20 @@ private fun Dialogs(model: SettingsModel, actions: SettingActions, compact: Bool
             model.openPc(model.pcs[it])
             close()
         }
-        SettingsDialog.ResetAll -> DialogFrame(stringResource(R.string.settings_reset_all_title, model.scopeName().orEmpty())) {
-            GlassText(
-                stringResource(
-                    if (model.scope == Scope.APP) R.string.settings_reset_all_app_message
-                    else R.string.settings_reset_all_pc_message
+        is SettingsDialog.ResetAll -> GlassAsk(
+            Question(
+                stringResource(R.string.settings_reset_all_title, model.scopeName().orEmpty()),
+                AnnotatedString(
+                    stringResource(if (model.scope == Scope.APP) R.string.settings_reset_all_app_message else R.string.settings_reset_all_pc_message),
                 ),
-                GlassType.Body,
-            )
-            DialogActions {
-                GlassPill(stringResource(R.string.cancel), close, large = true)
-                GlassPill(
-                    stringResource(R.string.settings_reset_all), { model.resetAll(); close() },
-                    tone = ButtonTone.Danger, large = true,
-                )
-            }
-        }
+            ),
+            stringResource(R.string.settings_reset_all), {
+                // With nothing left to reset the button goes
+                dialog.button.leaves = true
+                close()
+                model.resetAll()
+            }, close, cancel,
+        )
         is SettingsDialog.ImportApp -> ImportAppDialog(model, dialog, close)
         is SettingsDialog.Edit -> EditDialog(scopeEditor(model, actions, dialog.spec, compact, close)) {
             show(SettingsDialog.NativeWarning(it))

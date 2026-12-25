@@ -34,6 +34,7 @@ public class PcAdder implements AddPcActions {
     private Thread addThread;
     /** The window is closed: nobody waits for the result any more. */
     private volatile boolean cancelled;
+    private String asked;
 
     /** @param close takes the window away: it was cancelled, or the PC is added */
     public PcAdder(Activity activity, AddPcModel model, Runnable close) {
@@ -263,6 +264,26 @@ public class PcAdder implements AddPcActions {
         close.run();
     }
 
+    /**
+     * For a link that brings a pin and a passphrase along: it may be anyone's, so {@link #accept} comes first.
+     * @param address with all the link has
+     * @param name what to call the PC
+     */
+    public void ask(String address, String name) {
+        asked = address;
+        model.setAsks(name);
+    }
+
+    @Override
+    public void accept() {
+        if (model.getAsks() == null || cancelled) {
+            return;
+        }
+        model.setAsks(null);
+        model.setBusy(true);
+        computersToAdd.add(asked);
+    }
+
     @Override
     public void submit() {
         if (model.getBusy() || cancelled) {
@@ -271,16 +292,11 @@ public class PcAdder implements AddPcActions {
         String hostAddress = model.getHost().trim();
 
         if (hostAddress.length() == 0) {
-            Toast.makeText(activity, activity.getString(R.string.addpc_enter_ip), Toast.LENGTH_LONG).show();
+            model.setWrong(R.string.addpc_enter_ip);
             return;
         }
 
         model.setBusy(true);
-        add(hostAddress);
-    }
-
-    /** @param address may bring a pin and a passphrase along, as an art:// link does */
-    public void add(String address) {
-        computersToAdd.add(address);
+        computersToAdd.add(hostAddress);
     }
 }

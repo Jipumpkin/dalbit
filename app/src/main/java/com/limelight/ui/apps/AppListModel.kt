@@ -57,7 +57,19 @@ enum class AppAction {
     START_OTHER_DISPLAY,
     RESUME, QUIT,
     QUIT_AND_START, QUIT_AND_START_OTHER_DISPLAY,
-    APP_SETTINGS, DETAILS, SHORTCUT, EXPORT_LAUNCHER, TOGGLE_HIDDEN,
+    APP_SETTINGS, SHORTCUT, EXPORT_LAUNCHER, TOGGLE_HIDDEN,
+}
+
+/** What is asked before an [AppAction]. */
+enum class AppAsk {
+    /** The PC has no virtual display. */
+    NO_VIRTUAL_DISPLAY,
+    /** It has one, but not just now. */
+    VIRTUAL_DISPLAY_NOT_READY,
+    /** Something that runs will be ended. */
+    QUIT,
+    /** The file for a launcher will only do with one kind of server. */
+    EXPORT,
 }
 
 /** A display preset offered by the network chip. */
@@ -82,8 +94,9 @@ interface AppScreenActions {
     fun refresh()
     fun pcDetails()
     fun chooseNextPreset(uuid: String)
-    /** The second tap on a selected card: start it, or continue it. */
-    fun launch(card: AppCard)
+    /** What to ask before [action], one after the other. */
+    fun asks(card: AppCard, action: AppAction): List<AppAsk>
+    /** Does it, whatever [asks] says. */
     fun action(card: AppCard, action: AppAction)
     /** Whether the app starts on a virtual display (from its settings). */
     fun usesVirtualDisplay(card: AppCard): Boolean
@@ -114,6 +127,8 @@ class AppListModel(context: Context) {
     /** The app a stream is starting for (status pill), or -1. */
     var launchingId by mutableIntStateOf(-1)
     var runningId by mutableIntStateOf(0)
+    /** There is no list yet: it comes from the PC. */
+    var loading by mutableStateOf(false)
     var chip by mutableStateOf<NetworkChip?>(null)
     /** Bumped when the screen comes back (settings may have changed meanwhile). */
     var epoch by mutableIntStateOf(0)

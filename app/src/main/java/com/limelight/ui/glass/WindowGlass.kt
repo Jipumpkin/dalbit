@@ -98,6 +98,7 @@ internal class WindowGrowth(
         private set
     override var deaf = Long.MAX_VALUE
         private set
+    override var wary = false
 
     /** Of the content, and what it was measured with. */
     private var size = IntSize.Zero
@@ -225,7 +226,7 @@ internal class WindowGrowth(
                 fresh = false
                 // The first frames with it come late
                 if (pace != 0f) steadyFrames()
-                if (!fresh) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
+                if (!fresh) deaf = SystemClock.uptimeMillis() + if (wary) MenuFeel.WaryDeaf else MenuFeel.Deaf
                 last = 0L
             }
             // What is watched changes within the frame, too: after it, the effects of the glass would hear of it one frame late

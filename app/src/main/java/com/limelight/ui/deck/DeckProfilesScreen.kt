@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -108,7 +109,8 @@ internal sealed interface ProfilesDialog {
     /** What ⋮ offers, which is [button]. */
     class Menu(val profile: DeckProfile, val button: PopupButton) : ProfilesDialog
     class Rename(val profile: DeckProfile) : ProfilesDialog
-    class Delete(val profile: DeckProfile) : ProfilesDialog
+    /** Asked by the same [button]. */
+    class Delete(val profile: DeckProfile, val button: PopupButton) : ProfilesDialog
 }
 
 /** What is shown: a new profile has two pages. */
@@ -206,18 +208,42 @@ private fun DeckProfilesScreen(model: DeckProfilesModel, actions: DeckProfilesAc
                 }
             }
             val field = remember { FocusRequester() }
+            val cancel = remember { FocusRequester() }
             GlassPopup(
                 model.dialog?.let { Page(it, (it as? ProfilesDialog.New)?.picking == true) },
                 { model.dialog.let { if (it is ProfilesDialog.New && it.picking) it.picking = false else show(null) } },
-                look = { if (it.dialog is ProfilesDialog.Menu) PopupLook.Menu else PopupLook.Window },
-                from = { (it.dialog as? ProfilesDialog.Menu)?.button },
-                first = { field.takeIf { _ -> it.dialog is ProfilesDialog.Rename } },
+                look = {
+                    when (it.dialog) {
+                        is ProfilesDialog.Menu -> PopupLook.Menu
+                        is ProfilesDialog.Delete -> PopupLook.Ask
+                        else -> PopupLook.Window
+                    }
+                },
+                from = { (it.dialog as? ProfilesDialog.Menu)?.button ?: (it.dialog as? ProfilesDialog.Delete)?.button },
+                first = {
+                    when (it.dialog) {
+                        is ProfilesDialog.Rename -> field
+                        is ProfilesDialog.Delete -> cancel
+                        else -> null
+                    }
+                },
             ) { (dialog, picking) ->
                 when (dialog) {
-                    is ProfilesDialog.Menu -> ProfileMenu(model, dialog.profile, actions, show)
+                    is ProfilesDialog.Menu -> ProfileMenu(model, dialog, actions, show)
                     is ProfilesDialog.New -> if (picking) SetsDialog(dialog) else NewDialog(model, dialog, compact, low, { show(null) }, actions)
                     is ProfilesDialog.Rename -> RenameDialog(dialog.profile, field, { show(null) }, actions)
-                    is ProfilesDialog.Delete -> DeleteDialog(dialog.profile, { show(null) }, actions)
+                    is ProfilesDialog.Delete -> GlassAsk(
+                        Question(
+                            stringResource(R.string.deck_profile_delete_title),
+                            AnnotatedString(stringResource(R.string.deck_profile_delete_message, dialog.profile.name)),
+                        ),
+                        stringResource(R.string.deck_profile_delete), {
+                            // Its card goes, and the button with it
+                            dialog.button.leaves = true
+                            show(null)
+                            actions.delete(dialog.profile)
+                        }, { show(null) }, cancel,
+                    )
                 }
             }
         }
@@ -317,7 +343,8 @@ private fun Picture(profile: DeckProfile, modifier: Modifier) {
 }
 
 @Composable
-private fun ProfileMenu(model: DeckProfilesModel, profile: DeckProfile, actions: DeckProfilesActions, show: (ProfilesDialog?) -> Unit) {
+private fun ProfileMenu(model: DeckProfilesModel, menu: ProfilesDialog.Menu, actions: DeckProfilesActions, show: (ProfilesDialog?) -> Unit) {
+    val profile = menu.profile
     val act = { what: () -> Unit -> { show(null); what() } }
     GlassMenu(Modifier.width(MenuWidth)) {
         GlassMenuTitle(profile.name)
@@ -334,7 +361,7 @@ private fun ProfileMenu(model: DeckProfilesModel, profile: DeckProfile, actions:
         if (!profile.isDefault) {
             GlassMenuSeparator()
             GlassMenuItem(
-                stringResource(R.string.deck_profile_delete), { show(ProfilesDialog.Delete(profile)) }, R.drawable.gl_ic_trash, danger = true,
+                stringResource(R.string.deck_profile_delete), { show(ProfilesDialog.Delete(profile, menu.button)) }, R.drawable.gl_ic_trash, danger = true,
             )
         }
     }
@@ -469,17 +496,6 @@ private fun RenameDialog(profile: DeckProfile, field: FocusRequester, close: () 
     NameFrame(
         stringResource(R.string.deck_profile_rename), 460.dp, 24.dp, stringResource(R.string.save), name.isNotBlank(), done, close,
     ) { _, buttons -> NameField(name, { name = it }, stringResource(R.string.deck_profile_name), Modifier.focusRequester(field), done, buttons) }
-}
-
-@Composable
-private fun DeleteDialog(profile: DeckProfile, close: () -> Unit, actions: DeckProfilesActions) {
-    DialogFrame(stringResource(R.string.deck_profile_delete_title)) {
-        GlassText(stringResource(R.string.deck_profile_delete_message, profile.name), GlassType.Body)
-        DialogActions {
-            GlassPill(stringResource(R.string.cancel), close)
-            GlassPill(stringResource(R.string.deck_profile_delete), { close(); actions.delete(profile) }, tone = ButtonTone.Danger)
-        }
-    }
 }
 
 /** One line, with [end] beside it; the cursor starts behind what is there. [hint] shows while it is empty. */

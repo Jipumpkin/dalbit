@@ -263,6 +263,8 @@ public class UiHelper {
 
     /** With [danger], the yes button is red: the action deletes or ends something. */
     public static <T> void displayConfirmationDialog(Activity parent, String title, String message, String btnYesText, String btnNoText, final Runnable onYes, final Runnable onNo, boolean danger) {
+        // Without a screen of glass there is nothing its glass could show: the system's own window
+        if (com.limelight.ui.glass.AskWindow.ask(parent, title, message, btnYesText, btnNoText, danger, onYes, onNo)) return;
         DialogInterface.OnClickListener dialogClickListener = (dialog, which) -> {
             switch (which){
                 case DialogInterface.BUTTON_POSITIVE:
@@ -301,40 +303,12 @@ public class UiHelper {
                 messageView.getPaddingRight(), messageView.getPaddingBottom() + gap);
     }
 
-    public static void displayVdisplayConfirmationDialog(Activity parent, ComputerDetails computer, final Runnable onYes, final Runnable onNo) {
-        String message = computer.vDisplaySupported ?
-                parent.getResources().getString(R.string.vdisplay_not_ready) :
-                parent.getResources().getString(R.string.vdisplay_not_supported);
-        UiHelper.displayConfirmationDialog(
-                parent,
-                null,
-                message,
-                parent.getResources().getString(R.string.proceed),
-                parent.getResources().getString(R.string.cancel),
-                onYes,
-                onNo
-        );
-    }
-
     public static void displayQuitConfirmationDialog(Activity parent, final Runnable onYes, final Runnable onNo) {
         displayConfirmationDialog(
                 parent,
                 null,
                 parent.getResources().getString(R.string.applist_quit_confirmation),
                 parent.getResources().getString(R.string.action_quit),
-                parent.getResources().getString(R.string.cancel),
-                onYes,
-                onNo,
-                true
-        );
-    }
-
-    public static void displayDeletePcConfirmationDialog(Activity parent, ComputerDetails computer, final Runnable onYes, final Runnable onNo) {
-        displayConfirmationDialog(
-                parent,
-                computer.name,
-                parent.getResources().getString(R.string.delete_pc_msg),
-                parent.getResources().getString(R.string.action_delete),
                 parent.getResources().getString(R.string.cancel),
                 onYes,
                 onNo,

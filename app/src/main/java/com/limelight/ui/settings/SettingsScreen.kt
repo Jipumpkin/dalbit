@@ -434,6 +434,7 @@ private fun Summary(model: SettingsModel, compact: Boolean, openDialog: (Setting
     }
     val sub = if (model.settings.presetsOn) follows + " " + stringResource(R.string.settings_sum_preset_sub) else follows
     val scope = rememberCoroutineScope()
+    val reset = remember { PopupButton() }
     val buttons: @Composable () -> Unit = {
         if (model.scope == Scope.APP) {
             GlassPill(stringResource(R.string.settings_import), {
@@ -441,7 +442,7 @@ private fun Summary(model: SettingsModel, compact: Boolean, openDialog: (Setting
             }, icon = R.drawable.gl_ic_copy)
         }
         Pop(Unit.takeIf { model.settings.hasOwnValues }) {
-            GlassPill(stringResource(R.string.settings_reset_all), { openDialog(SettingsDialog.ResetAll) }, tone = ButtonTone.Danger)
+            GlassPill(stringResource(R.string.settings_reset_all), { openDialog(SettingsDialog.ResetAll(reset)) }, tone = ButtonTone.Danger, menu = reset)
         }
     }
     GlassCard(Modifier.fillMaxWidth(), fill = Color.White.copy(alpha = 0.08f), shape = ListItemShape, clip = false) {

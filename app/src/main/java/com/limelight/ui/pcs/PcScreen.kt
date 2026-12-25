@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,12 +66,14 @@ import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.ui.glass.Appear
 import com.limelight.ui.glass.BadgeTone
+import com.limelight.ui.glass.BusyPill
 import com.limelight.ui.glass.ButtonTone
 import com.limelight.ui.glass.DalbitTopBar
 import com.limelight.ui.glass.DotTone
 import com.limelight.ui.glass.EdgeLook
 import com.limelight.ui.glass.ChangingBadge
 import com.limelight.ui.glass.GlassColors
+import com.limelight.ui.glass.GlassAsk
 import com.limelight.ui.glass.GlassIcon
 import com.limelight.ui.glass.GlassIconButton
 import com.limelight.ui.glass.GlassKind
@@ -82,6 +85,7 @@ import com.limelight.ui.glass.GlassPill
 import com.limelight.ui.glass.GlassPopup
 import com.limelight.ui.glass.GlassScreen
 import com.limelight.ui.glass.GlassShapes
+import com.limelight.ui.glass.GlassSpinner
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.LimitTextScale
@@ -96,6 +100,8 @@ import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
 import com.limelight.ui.glass.leaving
 import com.limelight.ui.glass.melt
+import com.limelight.ui.glass.Question
+import com.limelight.ui.glass.question
 import com.limelight.ui.glass.rememberCalm
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.liquid.InCard
@@ -134,12 +140,22 @@ private val RowRoom = 24.dp
 private val RowComes = tween<Float>(220, delayMillis = 100)
 private val RowGoes = tween<Float>(110)
 
+/** What a [button] of a card turns into: its menu, or the question before what is to be done to the PC. */
+private data class CardPage(val card: PcCard, val button: PopupButton, val ask: PcAction? = null)
+
+/** The buttons of a card that do. */
+private class CardButtons {
+    val menu = PopupButton()
+    val power = PopupButton()
+    val side = PopupButton()
+}
+
 @Composable
 fun PcScreen(model: PcListModel, actions: PcScreenActions) {
-    var menuFor by remember { mutableStateOf<PcCard?>(null) }
+    var page by remember { mutableStateOf<CardPage?>(null) }
     var moreOpen by remember { mutableStateOf(false) }
     val more = remember { PopupButton() }
-    val menus = remember { HashMap<String, PopupButton>() }
+    val buttons = remember { HashMap<String, CardButtons>() }
     // The list fills the screen behind the top bar and the add button, so the arrow keys do not see it as above or
     // below them and skip it. Those buttons name it instead; it hands the focus to its nearest row. The first and
     // last rows name the buttons, which a short window puts over the rows.
@@ -174,10 +190,17 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                 ) {
                     items(pcs, key = { it.uuid }) { card ->
                         Box(Modifier.animateItem(fadeInSpec = RowComes, fadeOutSpec = RowGoes).padding(RowRoom)) {
+                            val own = buttons.getOrPut(card.uuid, ::CardButtons)
                             PcRow(
                                 card, compact, nameWidth, actions,
-                                onTap = { if (actions.tapCard(card)) menuFor = card },
-                                onMenu = { menuFor = card }, menus.getOrPut(card.uuid, ::PopupButton),
+                                onTap = { if (actions.tapCard(card)) page = CardPage(card, own.menu) },
+                                onMenu = { page = CardPage(card, own.menu) },
+                                onPower = { button ->
+                                    // A tap that was meant for the button before this one asks nothing either
+                                    val ask = if (card.powerArmed()) actions.asksPower(card) else null
+                                    if (ask != null) page = CardPage(card, button, ask) else actions.power(card)
+                                },
+                                own,
                                 modifier = Modifier.focusProperties {
                                     if (card === pcs.firstOrNull()) up = header
                                     if (card === pcs.lastOrNull()) down = add
@@ -200,7 +223,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                     HeaderActions(actions, more, onMore = { moreOpen = true }, Modifier.focusRequester(header).focusProperties { down = toList })
                 }
 
-                Appear(Unit.takeIf { pcs.isEmpty() }, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) { SearchingPill() }
+                Appear(Unit.takeIf { pcs.isEmpty() }, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) { BusyPill(stringResource(R.string.pcs_searching)) }
 
                 GlassIconButton(
                     R.drawable.gl_ic_plus, stringResource(R.string.pcs_add), actions::addPc,
@@ -214,8 +237,13 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             // Nothing closes it: it goes when the PC has answered
             GlassPopup(model.pairing, {}) { PairingCard(it, actions) }
 
-            GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.uuid] }) { card ->
-                CardMenu(card, actions) { menuFor = null }
+            val cancel = remember { FocusRequester() }
+            GlassPopup(
+                page, { page = null }, { if (it.ask == null) PopupLook.Menu else PopupLook.Ask }, { it.button },
+                first = { cancel.takeIf { _ -> it.ask != null } },
+            ) { shown ->
+                if (shown.ask == null) CardMenu(shown.card, actions, ask = { page = shown.copy(ask = it) }) { page = null }
+                else CardAsk(shown, cancel, { page = null }, actions)
             }
             GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more }) {
                 MoreMenu(actions) { moreOpen = false }
@@ -241,7 +269,8 @@ private fun PcRow(
     actions: PcScreenActions,
     onTap: () -> Unit,
     onMenu: () -> Unit,
-    menu: PopupButton,
+    onPower: (PopupButton) -> Unit,
+    buttons: CardButtons,
     modifier: Modifier = Modifier,
 ) {
     val d = card.details
@@ -262,10 +291,10 @@ private fun PcRow(
                 }
                 SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PowerButtons(card, actions)
+                    PowerButtons(card, actions, buttons, onPower)
                     PcSettingsButton(card, actions)
                     Box(Modifier.weight(1f))
-                    MenuButton(card, onMenu, menu)
+                    MenuButton(card, onMenu, buttons.menu)
                 }
             }
         } else {
@@ -279,9 +308,9 @@ private fun PcRow(
                 val spare = remember { mutableIntStateOf(0) }
                 SettingsAndLast(card, Modifier.weight(1f).leaving(spare), dim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PowerButtons(card, actions, spare)
+                    PowerButtons(card, actions, buttons, onPower, spare)
                     PcSettingsButton(card, actions)
-                    MenuButton(card, onMenu, menu)
+                    MenuButton(card, onMenu, buttons.menu)
                 }
             }
         }
@@ -370,7 +399,9 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: () -> Float) 
 
 /** What to do with the PC, and the sleep button beside it. One element whatever the state is, so that one look turns into the next. */
 @Composable
-private fun PowerButtons(card: PcCard, actions: PcScreenActions, spare: MutableIntState? = null) {
+private fun PowerButtons(
+    card: PcCard, actions: PcScreenActions, buttons: CardButtons, onPower: (PopupButton) -> Unit, spare: MutableIntState? = null,
+) {
     val mode = card.powerMode
     MorphPill(
         text = stringResource(
@@ -387,10 +418,10 @@ private fun PowerButtons(card: PcCard, actions: PcScreenActions, spare: MutableI
             else -> R.drawable.gl_ic_play
         },
         tone = if (mode == PowerMode.WAKE) ButtonTone.Ok else ButtonTone.Accent,
-        onClick = { actions.primary(card) },
+        onClick = { if (card.powerMode == PowerMode.WAKE) onPower(buttons.power) else actions.primary(card) },
         side = if (mode != PowerMode.SLEEP || actions.isDebug(card)) null
-        else SideButton(R.drawable.gl_ic_moon, stringResource(R.string.pcview_menu_sleep_pc), ButtonTone.Warn) { actions.power(card) },
-        spare = spare,
+        else SideButton(R.drawable.gl_ic_moon, stringResource(R.string.pcview_menu_sleep_pc), ButtonTone.Warn, buttons.side) { onPower(buttons.side) },
+        spare = spare, menu = buttons.power,
     )
 }
 
@@ -411,7 +442,7 @@ private fun MenuButton(card: PcCard, onMenu: () -> Unit, menu: PopupButton) {
 }
 
 @Composable
-private fun CardMenu(card: PcCard, actions: PcScreenActions, close: () -> Unit) {
+private fun CardMenu(card: PcCard, actions: PcScreenActions, ask: (PcAction) -> Unit, close: () -> Unit) {
     val d = card.details
     fun act(a: PcAction) { close(); actions.action(card, a) }
     val offline = d.state == ComputerDetails.State.OFFLINE || d.state == ComputerDetails.State.UNKNOWN
@@ -449,10 +480,35 @@ private fun CardMenu(card: PcCard, actions: PcScreenActions, close: () -> Unit) 
         // What cannot be undone comes last
         GlassMenuSeparator()
         if (!offline && d.pairState == PairState.PAIRED && d.runningGameId != 0) {
-            GlassMenuItem(stringResource(R.string.pcs_menu_session_end), { act(PcAction.QUIT) }, R.drawable.gl_ic_power, danger = true)
+            GlassMenuItem(stringResource(R.string.pcs_menu_session_end), { ask(PcAction.QUIT) }, R.drawable.gl_ic_power, danger = true)
         }
-        GlassMenuItem(stringResource(R.string.pcview_menu_delete_pc), { act(PcAction.DELETE) }, R.drawable.gl_ic_trash, danger = true)
+        GlassMenuItem(stringResource(R.string.pcview_menu_delete_pc), { ask(PcAction.DELETE) }, R.drawable.gl_ic_trash, danger = true)
     }
+}
+
+@Composable
+private fun CardAsk(page: CardPage, cancel: FocusRequester, close: () -> Unit, actions: PcScreenActions) {
+    val name = page.card.details.name
+    val (question, yes) = when (page.ask) {
+        PcAction.DELETE -> Question(stringResource(R.string.delete_pc_msg), AnnotatedString(name)) to R.string.action_delete
+        PcAction.QUIT -> question(stringResource(R.string.applist_quit_confirmation)) to R.string.action_quit
+        PcAction.WOL -> question(stringResource(R.string.pc_wake_confirm_message), stringResource(R.string.pc_wake_confirm_title)) to R.string.pc_wake_confirm_button
+        PcAction.QUIT_AND_SLEEP -> question(stringResource(R.string.pc_sleep_confirm_message_quit), stringResource(R.string.pc_sleep_confirm_title)) to R.string.pc_sleep_confirm_button
+        else -> question(stringResource(R.string.pc_sleep_confirm_message)) to R.string.pc_sleep_confirm_button
+    }
+    GlassAsk(
+        question, stringResource(yes), {
+            // The card goes, and its button with it
+            if (page.ask == PcAction.DELETE) page.button.leaves = true
+            close()
+            actions.action(page.card, page.ask!!)
+        }, close, cancel,
+        tone = when (page.ask) {
+            PcAction.DELETE, PcAction.QUIT -> ButtonTone.Danger
+            PcAction.WOL -> ButtonTone.Ok
+            else -> ButtonTone.Warn
+        },
+    )
 }
 
 @Composable
@@ -497,18 +553,6 @@ private fun EmptyState(empty: Boolean, actions: PcScreenActions, modifier: Modif
     }
 }
 
-@Composable
-private fun SearchingPill() {
-    Row(
-        Modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(start = 16.dp, top = 4.dp, end = 20.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Spinner()
-        GlassText(stringResource(R.string.pcs_searching), GlassType.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal), maxLines = 2)
-    }
-}
-
 /** Pairing PIN (prototype "페어링 PIN"): four digit tiles and a waiting line. Not dismissable: the pairing call blocks. */
 @Composable
 private fun PairingCard(info: PairingInfo, actions: PcScreenActions) {
@@ -536,7 +580,7 @@ private fun PairingCard(info: PairingInfo, actions: PcScreenActions) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Spinner()
+                GlassSpinner()
                 GlassText(stringResource(R.string.pcs_pair_waiting), GlassType.Small)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -556,17 +600,5 @@ private fun PairingCard(info: PairingInfo, actions: PcScreenActions) {
                 GlassPill(stringResource(R.string.pcs_pair_open_web), { actions.openPairingWeb(info.uuid) }, icon = R.drawable.gl_ic_globe)
             }
         }
-    }
-}
-
-@Composable
-private fun Spinner() {
-    val turn by rememberInfiniteTransition(label = "spin").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "turn",
-    )
-    Canvas(Modifier.size(16.dp)) {
-        val w = 2.dp.toPx()
-        drawCircle(Color.White.copy(alpha = 0.25f), style = Stroke(w))
-        drawArc(Color.White, turn, 90f, false, style = Stroke(w))
     }
 }

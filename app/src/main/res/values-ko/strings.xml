@@ -63,7 +63,7 @@
     <string name="addpc_fail">지정된 컴퓨터에 연결하는 데에 실패했습니다.\nPC의 방화벽과 적절한 포트 설정을 확인하세요.</string>
     <string name="addpc_success">컴퓨터 추가 성공</string>
     <string name="addpc_unknown_host">PC의 IP주소를 확인할 수 없습니다.\n주소에 오타가 없는지 확인하십시오.</string>
-    <string name="addpc_enter_ip">반드시 IP주소를 입력해야 합니다</string>
+    <string name="addpc_enter_ip">PC의 주소를 넣으세요</string>
     <!-- Preferences -->
     <string name="title_resolution_list">해상도 설정</string>
     <string name="summary_resolution_list">높을수록 선명하지만 기기와 네트워크 부담이 커집니다</string>
@@ -282,11 +282,11 @@
     <string name="pcview_menu_pair_pc_otp">OTP로 페어링</string>
     <string name="pcview_menu_open_management_page">서버 설정 페이지 열기</string>
     <string name="pcview_error_no_management_url">서버 주소를 찾을 수 없어 서버 설정 페이지를 열 수 없습니다.</string>
-    <string name="pair_pc_confirm_title">PC 페어링</string>
-    <string name="pair_pc_confirm_message">%s와(과) 페어링하시겠습니까? 모르는 컴퓨터와는 페어링하지 마세요.</string>
+    <string name="pair_pc_confirm_title">이 PC와 페어링할까요\?</string>
+    <string name="pair_pc_confirm_message">%s\n모르는 PC라면 취소하세요.</string>
     <string name="pair_passphrase_hint">암호 문구</string>
-    <string name="pair_pin_length_msg">PIN은 4자리여야 합니다</string>
-    <string name="pair_passphrase_length_msg">암호 문구는 4자 이상이어야 합니다</string>
+    <string name="pair_pin_length_msg">PIN 4자리를 모두 넣으세요</string>
+    <string name="pair_passphrase_length_msg">암호 문구를 4자 이상 넣으세요</string>
     <string name="perf_overlay_drawdelay">지연: %1$.2f ms</string>
     <string name="email_prefix_message">커뮤니티를 돕기 위해 이 이메일을 그대로 artemistics.logs@gmail.com 으로 보내 주세요.\n공유해 주신 성능 데이터는 아래 데이터셋을 개선하고 확장하는 데 사용됩니다:\nhttps://tinyurl.com/artemis-performance\n\n</string>
     <string name="email_subject">Dalbit - 성능 로그</string>
@@ -846,6 +846,7 @@
     <string name="addpc_adding">추가하는 중…</string>
     <string name="pcs_pair_title">%1$s와 페어링</string>
     <string name="pcs_pair_body">PC의 Vibepollo 웹 화면 → PIN 메뉴에서 아래 숫자를 입력하세요.</string>
+    <string name="pcs_otp_body">PC의 서버 설정 페이지에서 만든 OTP와 그때 정한 암호 문구를 넣으세요.</string>
     <string name="pcs_pair_body_otp">페어링 중입니다. 잠시 기다려 주세요…</string>
     <string name="pcs_pair_waiting">PC에서 입력하기를 기다리는 중</string>
     <string name="pcs_pair_copy_pin">PIN 복사</string>

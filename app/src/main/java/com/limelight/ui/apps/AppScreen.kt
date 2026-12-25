@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -85,6 +86,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
 import com.limelight.ui.glass.Appear
+import com.limelight.ui.glass.BusyPill
 import com.limelight.ui.glass.ButtonTone
 import com.limelight.ui.glass.GlassCapsule
 import com.limelight.ui.glass.GlassColors
@@ -92,6 +94,8 @@ import com.limelight.ui.glass.GlassDialogCard
 import com.limelight.ui.glass.GlassIcon
 import com.limelight.ui.glass.GlassIconButton
 import com.limelight.ui.glass.GlassMenu
+import com.limelight.ui.glass.GlassAsk
+import com.limelight.ui.glass.question
 import com.limelight.ui.glass.GlassMenuItem
 import com.limelight.ui.glass.GlassMenuSeparator
 import com.limelight.ui.glass.GlassMenuTitle
@@ -158,11 +162,18 @@ private val FadeEnd = 64.dp
 private val RowStart = FadeStart + 8.dp
 private val RowEnd = FadeEnd + 8.dp
 
+/** What ⋮ of a card turns into: its menu, or an [ask] before [action]. */
+private data class CardPage(
+    val card: AppCard, val action: AppAction? = null, val ask: AppAsk? = null,
+    /** What has been said yes to. */
+    val yes: List<AppAsk> = emptyList(),
+)
+
 @Composable
 fun AppScreen(model: AppListModel, actions: AppScreenActions) {
     val visible = model.visible
     val selected = visible.firstOrNull { it.app.appId == model.selectedId } ?: visible.firstOrNull()
-    var menuFor by remember { mutableStateOf<AppCard?>(null) }
+    var page by remember { mutableStateOf<CardPage?>(null) }
     var chipOpen by remember { mutableStateOf(false) }
     var moreOpen by remember { mutableStateOf(false) }
     var detailsFor by remember { mutableStateOf<AppCard?>(null) }
@@ -179,8 +190,19 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
 
     fun openMenu(card: AppCard) {
         model.selectedId = card.app.appId
-        menuFor = card
+        page = CardPage(card)
     }
+
+    /** Does it, or asks the next thing there is to ask. Things may have changed since the last answer. */
+    fun act(card: AppCard, action: AppAction, yes: List<AppAsk> = emptyList()) {
+        val ask = actions.asks(card, action).firstOrNull { it !in yes }
+        page = ask?.let { CardPage(card, action, it, yes) }
+        if (ask != null) return
+        if (action == AppAction.START || action == AppAction.RESUME) model.launchingId = card.app.appId
+        actions.action(card, action)
+    }
+
+    fun launch(card: AppCard) = act(card, if (model.runningId == card.app.appId) AppAction.RESUME else AppAction.START)
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -211,15 +233,12 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                                         card = card,
                                         size = DpSize(CardWidth, CardHeight) * shrink,
                                         selected = isSel,
-                                        showVerb = isSel && menuFor == null,
+                                        showVerb = isSel && page == null,
                                         running = model.runningId,
                                         onTap = {
                                             if (!isSel) model.selectedId = card.app.appId
                                             else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
-                                            else {
-                                                model.launchingId = card.app.appId
-                                                actions.launch(card)
-                                            }
+                                            else launch(card)
                                         },
                                         onMenu = { openMenu(card) }, menu = menus.getOrPut(card.app.appId, ::PopupButton),
                                     )
@@ -240,7 +259,7 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 }
 
                 // The menu of a card opens over it
-                Appear(selected.takeIf { menuFor == null && !model.showHidden }, Modifier.align(Alignment.BottomStart)) {
+                Appear(selected.takeIf { page == null && !model.showHidden }, Modifier.align(Alignment.BottomStart)) {
                     SelectedInfo(it, model, actions, low, Modifier.padding(start = 40.dp, end = 40.dp, bottom = if (low) 10.dp else 40.dp))
                 }
                 Appear(
@@ -251,11 +270,20 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 val launching = remember(model.launchingId) {
                     model.apps.firstOrNull { it.app.appId == model.launchingId }?.let { it to (it.app.appId == model.runningId) }
                 }
-                Appear(launching, Modifier.align(Alignment.TopCenter).offset(y = rowTop - 60.dp)) { (card, resuming) -> LaunchingPill(card, resuming) }
+                Appear(launching, Modifier.align(Alignment.TopCenter).offset(y = rowTop - 60.dp)) { (card, resuming) ->
+                    BusyPill(stringResource(if (resuming) R.string.applist_resuming else R.string.applist_launching, card.name))
+                }
+                Appear(Unit.takeIf { model.loading }, Modifier.align(Alignment.Center)) { BusyPill(stringResource(R.string.applist_refresh_msg)) }
             }
 
-            GlassPopup(menuFor, { menuFor = null }, { PopupLook.Menu }, { menus[it.app.appId] }) { card ->
-                CardMenu(card, model, actions, onDetails = { detailsFor = it }) { menuFor = null }
+            val cancel = remember { FocusRequester() }
+            GlassPopup(
+                page, { page = null }, { if (it.ask == null) PopupLook.Menu else PopupLook.Ask }, { menus[it.card.app.appId] },
+                first = { cancel.takeIf { _ -> it.ask != null } },
+            ) { shown ->
+                val card = shown.card
+                if (shown.ask == null) CardMenu(card, model, actions, act = { act(card, it) }) { page = null; detailsFor = card }
+                else CardAsk(shown.ask, cancel, { page = null }) { act(card, shown.action!!, shown.yes + shown.ask) }
             }
             GlassPopup(Unit.takeIf { chipOpen }, { chipOpen = false }, { PopupLook.Menu }, { chipButton }) {
                 ChipMenu(model, actions) { chipOpen = false }
@@ -263,7 +291,9 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
             GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { moreButton }) {
                 MoreMenu(model, actions) { moreOpen = false }
             }
-            GlassPopup(detailsFor, { detailsFor = null }) { card -> DetailsDialog(card, model, actions) { detailsFor = null } }
+            GlassPopup(detailsFor, { detailsFor = null }) { card ->
+                DetailsDialog(card, model, { launch(card) }, { act(card, AppAction.APP_SETTINGS) }) { detailsFor = null }
+            }
         }
     }
 }
@@ -475,38 +505,25 @@ private fun HiddenBanner(count: Int, onHide: () -> Unit) {
 }
 
 @Composable
-private fun LaunchingPill(card: AppCard, resuming: Boolean) {
-    Row(
-        Modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(horizontal = 18.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Spinner()
-        GlassText(
-            stringResource(if (resuming) R.string.applist_resuming else R.string.applist_launching, card.name),
-            GlassType.Label.copy(fontSize = 14.sp), maxLines = 2,
-        )
+private fun CardAsk(ask: AppAsk, cancel: FocusRequester, onNo: () -> Unit, onYes: () -> Unit) {
+    val asked = when (ask) {
+        AppAsk.NO_VIRTUAL_DISPLAY -> question(stringResource(R.string.vdisplay_not_supported))
+        AppAsk.VIRTUAL_DISPLAY_NOT_READY -> question(stringResource(R.string.vdisplay_not_ready))
+        AppAsk.QUIT -> question(stringResource(R.string.applist_quit_confirmation))
+        AppAsk.EXPORT -> question(stringResource(R.string.message_export_sunshine_launcher_file), stringResource(R.string.title_export_sunshine_launcher_file))
     }
-}
-
-@Composable
-private fun Spinner() {
-    val turn by rememberInfiniteTransition(label = "spin").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "turn",
+    val ends = ask == AppAsk.QUIT
+    GlassAsk(
+        asked, stringResource(if (ends) R.string.action_quit else R.string.proceed), onYes, onNo, cancel,
+        if (ends) ButtonTone.Danger else ButtonTone.Accent,
     )
-    Canvas(Modifier.size(16.dp)) {
-        val w = 2.dp.toPx()
-        drawCircle(Color.White.copy(alpha = 0.25f), style = Stroke(w))
-        drawArc(Color.White, turn, 90f, false, style = Stroke(w))
-    }
 }
 
 @Composable
-private fun CardMenu(card: AppCard, model: AppListModel, actions: AppScreenActions, onDetails: (AppCard) -> Unit, close: () -> Unit) {
+private fun CardMenu(card: AppCard, model: AppListModel, actions: AppScreenActions, act: (AppAction) -> Unit, onDetails: () -> Unit) {
     val running = model.runningId
     val id = card.app.appId
     val virtual = remember(id) { actions.usesVirtualDisplay(card) }
-    fun act(a: AppAction) { close(); actions.action(card, a) }
     GlassMenu(Modifier.width(MenuWidth)) {
         GlassMenuTitle(card.name)
         when (running) {
@@ -531,7 +548,7 @@ private fun CardMenu(card: AppCard, model: AppListModel, actions: AppScreenActio
             stringResource(R.string.applist_menu_app_settings), { act(AppAction.APP_SETTINGS) }, R.drawable.gl_ic_sliders,
             end = customLabel(card),
         )
-        GlassMenuItem(stringResource(R.string.applist_menu_details), { close(); onDetails(card) }, R.drawable.gl_ic_info)
+        GlassMenuItem(stringResource(R.string.applist_menu_details), onDetails, R.drawable.gl_ic_info)
         if (card.artBitmap != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             GlassMenuItem(stringResource(R.string.applist_menu_scut), { act(AppAction.SHORTCUT) }, R.drawable.gl_ic_pin)
         }
@@ -621,7 +638,7 @@ private fun MoreMenu(model: AppListModel, actions: AppScreenActions, close: () -
 }
 
 @Composable
-private fun DetailsDialog(card: AppCard, model: AppListModel, actions: AppScreenActions, close: () -> Unit) {
+private fun DetailsDialog(card: AppCard, model: AppListModel, onLaunch: () -> Unit, onSettings: () -> Unit, close: () -> Unit) {
     val isRunning = model.runningId == card.app.appId
     GlassDialogCard(
         Modifier
@@ -657,12 +674,12 @@ private fun DetailsDialog(card: AppCard, model: AppListModel, actions: AppScreen
                     ) {
                         GlassPill(
                             stringResource(if (isRunning) R.string.applist_menu_resume else R.string.applist_menu_start),
-                            { close(); model.launchingId = card.app.appId; actions.launch(card) },
+                            { close(); onLaunch() },
                             icon = R.drawable.gl_ic_play, tone = ButtonTone.Accent,
                         )
                         GlassPill(
                             stringResource(R.string.applist_details_app_settings),
-                            { close(); actions.action(card, AppAction.APP_SETTINGS) },
+                            { close(); onSettings() },
                             icon = R.drawable.gl_ic_sliders,
                         )
                     }

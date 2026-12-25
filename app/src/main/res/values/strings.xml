@@ -83,16 +83,16 @@
 
     <!-- Pair messages -->
     <string name="pairing">Pairing…</string>
-    <string name="pair_pc_confirm_title">Pair PC</string>
-    <string name="pair_pc_confirm_message">Do you really want to pair with %s? Please do not pair with any unfamiliar computers.</string>
+    <string name="pair_pc_confirm_title">Pair with this PC\?</string>
+    <string name="pair_pc_confirm_message">%s\nCancel if you don\'t know this PC.</string>
     <string name="pair_pc_offline">Computer is offline</string>
     <string name="pair_pc_ingame">Computer is currently in a game.\nYou must close the game before pairing.</string>
     <string name="pair_incorrect_pin">Incorrect PIN or Passphrase</string>
     <string name="pair_fail">Pairing failed</string>
     <string name="pair_already_in_progress">Pairing already in progress</string>
     <string name="pair_passphrase_hint">Passphrase</string>
-    <string name="pair_pin_length_msg">Pin must be 4 digits long</string>
-    <string name="pair_passphrase_length_msg">Passphrase must be at least 4 characters long</string>
+    <string name="pair_pin_length_msg">Enter all 4 digits of the PIN</string>
+    <string name="pair_passphrase_length_msg">Enter at least 4 characters of the passphrase</string>
 
     <!-- WOL messages -->
     <string name="wol_no_mac">Unable to wake PC because there is no stored MAC address</string>
@@ -194,7 +194,7 @@
     <string name="addpc_fail">Unable to connect to the specified computer.\nMake sure the required ports are allowed through the firewall.</string>
     <string name="addpc_success">Successfully added computer</string>
     <string name="addpc_unknown_host">Unable to resolve PC address.\nMake sure you didn\'t make a typo in the address.</string>
-    <string name="addpc_enter_ip">You must enter an IP address</string>
+    <string name="addpc_enter_ip">Enter the address of the PC</string>
     <string name="addpc_wrong_sitelocal">That address doesn\'t look right.\nYou must use your router\'s public IP address for streaming over the Internet.</string>
 
     <!-- Preferences -->
@@ -891,6 +891,7 @@
     <string name="addpc_adding">Adding…</string>
     <string name="pcs_pair_title">Pair with %1$s</string>
     <string name="pcs_pair_body">On the PC, open the Vibepollo web page → PIN menu and enter these numbers.</string>
+    <string name="pcs_otp_body">Enter the OTP made on the PC\'s server settings page, and the passphrase you chose there.</string>
     <string name="pcs_pair_body_otp">Pairing, please wait…</string>
     <string name="pcs_pair_waiting">Waiting for the PC</string>
     <string name="pcs_pair_copy_pin">Copy PIN</string>

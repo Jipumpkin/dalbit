@@ -56,7 +56,12 @@ import com.limelight.ui.glass.liquid.rememberLiquidPress
 import kotlin.coroutines.coroutineContext
 
 /** The round button beside a [MorphPill]. */
-internal class SideButton(@DrawableRes val icon: Int, val label: String, val tone: ButtonTone, val onClick: () -> Unit)
+internal class SideButton(
+    @DrawableRes val icon: Int, val label: String, val tone: ButtonTone,
+    /** For one that turns into a question. */
+    val menu: PopupButton? = null,
+    val onClick: () -> Unit,
+)
 
 private val High = 52.dp
 private val Beside = 8.dp
@@ -74,6 +79,8 @@ internal fun MorphPill(
     text: String, @DrawableRes icon: Int, tone: ButtonTone, onClick: () -> Unit, modifier: Modifier = Modifier, side: SideButton? = null,
     /** Gets how much wider it is with a side button out than it is just now, while it is measured. See [leaving]. */
     spare: MutableIntState? = null,
+    /** For a pill that turns into a question. */
+    menu: PopupButton? = null,
 ) {
     val press = rememberLiquidPress()
     val dropPress = rememberLiquidPress()
@@ -98,12 +105,14 @@ internal fun MorphPill(
             Box(Modifier.dropGlass(morph.scene, unit))
             Box(
                 Modifier
+                    .then(menu?.over(press, tone.paint()) ?: Modifier)
                     .graphicsLayer {
                         liquidPress(press)
                         shape = GlassShapes.Pill
                         clip = true
                     }
-                    .liquidClickable(press, onClick, lit = false),
+                    .liquidClickable(press, onClick, lit = false)
+                    .then(menu?.face() ?: Modifier),
                 propagateMinConstraints = true,
             ) {
                 val words = morph.words
@@ -111,12 +120,14 @@ internal fun MorphPill(
             }
             if (shown != null) Box(
                 Modifier
+                    .then(shown.menu?.over(dropPress, shown.tone.paint()) ?: Modifier)
                     .graphicsLayer {
                         liquidPress(dropPress)
                         shape = GlassShapes.Pill
                         clip = true
                     }
                     .liquidClickable(dropPress, shown.onClick, enabled = side != null, label = shown.label, lit = false)
+                    .then(shown.menu?.face() ?: Modifier)
                     .graphicsLayer { morph.look(); haze(morph.motion.icon) },
                 contentAlignment = Alignment.Center,
             ) { GlassIcon(shown.icon, 20.dp, shown.tone.text) }

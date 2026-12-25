@@ -32,6 +32,14 @@ internal object MenuFeel {
     const val Margin = 24
     /** How long a menu, a window or another page takes no press after it has come, in ms: Android's own time for a double tap. */
     const val Deaf = 300
+    /** The same for what asks before something is lost: its red button may be where the first tap was. */
+    const val WaryDeaf = 500
+    /** When what is in it changes: how long the old text takes to go, when the new one starts to come and how long that takes, in seconds. */
+    const val Gone = 0.08
+    const val Comes = 0.10
+    const val Coming = 0.16
+    /** How long it takes to go where it is, when there is no button to go back to. */
+    const val Melts = 0.20
 
     /** The same springs for what goes along with it. */
     fun spring(open: Boolean): SpringSpec<Float> {
@@ -44,11 +52,12 @@ internal object MenuFeel {
  * The one piece of glass that is a button, a menu, or on its way. [r] is the radius of its corners, [smooth] how much of a squircle
  * they are. [size]: how large the text of the menu is, which hangs at the top left corner; [ink] how much of it is there, [haze] how
  * blurred it is in dp. [own] and [ownHaze] are the same for the icon of the button, in the middle. [body]: 0 is the glass of a
- * button, 1 that of a menu. [glow]: how much white is over it.
+ * button, 1 that of a menu. [glow]: how much white is over it. [gone] and [goneHaze]: the same as [ink] and [haze] for the text that was
+ * there before. [ask]: 0 is as dark behind the text as for a menu, 1 as for a question. [there]: how much there is of all of it.
  */
 internal class MenuShape(
     val box: Rect, val r: Float, val smooth: Float, val size: Float, val ink: Float, val haze: Float, val body: Float, val glow: Float,
-    val own: Float, val ownHaze: Float,
+    val own: Float, val ownHaze: Float, val gone: Float = 0f, val goneHaze: Float = 0f, val ask: Float = 0f, val there: Float = 1f,
 )
 
 /** Where a menu covers the button it comes from: corner on corner, to the side that has room, [margin] from the edges of [room]. */
@@ -61,20 +70,41 @@ internal fun overButton(button: Rect, menu: Size, room: Size, margin: Float): Of
     )
 }
 
-/** A menu that grows out of its button and goes back into it. Only numbers. It can turn round at any time. */
+/**
+ * A menu that grows out of its button and goes back into it, or into other content on its way. Only numbers. It can turn round at
+ * any time.
+ */
 internal class MenuMotion {
     var open = false
         private set
-    /** How far it is out, and how fast it goes. */
-    private var p = 0.0
-    private var speed = 0.0
+    /** How far it is out. */
+    private val out = Swing(0.0008, 0.02)
+    private val p get() = out.x
+    /** How far its edges are from where they are to be. */
+    private val edges = List(4) { Swing(0.05, 1.25) }
     private var ink = 0.0
     private var sharp = 0.0
     private var body = 0.0
     private var glow = 0.0
+    private var gone = 0.0
+    /** The text came into a glass that was there, and still waits for this long. */
+    private var second = false
+    private var wait = 0.0
+    /** It goes where it is. */
+    private var melts = false
+    private var there = 1.0
+    /** Its text asks something. */
+    var asks = false
+    private var ask = 0.0
 
-    private val end get() = if (open) 1.0 else 0.0
-    val still: Boolean get() = p == end && speed == 0.0 && ink == end && sharp == end && body == end && glow == 0.0
+    private val end get() = if (open || melts) 1.0 else 0.0
+    private val stays get() = if (melts) 0.0 else 1.0
+    val still: Boolean
+        get() = out.still(end) && edges.all { it.still(0.0) } && ink == end && sharp == end && body == end && glow == 0.0 && gone == 0.0 &&
+            there == stays && (!open || ask == asked)
+    private val asked get() = if (asks) 1.0 else 0.0
+    /** Nothing of it has been seen yet. */
+    val unseen: Boolean get() = p == 0.0
 
     /** How far it is out. */
     val far: Float get() = p.toFloat()
@@ -83,41 +113,78 @@ internal class MenuMotion {
     /** How much there is of the empty button that stays where it was. Not under a menu that is out: its rounder corner would show beyond the menu's. */
     val under: Float get() = (part(0.0, 0.22) * (1 - part(0.8, 1.0))).toFloat()
 
-    fun turn(open: Boolean) { this.open = open }
+    /** @param melts for the way out: there is no button any more */
+    fun turn(open: Boolean, melts: Boolean = false) {
+        this.open = open
+        this.melts = melts && !open && !unseen
+        if (unseen) ask = asked
+    }
 
     /** At rest at once. */
     fun settle() {
-        p = end; speed = 0.0; ink = end; sharp = end; body = end; glow = 0.0
+        out.rest(end); ink = end; sharp = end; body = end; glow = 0.0
+        fits()
+        gone = 0.0; second = false; wait = 0.0; there = stays; ask = asked
+    }
+
+    /** It has gone where it was: the next time it comes out of its button again. */
+    fun again() {
+        melts = false
+        settle()
+    }
+
+    /** It is to be at [to] now, no more at [from]. The glass stays where it is, and goes there. */
+    fun moved(from: Rect, to: Rect) {
+        edges[0].x += from.left - to.left
+        edges[1].x += from.top - to.top
+        edges[2].x += from.right - to.right
+        edges[3].x += from.bottom - to.bottom
+    }
+
+    /** It is where it is to be at once. */
+    fun fits() = edges.forEach { it.rest(0.0) }
+
+    val moves: Boolean get() = edges.any { !it.still(0.0) }
+
+    /** Other content takes the place of what is in it. */
+    fun swap() {
+        gone = ink
+        ink = 0.0
+        sharp = 0.0
+        second = true
+        wait = MenuFeel.Comes
     }
 
     /** Goes on by [t] seconds. */
     fun step(t: Double) {
-        spring(t, if (open) MenuFeel.OpenResponse else MenuFeel.ShutResponse, if (open) MenuFeel.OpenDamping else MenuFeel.ShutDamping)
+        val response = if (open) MenuFeel.OpenResponse else MenuFeel.ShutResponse
+        val damping = if (open) MenuFeel.OpenDamping else MenuFeel.ShutDamping
+        out.step(t, end, response, damping)
+        for (edge in edges) edge.step(t, 0.0, response, damping)
         // The text comes in the middle of the way, blurred, and goes first of all
-        ink = chase(ink, if (open) part(0.42, 0.62) else 0.0, (if (open) 14 else 24) * t)
-        sharp = chase(sharp, if (open) part(0.55, 0.94) else 0.0, (if (open) 14 else 24) * t)
-        body = chase(body, if (open) part(0.12, 0.66) else part(0.0, 0.24), 14 * t)
+        val stay = open || melts
+        val pace = if (!stay) 24.0 else if (second) 1 / MenuFeel.Coming else 14.0
+        val here = stay && wait == 0.0
+        ink = chase(ink, if (here) part(0.42, 0.62) else 0.0, pace * t)
+        sharp = chase(sharp, if (here) part(0.55, 0.94) else 0.0, pace * t)
+        gone = chase(gone, 0.0, t / MenuFeel.Gone)
+        wait = maxOf(0.0, wait - t)
+        if (wait < 1e-9) wait = 0.0
+        if (sharp == 1.0) second = false
+        body = chase(body, if (stay) part(0.12, 0.66) else part(0.0, 0.24), 14 * t)
         glow = chase(glow, if (open) MenuFeel.Flash * (1 - part(0.04, 0.66)) else 0.0, 22 * t)
-    }
-
-    /** Solved, so the length of a frame does not matter. */
-    private fun spring(t: Double, response: Double, damping: Double) {
-        val w = 2 * Math.PI / response
-        val q = w * sqrt(1 - damping * damping)
-        val d = p - end
-        val e = exp(-damping * w * t)
-        val c = cos(q * t)
-        val s = sin(q * t)
-        p = end + e * (d * c + (speed + damping * w * d) / q * s)
-        speed = e * (speed * c - (damping * w * speed + w * w * d) / q * s)
-        if (abs(p - end) < 0.0008 && abs(speed) < 0.02) { p = end; speed = 0.0 }
+        there = chase(there, stays, t / MenuFeel.Melts)
+        // As the glass gets back to its button it does not matter any more
+        if (open) ask = chase(ask, asked, 6 * t)
     }
 
     /**
-     * What there is to draw. [button] is the button at rest and [pressed] as large as it is just now, [corner] the radius of the
-     * menu's corners, [light] how much a finger lights the button up. [unit]: pixels to a dp.
+     * What there is to draw. [button] is the button at rest and [pressed] as large as it is just now, [place] where the menu is to
+     * be, [corner] the radius of its corners, [light] how much a finger lights the button up. [unit]: pixels to a dp.
      */
-    fun shape(button: Rect, pressed: Rect, menu: Rect, corner: Float, unit: Float = 1f, light: Float = 0f): MenuShape {
+    fun shape(button: Rect, pressed: Rect, place: Rect, corner: Float, unit: Float = 1f, light: Float = 0f): MenuShape {
+        val (l, t, r, b) = edges
+        val menu = Rect(place.left + l.x.toFloat(), place.top + t.x.toFloat(), place.right + r.x.toFloat(), place.bottom + b.x.toFloat())
         // The same point of both stays the same point on the way
         val atX = ((button.center.x - menu.left) / menu.width).coerceIn(0f, 1f).toDouble()
         val atY = ((button.center.y - menu.top) / menu.height).coerceIn(0f, 1f).toDouble()
@@ -141,6 +208,8 @@ internal class MenuMotion {
             ink = ink.toFloat(), haze = (MenuFeel.Haze * (1 - sharp) * unit).toFloat(),
             body = body.toFloat(), glow = maxOf(glow, own * light).toFloat(),
             own = own.toFloat(), ownHaze = (MenuFeel.FaceHaze * part(0.0, 0.16) * unit).toFloat(),
+            gone = gone.toFloat(), goneHaze = (MenuFeel.Haze * (1 - gone) * unit).toFloat(), ask = ask.toFloat(),
+            there = (there * there * (3 - 2 * there)).toFloat(),
         )
     }
 
@@ -150,4 +219,27 @@ internal class MenuMotion {
 
     /** Goes after [to], by no more than [most]: so nothing jumps when it turns round. */
     private fun chase(v: Double, to: Double, most: Double): Double = v + (to - v).coerceIn(-most, most)
+
+    /** A spring that swings. It is there when it is as close as [near] and no faster than [slow]. */
+    private class Swing(private val near: Double, private val slow: Double) {
+        var x = 0.0
+        private var speed = 0.0
+
+        fun still(end: Double) = x == end && speed == 0.0
+        fun rest(end: Double) { x = end; speed = 0.0 }
+
+        /** Solved, so the length of a frame does not matter. */
+        fun step(t: Double, end: Double, response: Double, damping: Double) {
+            if (still(end)) return
+            val w = 2 * Math.PI / response
+            val q = w * sqrt(1 - damping * damping)
+            val d = x - end
+            val e = exp(-damping * w * t)
+            val c = cos(q * t)
+            val s = sin(q * t)
+            x = end + e * (d * c + (speed + damping * w * d) / q * s)
+            speed = e * (speed * c - (damping * w * speed + w * w * d) / q * s)
+            if (abs(x - end) < near && abs(speed) < slow) rest(end)
+        }
+    }
 }
