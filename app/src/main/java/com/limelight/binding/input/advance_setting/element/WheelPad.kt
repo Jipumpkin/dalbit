@@ -1070,6 +1070,7 @@ class WheelPad(attributesMap: Map<String, Any>,
                 activeIndex = -1
             }
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (activeIndex != -1 && action == MotionEvent.ACTION_UP) elementController.buttonReleased()
             activeIndex = -1
         }
         updateSendingState()
@@ -1125,6 +1126,7 @@ class WheelPad(attributesMap: Map<String, Any>,
                 }
             }
             MotionEvent.ACTION_UP -> {
+                if (isWheelActive) elementController.buttonReleased()
                 if (isWheelActive && activeIndex != -1 && activeIndex < segmentValues.size) {
                     val value = segmentValues[activeIndex]
                     val handlers = getHandlersForValueNow(value)

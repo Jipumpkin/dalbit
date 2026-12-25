@@ -354,6 +354,7 @@ class GroupButton(attributesMap: Map<String, Any>,
                         persistCrownLayoutExtras()
                         if (childPositionAttributeFollow) followers().forEach { it.persistCrownLayoutExtras() }
                     } else {
+                        if (event.actionMasked == MotionEvent.ACTION_UP) elementController.buttonReleased()
                         onReleaseCallback()
                     }
                     invalidate()

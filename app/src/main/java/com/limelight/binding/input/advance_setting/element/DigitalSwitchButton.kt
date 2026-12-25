@@ -189,6 +189,7 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) elementController.buttonReleased()
                 touched = false
                 invalidate()
                 return true

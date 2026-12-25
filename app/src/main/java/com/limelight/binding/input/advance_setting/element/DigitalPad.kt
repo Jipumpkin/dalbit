@@ -245,6 +245,7 @@ class DigitalPad(attributesMap: Map<String, Any>,
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                if (direction != 0 && event.actionMasked == MotionEvent.ACTION_UP) elementController.buttonReleased()
                 direction = 0
                 newDirectionCallback(direction)
                 invalidate()

@@ -225,6 +225,7 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                if (isPressed && event.actionMasked == MotionEvent.ACTION_UP) elementController.buttonReleased()
                 isPressed = false
                 onReleaseCallback()
 

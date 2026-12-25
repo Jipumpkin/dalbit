@@ -10,6 +10,7 @@ import android.content.ContentValues
 import android.content.Context
 import kotlin.math.roundToInt
 import android.preference.PreferenceManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -2919,9 +2920,19 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun buttonVibrator() {
-        if (buttonVibrator) {
-            rumbleSingleVibrator(1000.toShort(), 1000.toShort(), 50)
-        }
+        // The device's own tick for a key, which can be felt in a game where the motor turned up to 1.5% could not
+        if (buttonVibrator) tick(HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+
+    /** The finger let go of a button it had pressed; not for a stick, nor when it slid off. */
+    fun buttonReleased() {
+        if (buttonVibrator && Build.VERSION.SDK_INT >= 27) tick(HapticFeedbackConstants.VIRTUAL_KEY_RELEASE)
+    }
+
+    @Suppress("DEPRECATION") // From Android 13 on the system decides whatever is asked for
+    private fun tick(kind: Int) {
+        elementsLayout.performHapticFeedback(kind,
+            HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING or HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
     }
 
     fun gameVibrator(lowFreqMotor: Short, highFreqMotor: Short) {

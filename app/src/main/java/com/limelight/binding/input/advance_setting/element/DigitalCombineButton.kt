@@ -236,6 +236,7 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) elementController.buttonReleased()
                 isPressed = false
                 onReleaseCallback()
                 invalidate()

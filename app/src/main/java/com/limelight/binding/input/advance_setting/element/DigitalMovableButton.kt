@@ -385,6 +385,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                 handler.removeCallbacks(dragTimerRunnable)
                 if (trackpadOutput != OUTPUT_MOUSE) centerStick()
                 if (confirmedDrag) {
+                    if (event.actionMasked == MotionEvent.ACTION_UP) elementController.buttonReleased()
                     listener!!.onRelease()
                 } else if (!confirmedMove) {
                     elementController.buttonVibrator()
@@ -493,6 +494,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) elementController.buttonReleased()
                 isPressed = false
                 onReleaseCallback()
                 invalidate()
@@ -513,6 +515,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) elementController.buttonReleased()
                 isPressed = false
                 onReleaseCallback()
                 invalidate()
