@@ -14,6 +14,7 @@ import android.widget.TextView
 import com.limelight.R
 import com.limelight.ui.glass.NoticeLook
 import com.limelight.ui.glass.WindowMotion.Calm
+import kotlin.math.ceil
 
 /**
  * A short notice in the middle at the top of the stream, what `NoticePill` is on the other screens. It takes no focus, and only its ×
@@ -22,7 +23,8 @@ import com.limelight.ui.glass.WindowMotion.Calm
 internal class TintNotice(private val root: FrameLayout, private val inTheWay: () -> List<View>) {
     private val density = root.resources.displayMetrics.density
     private val there = Calm(0.003)
-    private var pill: View? = null
+    var pill: View? = null
+        private set
     private val ticker = Ticker(root.context) { t ->
         there.step(t, TintFeel.response(there.to == 1.0))
         draw()
@@ -33,7 +35,6 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
 
     /** @return where its title is, for one that changes */
     fun show(lead: View, title: CharSequence, text: CharSequence, onClose: () -> Unit): TextView {
-        pill?.let(root::removeView)
         val ui = TintUi.over(root.context)
         val name = ui.text(title, 15f, bold = true)
         val view = ui.line(NoticeLook.Gap).apply {
@@ -50,8 +51,33 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
                 if (Build.VERSION.SDK_INT >= 26) focusable = View.NOT_FOCUSABLE
             })
         }
-        val width = minOf(dp(NoticeLook.Width), root.width - 2 * dp(NoticeLook.Side))
-        view.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        put(view, full = true)
+        return name
+    }
+
+    /** Only [text], as small as it can be, behind an [icon] if there is one. */
+    fun say(text: CharSequence, detail: CharSequence?, icon: Int?, color: Int) {
+        val ui = TintUi.over(root.context)
+        put(ui.line(10).apply {
+            // A pill with one line, and no rounder than that with more
+            background = TintDrawable.create(context, NoticeLook.StreamShortHigh / 2f)
+            minimumHeight = dp(NoticeLook.StreamShortHigh)
+            setPadding(dp(18), dp(6), dp(18), dp(6))
+            if (icon != null) addView(ui.icon(icon, 18, color))
+            addView(ui.column(2).apply {
+                addView(ui.text(text, 14f, bold = true).apply { if (Build.VERSION.SDK_INT >= 23) breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED })
+                if (detail != null) addView(ui.text(detail, 12f, Tint.TEXT2).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }, full = false)
+    }
+
+    /** In the place of the last one. [full]: as wide as a notice gets, not only as its words need. */
+    private fun put(view: View, full: Boolean) {
+        pill?.let(root::removeView)
+        val most = minOf(dp(NoticeLook.Width), root.width - 2 * dp(NoticeLook.Side))
+        view.measure(MeasureSpec.makeMeasureSpec(most, if (full) MeasureSpec.EXACTLY else MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        if (!full) tighten(view, most)
+        val width = view.measuredWidth
         root.addView(view, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = clear(width, view.measuredHeight)
         })
@@ -60,7 +86,13 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
         there.near = 0.003
         draw()
         ticker.go()
-        return name
+    }
+
+    /** A text that breaks takes all the room there is: only as much as its lines need. */
+    private fun tighten(view: View, most: Int) {
+        fun texts(v: View): List<TextView> = if (v is ViewGroup) (0 until v.childCount).flatMap { texts(v.getChildAt(it)) } else listOfNotNull(v as? TextView)
+        for (text in texts(view)) text.layout?.let { l -> if (l.lineCount > 1) text.maxWidth = ceil((0 until l.lineCount).maxOf(l::getLineWidth)).toInt() + 1 }
+        view.measure(MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
     }
 
     fun hide() {

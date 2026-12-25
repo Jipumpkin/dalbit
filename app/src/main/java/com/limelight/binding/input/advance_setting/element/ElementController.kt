@@ -20,10 +20,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.Toast
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
+import com.limelight.ui.status.Notice
 import com.limelight.Game
 import com.limelight.LimeLog
 import com.limelight.R
@@ -48,7 +48,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private val context: Context = context
     private val game: Game? = context as? Game
     private val handler: Handler = Handler(Looper.getMainLooper())
-    private var currentToast: Toast? = null
     private val directConfigSwitch = DirectConfigSwitchState()
     private var dispatchingElement: Element? = null
 
@@ -429,13 +428,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         editPanel.page.sync()
     }
 
-    fun showToast(message: String) {
-        if (currentToast != null) {
-            currentToast!!.cancel()
-        }
-        currentToast = Toast.makeText(context, message, Toast.LENGTH_SHORT)
-        currentToast!!.show()
-    }
+    fun showToast(message: String) = Notice.show(context, message)
 
     /** Puts a new button of that kind where there is room for it, in the theme's look. */
     fun addFromTemplate(template: ContentValues) {
@@ -2769,9 +2762,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 override fun sendEvent(down: Boolean) {
                     if (down) {
                         val activeGame = game ?: return
-                        Toast.makeText(activeGame,
-                            if (activeGame.getisTouchOverrideEnabled()) R.string.toast_pan_zoom_disabled_short else R.string.toast_pan_zoom_enabled_short,
-                            Toast.LENGTH_SHORT).show()
+                        Notice.show(activeGame, if (activeGame.getisTouchOverrideEnabled()) R.string.toast_pan_zoom_disabled_short else R.string.toast_pan_zoom_enabled_short)
                         activeGame.setisTouchOverrideEnabled(!activeGame.getisTouchOverrideEnabled())
                     }
                 }

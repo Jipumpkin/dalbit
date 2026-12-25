@@ -15,7 +15,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.Toast
+import com.limelight.ui.status.Notice
 import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.GyroAssistant
 import com.limelight.binding.input.KeyboardTranslator
@@ -391,7 +391,7 @@ class GameMenu @JvmOverloads constructor(
             }
         } catch (e: Exception) {
             LimeLog.warning("Custom keys can't be read: $e")
-            Toast.makeText(game, R.string.wrong_import_format, Toast.LENGTH_SHORT).show()
+            Notice.failed(game, R.string.wrong_import_format)
             emptyList()
         }
     }
@@ -431,7 +431,7 @@ class GameMenu @JvmOverloads constructor(
     private fun gyro() {
         val gyro: GyroAssistant = game.controllerHandler?.gyroAssistant ?: return
         if (!gyro.hasGyroscope) {
-            Toast.makeText(host, R.string.gyro_no_sensor, Toast.LENGTH_LONG).show()
+            Notice.failed(host, R.string.gyro_no_sensor)
             return
         }
         page(str(R.string.gyro_menu_title), 600, R.string.quick_menu_title, ::quick) { ui ->

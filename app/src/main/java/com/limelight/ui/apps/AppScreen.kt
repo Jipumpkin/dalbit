@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
@@ -104,6 +105,7 @@ import com.limelight.ui.glass.GlassPopup
 import com.limelight.ui.glass.GlassRadio
 import com.limelight.ui.glass.GlassScreen
 import com.limelight.ui.glass.LimitTextScale
+import com.limelight.ui.glass.LocalGlassOverlay
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
 import com.limelight.ui.glass.PopupButton
@@ -270,9 +272,10 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 val launching = remember(model.launchingId) {
                     model.apps.firstOrNull { it.app.appId == model.launchingId }?.let { it to (it.app.appId == model.runningId) }
                 }
-                Appear(launching, Modifier.align(Alignment.TopCenter).offset(y = rowTop - 60.dp)) { (card, resuming) ->
-                    BusyPill(stringResource(if (resuming) R.string.applist_resuming else R.string.applist_launching, card.name))
-                }
+                // One of the notices: it would be under them, or they under it
+                val overlay = LocalGlassOverlay.current
+                val busy = launching?.let { (card, resuming) -> stringResource(if (resuming) R.string.applist_resuming else R.string.applist_launching, card.name) }
+                SideEffect { overlay?.busy = busy }
                 Appear(Unit.takeIf { model.loading }, Modifier.align(Alignment.Center)) { BusyPill(stringResource(R.string.applist_refresh_msg)) }
             }
 

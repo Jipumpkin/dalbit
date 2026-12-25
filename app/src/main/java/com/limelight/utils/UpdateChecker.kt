@@ -13,6 +13,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.limelight.ui.status.Notice
 import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.ui.glass.*
@@ -86,7 +87,7 @@ class UpdateChecker private constructor(activity: Activity) : GlassWindow(activi
         try {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            android.widget.Toast.makeText(activity, url, android.widget.Toast.LENGTH_LONG).show()
+            Notice.failed(activity, url)
         }
     }
 

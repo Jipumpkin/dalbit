@@ -22,8 +22,8 @@ import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.Toast
 import androidx.core.widget.doAfterTextChanged
+import com.limelight.ui.status.Notice
 import com.limelight.Game
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.config.PageConfigController
@@ -427,7 +427,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
         val back = { settings(PROFILES) }
         fun make() {
             if (!config.createProfile(name.trim().ifEmpty { suggested }, if (start == 1) 0L else null)) {
-                Toast.makeText(context, str(R.string.config_save_failed), Toast.LENGTH_SHORT).show()
+                Notice.failed(context, str(R.string.config_save_failed))
                 return
             }
             window?.close {

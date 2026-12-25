@@ -80,6 +80,8 @@ internal class GlassOverlay {
     val windows = mutableStateListOf<GlassWindow>()
     /** Where the keyboard was on the screen, for when nothing is over it any more. */
     val focus = FocusReturn()
+    /** What the screen is busy with, at the top of its notices. */
+    var busy: String? by mutableStateOf(null)
     /** What [NoticeLayer] looks like: over all layers for the eye, and beside its button not there for a finger. */
     var notice: GraphicsLayer? by mutableStateOf(null)
 

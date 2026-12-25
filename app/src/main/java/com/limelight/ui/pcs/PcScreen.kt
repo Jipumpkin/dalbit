@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
+import com.limelight.ui.status.Notice
 import com.limelight.ui.glass.GlassDialogCard
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
@@ -594,7 +595,7 @@ private fun PairingCard(info: PairingInfo, actions: PcScreenActions) {
                             }
                         }
                         cm.setPrimaryClip(clip)
-                        android.widget.Toast.makeText(context, R.string.pcs_pair_pin_copied, android.widget.Toast.LENGTH_SHORT).show()
+                        Notice.done(context, R.string.pcs_pair_pin_copied)
                     }, icon = R.drawable.gl_ic_copy)
                 }
                 GlassPill(stringResource(R.string.pcs_pair_open_web), { actions.openPairingWeb(info.uuid) }, icon = R.drawable.gl_ic_globe)

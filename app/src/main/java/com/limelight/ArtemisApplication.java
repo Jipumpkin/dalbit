@@ -5,8 +5,8 @@ import android.app.Application;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.os.Bundle;
-import android.widget.Toast;
 
+import com.limelight.ui.status.Notice;
 import com.limelight.profiles.ProfilesManager;
 
 public class ArtemisApplication extends Application {
@@ -16,7 +16,7 @@ public class ArtemisApplication extends Application {
         com.limelight.ui.ThemeMode.apply(this);
         ProfilesManager profilesManager = ProfilesManager.getInstance();
         if (!profilesManager.load(this)) {
-            Toast.makeText(this, R.string.profile_manager_failed_to_load, Toast.LENGTH_LONG).show();
+            Notice.failed(this, R.string.profile_manager_failed_to_load);
         }
 
         com.limelight.ui.glass.GlassLook.start(this);

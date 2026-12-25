@@ -24,6 +24,7 @@ import com.limelight.preferences.ControlDeckProfilesActivity
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.SettingSpec
 import com.limelight.preferences.SettingsRegistry
+import com.limelight.ui.status.Notice
 import com.limelight.ui.ThemeMode
 import com.limelight.utils.FileUriUtils
 import com.limelight.utils.HelpLauncher
@@ -46,7 +47,7 @@ internal class SettingActions(
     /** The bitrate changed along with a resolution or frame rate. */
     fun tellBitrate(bitrate: Int) {
         val range = SettingsRegistry.find("seekbar_bitrate_kbps")!!.range!!
-        toast(activity.getString(R.string.settings_bitrate_too, range.number(bitrate)))
+        Notice.show(activity, activity.getString(R.string.settings_bitrate_too, range.number(bitrate)))
     }
 
     fun reset(spec: SettingSpec) = changing(spec) { model.reset(spec) }
@@ -81,36 +82,36 @@ internal class SettingActions(
     }
 
     fun onLocationAnswer(granted: Boolean) =
-        if (granted) addCurrentWifi() else toast(activity.getString(R.string.home_wifi_permission_denied), long = true)
+        if (granted) addCurrentWifi() else Notice.failed(activity, R.string.home_wifi_permission_denied)
 
     private fun addCurrentWifi() {
         val ssid = NetworkProfileDetector.getCurrentSsid(activity)
-            ?: return toast(activity.getString(R.string.home_wifi_unknown), long = true)
+            ?: return Notice.failed(activity, R.string.home_wifi_unknown)
         val spec = SettingsRegistry.find("edit_home_wifi_ssids")!!
         val saved = model.settings.value(spec)?.toString().orEmpty()
         if (saved.split(',', '\n').any { it.trim() == ssid }) {
-            return toast(activity.getString(R.string.home_wifi_already, ssid))
+            return Notice.show(activity, activity.getString(R.string.home_wifi_already, ssid))
         }
         model.set(spec, if (saved.isBlank()) ssid else "${saved.trim()}, $ssid")
-        toast(activity.getString(R.string.home_wifi_added, ssid))
+        Notice.done(activity, activity.getString(R.string.home_wifi_added, ssid))
     }
 
     fun importSpecialKeys(uri: Uri) = try {
         val text = FileUriUtils.openUriForRead(activity, uri)
         if (text.isNullOrEmpty()) {
-            toast(activity.getString(R.string.pref_empty_file))
+            Notice.failed(activity, R.string.pref_empty_file)
         } else {
             activity.getSharedPreferences(GameMenu.PREF_NAME, Context.MODE_PRIVATE).edit()
                 .putString(GameMenu.KEY_NAME, text).apply()
-            toast(activity.getString(R.string.pref_import_success))
+            Notice.done(activity, R.string.pref_import_success)
         }
     } catch (e: Exception) {
-        toast(activity.getString(R.string.pref_error_occurred) + e.message)
+        Notice.failed(activity, R.string.pref_error_occurred, e.message)
     }
 
     private fun shareLogs() {
         val logs = PerformanceDataTracker().getLog(activity)
-        if (logs.isNullOrEmpty()) return toast(activity.getString(R.string.toast_no_logs))
+        if (logs.isNullOrEmpty()) return Notice.show(activity, R.string.toast_no_logs)
         try {
             val file = File(activity.cacheDir, "artemistics_logs.txt")
             file.writeText(logs)
@@ -123,17 +124,14 @@ internal class SettingActions(
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             activity.startActivity(Intent.createChooser(mail, activity.getString(R.string.email_chooser_title)))
         } catch (e: ActivityNotFoundException) {
-            toast(activity.getString(R.string.toast_no_email_clients))
+            Notice.failed(activity, R.string.toast_no_email_clients)
         } catch (e: java.io.IOException) {
             LimeLog.warning("Settings: could not write the log file: $e")
-            toast(activity.getString(R.string.pref_error_occurred) + e.message)
+            Notice.failed(activity, R.string.pref_error_occurred, e.message)
         }
     }
 
     private fun start(intent: Intent) = activity.startActivity(intent)
-
-    private fun toast(text: String, long: Boolean = false) =
-        Toast.makeText(activity, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
 }
 
 private const val LANGUAGE = "list_languages"
@@ -150,6 +148,7 @@ internal fun leaveSettings(activity: ComponentActivity, model: SettingsModel) {
                 Intent(activity, PcView::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         } else if (language == PreferenceConfiguration.DEFAULT_LANGUAGE) {
+            // Android's own: it stays when the app is gone
             Toast.makeText(activity, R.string.toast_language_reset_restart, Toast.LENGTH_LONG).show()
             exitProcess(0)
         }

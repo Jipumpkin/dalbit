@@ -5,10 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -95,17 +93,10 @@ internal object LowBattery {
                 close()
                 LowBattery.place = place
                 place(now.percent)
-                main.postDelayed(over, time(context))
+                main.postDelayed(over, Notice.time(context, SHOWN_MS, true))
                 came(now.percent)
             } else if (now.charging) close()
             else if (now.low) LowBattery.place?.invoke(now.percent)
         }
-    }
-
-    /** Longer for whoever has told Android that they need more time to read or to press. */
-    private fun time(context: Context): Long {
-        if (Build.VERSION.SDK_INT < 29) return SHOWN_MS.toLong()
-        val needs = context.getSystemService(AccessibilityManager::class.java) ?: return SHOWN_MS.toLong()
-        return needs.getRecommendedTimeoutMillis(SHOWN_MS, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS).toLong()
     }
 }

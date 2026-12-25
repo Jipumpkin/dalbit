@@ -6,9 +6,9 @@ import android.content.Intent;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.view.Display;
-import android.widget.Toast;
 
 
+import com.limelight.ui.status.Notice;
 import com.limelight.AppView;
 import com.limelight.Game;
 import com.limelight.LimeLog;
@@ -197,7 +197,7 @@ public class ServerHelper {
             boolean withVDisplay
     ) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
-            Toast.makeText(parent, parent.getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show();
+            Notice.failed(parent, R.string.pair_pc_offline);
             return;
         }
 
@@ -240,14 +240,17 @@ public class ServerHelper {
                               final Runnable onComplete,
                               final Runnable onFail
     ) {
-        parent.runOnUiThread(() -> Toast.makeText(parent, parent.getResources().getString(R.string.applist_quit_app) + " " + appName + "...", Toast.LENGTH_SHORT).show());
+        Notice.show(parent, parent.getResources().getString(R.string.applist_quit_app) + " " + appName + "…");
         new Thread(new Runnable() {
             @Override
             public void run() {
                 String message;
+                String detail = null;
                 boolean failed = false;
+                boolean quit = false;
                 try {
                     if (httpConn.quitApp()) {
+                        quit = true;
                         message = parent.getResources().getString(R.string.applist_quit_success) + " " + appName;
                     } else {
                         message = parent.getResources().getString(R.string.applist_quit_fail) + " " + appName;
@@ -255,12 +258,11 @@ public class ServerHelper {
                 } catch (HostHttpResponseException e) {
                     failed = true;
                     if (e.getErrorCode() == 599) {
-                        message = "This session wasn't started by this device," +
-                                " so it cannot be quit. End streaming on the original " +
-                                "device or the PC itself. (Error code: "+e.getErrorCode()+")";
+                        message = parent.getString(R.string.conn_not_owner);
                     }
                     else {
-                        message = e.getMessage();
+                        message = parent.getString(R.string.applist_quit_fail) + " " + appName;
+                        detail = e.getMessage();
                     }
                 } catch (UnknownHostException e) {
                     failed = true;
@@ -270,7 +272,8 @@ public class ServerHelper {
                     message = parent.getResources().getString(R.string.error_404);
                 } catch (IOException | XmlPullParserException e) {
                     failed = true;
-                    message = e.getMessage();
+                    message = parent.getString(R.string.applist_quit_fail) + " " + appName;
+                    detail = e.getMessage();
                     e.printStackTrace();
                 } finally {
                     if (failed) {
@@ -284,8 +287,8 @@ public class ServerHelper {
                     }
                 }
 
-                final String toastMessage = message;
-                parent.runOnUiThread(() -> Toast.makeText(parent, toastMessage, Toast.LENGTH_LONG).show());
+                if (quit) Notice.done(parent, message);
+                else Notice.failed(parent, message, detail);
             }
         }).start();
 
@@ -340,7 +343,7 @@ public class ServerHelper {
                                final ComputerDetails computer,
                                final ComputerManagerService.ComputerManagerBinder managerBinder,
                                final boolean quitFirst) {
-        Toast.makeText(parent, parent.getString(R.string.pc_sleep_requesting), Toast.LENGTH_SHORT).show();
+        Notice.show(parent, R.string.pc_sleep_requesting);
         new Thread(() -> {
             String message;
             try {
@@ -356,8 +359,7 @@ public class ServerHelper {
                 e.printStackTrace();
                 message = parent.getString(R.string.pc_sleep_error_failed, String.valueOf(e.getMessage()));
             }
-            final String toastMessage = message;
-            parent.runOnUiThread(() -> Toast.makeText(parent, toastMessage, Toast.LENGTH_LONG).show());
+            Notice.say(parent, message, message.equals(parent.getString(R.string.pc_sleep_success)));
         }).start();
     }
 
@@ -385,8 +387,7 @@ public class ServerHelper {
         } catch (Exception e) {
             e.printStackTrace();
 
-            final String toastMessage = e.getMessage();
-            parent.runOnUiThread(() -> Toast.makeText(parent, toastMessage, Toast.LENGTH_LONG).show());
+            Notice.failed(parent, parent.getString(R.string.applist_quit_fail) + " " + app.getAppName(), e.getMessage());
         }
     }
 }

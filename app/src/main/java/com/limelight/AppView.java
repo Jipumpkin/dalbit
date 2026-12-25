@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
+import com.limelight.ui.status.Notice;
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.nvstream.http.ComputerDetails;
@@ -45,7 +46,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -174,7 +174,7 @@ public class AppView extends AppCompatActivity {
                 if (details.state == ComputerDetails.State.OFFLINE) {
                     // The PC is unreachable now
                     AppView.this.runOnUiThread(() -> {
-                        Toast.makeText(AppView.this, R.string.lost_connection, Toast.LENGTH_SHORT).show();
+                        Notice.failed(AppView.this, R.string.lost_connection);
                         finish();
                     });
                     return;
@@ -186,7 +186,7 @@ public class AppView extends AppCompatActivity {
                         // Disable shortcuts referencing this PC for now
                         shortcutHelper.disableComputerShortcut(details,
                                 getResources().getString(R.string.scut_not_paired));
-                        Toast.makeText(AppView.this, R.string.scut_not_paired, Toast.LENGTH_SHORT).show();
+                        Notice.failed(AppView.this, R.string.scut_not_paired);
                         finish();
                     });
                     return;
@@ -428,7 +428,7 @@ public class AppView extends AppCompatActivity {
             case SHORTCUT:
                 if (card.getArtBitmap() == null
                         || !shortcutHelper.createPinnedGameShortcut(computer, app, card.getArtBitmap())) {
-                    Toast.makeText(this, getResources().getString(R.string.unable_to_pin_shortcut), Toast.LENGTH_LONG).show();
+                    Notice.failed(this, R.string.unable_to_pin_shortcut);
                 }
                 break;
             case EXPORT_LAUNCHER:
@@ -595,7 +595,7 @@ public class AppView extends AppCompatActivity {
                 ShortcutHelper.artFileContentToExport = null;
                 // Show "File export cancelled." toast only if the user explicitly cancelled.
                 if (resultCode == Activity.RESULT_CANCELED) {
-                    Toast.makeText(this, R.string.file_export_cancelled, Toast.LENGTH_SHORT).show();
+                    Notice.show(this, R.string.file_export_cancelled);
                 }
             }
         }

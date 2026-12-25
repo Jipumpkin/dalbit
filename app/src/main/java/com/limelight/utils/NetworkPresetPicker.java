@@ -4,10 +4,10 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.widget.Toast;
 
 import androidx.preference.PreferenceManager;
 
+import com.limelight.ui.status.Notice;
 import com.limelight.Game;
 import com.limelight.R;
 import com.limelight.nvstream.http.ComputerDetails;
@@ -176,7 +176,7 @@ public class NetworkPresetPicker {
                     }
                 }
                 else if (presets.size() > 1) {
-                    Toast.makeText(parent, R.string.network_preset_resume_warning, Toast.LENGTH_LONG).show();
+                    Notice.failed(parent, R.string.network_preset_resume_warning);
                 }
             }
         }

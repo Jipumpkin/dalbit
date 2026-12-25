@@ -7,10 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.preference.PreferenceManager
+import com.limelight.ui.status.Notice
 import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.config.PageConfigController
@@ -78,7 +78,7 @@ class ControlDeckProfilesActivity : AppCompatActivity(), DeckProfilesActions {
         model.current = preferences.getLong(CURRENT_CONFIG_KEY, 0L).takeIf { it in ids } ?: 0L
     }
 
-    private fun failed() = Toast.makeText(this, R.string.deck_profile_failed, Toast.LENGTH_SHORT).show()
+    private fun failed() = Notice.failed(this, R.string.deck_profile_failed)
 
     // ---- actions ----
 
@@ -86,7 +86,7 @@ class ControlDeckProfilesActivity : AppCompatActivity(), DeckProfilesActions {
 
     override fun use(profile: DeckProfile) {
         preferences.edit().putLong(CURRENT_CONFIG_KEY, profile.id).apply()
-        Toast.makeText(this, getString(R.string.deck_profile_used, profile.name), Toast.LENGTH_SHORT).show()
+        Notice.done(this, getString(R.string.deck_profile_used, profile.name))
         model.current = profile.id
     }
 
@@ -190,12 +190,13 @@ class ControlDeckProfilesActivity : AppCompatActivity(), DeckProfilesActions {
     }
 
     private fun importFrom(uri: Uri) {
+        var done = false
         val message = try {
             val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
                 ?: throw IllegalStateException("empty")
             val profile = CrownProfileShareManager.parseImportText(text)
             when (database.importConfig(CrownProfileShareManager.payloadForInstallAsNew(profile))) {
-                0 -> getString(R.string.deck_profile_imported, profile.name)
+                0 -> { done = true; getString(R.string.deck_profile_imported, profile.name) }
                 -3 -> getString(R.string.deck_profile_import_newer)
                 else -> getString(R.string.deck_profile_import_invalid)
             }
@@ -203,7 +204,7 @@ class ControlDeckProfilesActivity : AppCompatActivity(), DeckProfilesActions {
             Log.e(TAG, "Import failed", e)
             getString(R.string.deck_profile_import_invalid)
         }
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        Notice.say(this, message, done)
         reload()
     }
 
@@ -224,8 +225,7 @@ class ControlDeckProfilesActivity : AppCompatActivity(), DeckProfilesActions {
                 val ok = runCatching {
                     contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
                 }.getOrDefault(false)
-                Toast.makeText(this, if (ok) R.string.deck_profile_exported else R.string.deck_profile_failed,
-                    Toast.LENGTH_SHORT).show()
+                Notice.say(this, getString(if (ok) R.string.deck_profile_exported else R.string.deck_profile_failed), ok)
             }
         }
     }

@@ -73,20 +73,20 @@
 
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Testing Network Connection</string>
-    <string name="nettest_text_waiting">Artemis is testing your network connection to determine if any required ports are blocked.\n\nThis may take a few seconds…</string>
+    <string name="nettest_text_waiting">Testing your network connection to see whether any required ports are blocked.\n\nThis may take a few seconds…</string>
     <string name="nettest_again">Test again</string>
     <string name="nettest_title_done">Network Test Complete</string>
-    <string name="nettest_text_success">Your network does not appear to be blocking Artemis.\nIf you still have trouble connecting, check your PC\'s firewall settings.\n\nIf you are trying to stream over the Internet, install the Artemis Internet Hosting Tool on your PC and run the included Internet Streaming Tester to check your PC\'s Internet connection.</string>
-    <string name="nettest_text_inconclusive">The network test could not be performed because none of Artemis\'s connection testing servers were reachable.\nCheck your Internet connection or try again later.</string>
-    <string name="nettest_text_failure">Your device\'s current network connection seems to be blocking Artemis.\nStreaming over the Internet may not work while connected to this network.\n\nThe following network ports were blocked:\n</string>
-    <string name="nettest_text_blocked">Your device\'s current network connection is blocking Artemis.\nStreaming over the Internet may not work while connected to this network.</string>
+    <string name="nettest_text_success">Your network does not appear to be blocking streaming.\nIf you still have trouble connecting, check your PC\'s firewall settings.\n\nIf you are trying to stream over the Internet, install the Moonlight Internet Hosting Tool on your PC and run the included Internet Streaming Tester to check your PC\'s Internet connection.</string>
+    <string name="nettest_text_inconclusive">The network test could not be performed because none of the testing servers were reachable.\nCheck your Internet connection or try again later.</string>
+    <string name="nettest_text_failure">Your current network seems to be blocking streaming.\nStreaming over the Internet may not work on this network.\n\nThe following ports were blocked:\n</string>
+    <string name="nettest_text_blocked">Your current network is blocking streaming.\nStreaming over the Internet may not work on this network.</string>
 
     <!-- Pair messages -->
     <string name="pairing">Pairing…</string>
     <string name="pair_pc_confirm_title">Pair with this PC\?</string>
     <string name="pair_pc_confirm_message">%s\nCancel if you don\'t know this PC.</string>
-    <string name="pair_pc_offline">Computer is offline</string>
-    <string name="pair_pc_ingame">Computer is currently in a game.\nYou must close the game before pairing.</string>
+    <string name="pair_pc_offline">The PC is offline</string>
+    <string name="pair_pc_ingame">A game is running on the PC.\nClose it before pairing.</string>
     <string name="pair_incorrect_pin">Incorrect PIN or Passphrase</string>
     <string name="pair_fail">Pairing failed</string>
     <string name="pair_already_in_progress">Pairing already in progress</string>
@@ -99,7 +99,7 @@
     <string name="wol_waking_msg">It may take a few seconds for your PC to wake up.
 	    If it doesn\'t, make sure it\'s configured properly for Wake-On-LAN.
     </string>
-    <string name="wol_fail">Failed to send Wake-On-LAN packets</string>
+    <string name="wol_fail">Couldn\'t send the wake signal to the PC</string>
 
     <!-- Unpair messages -->
     <string name="unpairing">Unpairing…</string>
@@ -108,19 +108,17 @@
     <string name="unpair_error">Device was not paired</string>
 
     <!-- Errors -->
-    <string name="error_pc_offline">Computer is offline</string>
-    <string name="error_manager_not_running">The ComputerManager service is not running.\nPlease wait a few seconds or restart the app.</string>
-    <string name="error_unknown_host">Failed to resolve host</string>
-    <string name="error_404">GFE returned an HTTP 404 error.\nMake sure your PC is running a supported GPU.
-	    Using remote desktop software can also cause this error.\nTry rebooting your machine or reinstalling GFE.
-    </string>
+    <string name="error_pc_offline">The PC is offline</string>
+    <string name="error_manager_not_running">Not ready yet.\nTry again in a moment.</string>
+    <string name="error_unknown_host">Couldn\'t find the PC\'s address</string>
+    <string name="error_404">The streaming server on your PC could not answer.\nTry restarting the server.</string>
     <string name="title_decoding_error">Video Decoder Crashed</string>
-    <string name="message_decoding_error">Artemis has crashed due to an incompatibility with this device\'s video decoder.\nTry adjusting the streaming settings if the crashes continue.</string>
+    <string name="message_decoding_error">Something went wrong while decoding the video on this device.\nIf it keeps happening, try another codec or resolution.</string>
     <string name="title_decoding_reset">Video Settings Reset</string>
     <string name="message_decoding_reset">Your device\'s video decoder continues to crash at your selected streaming settings.\nYour streaming settings have been reset to default.</string>
     <string name="error_usb_prohibited">USB access is prohibited by your device administrator.\nCheck your Knox or MDM settings.</string>
     <string name="unable_to_pin_shortcut">Your current launcher does not allow for creating pinned shortcuts.</string>
-    <string name="video_decoder_init_failed">Video decoder failed to initialize.\nYour device may not support the selected resolution or frame rate.</string>
+    <string name="video_decoder_init_failed">This device couldn\'t play the video.\nIt may not support the selected resolution or frame rate.</string>
     <string name="no_video_received_error">No video received from host.</string>
     <string name="no_frame_received_error">Your network connection isn\'t performing well.\nReduce your video bitrate setting or try a faster connection.</string>
     <string name="early_termination_error">Something went wrong on your host PC when starting the stream.\n\nMake sure you don\'t have any DRM-protected content open on your host PC. You can also try restarting your host PC.</string>
@@ -136,7 +134,19 @@
     <string name="conn_hardware_latency">Average hardware decoding latency:</string>
     <string name="conn_starting">Starting</string>
     <string name="conn_error_title">Connection Error</string>
-    <string name="conn_error_msg">Failed to start</string>
+    <string name="conn_bad_server">The streaming server on your PC sent an answer that can\'t be read.\nTry updating the server.</string>
+    <string name="conn_no_hdr">The PC\'s graphics card can\'t stream HDR, so this is SDR</string>
+    <string name="conn_no_over_4k_pc">The PC can\'t stream above 4K.\nLower the resolution in the settings.</string>
+    <string name="conn_no_over_4k_device">Above 4K this device would need HEVC or AV1.\nLower the resolution in the settings.</string>
+    <string name="conn_no_4k">The PC\'s server can\'t stream 4K, so this is 1080p</string>
+    <string name="conn_app_missing">%1$s was not found on the PC.\nTry refreshing the app list.</string>
+    <string name="conn_resume_failed">Couldn\'t resume the running session</string>
+    <string name="conn_not_owner">Another device started this session.\nEnd it there or on the PC, then try again.</string>
+    <string name="conn_app_minimized">The app is minimized on the PC.\nOpen it there, or quit the session and start again.</string>
+    <string name="conn_quit_first_failed">Couldn\'t quit the app that was running.\nQuit it on the PC.</string>
+    <string name="conn_launch_failed">Couldn\'t start the app on the PC</string>
+    <string name="conn_request_failed">Couldn\'t talk to the PC</string>
+    <string name="conn_error_msg">The stream couldn\'t start.</string>
     <string name="conn_terminated_msg">The connection was terminated.</string>
     <string name="error_code_prefix">Error code:</string>
 
@@ -186,14 +196,14 @@
     <string name="applist_refresh_title">App List</string>
     <string name="applist_refresh_msg">Refreshing apps…</string>
     <string name="applist_quit_app">Quitting</string>
-    <string name="applist_quit_success">Successfully quit</string>
-    <string name="applist_quit_fail">Failed to quit</string>
+    <string name="applist_quit_success">Quit</string>
+    <string name="applist_quit_fail">Couldn\'t quit</string>
     <string name="applist_quit_confirmation">Quit the running app\?\nUnsaved progress will be lost.</string>
 
     <!-- Add computer manually activity -->
-    <string name="addpc_fail">Unable to connect to the specified computer.\nMake sure the required ports are allowed through the firewall.</string>
-    <string name="addpc_success">Successfully added computer</string>
-    <string name="addpc_unknown_host">Unable to resolve PC address.\nMake sure you didn\'t make a typo in the address.</string>
+    <string name="addpc_fail">Couldn\'t connect to the PC.\nCheck the address, and that no firewall is in the way.</string>
+    <string name="addpc_success">PC added</string>
+    <string name="addpc_unknown_host">No PC was found at this address.\nCheck it for typos.</string>
     <string name="addpc_enter_ip">Enter the address of the PC</string>
     <string name="addpc_wrong_sitelocal">That address doesn\'t look right.\nYou must use your router\'s public IP address for streaming over the Internet.</string>
 
@@ -246,7 +256,7 @@
     <string name="title_checkbox_xb1_driver">Xbox 360/One/NintendoPro USB gamepad driver</string>
     <string name="summary_checkbox_xb1_driver">Enables a built-in USB driver for devices without native Xbox/Nintendo Pro controller support</string>
     <string name="title_checkbox_usb_bind_all">Override native Xbox gamepad support</string>
-    <string name="summary_checkbox_usb_bind_all">Use Artemis\'s USB driver for all supported gamepads, even if native Xbox/Nintendo Pro controller support is present</string>
+    <string name="summary_checkbox_usb_bind_all">Use this app\'s USB driver for all supported gamepads, even if native Xbox/Nintendo Pro controller support is present</string>
     <string name="title_checkbox_mouse_emulation">Mouse emulation via gamepad</string>
     <string name="summary_checkbox_mouse_emulation">Long-press the Start button to toggle between gamepad and mouse mode</string>
     <string name="title_checkbox_remember_mouse_mode">Remember mouse mode</string>
@@ -271,7 +281,7 @@
     <string name="title_checkbox_enable_pip">Enable Picture-in-Picture observer mode</string>
     <string name="summary_checkbox_enable_pip">Allows the stream to be viewed (but not controlled) while multitasking</string>
     <string name="title_language_list">Language</string>
-    <string name="summary_language_list">Language to use for Artemis</string>
+    <string name="summary_language_list">Language to use in this app</string>
     <string name="title_checkbox_small_icon_mode">Use small box art</string>
     <string name="summary_checkbox_small_icon_mode">Smaller box art in the app grid allows more apps to be visible on screen</string>
 
@@ -303,7 +313,7 @@
 
     <string name="title_special_key_help">Custom Keys help</string>
     <string name="summary_special_key_help">Instructions about how to setup custom special keys</string>
-    <string name="summary_performance_link">See performance of other devices.\nPlease note, these data are managed by the community, it is not managed by Artemis and does not represent Artemis officially.</string>
+    <string name="summary_performance_link">See performance of other devices.\nThis data is managed by the community, not by this app.</string>
     <string name="title_performance_link">Performance Dashboard</string>
 
     <!-- Toasts -->
@@ -339,7 +349,7 @@
 
 
     <string name="keyboard_service_label">Dalbit physical keyboard</string>
-    <string name="accessibility_description_text">Only used when physical keyboard shortcut were intercepted by system.\nIn some systems, several keyboard shortcut are defind and used by the Android system, causing them not being able to be passed through to the host PC. Artemis will not look through your input, nor collecting your password, credit card number or any other private information.</string>
+    <string name="accessibility_description_text">Only used when physical keyboard shortcut were intercepted by system.\nIn some systems, several keyboard shortcut are defind and used by the Android system, causing them not being able to be passed through to the host PC. This app will not look through your input, nor collecting your password, credit card number or any other private information.</string>
 
 
     <!-- In Game menu -->
@@ -458,7 +468,7 @@
     <string name="title_trackpad_swap_axis">Swap X and Y axis of the trackpad input</string>
     <string name="summary_trackpad_swap_axis">On some devices, trackpad input may be rotated in axis.\nEnabling this option may help.</string>
     <string name="title_checkbox_force_qwerty">Force QWERTY layout</string>
-    <string name="summary_checkbox_force_qwerty">Force use QWERTY keyboard layout.\nRequired by GFE.\nTurn off if you want to use a different keyboard layout.</string>
+    <string name="summary_checkbox_force_qwerty">Force use QWERTY keyboard layout.\nRequired by GeForce Experience.\nTurn off if you want to use a different keyboard layout.</string>
     <string name="title_checkbox_back_as_meta">Back button as Meta</string>
     <string name="summary_back_as_meta">Send Meta(Win) key on physical back button press.</string>
     <string name="title_checkbox_right_alt_as_meta">Right Alt as Command (Mac)</string>
@@ -538,7 +548,7 @@
     <string name="pref_enter_value_0_9999">Please enter a value between 0 and 9999.</string>
     <string name="pref_empty_file">Empty file!</string>
     <string name="pref_import_success">Import success!</string>
-    <string name="pref_error_occurred">An error occurred: </string>
+    <string name="pref_error_occurred">Something went wrong</string>
     <string name="game_menu_advanced">Advanced Menu</string>
     <string name="game_dialog_title_quit_confirm">Quit the session?</string>
     <string name="game_menu_quit_session">Quit Session</string>
@@ -548,7 +558,7 @@
     <string name="vdisplay_not_ready">Virtual display driver isn\'t ready on the server.\nPlease make sure the SudoVDA driver is installed and enabled.</string>
     <string name="vdisplay_not_supported"><![CDATA[Virtual display isn\'t supported on this server.\nPlease use <a href=\"https://github.com/ClassicOldSong/Apollo\">Apollo</a> as the host streaming software.]]></string>
     <string name="clipboard_sync_unsupported">This server does not support clipboard sync.\nPlease install or upgrade your server to the latest version of Apollo.</string>
-    <string name="send_clipboard_failed">Failed to send clipboard: </string>
+    <string name="send_clipboard_failed">Couldn\'t send the clipboard</string>
     <string name="external_display_info">External Display connected with: %1$dx%2$d at %3$.1fHz</string>
     <string name="notification_channel_name">External Display Control</string>
     <string name="notification_title">External Display Active</string>
@@ -563,7 +573,7 @@
     <string name="external_display_zoom_hint">Pinch to zoom the picture · Drag to move it</string>
     <string name="external_display_touch_off">Touch is off</string>
     <string name="external_display_touch_off_hint">Turn it on under “Mouse” in the Quick Menu</string>
-    <string name="get_clipboard_failed">Failed to get clipboard: </string>
+    <string name="get_clipboard_failed">Couldn\'t get the clipboard</string>
     <string name="send_clipboard_success">Clipboard sent successfully</string>
     <string name="get_clipboard_success">Clipboard get successfully</string>
     <string name="proceed">Proceed</string>
@@ -600,7 +610,7 @@
     <string name="summary_checkbox_remember_zoom_pan">Save changes to zoom and pan position between sessions</string>
     <string name="title_checkbox_enable_perf_overlay_bottom">Move overlay to bottom</string>
     <string name="summary_checkbox_enable_perf_overlay_bottom">Useful when Display in Top Center and Lite mode are enabled during non-native resolution streaming.</string>
-    <string name="profile_manager_failed_to_load">Failed to load presets.\nPlease check logcat for details.</string>
+    <string name="profile_manager_failed_to_load">Couldn\'t load the presets</string>
     <string name="save">Save</string>
     <string name="title_low_latency_frame_balance">LFR (Experimental)</string>
     <string name="summary_low_latency_frame_balance">Presents frames sooner and drops late ones earlier to reduce latency.\nMay look less smooth.</string>

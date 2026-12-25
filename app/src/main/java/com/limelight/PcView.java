@@ -4,6 +4,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.UnknownHostException;
 
+import com.limelight.ui.status.Notice;
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
 import com.limelight.computers.ComputerManagerListener;
@@ -65,7 +66,6 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.RelativeLayout;
-import android.widget.Toast;
 import android.widget.AdapterView.AdapterContextMenuInfo;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -286,7 +286,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
         try {
             activity.startActivity(new Intent(Intent.ACTION_VIEW, uri));
         } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(activity, uri.toString(), Toast.LENGTH_LONG).show();
+            Notice.failed(activity, uri.toString());
         }
     }
 
@@ -358,21 +358,22 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
 
     private void doPair(final ComputerDetails computer, String otp, String passphrase) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show();
+            Notice.failed(PcView.this, R.string.pair_pc_offline);
             return;
         }
         if (managerBinder == null) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+            Notice.failed(PcView.this, R.string.error_manager_not_running);
             return;
         }
 
-        Toast.makeText(PcView.this, getResources().getString(R.string.pairing), Toast.LENGTH_SHORT).show();
+        Notice.show(PcView.this, R.string.pairing);
         com.limelight.computers.PairingKeepAliveService.start(this);
         new Thread(new Runnable() {
             @Override
             public void run() {
                 NvHTTP httpConn;
                 String message;
+                String detail = null;
                 boolean success = false;
                 try {
                     // Stop updates and wait while pairing
@@ -436,19 +437,21 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
                     message = getResources().getString(R.string.error_404);
                 } catch (XmlPullParserException | IOException e) {
                     e.printStackTrace();
-                    message = e.getMessage();
+                    message = getResources().getString(R.string.pair_fail);
+                    detail = e.getMessage();
                 }
 
                 com.limelight.computers.PairingKeepAliveService.stop(PcView.this);
                 runOnUiThread(() -> model.setPairing(null));
 
                 final String toastMessage = message;
+                final String toastDetail = detail;
                 final boolean toastSuccess = success;
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         if (toastMessage != null) {
-                            Toast.makeText(PcView.this, toastMessage, Toast.LENGTH_LONG).show();
+                            Notice.failed(PcView.this, toastMessage, toastDetail);
                         }
 
                         if (toastSuccess) {
@@ -485,7 +488,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
 
     private void doWakeOnLan(final ComputerDetails computer) {
         if (computer.macAddress == null) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.wol_no_mac), Toast.LENGTH_SHORT).show();
+            Notice.failed(PcView.this, R.string.wol_no_mac);
             return;
         }
 
@@ -500,33 +503,28 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
                     message = getResources().getString(R.string.wol_fail);
                 }
 
-                final String toastMessage = message;
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        Toast.makeText(PcView.this, toastMessage, Toast.LENGTH_LONG).show();
-                    }
-                });
+                Notice.say(PcView.this, message, message.equals(getResources().getString(R.string.wol_waking_msg)));
             }
         }).start();
     }
 
     private void doUnpair(final ComputerDetails computer) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.error_pc_offline), Toast.LENGTH_SHORT).show();
+            Notice.failed(PcView.this, R.string.error_pc_offline);
             return;
         }
         if (managerBinder == null) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+            Notice.failed(PcView.this, R.string.error_manager_not_running);
             return;
         }
 
-        Toast.makeText(PcView.this, getResources().getString(R.string.unpairing), Toast.LENGTH_SHORT).show();
+        Notice.show(PcView.this, R.string.unpairing);
         new Thread(new Runnable() {
             @Override
             public void run() {
                 NvHTTP httpConn;
                 String message;
+                String detail = null;
                 try {
                     httpConn = new NvHTTP(ServerHelper.getCurrentAddressFromComputer(computer),
                             computer.httpsPort, managerBinder.getUniqueId(), computer.serverCert,
@@ -548,28 +546,24 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
                 } catch (FileNotFoundException e) {
                     message = getResources().getString(R.string.error_404);
                 } catch (XmlPullParserException | IOException e) {
-                    message = e.getMessage();
+                    message = getResources().getString(R.string.unpair_fail);
+                    detail = e.getMessage();
                     e.printStackTrace();
                 }
 
-                final String toastMessage = message;
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        Toast.makeText(PcView.this, toastMessage, Toast.LENGTH_LONG).show();
-                    }
-                });
+                if (message.equals(getResources().getString(R.string.unpair_success))) Notice.done(PcView.this, message);
+                else Notice.failed(PcView.this, message, detail);
             }
         }).start();
     }
 
     private void doAppList(ComputerDetails computer, boolean newlyPaired, boolean showHiddenGames) {
         if (computer.state == ComputerDetails.State.OFFLINE) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.error_pc_offline), Toast.LENGTH_SHORT).show();
+            Notice.failed(PcView.this, R.string.error_pc_offline);
             return;
         }
         if (managerBinder == null) {
-            Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+            Notice.failed(PcView.this, R.string.error_manager_not_running);
             return;
         }
 
@@ -605,7 +599,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
                     return;
                 }
                 if (managerBinder == null) {
-                    Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+                    Notice.failed(PcView.this, R.string.error_manager_not_running);
                     return;
                 }
                 removeComputer(details);
@@ -613,7 +607,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
 
             case RESUME:
                 if (managerBinder == null) {
-                    Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+                    Notice.failed(PcView.this, R.string.error_manager_not_running);
                     return;
                 }
                 ServerHelper.doStart(this, new NvApp("app", null, details.runningGameId, false), details, managerBinder, false);
@@ -621,7 +615,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
 
             case QUIT:
                 if (managerBinder == null) {
-                    Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+                    Notice.failed(PcView.this, R.string.error_manager_not_running);
                     return;
                 }
                 ServerHelper.doQuit(this, details, new NvApp("app", null, 0, false), managerBinder, null);
@@ -631,7 +625,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
             case QUIT_AND_SLEEP:
                 if (com.limelight.utils.DebugStream.isDebugPc(details)) return;
                 if (managerBinder == null) {
-                    Toast.makeText(PcView.this, getResources().getString(R.string.error_manager_not_running), Toast.LENGTH_LONG).show();
+                    Notice.failed(PcView.this, R.string.error_manager_not_running);
                     return;
                 }
                 ServerHelper.doSleep(this, details, managerBinder, action == PcAction.QUIT_AND_SLEEP);
@@ -652,7 +646,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
             case MANAGEMENT_PAGE:
                 String managementUrl = guessManagementUrl(details);
                 if (managementUrl == null) {
-                    Toast.makeText(PcView.this, getResources().getString(R.string.pcview_error_no_management_url), Toast.LENGTH_LONG).show();
+                    Notice.failed(PcView.this, R.string.pcview_error_no_management_url);
                 } else {
                     HelpLauncher.launchUrl(PcView.this, managementUrl);
                 }

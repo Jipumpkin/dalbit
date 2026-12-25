@@ -10,8 +10,8 @@ import java.util.concurrent.LinkedBlockingQueue;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
-import android.widget.Toast;
 
+import com.limelight.ui.status.Notice;
 import com.limelight.PcView;
 import com.limelight.R;
 import com.limelight.computers.ComputerManagerService;
@@ -191,7 +191,7 @@ public class PcAdder implements AddPcActions {
         }
         else {
             activity.runOnUiThread(() -> {
-                Toast.makeText(activity, activity.getString(R.string.addpc_success), Toast.LENGTH_LONG).show();
+                Notice.done(activity, R.string.addpc_success);
                 close.run();
                 // Its work is done
                 addThread.interrupt();

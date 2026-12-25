@@ -11,11 +11,11 @@ import android.os.Vibrator;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.WindowManager;
-import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.limelight.ui.status.Notice;
 import com.limelight.ui.settings.DebugInfoActions;
 import com.limelight.ui.settings.DebugInfoModel;
 import com.limelight.ui.settings.DebugInfoScreenKt;
@@ -68,7 +68,7 @@ public class DebugInfoActivity extends AppCompatActivity implements DebugInfoAct
     @Override
     public boolean hasGamepads() {
         if (ids.isEmpty()) {
-            Toast.makeText(this, getString(R.string.debug_info_no_gamepad_detected), Toast.LENGTH_LONG).show();
+            Notice.failed(this, R.string.debug_info_no_gamepad_detected);
             return false;
         }
         return true;
@@ -77,7 +77,7 @@ public class DebugInfoActivity extends AppCompatActivity implements DebugInfoAct
     @Override
     public boolean hasMotor(int gamepad) {
         if (!ids.get(gamepad).getVibrator().hasVibrator()) {
-            Toast.makeText(this, getString(R.string.debug_info_no_vibrator), Toast.LENGTH_SHORT).show();
+            Notice.failed(this, R.string.debug_info_no_vibrator);
             return false;
         }
         return true;
@@ -149,7 +149,7 @@ public class DebugInfoActivity extends AppCompatActivity implements DebugInfoAct
         clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.title_debug_info), text));
         // From Android 13 on the system shows what was copied
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(this, getString(R.string.debug_info_copied), Toast.LENGTH_SHORT).show();
+            Notice.done(this, R.string.debug_info_copied);
         }
     }
 

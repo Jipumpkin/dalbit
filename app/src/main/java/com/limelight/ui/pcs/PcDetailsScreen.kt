@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.limelight.ui.status.Notice
 import com.limelight.R
 import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.ComputerDetails
@@ -197,7 +197,7 @@ private fun DetailsCard(
                 }
                 val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("PC", text.trim()))
-                Toast.makeText(activity, copiedText, Toast.LENGTH_SHORT).show()
+                Notice.done(activity, copiedText)
             }, icon = R.drawable.gl_ic_copy)
             GlassPill(stringResource(R.string.pcview_menu_test_network), { ServerHelper.doNetworkTest(activity) }, icon = R.drawable.gl_ic_wifi)
         }
@@ -269,7 +269,7 @@ private fun EditCard(
         if (e.slot == ComputerDetails.SLOT_VPN && !tailscale) { message = R.string.pc_details_not_tailscale to true; return }
         val save = {
             binder.setAddress(uuid, e.slot, tuple)
-            Toast.makeText(activity, savedText, Toast.LENGTH_SHORT).show()
+            Notice.done(activity, savedText)
             onDone()
         }
         if (raw == unanswered) { save(); return }
@@ -317,7 +317,7 @@ private fun EditCard(
             if (e.hasValue) {
                 GlassPill(stringResource(R.string.pc_details_remove), {
                     binder.setAddress(uuid, e.slot, null)
-                    Toast.makeText(activity, removedText, Toast.LENGTH_SHORT).show()
+                    Notice.done(activity, removedText)
                     onDone()
                 }, icon = R.drawable.gl_ic_trash, tone = ButtonTone.Danger)
             }
