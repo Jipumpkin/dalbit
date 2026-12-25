@@ -4,15 +4,12 @@ import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
@@ -24,6 +21,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,11 +63,13 @@ import androidx.compose.ui.unit.sp
 import com.limelight.R
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
+import com.limelight.ui.glass.Appear
 import com.limelight.ui.glass.BadgeTone
 import com.limelight.ui.glass.ButtonTone
 import com.limelight.ui.glass.DalbitTopBar
 import com.limelight.ui.glass.DotTone
-import com.limelight.ui.glass.GlassBadge
+import com.limelight.ui.glass.EdgeLook
+import com.limelight.ui.glass.ChangingBadge
 import com.limelight.ui.glass.GlassColors
 import com.limelight.ui.glass.GlassIcon
 import com.limelight.ui.glass.GlassIconButton
@@ -81,6 +85,7 @@ import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.LimitTextScale
+import com.limelight.ui.glass.ListEdges
 import com.limelight.ui.glass.MorphPill
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.PopupButton
@@ -121,6 +126,13 @@ private val MenuWidth = 320.dp
 /** What the top bar and the add button cover of the list. */
 private val ListTop = 124.dp
 private val ListBottom = 120.dp
+/** A row that gets the focus comes out from under the soft edges, not only from under the bar. */
+private val EdgeRoom = 16.dp
+/** Space around a row inside its item: an item is cut to its own size while it fades, and the shadow of the glass goes on to here. */
+private val RowRoom = 24.dp
+/** The rows below pass over one that goes, and make room for one that comes: it is gone before, and comes after. */
+private val RowComes = tween<Float>(220, delayMillis = 100)
+private val RowGoes = tween<Float>(110)
 
 @Composable
 fun PcScreen(model: PcListModel, actions: PcScreenActions) {
@@ -141,32 +153,43 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             val compact = maxWidth < 720.dp
             // The name keeps one width so the columns line up; a portrait tablet has less to give it
             val nameWidth = if (maxWidth < 1000.dp) 180.dp else 300.dp
-            // Without the keyboard of the window to add a PC: the list stays where it is behind it
-            Box(Modifier.fillMaxSize().windowInsetsPadding(withoutKeyboard())) {
-                val pcs = model.pcs
-                if (pcs.isNotEmpty()) {
-                    FocusScrollInsets(ListTop, ListBottom) {
-                        LazyColumn(
-                            Modifier.fillMaxSize().focusRequester(list),
-                            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = ListTop, bottom = ListBottom),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            items(pcs, key = { it.uuid }) { card ->
-                                PcRow(
-                                    card, compact, nameWidth, actions,
-                                    onTap = { if (actions.tapCard(card)) menuFor = card },
-                                    onMenu = { menuFor = card }, menus.getOrPut(card.uuid, ::PopupButton),
-                                    modifier = Modifier.focusProperties {
-                                        if (card === pcs.first()) up = header
-                                        if (card === pcs.last()) down = add
-                                    },
-                                )
-                            }
+            val pcs = model.pcs
+            val scroll = rememberLazyListState()
+            // Without the keyboard of the window to add a PC: the list stays where it is behind it. It goes on under the
+            // system's bars: cut off beside them, its rows would end in a line.
+            val bars = withoutKeyboard().asPaddingValues()
+            val side = LocalLayoutDirection.current
+            val above = ListTop + bars.calculateTopPadding()
+            val below = ListBottom + bars.calculateBottomPadding()
+            // It stays without a PC too: the first one fades in, and the last one out
+            FocusScrollInsets(above + EdgeRoom, below + EdgeRoom) {
+                LazyColumn(
+                    Modifier.fillMaxSize().focusRequester(list),
+                    state = scroll,
+                    contentPadding = PaddingValues(
+                        start = 24.dp - RowRoom + bars.calculateStartPadding(side), end = 24.dp - RowRoom + bars.calculateEndPadding(side),
+                        top = above - RowRoom, bottom = below - RowRoom,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp - RowRoom * 2),
+                ) {
+                    items(pcs, key = { it.uuid }) { card ->
+                        Box(Modifier.animateItem(fadeInSpec = RowComes, fadeOutSpec = RowGoes).padding(RowRoom)) {
+                            PcRow(
+                                card, compact, nameWidth, actions,
+                                onTap = { if (actions.tapCard(card)) menuFor = card },
+                                onMenu = { menuFor = card }, menus.getOrPut(card.uuid, ::PopupButton),
+                                modifier = Modifier.focusProperties {
+                                    if (card === pcs.firstOrNull()) up = header
+                                    if (card === pcs.lastOrNull()) down = add
+                                },
+                            )
                         }
                     }
-                } else {
-                    EmptyState(actions, Modifier.align(Alignment.Center))
                 }
+            }
+            ListEdges(scroll, EdgeLook.Bar.after(bars.calculateTopPadding()), EdgeLook.Button.after(bars.calculateBottomPadding()))
+            Box(Modifier.fillMaxSize().windowInsetsPadding(withoutKeyboard())) {
+                EmptyState(pcs.isEmpty(), actions, Modifier.align(Alignment.Center))
 
                 val status = rememberDalbitStatus()
                 DalbitTopBar(
@@ -177,11 +200,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                     HeaderActions(actions, more, onMore = { moreOpen = true }, Modifier.focusRequester(header).focusProperties { down = toList })
                 }
 
-                AnimatedVisibility(
-                    pcs.isEmpty(),
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
-                    enter = fadeIn(), exit = fadeOut(),
-                ) { SearchingPill() }
+                Appear(Unit.takeIf { pcs.isEmpty() }, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) { SearchingPill() }
 
                 GlassIconButton(
                     R.drawable.gl_ic_plus, stringResource(R.string.pcs_add), actions::addPc,
@@ -336,7 +355,7 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: () -> Float) 
                     if (card.custom > 0) stringResource(R.string.pcs_settings_custom, card.custom) else stringResource(R.string.pcs_settings_default),
                     GlassType.Label, maxLines = 1,
                 )
-                GlassBadge(
+                ChangingBadge(
                     stringResource(if (card.presetsOn) R.string.pcs_presets_on else R.string.pcs_presets_off),
                     if (card.presetsOn) BadgeTone.Teal else BadgeTone.Neutral,
                 )
@@ -451,10 +470,13 @@ private fun MoreMenu(actions: PcScreenActions, close: () -> Unit) {
 
 /** No PC yet: after a few seconds of searching, say how to get one. */
 @Composable
-private fun EmptyState(actions: PcScreenActions, modifier: Modifier) {
+private fun EmptyState(empty: Boolean, actions: PcScreenActions, modifier: Modifier) {
     var show by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(6000); show = true }
-    AnimatedVisibility(show, modifier, enter = fadeIn(), exit = fadeOut()) {
+    LaunchedEffect(empty) {
+        if (empty) kotlinx.coroutines.delay(6000)
+        show = empty
+    }
+    Appear(Unit.takeIf { show && empty }, modifier) {
         Column(
             Modifier.widthIn(max = 700.dp).padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
