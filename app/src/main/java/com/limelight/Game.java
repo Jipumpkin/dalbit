@@ -225,6 +225,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private TextView notificationOverlayView;
     private int requestedNotificationOverlayVisibility = View.GONE;
     private com.limelight.ui.PerfOverlayView performanceOverlayView;
+    /** From when the stream can be seen. */
+    private com.limelight.ui.StreamBattery batteryWarning;
 
 
 
@@ -1304,6 +1306,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 performanceOverlayView.setVisibility(View.GONE);
                 notificationOverlayView.setVisibility(View.GONE);
+                if (batteryWarning != null) batteryWarning.stop();
 
                 // Disable sensors while in PiP mode
                 controllerHandler.disableSensors();
@@ -1335,6 +1338,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 updatePerformanceOverlay();
 
                 notificationOverlayView.setVisibility(requestedNotificationOverlayVisibility);
+                if (batteryWarning != null) batteryWarning.start();
 
                 // Enable sensors again after exiting PiP
                 controllerHandler.enableSensors();
@@ -1844,6 +1848,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
         hideGameMenu();
+        if (batteryWarning != null) batteryWarning.stop();
 
         if(keyBoardLayoutController!=null){
             keyBoardLayoutController.hide();
@@ -4090,9 +4095,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private void dismissLoadingNow() {
         // Before the connection is up a frame is not enough; connectionStarted comes back here
         if (spinner != null && connected) {
+            spinner.setOnGone(this::startBatteryWarning);
             spinner.dismissIntoStream();
             spinner = null;
         }
+    }
+
+    private void startBatteryWarning() {
+        if (isFinishing() || isDestroyed()) return;
+        batteryWarning = new com.limelight.ui.StreamBattery(this, performanceOverlayView, notificationOverlayView,
+                floatingMenuButton, overlayToggleButton);
+        if (!isHidingOverlays) batteryWarning.start();
     }
 
     /**

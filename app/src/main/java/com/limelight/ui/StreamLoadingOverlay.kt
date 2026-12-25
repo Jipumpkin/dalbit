@@ -46,6 +46,8 @@ class StreamLoadingOverlay(private val activity: Activity) {
 
     /** Called once the screen is fully black (before the stream shows), e.g. to undo layout tricks. */
     var onScreenBlack: Runnable? = null
+    /** Called once all of it is gone and the stream can be seen. */
+    var onGone: Runnable? = null
     private val coverColor get() = activity.getColor(R.color.loading_cover)
 
     private fun screenBlack() {
@@ -174,6 +176,7 @@ class StreamLoadingOverlay(private val activity: Activity) {
             .withEndAction {
                 view.visibility = View.GONE
                 root.removeView(view)
+                onGone?.run()
             }.start()
     }
 
@@ -282,7 +285,10 @@ class StreamLoadingOverlay(private val activity: Activity) {
                 screenBlack()
                 black.animate().alpha(0f).setStartDelay(BLACK_HOLD_MS).setDuration(BLACK_OUT_MS)
                     .setInterpolator(android.view.animation.DecelerateInterpolator())
-                    .withEndAction { root.removeView(black) }
+                    .withEndAction {
+                        root.removeView(black)
+                        onGone?.run()
+                    }
                     .start()
             }.start()
     }
