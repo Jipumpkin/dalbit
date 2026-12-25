@@ -90,12 +90,13 @@ internal fun SettingItem(
             locked -> if (preset != null) {
                 GlassText(stringResource(R.string.settings_preset_change), GlassType.Small, color = GlassColors.AccentText, maxLines = 1)
             }
-            spec.stores && settings.canReset(spec) -> GlassIconButton(
-                R.drawable.gl_ic_reset, stringResource(R.string.settings_reset_one, title), { actions.reset(spec) },
-                size = 44.dp, tone = ButtonTone.Fill2, iconSize = 18.dp,
-            )
-            // Keeps the values and toggles of all rows in line
-            spec.stores && !compact -> Spacer(Modifier.width(44.dp))
+            // Its room keeps the values and toggles of all rows in line
+            spec.stores -> Pop(Unit.takeIf { settings.canReset(spec) }, empty = { if (!compact) Spacer(Modifier.width(44.dp)) }) {
+                GlassIconButton(
+                    R.drawable.gl_ic_reset, stringResource(R.string.settings_reset_one, title), { actions.reset(spec) },
+                    size = 44.dp, tone = ButtonTone.Fill2, iconSize = 18.dp,
+                )
+            }
         }
         if (!toggle || locked) {
             GlassIcon(

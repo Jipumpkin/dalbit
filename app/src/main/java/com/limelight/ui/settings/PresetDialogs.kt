@@ -392,10 +392,12 @@ private fun PresetValueRow(
         afterBadge = { if (spec.hasInfo) InfoButton(title, onInfo) },
     ) {
         if (toggle) GlassToggle(value == true, { if (usable) onSet(it) }, label = title)
-        if (settings.canReset(spec)) GlassIconButton(
-            R.drawable.gl_ic_reset, stringResource(R.string.presets_take_out_one, title), { draft.reset(spec) },
-            size = 48.dp, tone = ButtonTone.Fill2, iconSize = 18.dp,
-        )
+        Pop(Unit.takeIf { settings.canReset(spec) }) {
+            GlassIconButton(
+                R.drawable.gl_ic_reset, stringResource(R.string.presets_take_out_one, title), { draft.reset(spec) },
+                size = 48.dp, tone = ButtonTone.Fill2, iconSize = 18.dp,
+            )
+        }
         if (!toggle) GlassIcon(R.drawable.gl_ic_chev, 16.dp, tint = GlassColors.T3) else Spacer(Modifier.width(16.dp))
     }
 }

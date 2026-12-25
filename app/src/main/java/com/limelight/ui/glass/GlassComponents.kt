@@ -501,7 +501,7 @@ fun SettingRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The title gives way, not the badge
                 GlassText(title, GlassType.Row, Modifier.weight(1f, fill = false), maxLines = 2, mark = mark)
-                if (badge != null) GlassBadge(badge, badgeTone)
+                if (badge != null) ChangingBadge(badge, badgeTone)
                 afterBadge()
             }
             if (value != null && valueBelow) {

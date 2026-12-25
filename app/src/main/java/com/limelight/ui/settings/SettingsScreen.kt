@@ -331,22 +331,10 @@ private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean
                     GlassType.Label.copy(fontWeight = if (i == shown) FontWeight.Bold else FontWeight.Medium),
                     Modifier.weight(1f), maxLines = 2,
                 )
-                val changed = model.changed(group)
-                if (changed > 0) CountBadge(changed)
+                CountBadge(model.changed(group))
             }
         }
     }
-}
-
-@Composable
-private fun CountBadge(count: Int) {
-    Box(
-        Modifier
-            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-            .background(GlassColors.Accent, GlassShapes.Pill)
-            .padding(horizontal = 6.dp),
-        contentAlignment = Alignment.Center,
-    ) { GlassText(count.toString(), GlassType.Cap.copy(fontWeight = FontWeight.Bold), color = Color.White) }
 }
 
 // ---- settings --------------------------------------------------------------------------------
@@ -452,7 +440,7 @@ private fun Summary(model: SettingsModel, compact: Boolean, openDialog: (Setting
                 scope.launch { openDialog(SettingsDialog.ImportApp(withContext(Dispatchers.IO) { model.readImportSources() })) }
             }, icon = R.drawable.gl_ic_copy)
         }
-        if (model.settings.hasOwnValues) {
+        Pop(Unit.takeIf { model.settings.hasOwnValues }) {
             GlassPill(stringResource(R.string.settings_reset_all), { openDialog(SettingsDialog.ResetAll) }, tone = ButtonTone.Danger)
         }
     }
@@ -466,7 +454,7 @@ private fun Summary(model: SettingsModel, compact: Boolean, openDialog: (Setting
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    GlassText(title, GlassType.H2)
+                    Box(Modifier.fillMaxWidth().melt(title, spring = QuickSpring)) { key(title) { GlassText(title, GlassType.H2) } }
                     GlassText(sub, GlassType.Small.copy(fontSize = 14.sp), color = GlassColors.T2)
                     if (model.scope == Scope.PC) {
                         GlassText(stringResource(R.string.settings_sum_pc_apps), GlassType.Small.copy(fontSize = 14.sp), color = GlassColors.T2)
@@ -502,7 +490,7 @@ private fun Presets(model: SettingsModel, onManage: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GlassIcon(R.drawable.gl_ic_wifi, 20.dp)
                     GlassText(stringResource(R.string.settings_presets), GlassType.H3, maxLines = 1)
-                    GlassBadge(
+                    ChangingBadge(
                         stringResource(if (settings.presetsOn) R.string.settings_on else R.string.settings_off),
                         if (settings.presetsOn) BadgeTone.Ok else BadgeTone.Neutral,
                     )
