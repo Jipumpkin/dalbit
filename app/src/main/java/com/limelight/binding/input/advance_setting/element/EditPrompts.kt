@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.LinearLayout
+import androidx.annotation.StringRes
 import androidx.core.widget.doAfterTextChanged
 import com.limelight.R
 import com.limelight.ui.tint.Tint
@@ -30,7 +31,7 @@ class EditPrompts(private val context: Context) {
     }
 
     /** A number to type, for what is hard to hit on a slider. */
-    fun number(title: CharSequence, range: IntRange, value: Int, onDone: (Int) -> Unit) = ask(title, "${range.first} – ${range.last}", { ui ->
+    fun number(title: CharSequence, range: IntRange, value: Int, onDone: (Int) -> Unit) = ask(title, "${range.first} – ${range.last}", R.string.deck_apply, { ui ->
         ui.field().apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setText(value.toString())
@@ -43,7 +44,7 @@ class EditPrompts(private val context: Context) {
     }
 
     /** Words to type, where there is no room to do it in their place. */
-    fun words(title: CharSequence, text: String, lines: Int, onDone: (String) -> Unit) = ask(title, null, { ui ->
+    fun words(title: CharSequence, text: String, lines: Int, onDone: (String) -> Unit) = ask(title, null, R.string.deck_apply, { ui ->
         ui.field(lines).apply { setText(text) }
     }) { typed ->
         window?.close { if (typed != text) onDone(typed) }
@@ -52,7 +53,7 @@ class EditPrompts(private val context: Context) {
 
     /** A name of up to [limit] characters. [onDone] says what is wrong with it, or takes it and returns null. */
     fun name(title: CharSequence, text: String, limit: Int, onDone: (String) -> CharSequence?) =
-        ask(title, context.getString(R.string.crown_profile_name_error), { ui ->
+        ask(title, context.getString(R.string.crown_profile_name_error), R.string.save, { ui ->
             ui.field().apply {
                 filters = arrayOf(InputFilter.LengthFilter(limit))
                 setText(text)
@@ -104,8 +105,10 @@ class EditPrompts(private val context: Context) {
         })
     }
 
-    /** [onDone] returns what is wrong with what was typed, if anything is. */
-    private fun ask(title: CharSequence, hint: CharSequence?, field: (TintUi) -> EditText, onDone: (String) -> CharSequence?) {
+    /** [button] is what its button says. [onDone] returns what is wrong with what was typed, if anything is. */
+    private fun ask(
+        title: CharSequence, hint: CharSequence?, @StringRes button: Int, field: (TintUi) -> EditText, onDone: (String) -> CharSequence?,
+    ) {
         if ((context as? Activity)?.isFinishing == true) return
         window().present(TintPage(TintGround.DEEP) { ui ->
             val input = field(ui)
@@ -127,7 +130,7 @@ class EditPrompts(private val context: Context) {
             ui.typeInto(input)
             val wide = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
             val share = { LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-            val ok = ui.button(TintAction(context.getString(android.R.string.ok), TintAction.Style.ACCENT) { done() })
+            val ok = ui.button(TintAction(context.getString(button), TintAction.Style.ACCENT) { done() })
             // As low as can be where the keyboard takes most of the screen; the × stands for Cancel
             if (ui.heightDp < 600f) ui.panel(520, ui.column(6).apply {
                 addView(ui.line(10).apply {

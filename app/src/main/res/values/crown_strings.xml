@@ -146,6 +146,7 @@
     <string name="deck_color_green">Green</string>
     <string name="deck_color_blue">Blue</string>
     <string name="deck_color_code">Color code</string>
+    <string name="deck_apply">Apply</string>
     <string name="deck_in_remove">Remove %1$s</string>
     <string name="deck_in_together">Keys pressed together</string>
     <string name="deck_in_ways">Key for each direction</string>

@@ -119,7 +119,7 @@ internal class ColorPicker(private val context: Context) {
                 addView(ui.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(ui.line(10).apply {
                     addView(ui.button(TintAction(context.getString(R.string.cancel)) { window.close() }), share())
-                    val ok = ui.button(TintAction(context.getString(android.R.string.ok), TintAction.Style.ACCENT) {
+                    val ok = ui.button(TintAction(context.getString(R.string.deck_apply), TintAction.Style.ACCENT) {
                         // A half typed code first goes back to the color it would have been
                         if (code.currentTextColor == Tint.DANGER_TEXT) code.clearFocus()
                         else window.close { if (now.color != before) onPick(now.color) }

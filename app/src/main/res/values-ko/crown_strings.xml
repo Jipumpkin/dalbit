@@ -231,6 +231,7 @@
     <string name="deck_color_green">초록</string>
     <string name="deck_color_blue">파랑</string>
     <string name="deck_color_code">색 코드</string>
+    <string name="deck_apply">적용</string>
     <string name="deck_in_remove">%1$s 빼기</string>
     <string name="deck_in_together">함께 누를 키</string>
     <string name="deck_in_ways">방향마다 보낼 키</string>
