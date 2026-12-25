@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -116,8 +117,8 @@ internal val LocalGlassLight = staticCompositionLocalOf<UISensor?> { null }
 /**
  * A screen whose [wallpaper] the glass surfaces in [content] sample. The wallpaper is recorded once
  * into a layer; every [glass] surface draws a blurred, refracted copy of the part behind it.
- * What stands over [content] is in [GlassOverlay] ([GlassPopup]); its glass samples the content as well. Only then is the
- * content recorded, so it costs nothing otherwise. Without [tilt] the rim light stays where it is.
+ * What stands over [content] is in [GlassOverlay] ([GlassPopup]); its glass samples the content as well. Without [tilt] the rim
+ * light stays where it is.
  * Without [keys] the keyboard never comes in, and nothing can stand over it.
  */
 @Composable
@@ -130,18 +131,22 @@ fun GlassScreen(
 ) {
     val backdrop = rememberLayerBackdrop()
     val overlay = remember { GlassOverlay() }
-    val front = rememberLayerBackdrop()
     val motion = rememberScreenMotion()
+    // The picture there is of the content already: to record it once more only for this would draw all of it again
+    val front = rememberLayerBackdrop(onDraw = remember(motion) { { with(motion) { picture() } } })
     val light = if (tilt) rememberUISensor() else null
     StatusBarStaysHidden()
     Box(
-        with(motion) {
-            modifier.fillMaxSize().background(GlassColors.Ground)
-                .drawWithContent {
-                    drawContent()
-                    with(overlay) { draw() }
-                }
-                .around()
+        // A new modifier would draw everything again, and this is composed anew whenever something comes to stand over it
+        remember(modifier, motion, overlay) {
+            with(motion) {
+                modifier.fillMaxSize().background(GlassColors.Ground)
+                    .drawWithContent {
+                        drawContent()
+                        with(overlay) { draw() }
+                    }
+                    .around()
+            }
         },
     ) {
         Box(
@@ -158,16 +163,20 @@ fun GlassScreen(
             ProvideGlassBackdrop(backdrop) {
                 CompositionLocalProvider(LocalFocusReturn provides overlay.focus) {
                     Box(
-                        with(motion) { Modifier.fillMaxSize().content() }
-                            .then(if (overlay.layers.isNotEmpty() && GlassSupport.blur) Modifier.layerBackdrop(front) else Modifier)
+                        remember(motion) { with(motion) { Modifier.fillMaxSize().content() } }
                             .then(if (keys) Modifier.under(overlay) else Modifier),
                         content = content,
                     )
+                    if (GlassSupport.blur) Box(Modifier.fillMaxSize().layerBackdrop(front))
                 }
                 if (keys) GlassWindows(overlay)
             }
-            // Beside the content, not in it: glass must not sample a layer it is drawn in
-            GlassLayers(overlay, rememberCombinedBackdrop(backdrop, front))
+            // Beside the content, not in it: glass must not sample a layer it is drawn in. In a box of its own, or the content would
+            // be placed again when a layer comes or goes, and all glass in it is drawn anew when it is placed, where it was or not.
+            // What goes away is under the content for a finger.
+            Box(Modifier.fillMaxSize().zIndex(if (overlay.top != null) 1f else -1f)) {
+                GlassLayers(overlay, rememberCombinedBackdrop(backdrop, front))
+            }
         }
     }
 }

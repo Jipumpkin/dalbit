@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -105,6 +106,9 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
         page.record { this@drawWithContent.drawContent() }
         drawLayer(page)
     }
+
+    /** The content as it is just now, for glass over it. */
+    fun DrawScope.picture() = drawLayer(page)
 
     fun Modifier.still(): Modifier = onGloballyPositioned { at ->
         content?.takeIf { it.isAttached }?.let { lineAt = it.localPositionOf(at, Offset.Zero) }
