@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
@@ -143,11 +145,23 @@ internal interface Growth {
     /** There is something of it to be seen. */
     val out: Boolean
 
+    /** Until then a finger does nothing here: it may be the second tap of a double one, which was meant for what was here before. */
+    val deaf: Long
+
     /** Goes there and is there when it returns. Another call goes on from where this one is. */
     suspend fun run(open: Boolean)
 
     /** It is gone for good. */
     fun leave()
+}
+
+/** For what does not listen while [Growth.deaf]. */
+internal fun Modifier.deaf(growth: Growth): Modifier = pointerInput(growth) {
+    awaitPointerEventScope {
+        while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes) {
+            if (change.changedToDownIgnoreConsumed() && change.uptimeMillis < growth.deaf) change.consume()
+        }
+    }
 }
 
 /** Remembers where a button is, for what grows out of it. A button that turns into a menu is given this itself. */
@@ -252,7 +266,9 @@ internal fun <T : Any> GlassPopup(
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Color.Black))
             for (one in shown) key(one) {
                 // Takes the taps beside this one, and all that would reach one that is going away under it
-                if (one.live) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
+                // A menu covers its button. A window does not, and the second tap of a double one would close it again
+                val beside = one.growth.let { if (it is WindowGrowth) Modifier.deaf(it) else Modifier }
+                if (one.live) Box(Modifier.fillMaxSize().then(beside).pointerInput(Unit) { detectTapGestures { dismiss() } })
                 val held = @Composable { content: @Composable () -> Unit ->
                     val focus = remember { FocusReturn() }
                     CompositionLocalProvider(LocalFocusReturn provides focus) {
@@ -299,13 +315,16 @@ internal fun <T : Any> GlassPopup(
             if (overlay.top == null && input.inputMode == InputMode.Keyboard) overlay.focus.back()
         }
         val calm = if (shown.last().growth is MenuGrowth) MenuFeel.spring(item != null) else WindowFeel.spring(item != null)
+        // What comes in the place of what goes is made in the next frame, and that one is late. By then the other pop-ups are here, too
+        fun follows() = shown.size > 1 || item == null && overlay.top != null
         coroutineScope {
             for (one in shown.toList()) launch {
+                if (!one.live && follows()) steadyFrames()
                 one.growth.run(one.live)
                 if (!one.live) { shown -= one; one.growth.leave() }
             }
             launch {
-                if (item != null && dim.value == 0f) steadyFrames()
+                if (item != null && dim.value == 0f || follows()) steadyFrames()
                 dim.animateTo(if (item != null) looks(item).dim else 0f, calm)
             }
         }

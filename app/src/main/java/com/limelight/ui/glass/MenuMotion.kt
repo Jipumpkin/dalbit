@@ -30,7 +30,7 @@ internal object MenuFeel {
     const val FaceHaze = 5.0
     /** How far a menu stays from the edges, in dp. */
     const val Margin = 24
-    /** How long a menu takes no press after it has come, in ms: Android's own time for a double tap. */
+    /** How long a menu, a window or another page takes no press after it has come, in ms: Android's own time for a double tap. */
     const val Deaf = 300
 
     /** The same springs for what goes along with it. */

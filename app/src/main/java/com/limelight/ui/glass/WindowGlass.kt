@@ -3,6 +3,7 @@ package com.limelight.ui.glass
 
 import android.graphics.ColorMatrixColorFilter
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -95,6 +96,8 @@ internal class WindowGrowth(
     private var other = false
     override var out by mutableStateOf(false)
         private set
+    override var deaf = Long.MAX_VALUE
+        private set
 
     /** Of the content, and what it was measured with. */
     private var size = IntSize.Zero
@@ -184,6 +187,7 @@ internal class WindowGrowth(
         before = picture
         motion.swap()
         fresh = true
+        deaf = Long.MAX_VALUE
         other = true
         steps++
         go()
@@ -221,6 +225,7 @@ internal class WindowGrowth(
                 fresh = false
                 // The first frames with it come late
                 if (pace != 0f) steadyFrames()
+                if (!fresh) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
                 last = 0L
             }
             // What is watched changes within the frame, too: after it, the effects of the glass would hear of it one frame late
@@ -268,7 +273,7 @@ internal fun WindowCard(growth: WindowGrowth, modifier: Modifier, shape: Rounded
             }
         },
         // A tap on it is not a tap beside it
-        modifier.pointerInput(Unit) { detectTapGestures { } },
+        modifier.deaf(growth).pointerInput(Unit) { detectTapGestures { } },
     ) { (glass, ink), limits ->
         val inside = ink.measure(limits)
         layout(inside.width, inside.height) {

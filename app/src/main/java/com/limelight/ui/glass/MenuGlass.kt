@@ -50,8 +50,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -103,9 +101,9 @@ internal class MenuGrowth(val button: PopupButton) : Growth {
         private set
     /** See [MenuMotion.away]. */
     val away: Float get() { steps; return motion.away }
-    /** Until then a finger on it does nothing: an item may be where the button was, and get the second tap of a double one. */
-    var deaf = 0L
-        private set
+    /** An item may be where the button was. Before it moves it is there too, but not seen. */
+    override val deaf get() = if (out) listens else Long.MAX_VALUE
+    private var listens = 0L
 
     /** All of it in the root: where the menu is when it is out, where its button is, and where the element of the glass begins. */
     var place by mutableStateOf(Rect.Zero)
@@ -148,7 +146,7 @@ internal class MenuGrowth(val button: PopupButton) : Growth {
         // The first frames with it come late
         if (open && !out) steadyFrames()
         motion.turn(open)
-        if (open) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
+        if (open) listens = SystemClock.uptimeMillis() + MenuFeel.Deaf
         val pace = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         out = true
         moving = true
@@ -206,14 +204,6 @@ internal fun OverButton(growth: MenuGrowth, menu: @Composable () -> Unit) = Layo
         glass.measure(Constraints.fixed((right - left).toInt(), (bottom - top).toInt())).place(left.toInt(), top.toInt())
         inside.place(at.x.toInt(), at.y.toInt())
         icon.measure(Constraints.fixed(0, 0)).place(-here.x.roundToInt(), -here.y.roundToInt())
-    }
-}
-
-private fun Modifier.deaf(growth: MenuGrowth): Modifier = pointerInput(growth) {
-    awaitPointerEventScope {
-        while (true) for (change in awaitPointerEvent(PointerEventPass.Initial).changes) {
-            if (change.changedToDownIgnoreConsumed() && change.uptimeMillis < growth.deaf) change.consume()
-        }
     }
 }
 

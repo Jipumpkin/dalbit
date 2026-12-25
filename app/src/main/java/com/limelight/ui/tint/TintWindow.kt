@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -21,6 +22,7 @@ import android.widget.FrameLayout
 import androidx.compose.ui.geometry.Rect
 import com.limelight.R
 import com.limelight.ui.UiDismissKeyHandler
+import com.limelight.ui.glass.MenuFeel
 import com.limelight.ui.glass.MenuMotion
 import com.limelight.ui.glass.WindowMotion.Calm
 import kotlin.math.abs
@@ -75,6 +77,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     private val leaving = ArrayList<Sheet>()
     private var home: Home? = null
     private var closing = false
+    /** Until then a finger does nothing. */
+    private var deaf = 0L
     /** Which of a page's views had the focus, counted in order, by the page's name. */
     private val lastFocus = HashMap<String, Int>()
 
@@ -195,6 +199,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             home = Home(from, from.alpha)
             now.grow = MenuMotion()
         }
+        // The second tap of a double one was for the button or the page that was there before. Here it could be on anything, or beside it
+        if (now !== before && (before != null || home != null)) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
         now.turn(true)
         scrim.turn(next.ground == TintGround.SCRIM)
         dark.turn(next.ground == TintGround.DARK)
@@ -533,9 +539,12 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
         private var coming: View? = null
         private var taken = false
+        private var heard = true
 
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             val down = ev.actionMasked == MotionEvent.ACTION_DOWN
+            if (down) heard = ev.eventTime >= deaf
+            if (!heard) return true
             if (down) coming = if (isOpen && sheet?.still == false) sheet?.view else null
             val view = coming ?: return super.dispatchTouchEvent(ev)
             // Not laid out yet, or made anew since: this touch means nothing
