@@ -6,13 +6,14 @@ package com.limelight.ui.glass
 // status bar. See liquid-glass-plan.md §9.
 
 import android.app.Activity
-import android.os.BatteryManager
 import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
@@ -64,8 +65,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -90,6 +91,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.limelight.R
+import com.limelight.ui.status.Battery
+import com.limelight.ui.status.BatteryPicture
 import com.limelight.ui.status.SessionControl
 import com.limelight.utils.NetworkProfileDetector
 import com.limelight.utils.ServerHelper
@@ -120,7 +123,6 @@ internal fun StatusBarStaysHidden() {
 private val NetLocal = Color(0xFF30D158)
 private val NetRemote = Color(0xFF5E5CE6)
 private val NetMetered = Color(0xFFFF9F0A)
-private val Danger = Color(0xFFFF453A)
 private val LineShadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1f), 6f)
 private val LineStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, shadow = LineShadow, fontFeatureSettings = "tnum")
 /** The open panel's: the screen behind goes a little darker (prototype .16), so the pieces stand out. */
@@ -342,10 +344,10 @@ private fun StatusLine(status: DalbitStatus, pill: FocusRequester, lit: () -> Fl
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             GlowIcon(status.transport.icon(), status.netColor(), 19.dp)
-            if (status.battery >= 0) {
+            status.battery?.let { battery ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BasicText("${status.battery}%", style = LineStyle, maxLines = 1)
-                    BatteryIcon(status.battery, status.batteryStatus)
+                    BasicText("${battery.percent}%", style = LineStyle, maxLines = 1)
+                    BatteryIcon(battery)
                 }
             }
         } }
@@ -368,37 +370,21 @@ private fun GlowIcon(@DrawableRes icon: Int, color: Color, size: androidx.compos
 /** The dot of the Wi-Fi icon: a new colour spreads from it along the waves. */
 internal fun DrawScope.netOrigin() = Offset(size.width / 2, size.height * 0.8f)
 
-/**
- * 30×15 battery: an outline, the fill to the level, the nub; red when low, green while charging.
- * The fill's corners share the outline's centre (radius = outer radius − inset), so both curve
- * together; the level cuts it with a straight edge (rounded only where the cut meets the curve).
- */
+/** The bolt pops out when the charger comes, and once when a screen opens on one. The battery is drawn alone for it. */
 @Composable
-private fun BatteryIcon(level: Int, state: Int, modifier: Modifier = Modifier) {
-    val charging = state == BatteryManager.BATTERY_STATUS_CHARGING || state == BatteryManager.BATTERY_STATUS_FULL
-    val fill = when {
-        charging -> NetLocal
-        level <= 20 -> Danger
-        else -> Color.White
+private fun BatteryIcon(battery: Battery) {
+    val activity = LocalActivity.current
+    val picture = remember { BatteryPicture() }
+    val time = remember(battery.charging) {
+        Animatable(if (battery.charging && (activity == null || animationsOn(activity))) 0f else BatteryPicture.REST)
     }
-    Canvas(modifier.size(width = 34.dp, height = 15.dp)) {
-        val w = 30.dp.toPx()
-        val h = size.height
-        val stroke = 1.5.dp.toPx()
-        val outerR = 4.5.dp.toPx()
-        val rim = Color.White.copy(alpha = 0.85f)
-        // A stroke is centred on its path: the path's radius is the outer radius less half the stroke
-        drawRoundRect(rim, Offset(stroke / 2, stroke / 2), Size(w - stroke, h - stroke), CornerRadius(outerR - stroke / 2), style = Stroke(stroke))
-        val inset = 2.5.dp.toPx()
-        val innerW = w - inset * 2
-        val innerH = h - inset * 2
-        val filled = innerW * (level.coerceIn(0, 100) / 100f)
-        // As Android's own battery (SettingsLib ThemedBatteryDrawable): the whole inner shape,
-        // concentric with the outline, cut at the level by a straight edge
-        clipRect(left = inset, top = 0f, right = inset + filled, bottom = h) {
-            drawRoundRect(fill, Offset(inset, inset), Size(innerW, innerH), CornerRadius(outerR - inset))
-        }
-        val nubH = 6.dp.toPx()
-        drawRoundRect(rim, Offset(w + 1.dp.toPx(), (h - nubH) / 2), Size(2.5.dp.toPx(), nubH), CornerRadius(1.dp.toPx()))
+    LaunchedEffect(time) {
+        if (time.value == BatteryPicture.REST) return@LaunchedEffect
+        // Not in the first frames of a screen, which come late
+        steadyFrames()
+        time.animateTo(BatteryPicture.REST, tween(BatteryPicture.REST.toInt(), easing = LinearEasing))
+    }
+    Canvas(Modifier.size(BatteryPicture.WIDTH.dp, BatteryPicture.HEIGHT.dp).graphicsLayer()) {
+        picture.draw(drawContext.canvas.nativeCanvas, 1.dp.toPx(), battery, time.value)
     }
 }

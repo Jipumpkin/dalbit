@@ -10,7 +10,6 @@ import android.hardware.input.InputManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +29,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import com.limelight.ui.status.Battery
 import com.limelight.ui.status.DeviceStatus
 import com.limelight.ui.status.StatusPc
 import com.limelight.ui.status.StatusPcs
@@ -65,9 +65,7 @@ enum class Reach { Unknown, Measuring, Measured, None }
 class DalbitStatus internal constructor(private val context: Context) {
     var now by mutableLongStateOf(System.currentTimeMillis())
         private set
-    var battery by mutableIntStateOf(-1)
-        private set
-    var batteryStatus by mutableIntStateOf(BatteryManager.BATTERY_STATUS_UNKNOWN)
+    internal var battery: Battery? by mutableStateOf(null)
         private set
     // Asked for at once: a screen would begin with "no connection" otherwise
     var transport by mutableStateOf(currentTransport())
@@ -107,12 +105,7 @@ class DalbitStatus internal constructor(private val context: Context) {
 
     internal fun onIntent(intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_BATTERY_CHANGED -> {
-                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                battery = if (level >= 0 && scale > 0) level * 100 / scale else -1
-                batteryStatus = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
-            }
+            Intent.ACTION_BATTERY_CHANGED -> battery = Battery.of(intent)
             else -> now = System.currentTimeMillis()
         }
     }
