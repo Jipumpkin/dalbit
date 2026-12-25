@@ -858,6 +858,8 @@
     <string name="topbar_preset">Display preset</string>
     <string name="topbar_session_none">No app running</string>
     <string name="topbar_session_running">%1$s running</string>
+    <string name="low_battery_title">%1$d%% battery left</string>
+    <string name="low_battery_text">Connect the charger</string>
     <!-- PC list (Compose) -->
     <string name="pcs_title">Dalbit</string>
     <string name="pcs_status_unpaired">Not paired</string>

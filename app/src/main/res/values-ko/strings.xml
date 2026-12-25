@@ -813,6 +813,8 @@
     <string name="topbar_preset">디스플레이 프리셋</string>
     <string name="topbar_session_none">실행 중인 앱 없음</string>
     <string name="topbar_session_running">%1$s 실행 중</string>
+    <string name="low_battery_title">배터리가 %1$d%% 남았어요</string>
+    <string name="low_battery_text">충전기를 연결해 주세요</string>
     <!-- PC list (Compose) -->
     <string name="pcs_title">Dalbit</string>
     <string name="pcs_status_unpaired">페어링 안 됨</string>

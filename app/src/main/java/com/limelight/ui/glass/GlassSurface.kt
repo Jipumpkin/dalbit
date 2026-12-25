@@ -199,9 +199,9 @@ fun GlassScreen(
             // Beside the content, not in it: glass must not sample a layer it is drawn in. In a box of its own, or the content would
             // be placed again when a layer comes or goes, and all glass in it is drawn anew when it is placed, where it was or not.
             // What goes away is under the content for a finger.
-            Box(Modifier.fillMaxSize().zIndex(if (overlay.top != null) 1f else -1f)) {
-                GlassLayers(overlay, rememberCombinedBackdrop(backdrop, front))
-            }
+            val behind = rememberCombinedBackdrop(backdrop, front)
+            Box(Modifier.fillMaxSize().zIndex(if (overlay.top != null) 1f else -1f)) { GlassLayers(overlay, behind) }
+            if (keys) NoticeLayer(overlay, behind)
         }
     }
 }

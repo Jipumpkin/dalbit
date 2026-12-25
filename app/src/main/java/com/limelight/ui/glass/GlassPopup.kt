@@ -78,6 +78,8 @@ internal class GlassOverlay {
     val windows = mutableStateListOf<GlassWindow>()
     /** Where the keyboard was on the screen, for when nothing is over it any more. */
     val focus = FocusReturn()
+    /** What [NoticeLayer] looks like: over all layers for the eye, and beside its button not there for a finger. */
+    var notice: GraphicsLayer? by mutableStateOf(null)
 
     /** The one that has the keyboard and the fingers. */
     val top: GlassLayer? get() = layers.lastOrNull { it.live }
@@ -85,6 +87,7 @@ internal class GlassOverlay {
 
     fun DrawScope.draw() {
         for (layer in layers) layer.picture?.let { drawLayer(it) }
+        notice?.let { drawLayer(it) }
     }
 }
 

@@ -80,15 +80,15 @@ private val SessionCorner = Cell / 2
 
 // As the status line's: a white cover behind a piece still leaves the text an edge
 private val TextShadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 1f), 8f)
-private val Name = GlassType.Label.copy(fontWeight = FontWeight.Bold, shadow = TextShadow)
-private val Detail = GlassType.Small.copy(color = Color.White.copy(alpha = 0.9f), shadow = TextShadow)
-private val Value = Name.copy(fontSize = 14.sp, lineHeight = 18.sp)
-private val Caption = GlassType.Cap.copy(fontSize = 11.sp, lineHeight = 14.sp, color = Detail.color, shadow = TextShadow)
+internal val PieceName = GlassType.Label.copy(fontWeight = FontWeight.Bold, shadow = TextShadow)
+internal val PieceDetail = GlassType.Small.copy(color = Color.White.copy(alpha = 0.9f), shadow = TextShadow)
+private val Value = PieceName.copy(fontSize = 14.sp, lineHeight = 18.sp)
+private val Caption = GlassType.Cap.copy(fontSize = 11.sp, lineHeight = 14.sp, color = PieceDetail.color, shadow = TextShadow)
 /** Paler than [GlassColors.DangerText], which is made for the darker menus: small text over covers of any colour. */
 private val QuitText = Color(0xFFFFADA8)
 private val Dim = Color.White.copy(alpha = 0.45f)
 /** The prototype's light from the top left, over the darkened glass. */
-private val Sheen = Brush.linearGradient(
+internal val PieceSheen = Brush.linearGradient(
     0f to Color.White.copy(alpha = 0.20f), 0.55f to Color.White.copy(alpha = 0.07f), 1f to Color.White.copy(alpha = 0.13f),
 )
 private val QuietSheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.10f)))
@@ -186,8 +186,8 @@ private fun Capsule(modifier: Modifier, s: Float, icon: @Composable () -> Unit, 
     ) {
         icon()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp * s)) {
-            GlassText(name, Name, maxLines = 2)
-            GlassText(detail, Detail, maxLines = 2)
+            GlassText(name, PieceName, maxLines = 2)
+            GlassText(detail, PieceDetail, maxLines = 2)
         }
     }
 }
@@ -205,7 +205,7 @@ private fun NetworkPiece(status: DalbitStatus, s: Float, drop: Drop) {
     val mean = Latency.of(status.latency)?.mean
     val unknown = !none && status.network == NetworkProfileDetector.PROFILE_UNKNOWN
     Capsule(
-        Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 0, 2, 1), shade = drop.shade).semantics(mergeDescendants = true) {}, s,
+        Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = PieceSheen, layerBlock = drop.piece(0, 0, 2, 1), shade = drop.shade).semantics(mergeDescendants = true) {}, s,
         icon = {
             Box(Modifier.size(52.dp * s).clip(GlassShapes.Pill).background(Color.White), contentAlignment = Alignment.Center) {
                 GlassIcon(status.transport.icon(), 26.dp * s, Color.White, Modifier.inked(if (unknown) UnknownOnWhite else status.netColor().onWhite()) { netOrigin() })
@@ -230,7 +230,7 @@ private val UnknownOnWhite = Color(0xFF7C7C82)
 private fun TestPiece(onClick: () -> Unit, enabled: Boolean, s: Float, drop: Drop) {
     val press = rememberLiquidPress()
     Capsule(
-        Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 1, 2, 1, press), shade = drop.shade).liquidClickable(press, onClick, enabled), s,
+        Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = PieceSheen, layerBlock = drop.piece(0, 1, 2, 1, press), shade = drop.shade).liquidClickable(press, onClick, enabled), s,
         icon = {
             Box(Modifier.size(52.dp * s).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                 GlassIcon(R.drawable.gl_ic_gauge, 26.dp * s)
@@ -250,7 +250,7 @@ private fun SessionPiece(status: DalbitStatus, actions: PanelActions, open: Bool
     }
     val shown = if (running) 1f else 0.4f
     Column(
-        modifier.height((Cell * 2 + Gap) * s).glass(RoundedRectangle(SessionCorner * s), GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(2, 0, 2, 2), shade = drop.shade)
+        modifier.height((Cell * 2 + Gap) * s).glass(RoundedRectangle(SessionCorner * s), GlassKind.Piece, sheen = PieceSheen, layerBlock = drop.piece(2, 0, 2, 2), shade = drop.shade)
             .padding(start = 22.dp * s, top = 22.dp * s, bottom = 14.dp * s),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -266,9 +266,9 @@ private fun SessionPiece(status: DalbitStatus, actions: PanelActions, open: Bool
                     app == null -> stringResource(R.string.pcs_status_running)
                     else -> stringResource(R.string.topbar_session_running, app!!)
                 },
-                Name, maxLines = 1,
+                PieceName, maxLines = 1,
             )
-            GlassText(pc?.name ?: stringResource(R.string.topbar_no_pc), Detail, maxLines = 1)
+            GlassText(pc?.name ?: stringResource(R.string.topbar_no_pc), PieceDetail, maxLines = 1)
         }
         Row(Modifier.fillMaxWidth().padding(end = 22.dp * s).alpha(shown), horizontalArrangement = Arrangement.SpaceEvenly) {
             SessionButton(R.drawable.gl_ic_play, stringResource(R.string.applist_verb_resume), stringResource(R.string.pcs_btn_resume), Color.White, running && open, s, actions.resume)
@@ -345,13 +345,13 @@ private fun LatencyPiece(status: DalbitStatus, s: Float, drop: Drop) {
     val poor = sum?.poor == true
     val desc = stringResource(R.string.topbar_graph_desc)
     Row(
-        Modifier.fillMaxWidth().height(Cell * s).glass(GlassShapes.Pill, GlassKind.Piece, sheen = Sheen, layerBlock = drop.piece(0, 3, 4, 1), shade = drop.shade)
+        Modifier.fillMaxWidth().height(Cell * s).glass(GlassShapes.Pill, GlassKind.Piece, sheen = PieceSheen, layerBlock = drop.piece(0, 3, 4, 1), shade = drop.shade)
             .semantics(mergeDescendants = true) {}.padding(horizontal = 26.dp * s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp * s),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp * s)) {
-            GlassText(stringResource(R.string.topbar_latency), Name, maxLines = 1)
+            GlassText(stringResource(R.string.topbar_latency), PieceName, maxLines = 1)
             GlassText(
                 when {
                     sum != null -> stringResource(R.string.topbar_latency_value, sum.mean, sum.jitter)
@@ -359,7 +359,7 @@ private fun LatencyPiece(status: DalbitStatus, s: Float, drop: Drop) {
                     status.reach == Reach.None -> stringResource(R.string.topbar_latency_none)
                     else -> "–"
                 },
-                Detail, color = if (poor) GlassColors.WarnText else Detail.color, maxLines = 2,
+                PieceDetail, color = if (poor) GlassColors.WarnText else PieceDetail.color, maxLines = 2,
             )
         }
         val line = if (poor) GlassColors.WarnText else Color(0xFF5BE584)
