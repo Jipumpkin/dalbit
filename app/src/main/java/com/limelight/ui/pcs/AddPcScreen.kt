@@ -134,7 +134,7 @@ private fun AddPcCard(model: AddPcModel, actions: AddPcActions, focus: FocusRequ
             stringResource(if (model.busy) R.string.addpc_adding else R.string.addpc_add),
             actions::submit, tone = ButtonTone.Accent, enabled = !model.busy, busy = model.busy,
         )
-    }) { label ->
+    }) { label, _ ->
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             label(stringResource(R.string.addpc_label))
             EntryField(
@@ -153,13 +153,13 @@ private fun AddPcCard(model: AddPcModel, actions: AddPcActions, focus: FocusRequ
 /**
  * A window to type in. With the on-screen keyboard up there may be little room. As in the settings' windows (EditorFrame) the
  * [buttons] then move next to the title and what explains goes; with less yet they stand beside the [fields], which are all there is.
- * Those get what says what they are for, which goes too, and stay in their place in the composition: anywhere else they would lose
+ * Those get what says what they are for, which goes too (then `named` is false, and an empty field has to say it), and stay in their place in the composition: anywhere else they would lose
  * the focus, and the keyboard with it. The width stays as well: it would be cut off at the sides until the glass has grown.
  */
 @Composable
 internal fun EntryCard(
     @DrawableRes icon: Int, title: String, body: String, hint: String? = null, buttons: @Composable RowScope.() -> Unit,
-    fields: @Composable ColumnScope.(label: @Composable (String) -> Unit) -> Unit,
+    fields: @Composable ColumnScope.(label: @Composable (String) -> Unit, named: Boolean) -> Unit,
 ) = BoxWithConstraints(contentAlignment = Alignment.Center) {
     val short = maxHeight < 360.dp
     val tiny = maxHeight < 190.dp
@@ -181,7 +181,7 @@ internal fun EntryCard(
             if (!short) GlassText(body, GlassType.Body)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    fields { if (!short) GlassText(it, GlassType.Small, color = GlassColors.T2) }
+                    fields({ if (!short) GlassText(it, GlassType.Small, color = GlassColors.T2) }, !short)
                 }
                 if (tiny) buttons()
             }

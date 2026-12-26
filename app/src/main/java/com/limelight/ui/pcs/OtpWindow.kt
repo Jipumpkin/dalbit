@@ -61,23 +61,24 @@ class OtpWindow private constructor(activity: Activity, private val onDone: Done
         EntryCard(R.drawable.gl_ic_key, stringResource(R.string.pcview_menu_pair_pc_otp), stringResource(R.string.pcs_otp_body), buttons = {
             GlassPill(stringResource(R.string.cancel), ::close, tone = ButtonTone.Ghost)
             GlassPill(stringResource(R.string.pcs_btn_pair), ::submit, tone = ButtonTone.Accent)
-        }) { label ->
+        }) { label, named ->
+            val phraseName = stringResource(R.string.pair_passphrase_hint)
             // The two names differ in height, the fields do not
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.width(128.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     label("PIN")
                     EntryField(
-                        pin, { new -> pin = new.filter(Char::isDigit).take(4); wrong = null }, "", pinFocus,
+                        pin, { new -> pin = new.filter(Char::isDigit).take(4); wrong = null }, if (named) "" else "PIN", pinFocus,
                         label = "PIN", wrong = wrong == R.string.pair_pin_length_msg,
                         keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         actions = KeyboardActions(onNext = { phraseFocus.requestFocus() }),
                     )
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    label(stringResource(R.string.pair_passphrase_hint))
+                    label(phraseName)
                     EntryField(
-                        phrase, { phrase = it; wrong = null }, "", phraseFocus,
-                        label = stringResource(R.string.pair_passphrase_hint), wrong = wrong == R.string.pair_passphrase_length_msg,
+                        phrase, { phrase = it; wrong = null }, if (named) "" else phraseName, phraseFocus,
+                        label = phraseName, wrong = wrong == R.string.pair_passphrase_length_msg,
                         keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         actions = KeyboardActions(onDone = { submit() }), transformation = PasswordVisualTransformation(),
                     )
