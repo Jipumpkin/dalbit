@@ -54,14 +54,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.InputMode
@@ -88,6 +88,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.limelight.R
+import com.limelight.ui.glass.liquid.EdgeLine
+import com.limelight.ui.glass.liquid.SharedPill
 import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.status.Battery
 import com.limelight.ui.status.BatteryPicture
@@ -311,6 +313,8 @@ private fun StatusLine(status: DalbitStatus, pill: FocusRequester, lit: () -> Fl
         Spacer(Modifier.weight(1f))
         val desc = stringResource(R.string.topbar_status_desc)
         val press = rememberCardPress(alone = false)
+        val line = remember { EdgeLine(GlassShapes.Pill) }
+        val paint = remember { Paint() }
         // The pill is 28dp high; what takes the tap is 48dp, from the screen's edge to the title row
         Box(
             Modifier
@@ -331,12 +335,9 @@ private fun StatusLine(status: DalbitStatus, pill: FocusRequester, lit: () -> Fl
                 .drawBehind {
                     val p = lit()
                     if (p == 0f) return@drawBehind
-                    val edge = 1.dp.toPx()
-                    drawRoundRect(Color.White.copy(alpha = 0.30f * p), cornerRadius = CornerRadius(size.height / 2))
-                    drawRoundRect(
-                        Color.White.copy(alpha = 0.45f * p), Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge),
-                        CornerRadius((size.height - edge) / 2), Stroke(edge),
-                    )
+                    drawOutline(SharedPill.createOutline(size, layoutDirection, this), Color.White, alpha = 0.30f * p)
+                    paint.color = Color.White.copy(alpha = 0.45f * p)
+                    with(line) { draw(0f, 1.dp.toPx(), paint) }
                 }
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

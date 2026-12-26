@@ -28,11 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -49,15 +48,15 @@ import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.sign
+import com.limelight.ui.glass.liquid.EdgeLine
+import com.limelight.ui.glass.liquid.PillLight
+import com.limelight.ui.glass.liquid.SharedPill
+import com.limelight.ui.glass.liquid.pillLens
 
 /** Where each item of a [CapsuleBar] sits (x and width in px, inside the bar's inset). */
 class CapsuleBarScope internal constructor(
@@ -136,6 +135,8 @@ fun CapsuleBar(
     }
 
     val tabsBackdrop = rememberLayerBackdrop()
+    val edge = remember { EdgeLine(GlassShapes.Pill) }
+    val line = remember { Paint() }
     LimitTextScale { Box(modifier.height(BarHeight).then(finger), contentAlignment = Alignment.CenterStart) {
         // The bar and its visible items.
         Row(
@@ -164,9 +165,9 @@ fun CapsuleBar(
                     .layerBackdrop(tabsBackdrop)
                     .graphicsLayer { pull() }
                     .drawBehind {
-                        val bar = GlassShapes.Pill.createOutline(size, layoutDirection, this)
-                        drawOutline(bar, GlassKind.Plain.paint)
-                        drawOutline(bar, Color.White, alpha = 0.7f * drag.pressProgress, style = Stroke(1.dp.toPx()))
+                        drawOutline(SharedPill.createOutline(size, layoutDirection, this), GlassKind.Plain.paint)
+                        line.color = Color.White.copy(alpha = 0.7f * drag.pressProgress)
+                        with(edge) { draw(-0.5.dp.toPx(), 0.5.dp.toPx(), line) }
                     }
                     .height(ItemHeight)
                     .padding(horizontal = GlassShapes.CapsuleInset),
@@ -193,21 +194,16 @@ fun CapsuleBar(
             Box(
                 place
                     .graphicsLayer { pull() }
-                    .drawBackdrop(
+                    .pillLens(
                         backdrop = rememberCombinedBackdrop(backdrop!!, tabsBackdrop),
-                        shape = { GlassShapes.Pill },
+                        light = remember { PillLight.mark() },
+                        held = { drag.pressProgress },
                         effects = {
                             val progress = drag.pressProgress
                             lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = true)
                         },
-                        highlight = { Highlight.Default.copy(alpha = drag.pressProgress) },
-                        shadow = { Shadow(alpha = drag.pressProgress) },
-                        innerShadow = {
-                            val progress = drag.pressProgress
-                            InnerShadow(radius = 8.dp * progress, alpha = progress)
-                        },
-                        layerBlock = squash,
-                        onDrawSurface = {
+                        move = squash,
+                        surface = {
                             val progress = drag.pressProgress
                             drawRect(Color.White.copy(alpha = 0.20f), alpha = 1f - progress)
                             drawRect(Color.Black.copy(alpha = 0.03f * progress))
@@ -219,10 +215,7 @@ fun CapsuleBar(
                 place
                     .graphicsLayer(squash)
                     .drawBehind {
-                        drawRoundRect(
-                            Color.White.copy(alpha = 0.20f + 0.08f * drag.pressProgress),
-                            cornerRadius = CornerRadius(size.height / 2f),
-                        )
+                        drawOutline(GlassShapes.Pill.createOutline(size, layoutDirection, this), Color.White, alpha = 0.20f + 0.08f * drag.pressProgress)
                     }
             )
         }

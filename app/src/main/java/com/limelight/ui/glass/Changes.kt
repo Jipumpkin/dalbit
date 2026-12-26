@@ -21,8 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -34,6 +34,7 @@ import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import com.limelight.ui.glass.liquid.SharedPill
 
 /*
  * Small things in the rows of a list that change in front of the eyes. A list has many of them and nearly none ever
@@ -101,7 +102,7 @@ private fun <T> ChangingPill(value: T, fill: (T) -> Color, face: @Composable (T)
     val first = remember { value }
     var changed by remember { mutableStateOf(false) }
     if (value != first) changed = true
-    if (!changed) return Box(Modifier.background(fill(value), GlassShapes.Pill)) { face(value) }
+    if (!changed) return Box(Modifier.background(fill(value), SharedPill)) { face(value) }
 
     val turn = remember { Turn(first) }
     LaunchedEffect(value) { turn.go(value) }
@@ -112,7 +113,7 @@ private fun <T> ChangingPill(value: T, fill: (T) -> Color, face: @Composable (T)
             if (moving) key(turn.from) { Box(Modifier.graphicsLayer { alpha = 1f - part(turn.p, 0f, 0.45f) }) { face(turn.from) } }
         },
         Modifier
-            .drawBehind { drawRoundRect(lerp(fill(turn.from), fill(turn.to), turn.p), cornerRadius = CornerRadius(size.height / 2f)) }
+            .drawBehind { drawOutline(GlassShapes.Pill.createOutline(size, layoutDirection, this), lerp(fill(turn.from), fill(turn.to), turn.p)) }
             .then(if (moving) Modifier.clipToBounds() else Modifier),
     ) { faces, room ->
         val all = faces.fastMap { it.measure(room.copy(minWidth = 0, minHeight = 0)) }

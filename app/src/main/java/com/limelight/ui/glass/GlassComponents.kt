@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.limelight.ui.glass.liquid.Shared
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import com.limelight.ui.glass.liquid.PressFeel
+import com.limelight.ui.glass.liquid.SharedPill
 import com.limelight.ui.glass.liquid.liquidClickable
 import com.limelight.ui.glass.liquid.liquidPress
 import com.limelight.ui.glass.liquid.rememberCardPress
@@ -368,7 +369,7 @@ enum class BadgeTone(val fill: Color, val text: Color) {
 @Composable
 fun GlassBadge(text: String, tone: BadgeTone = BadgeTone.Neutral, modifier: Modifier = Modifier) {
     Box(
-        modifier.heightIn(min = 22.dp).background(tone.fill, GlassShapes.Pill).padding(horizontal = 9.dp, vertical = 1.dp),
+        modifier.heightIn(min = 22.dp).background(tone.fill, SharedPill).padding(horizontal = 9.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) { GlassText(text, GlassType.Cap.copy(fontWeight = FontWeight.Medium), color = tone.text, maxLines = 1) }
 }
@@ -439,8 +440,8 @@ internal fun FlatSlider(value: Float, onChange: (Float) -> Unit, modifier: Modif
     ) {
         val w = maxWidth
         Box(Modifier.graphicsLayer { with(pull) { track(size.width) } }) {
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.18f)))
-            Box(Modifier.width(w * value.coerceIn(0f, 1f)).height(6.dp).clip(GlassShapes.Pill).background(GlassColors.Accent))
+            Box(Modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(alpha = 0.18f), GlassShapes.Pill))
+            Box(Modifier.width(w * value.coerceIn(0f, 1f)).height(6.dp).background(GlassColors.Accent, GlassShapes.Pill))
         }
         Box(
             Modifier

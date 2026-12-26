@@ -78,9 +78,15 @@ object GlassType {
 fun RoundedRectangle.inner(gap: Dp): RoundedRectangle =
     RoundedRectangle((cornerRadius - gap).coerceAtLeast(0.dp), style)
 
-/** Squircle (continuous) corners for cards, menus, sheets and tiles; capsules stay fully round. */
+/** Squircle (continuous) corners for everything, capsules too. What is as wide as high is a circle. */
 object GlassShapes {
-    val Pill = Capsule(RoundedCornerStyle.Circular)
+    val Pill = Capsule(RoundedCornerStyle.Continuous)
+
+    /**
+     * Never to be seen: only for what cuts text off inside glass that something else draws. A round end is a little outside a
+     * continuous one, and the GPU cuts along it without a mask while it changes its size.
+     */
+    internal val Cut = Capsule(RoundedCornerStyle.Circular)
     val Field = RoundedRectangle(18.dp)
     val Row = RoundedRectangle(22.dp)
     val Tile = RoundedRectangle(24.dp)

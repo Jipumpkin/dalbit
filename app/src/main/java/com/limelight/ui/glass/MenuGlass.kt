@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
@@ -57,6 +58,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -348,7 +351,7 @@ internal fun OverButton(growth: MenuGrowth, item: Any, menu: @Composable () -> U
     }
 }
 
-/** A round rectangle anywhere in an element. */
+/** Where the text of a menu ends: never to be seen, as [GlassShapes.Cut]. */
 private data class Blob(private val at: Rect, private val r: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         Outline.Rounded(RoundRect(at, CornerRadius(r)))
@@ -434,7 +437,7 @@ private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
         .graphicsLayer {
             val now = now()
             alpha = if (growth.out) now.there else 0f
-            shape = Blob(now.here(), now.r)
+            shape = Placed(now.here(), now.r)
             clip = true
             shadowElevation = 14.dp.toPx()
             ambientShadowColor = Color.Black.copy(alpha = 0.3f)
@@ -469,7 +472,7 @@ private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
                 }
                 .drawBackdrop(
                     backdrop = Passing(backdrop, growth),
-                    shape = { if (GlassSupport.shader) RectangleShape else density.now().let { Blob(it.here(), it.r) } },
+                    shape = { if (GlassSupport.shader) RectangleShape else density.now().let { Placed(it.here(), it.r) } },
                     effects = {
                         if (Build.VERSION.SDK_INT >= 31) menuEffect(now(), growth.corner, growth.button, light, lined())
                         // The edge of the picture is far outside the glass
@@ -505,12 +508,20 @@ internal fun watchLook() {
     GlassLook.bold
 }
 
-/** A line from [from] to [to] pixels inside the edge. */
+/** A line from [from] to [to] pixels inside the edge, of glass that no shader draws. It is another one on every frame of the way. */
 internal fun DrawScope.line(at: Rect, r: Float, from: Float, to: Float, color: Color, mode: BlendMode = BlendMode.SrcOver) {
     val middle = (from + to) / 2f
     val inside = at.deflate(middle)
-    drawRoundRect(color, inside.topLeft, inside.size, CornerRadius((r - middle).coerceAtLeast(0f)), Stroke(to - from), blendMode = mode)
+    linePaint.color = color
+    linePaint.blendMode = mode
+    linePaint.strokeWidth = to - from
+    linePieces.shape(inside.left, inside.top, inside.right, inside.bottom, (r - middle).coerceAtLeast(0f))
+        .draw(drawContext.canvas.nativeCanvas, linePaint.nativePaint)
 }
+
+/** Drawing is for the main thread only. */
+private val linePieces by lazy(LazyThreadSafetyMode.NONE) { SquirclePieces() }
+private val linePaint by lazy(LazyThreadSafetyMode.NONE) { Paint().apply { style = PaintingStyle.Stroke } }
 
 /** From the light or coloured glass of a button to the dark one of a menu, mixed as they are seen. */
 private fun MenuShape.fill(button: PopupButton): Color {
@@ -547,22 +558,21 @@ private fun BackdropEffectScope.menuEffect(now: MenuShape, corner: Offset, butto
     if (!GlassSupport.shader) return
     val at = now.box.translate(-corner)
     val deep = minOf(lerp(GlassKind.Plain.lensHeightDp, GlassKind.Menu.lensHeightDp, t).dp.toPx(), at.size.minDimension / 2f)
-    boxEffect(at, now.r, now.smooth, deep, lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx() * edge, now.fill(button), now.glow, light, edge)
+    boxEffect(at, now.r, deep, lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx() * edge, now.fill(button), now.glow, light, edge)
 }
 
 /**
  * The lens, the [fill] and the edge of glass that is only in [box] of its element, over the effects so far.
  *
- * @param smooth how much of a squircle its corners are
  * @param deep how far in from the edge it bends what is behind, and by how much ([amount])
  * @param edge how much there is of the lines around it
  * @param even 1 for a light that is as bright all around, 0 for one that comes from where [light] says
  */
 internal fun BackdropEffectScope.boxEffect(
-    box: Rect, r: Float, smooth: Float, deep: Float, amount: Float, fill: Color, glow: Float, light: UISensor?, edge: Float = 1f,
+    box: Rect, r: Float, deep: Float, amount: Float, fill: Color, glow: Float, light: UISensor?, edge: Float = 1f,
     even: Float = 0f,
 ) {
-    val curve = SquircleCurve(box.width, box.height, r, smooth)
+    val curve = SquircleCurve(box.width, box.height, r)
     val angle = (light?.gravityAngle ?: 45f) * (PI / 180f).toFloat()
     runtimeShaderEffect("Box", BoxShader, "content") {
         setFloatUniform("box", box.center.x, box.center.y, box.width / 2f, box.height / 2f)

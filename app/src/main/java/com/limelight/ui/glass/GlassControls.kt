@@ -23,10 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -47,14 +46,13 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import com.limelight.ui.glass.liquid.DampedDragAnimation
 import kotlinx.coroutines.flow.collectLatest
+import com.limelight.ui.glass.liquid.PillLight
+import com.limelight.ui.glass.liquid.SharedPill
+import com.limelight.ui.glass.liquid.pillLens
 
 private val TrackColor = Color(0xFF787880).copy(alpha = 0.36f)
 
@@ -130,7 +128,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
         Box(
             Modifier
                 .layerBackdrop(trackBackdrop)
-                .drawBehind { drawRoundRect(lerp(TrackColor, GlassColors.Ok, drag.value), cornerRadius = CornerRadius(size.height / 2f)) }
+                .drawBehind { drawOutline(SharedPill.createOutline(size, layoutDirection, this), lerp(TrackColor, GlassColors.Ok, drag.value)) }
                 .size(64.dp, 28.dp)
         )
         Box(
@@ -140,7 +138,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
                     translationX = lerp(padding, padding + dragWidth, drag.value)
                 }
                 .then(drag.modifier)
-                .drawBackdrop(
+                .pillLens(
                     backdrop = rememberCombinedBackdrop(
                         backdrop,
                         rememberBackdrop(trackBackdrop) { drawBackdrop ->
@@ -148,32 +146,21 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
                             scale(lerp(2f / 3f, 0.75f, progress), lerp(0f, 0.75f, progress)) { drawBackdrop() }
                         },
                     ),
-                    shape = { GlassShapes.Pill },
+                    light = remember { PillLight.knob() },
+                    held = { drag.pressProgress },
                     effects = {
                         val progress = drag.pressProgress
                         blur(8.dp.toPx() * (1f - progress))
                         lens(5.dp.toPx() * progress, 10.dp.toPx() * progress, chromaticAberration = true)
                     },
-                    highlight = {
-                        Highlight.Ambient.copy(
-                            width = Highlight.Ambient.width / 1.5f,
-                            blurRadius = Highlight.Ambient.blurRadius / 1.5f,
-                            alpha = drag.pressProgress,
-                        )
-                    },
-                    shadow = { Shadow(radius = 4.dp, color = Color.Black.copy(alpha = 0.05f)) },
-                    innerShadow = {
-                        val progress = drag.pressProgress
-                        InnerShadow(radius = 4.dp * progress, alpha = progress)
-                    },
-                    layerBlock = {
+                    move = {
                         scaleX = drag.scaleX
                         scaleY = drag.scaleY
                         val velocity = drag.velocity / 50f
                         scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
                         scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                     },
-                    onDrawSurface = { drawRect(Color.White.copy(alpha = 1f - drag.pressProgress)) },
+                    surface = { drawRect(Color.White.copy(alpha = 1f - drag.pressProgress)) },
                 )
                 .size(40.dp, 24.dp)
         )
@@ -237,8 +224,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
         Box(Modifier.layerBackdrop(trackBackdrop)) { Box(Modifier.graphicsLayer { with(pull) { track(size.width) } }) {
             Box(
                 Modifier
-                    .clip(GlassShapes.Pill)
-                    .background(TrackColor)
+                    .background(TrackColor, GlassShapes.Pill)
                     .pointerInput(animationScope) {
                         detectTapGestures { position ->
                             val target = (position.x / trackWidth).coerceIn(range)
@@ -251,8 +237,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
             )
             Box(
                 Modifier
-                    .clip(GlassShapes.Pill)
-                    .background(GlassColors.Accent)
+                    .background(GlassColors.Accent, GlassShapes.Pill)
                     .height(6.dp)
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
@@ -269,7 +254,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                         .fastCoerceIn(-size.width / 4f, trackWidth - size.width * 3f / 4f) + pull.out
                 }
                 .then(drag.modifier)
-                .drawBackdrop(
+                .pillLens(
                     backdrop = rememberCombinedBackdrop(
                         backdrop,
                         rememberBackdrop(trackBackdrop) { drawBackdrop ->
@@ -277,32 +262,21 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                             scale(lerp(2f / 3f, 1f, progress), lerp(0f, 1f, progress)) { drawBackdrop() }
                         },
                     ),
-                    shape = { GlassShapes.Pill },
+                    light = remember { PillLight.knob() },
+                    held = { drag.pressProgress },
                     effects = {
                         val progress = drag.pressProgress
                         blur(8.dp.toPx() * (1f - progress))
                         lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = true)
                     },
-                    highlight = {
-                        Highlight.Ambient.copy(
-                            width = Highlight.Ambient.width / 1.5f,
-                            blurRadius = Highlight.Ambient.blurRadius / 1.5f,
-                            alpha = drag.pressProgress,
-                        )
-                    },
-                    shadow = { Shadow(radius = 4.dp, color = Color.Black.copy(alpha = 0.05f)) },
-                    innerShadow = {
-                        val progress = drag.pressProgress
-                        InnerShadow(radius = 4.dp * progress, alpha = progress)
-                    },
-                    layerBlock = {
+                    move = {
                         scaleX = drag.scaleX
                         scaleY = drag.scaleY
                         val velocity = drag.velocity / 10f
                         scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
                         scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                     },
-                    onDrawSurface = { drawRect(Color.White.copy(alpha = 1f - drag.pressProgress)) },
+                    surface = { drawRect(Color.White.copy(alpha = 1f - drag.pressProgress)) },
                 )
                 .size(40.dp, 24.dp)
         )

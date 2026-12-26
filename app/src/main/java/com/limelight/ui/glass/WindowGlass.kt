@@ -375,7 +375,7 @@ private fun veil(haze: Float): RenderEffect? {
 private val Brighter by lazy { ColorMatrixColorFilter(AndroidColorMatrix().apply { setScale(1f, 1f, 1f, 1.12f) }) }
 
 /** A shape of the kit anywhere in an element. */
-private data class Placed(private val at: Rect, private val r: Float) : Shape {
+internal data class Placed(private val at: Rect, private val r: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         when (val outline = RoundedRectangle(with(density) { r.toDp() }).createOutline(at.size, layoutDirection, density)) {
             is Outline.Generic -> Outline.Generic(Path().apply { addPath(outline.path, at.topLeft) })
@@ -436,7 +436,7 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
                             if (wide > 0.5f) renderEffect = BlurEffect(renderEffect, wide, wide)
                             // The edge comes first: that is what shows that there is glass
                             if (GlassSupport.shader) boxEffect(
-                                growth.box(size, now), growth.corner(now), 1f, kind.lensHeightDp.dp.toPx(), kind.lensAmountDp.dp.toPx() * now.edge,
+                                growth.box(size, now), growth.corner(now), kind.lensHeightDp.dp.toPx(), kind.lensAmountDp.dp.toPx() * now.edge,
                                 kind.paint.let { it.copy(alpha = it.alpha * now.body) }, 0f, light, now.edge,
                                 even = 1f - now.body,
                             )

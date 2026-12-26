@@ -55,6 +55,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
+import com.kyant.shapes.RoundedRectangle
 import com.limelight.ui.glass.liquid.GlassRim
 import com.limelight.ui.glass.liquid.GlassShadow
 import com.limelight.ui.glass.liquid.Moved
@@ -285,7 +286,7 @@ private fun glassOf(
     shadow: GlassShadow,
 ): Modifier {
     val squircle = shape.squircle
-    val cut = if (squircle != null) Uncut(CornerSize(squircle.cornerRadius)) else shape
+    val cut = if (squircle != null) Uncut(if (squircle is RoundedRectangle) CornerSize(squircle.cornerRadius) else CornerSize(50)) else shape
     val strength = if (quiet) 0.5f else 1f
     // Over a light picture the text is black, and the glass that is painted there light
     fun solid() = if (luminance != null) lerp(LightSolid, kind.solid, luminance.contentColor.red) else kind.solid

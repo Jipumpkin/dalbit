@@ -50,7 +50,7 @@ internal object MenuFeel {
 
 /**
  * The one piece of glass that is a button, a menu, or on its way. [r] is the radius of its corners, [smooth] how much of a squircle
- * they are. [size]: how large the text of the menu is, which hangs at the top left corner; [ink] how much of it is there, [haze] how
+ * they are over the stream, where the buttons are circles; elsewhere they are one all the way. [size]: how large the text of the menu is, which hangs at the top left corner; [ink] how much of it is there, [haze] how
  * blurred it is in dp. [own] and [ownHaze] are the same for the icon of the button, in the middle. [body]: 0 is the glass of a
  * button, 1 that of a menu. [glow]: how much white is over it. [gone] and [goneHaze]: the same as [ink] and [haze] for the text that was
  * there before. [ask]: 0 is as dark behind the text as for a menu, 1 as for a question. [there]: how much there is of all of it.

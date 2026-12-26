@@ -2,7 +2,7 @@
 // HighlightStyle.Default (Apache License 2.0, https://github.com/Kyant0/AndroidLiquidGlass). Changes, for panels almost as
 // large as a tablet's screen, where each of these was a picture larger than the panel and made anew on the way:
 // - the shadow is kept as a small picture and drawn around the glass only, where Kyant cuts the glass out of it;
-// - the rim is drawn without a layer, for a squircle in its corners and along its sides. It looks as Apple's did in 2026
+// - the rim is drawn without a layer, in the corners and along the sides. It looks as Apple's did in 2026
 //   (user, 2026-12-24; prototype ui-prototype/rim): a thin line without a glow, as bright on the far side, and a dark one around it;
 // - the layer of a squircle is cut as a rectangle and its corners are taken away: cutting it along the squircle needs a mask
 //   of its whole size for every frame it is drawn in.
@@ -49,17 +49,22 @@ import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
+import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
 import com.kyant.shapes.RoundedRectangularShape
 import com.limelight.ui.glass.GlassLook
+import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassSupport
+import com.limelight.ui.glass.SquircleCurve
+import com.limelight.ui.glass.SquircleShader
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.min
 
-/** This shape if its outline is a path, for which the GPU needs a mask. Capsules and plain round corners need none. */
-internal val Shape.squircle: RoundedRectangle? get() = (this as? RoundedRectangle)?.takeIf { it.style == RoundedCornerStyle.Continuous }
+/** This shape if its outline is a path, for which the GPU needs a mask: a rectangle or a capsule with continuous corners. */
+internal val Shape.squircle: RoundedRectangularShape?
+    get() = (this as? RoundedRectangularShape)?.takeIf { (it is RoundedRectangle || it is Capsule) && it.style == RoundedCornerStyle.Continuous }
 
 // ---- shadow ----
 
@@ -113,20 +118,22 @@ internal class GlassShadow(
         val c = cornerSize(r, size)
         val w = size.width
         val h = size.height
+        val wide = ceil(c.width)
+        val high = ceil(c.height)
         fun piece(left: Float, top: Float, right: Float, bottom: Float) {
             if (right > left && bottom > top) clipRect(left, top, right, bottom) {
                 translate(-out, -out) { scale(Small, Small, Offset.Zero) { drawLayer(picture) } }
             }
         }
-        val right = maxOf(c, w - c)
-        val low = maxOf(c, h - c)
+        val right = maxOf(wide, w - wide)
+        val low = maxOf(high, h - high)
         piece(-out, -out, w + out, 0f)
         piece(-out, h, w + out, h + out + down)
         piece(-out, 0f, 0f, h)
         piece(w, 0f, w + out, h)
-        piece(0f, 0f, c, c)
-        piece(right, 0f, w, c)
-        piece(0f, low, c, h)
+        piece(0f, 0f, wide, high)
+        piece(right, 0f, w, high)
+        piece(0f, low, wide, h)
         piece(right, low, w, h)
         // Under the glass by a pixel: nothing of what is behind may shine through between the two
         if (lined) {
@@ -172,33 +179,38 @@ internal class GlassRim(private val shape: Shape, private val strength: Float, p
 
     fun draw(scope: ContentDrawScope) = with(scope) {
         drawContent()
+        val angle = angle() * (PI / 180f).toFloat()
         if (GlassSupport.shader) {
             val light = shader ?: RuntimeShader(RimShader).also { shader = it }
             light.setFloatUniform("size", size.width, size.height)
             light.setFloatUniform("radius", min(shape.cornerRadius(size, layoutDirection, this), size.minDimension / 2f))
-            light.setFloatUniform("angle", angle() * (PI / 180f).toFloat())
+            light.setFloatUniform("angle", angle)
             light.setFloatUniform("even", GlassLook.bold)
             paint.shader = light.asComposeShader()
         }
         val strength = lerp(strength, 1f, GlassLook.bold)
         paint.color = Color.White.copy(alpha = strength * RimLook.Inner)
-        with(inner) { draw(0f, RimLook.InnerWide.toPx(), paint) }
+        with(inner) { draw(0f, RimLook.InnerWide.toPx(), paint, angle) }
         // With a shader its colour is multiplied with this, which can be no more than 1: at .6 that is not enough
         paint.color = Color.White.copy(alpha = strength * RimLook.flatLight)
-        with(line) { draw(0f, RimLook.lightWide(scope), paint) }
+        with(line) { draw(0f, RimLook.lightWide(scope), paint, angle) }
     }
 }
 
 /**
  * A line along the edge of [shape], without a layer. Round corners are a stroke, which the GPU knows; the corners of a squircle
  * are paths, whose masks are kept, and its sides are rectangles.
+ *
+ * A mask is only good for one scale, and a capsule that is pressed has another one on every frame. So where there are shaders, one
+ * draws the corners of a capsule. A [CapsuleBar][com.limelight.ui.glass.CapsuleBar] under a finger took a quarter longer without
+ * (TB390FU, 2026-12-27).
  */
-private class EdgeLine(private val shape: Shape) {
+internal class EdgeLine(private val shape: Shape) {
     private var made: Any? = null
     private var corners = emptyList<Path>()
 
-    /** From [from] to [to] pixels inside the edge. Below 0 is outside. */
-    fun DrawScope.draw(from: Float, to: Float, paint: Paint) {
+    /** From [from] to [to] pixels inside the edge. Below 0 is outside. [angle]: of the light [paint] has a shader for, in radians. */
+    fun DrawScope.draw(from: Float, to: Float, paint: Paint, angle: Float = Float.NaN) {
         val w = size.width
         val h = size.height
         val squircle = shape.squircle
@@ -211,22 +223,46 @@ private class EdgeLine(private val shape: Shape) {
             canvas.drawRoundRect(middle, middle, w - middle, h - middle, r, r, paint)
             return
         }
+        val c = cornerSize(shape, size, layoutDirection, this)
         val state = listOf(size, density, layoutDirection, to)
-        if (made != state) {
+        if (squircle is Capsule && GlassSupport.shader) {
+            ends(from, to, paint, angle, c)
+        } else if (made != state) {
             made = state
             val first = SharedOutlines.band(squircle, from, to, size, layoutDirection, this)
             corners = listOf(first, first.moved(-1f, 1f, w, 0f), first.moved(1f, -1f, 0f, h), first.moved(-1f, -1f, w, h))
         }
         for (corner in corners) canvas.drawPath(corner, paint)
-        val c = cornerSize(shape, size, layoutDirection, this)
-        if (w > c * 2) {
-            canvas.drawRect(c, from, w - c, to, paint)
-            canvas.drawRect(c, h - to, w - c, h - from, paint)
+        if (w > c.width * 2) {
+            canvas.drawRect(c.width, from, w - c.width, to, paint)
+            canvas.drawRect(c.width, h - to, w - c.width, h - from, paint)
         }
-        if (h > c * 2) {
-            canvas.drawRect(from, c, to, h - c, paint)
-            canvas.drawRect(w - to, c, w - from, h - c, paint)
+        if (h > c.height * 2) {
+            canvas.drawRect(from, c.height, to, h - c.height, paint)
+            canvas.drawRect(w - to, c.height, w - from, h - c.height, paint)
         }
+    }
+
+    /** The corners of a capsule, by a shader. */
+    private fun DrawScope.ends(from: Float, to: Float, paint: Paint, angle: Float, c: Size) {
+        val curve = SquircleCurve(size.width, size.height, size.minDimension / 2f)
+        shader.setFloatUniform("size", size.width, size.height)
+        shader.setFloatUniform("curve", curve.reachX, curve.reachY, curve.power)
+        shader.setFloatUniform("band", from, to)
+        val color = paint.color
+        shader.setFloatUniform("ink", color.red, color.green, color.blue)
+        shader.setFloatUniform("light", if (angle.isNaN()) 0f else angle, if (angle.isNaN()) 1f else GlassLook.bold)
+        val before = paint.shader
+        paint.shader = shader.asComposeShader()
+        val out = ceil((-from).coerceAtLeast(0f))
+        val canvas = drawContext.canvas
+        val right = size.width - c.width
+        val low = size.height - c.height
+        canvas.drawRect(-out, -out, c.width, c.height, paint)
+        canvas.drawRect(right, -out, size.width + out, c.height, paint)
+        canvas.drawRect(-out, low, c.width, size.height + out, paint)
+        canvas.drawRect(right, low, size.width + out, size.height + out, paint)
+        paint.shader = before
     }
 
     private fun Path.moved(x: Float, y: Float, right: Float, down: Float): Path = Path().also {
@@ -236,15 +272,8 @@ private class EdgeLine(private val shape: Shape) {
 }
 
 /** After DefaultHighlightShaderString, with the shape's own radius and some light left where the edge runs along with it. */
-private const val RimShader = """
-uniform float2 size;
-uniform float radius;
-uniform float angle;
-uniform float even;
-
-half4 main(float2 coord) {
-    float2 halfSize = size * 0.5;
-    float2 centered = coord - halfSize;
+private const val RimLight = """
+float lit(float2 centered, float2 halfSize, float radius, float angle, float even) {
     float2 corner = abs(centered) - (halfSize - float2(radius));
     float2 grad;
     if (corner.x >= 0.0 || corner.y >= 0.0) {
@@ -253,7 +282,37 @@ half4 main(float2 coord) {
         float gradX = step(corner.y, corner.x);
         grad = sign(centered) * float2(gradX, 1.0 - gradX);
     }
-    return half4(mix(0.05 + 0.95 * pow(abs(dot(grad, float2(cos(angle), sin(angle)))), 1.5), 1.0, even));
+    return mix(0.05 + 0.95 * pow(abs(dot(grad, float2(cos(angle), sin(angle)))), 1.5), 1.0, even);
+}
+"""
+
+private const val RimShader = RimLight + """
+uniform float2 size;
+uniform float radius;
+uniform float angle;
+uniform float even;
+
+half4 main(float2 coord) { return half4(lit(coord - size * 0.5, size * 0.5, radius, angle, even)); }"""
+
+/**
+ * One for all lines: to make one costs a good part of a frame, and a drawing keeps the values it was recorded with. Drawing is for the
+ * main thread only.
+ */
+private val shader by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(EndsShader) }
+
+/** The corners of an [EdgeLine] around a capsule. `band`: from and to; `light`: its angle, and how even it is. */
+private const val EndsShader = SquircleShader + RimLight + """
+uniform float2 size;
+uniform float3 curve;
+uniform float2 band;
+uniform float3 ink;
+uniform float2 light;
+
+half4 main(float2 coord) {
+    float2 p = coord - size * 0.5;
+    float2 deep = clamp(float2(0.5) - outsideSquircle(abs(p) - size * 0.5, curve) - band, 0.0, 1.0);
+    float a = (deep.x - deep.y) * lit(p, size * 0.5, min(size.x, size.y) * 0.5, light.x, light.y);
+    return half4(half3(ink * a), a);
 }"""
 
 // ---- corners ----
@@ -276,11 +335,14 @@ internal fun DrawScope.takeCorners(shape: Shape) {
     }
 }
 
-/** How far along the sides the curve of a corner reaches, with some to spare (it is 1.53 radii for a squircle). In whole pixels. */
-private fun cornerSize(shape: Shape, size: Size, direction: LayoutDirection, density: Density): Float =
+/**
+ * How far along both sides the curve of a corner reaches, with some to spare (it is 1.667 radii for a squircle): to a whole pixel, or
+ * to the middle of a side where there is no more room. The corners of a capsule meet there.
+ */
+private fun cornerSize(shape: Shape, size: Size, direction: LayoutDirection, density: Density): Size =
     cornerSize(shape.cornerRadius(size, direction, density), size)
 
-private fun cornerSize(radius: Float, size: Size): Float = min(ceil(radius * 1.7f), ceil(size.minDimension / 2f))
+private fun cornerSize(radius: Float, size: Size): Size = ceil(radius * 1.7f).let { Size(min(it, size.width / 2f), min(it, size.height / 2f)) }
 
 /**
  * The outlines of the last shapes drawn. The mask of a path is made once and used again as long as it is the same path: so rows
@@ -312,7 +374,7 @@ internal object SharedOutlines {
         }
 
     /** What is between [from] and [to] pixels inside the edge, in the top left corner. */
-    fun band(shape: RoundedRectangle, from: Float, to: Float, size: Size, direction: LayoutDirection, density: Density): Path =
+    fun band(shape: RoundedRectangularShape, from: Float, to: Float, size: Size, direction: LayoutDirection, density: Density): Path =
         corner(shape, from to to, size, direction, density) { square ->
             val outer = if (from == 0f) path(shape, size, direction, density) else inside(shape, from, size, direction, density)
             Path.combine(
@@ -320,8 +382,9 @@ internal object SharedOutlines {
             )
         }
 
-    private fun inside(shape: RoundedRectangle, deep: Float, size: Size, direction: LayoutDirection, density: Density): Path {
-        val smaller = with(density) { shape.copy(cornerRadius = (shape.cornerRadius - deep.toDp()).coerceAtLeast(0.dp)) }
+    private fun inside(shape: RoundedRectangularShape, deep: Float, size: Size, direction: LayoutDirection, density: Density): Path {
+        // A capsule knows its radius from its size
+        val smaller = if (shape is RoundedRectangle) with(density) { shape.copy(cornerRadius = (shape.cornerRadius - deep.toDp()).coerceAtLeast(0.dp)) } else shape
         return Path().apply {
             addOutline(smaller.createOutline(Size(size.width - deep * 2, size.height - deep * 2), direction, density))
             translate(Offset(deep, deep))
@@ -332,10 +395,12 @@ internal object SharedOutlines {
         shape: Shape, band: Pair<Float, Float>, size: Size, direction: LayoutDirection, density: Density, make: (square: Path) -> Path,
     ): Path {
         val c = cornerSize(shape, size, direction, density)
-        // The same for every surface with room for its corners
-        val key = Key(shape, if (c * 2 < size.minDimension - 1f) Size.Zero else size, direction, density.density) to band
+        // The same for every surface with room for its corners: with four radii to a side, how long that is does not matter. So there is
+        // one for all capsules of one height
+        val room = shape.cornerRadius(size, direction, density) * 4f
+        val key = Key(shape, Size(if (size.width < room) size.width else 0f, if (size.height < room) size.height else 0f), direction, density.density) to band
         val start = min(band.first, 0f)
-        return corners[key] ?: make(Path().apply { addRect(Rect(Offset(start, start), Offset(c, c))) }).also { corners.put(key, it) }
+        return corners[key] ?: make(Path().apply { addRect(Rect(start, start, c.width, c.height)) }).also { corners.put(key, it) }
     }
 }
 
@@ -344,6 +409,9 @@ internal data class Shared(private val shape: Shape) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         SharedOutlines.of(shape, size, layoutDirection, density)
 }
+
+/** A capsule with its outlines from [SharedOutlines]: for badges and tracks, of which there are many of one size. */
+internal val SharedPill: Shape = Shared(GlassShapes.Pill)
 
 /** [behind] for a surface that is moved by a [block] of its own rather than by the library's, which would put the shadow outside it. */
 internal class Moved(private val behind: Backdrop, private val block: GraphicsLayerScope.() -> Unit) : Backdrop {
