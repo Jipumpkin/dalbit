@@ -668,7 +668,7 @@
     <string name="pcview_menu_sleep_pc">PC 절전</string>
     <string name="pc_sleep_confirm_title">PC 절전</string>
     <string name="pc_sleep_confirm_button">절전</string>
-    <string name="pc_sleep_confirm_message">PC를 절전 모드로 전환할까요?\n다시 켜려면 \"Wake-On-LAN request 보내기\"를 사용하세요.</string>
+    <string name="pc_sleep_confirm_message">PC를 절전 모드로 전환할까요?\n다시 켜려면 PC 카드의 전원 버튼을 누르세요.</string>
     <string name="pc_sleep_confirm_message_quit">세션을 종료하고 PC를 절전 모드로 전환합니다.\n저장하지 않은 진행 상황은 사라집니다.</string>
     <string name="pc_sleep_requesting">PC 절전 요청 중...</string>
     <string name="pc_sleep_success">PC를 절전 모드로 전환했습니다.</string>

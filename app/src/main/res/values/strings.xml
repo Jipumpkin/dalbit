@@ -722,7 +722,7 @@
     <string name="pcview_menu_sleep_pc">Sleep PC</string>
     <string name="pc_sleep_confirm_title">Sleep PC</string>
     <string name="pc_sleep_confirm_button">Sleep</string>
-    <string name="pc_sleep_confirm_message">Put the PC to sleep?\nUse \"Send Wake-On-LAN request\" to wake it again.</string>
+    <string name="pc_sleep_confirm_message">Put the PC to sleep?\nTo wake it, tap the power button on its card.</string>
     <string name="pc_sleep_confirm_message_quit">Quits the session and puts the PC to sleep.\nUnsaved progress will be lost.</string>
     <string name="pc_sleep_requesting">Requesting PC sleep...</string>
     <string name="pc_sleep_success">The PC is going to sleep.</string>
