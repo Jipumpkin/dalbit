@@ -133,8 +133,8 @@ class SquircleTest {
         assertEquals(24f * DP, pill.filter { it[0] < 1e-5f }.minOf { it[1] }, 1f)
     }
 
-    @Test fun `a shape on its way from round corners starts round`() {
-        val round = SquircleCurve(500f, 300f, 60f, 0f)
+    @Test fun `a circle is one`() {
+        val round = SquircleCurve(120f, 120f, 60f)
         assertEquals(60f, round.reachX, 0.001f)
         assertEquals(60f, round.reachY, 0.001f)
         assertEquals(2f, round.power, 0.001f)

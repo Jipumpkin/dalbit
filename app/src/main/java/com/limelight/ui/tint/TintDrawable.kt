@@ -15,6 +15,7 @@ import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.limelight.ui.glass.GlassLook
+import com.limelight.ui.glass.SquirclePath
 import com.limelight.ui.glass.liquid.PressFeel
 import com.limelight.ui.glass.squircle
 
@@ -37,6 +38,7 @@ class TintDrawable(
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GlassLook.line(Color(rimColor)).toArgb(); style = Paint.Style.STROKE }
     private val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = -1; style = Paint.Style.STROKE }
     private val path = Path()
+    private val around = SquirclePath()
     private var density = 1f
 
     var fillColor: Int = fillColor
@@ -74,9 +76,7 @@ class TintDrawable(
     }
 
     override fun getOutline(outline: Outline) {
-        val b = bounds
-        val r = if (radiusPx < 0f) minOf(b.width(), b.height()) / 2f else radiusPx
-        outline.setRoundRect(b, r)
+        outline.squircle(around, bounds, radiusPx)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -218,11 +218,6 @@ class TintPressDrawable(
             ring.color = if (focused) -1 else Tint.ACCENT
             canvas.drawPath(ringPath, ring)
         }
-    }
-
-    override fun getOutline(outline: Outline) {
-        val b = bounds
-        outline.setRoundRect(b, if (radiusPx < 0f) minOf(b.width(), b.height()) / 2f else radiusPx)
     }
 
     override fun setAlpha(alpha: Int) {}

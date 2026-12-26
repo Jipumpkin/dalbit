@@ -2,8 +2,11 @@
 package com.limelight.ui.tint
 
 import android.annotation.SuppressLint
+import android.graphics.Canvas
 import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.drawable.InsetDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -15,6 +18,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.limelight.R
+import com.limelight.ui.glass.SquirclePath
+import com.limelight.ui.glass.squircle
 import kotlin.math.hypot
 
 /**
@@ -28,6 +33,8 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
     private val scroller = HorizontalScrollView(ui.context)
     private val inset = ui.dp(4)
     private var into: LinearLayout = line
+    private val edge = SquirclePath()
+    private val place = Rect()
 
     /** The most room there is; 0: as much as the parent gives. */
     var maxWidthPx = 0
@@ -38,8 +45,10 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
         // Less see-through than a panel: the buttons being laid out are right behind it
         background = TintDrawable.create(context, -1f, 0xEB1E1E1E.toInt())
         outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) =
-                outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
+            override fun getOutline(view: View, outline: Outline) {
+                place.set(0, 0, view.width, view.height)
+                outline.squircle(edge, place, -1f)
+            }
         }
         clipToOutline = true
         // Between two items a press goes nowhere, least of all to the button behind the bar
@@ -53,6 +62,15 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
         scroller.setFadingEdgeLength(ui.dp(14))
         scroller.addView(line, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(HEIGHT)))
         addView(scroller, LayoutParams(LayoutParams.WRAP_CONTENT, ui.dp(HEIGHT), 1f))
+    }
+
+    /** Before Android 13 a view is not cut along such an outline. */
+    override fun dispatchDraw(canvas: Canvas) {
+        if (Build.VERSION.SDK_INT >= 33) return super.dispatchDraw(canvas)
+        val saved = canvas.save()
+        canvas.clipPath(edge.of(0f, 0f, width.toFloat(), height.toFloat(), -1f))
+        super.dispatchDraw(canvas)
+        canvas.restoreToCount(saved)
     }
 
     /** What [add] puts on the bar stays at its end instead of scrolling. */

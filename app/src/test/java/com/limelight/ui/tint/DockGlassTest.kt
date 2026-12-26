@@ -42,15 +42,15 @@ class DockGlassTest {
         DockValues.set("best")
     }
 
-    private class Piece(val name: String, val w: Float, val h: Float, val corner: Float, val smooth: Float = 1f, val far: Float = 1f, val rest: Float = 32f)
+    private class Piece(val name: String, val w: Float, val h: Float, val corner: Float, val far: Float = 1f, val rest: Float = 32f)
 
     private val shapes = listOf(
         Piece("pane", 400f, 132f, 32f),
         Piece("pane on a phone", 400f, 96f, 32f),
         Piece("pill", 150f, 48f, 24f, rest = 24f),
         Piece("half way", 210f, 85f, 32f, far = 0.9f),
-        Piece("just out of the button", 70f, 56f, 28f, smooth = 0.5f, far = 0.5f),
-        Piece("button", 48f, 48f, 24f, smooth = 0f, far = 0f),
+        Piece("just out of the button", 70f, 56f, 28f, far = 0.5f),
+        Piece("button", 48f, 48f, 24f, far = 0f),
     )
 
     private fun shader() = DockShade(d, DockShade.TEXT.replace(Regex("(\\w+)\\.eval\\((\\w+)\\)"), "sample($1, $2)"))
@@ -66,8 +66,8 @@ class DockGlassTest {
         val r = room + p.w * d - 0.3f
         val b = room + p.h * d - 0.6f
         return onGpu((p.w * d + 2 * room).toInt(), (p.h * d + 2 * room).toInt(), ground) {
-            if (shade) shader().draw(it, l, t, r, b, SquircleCurve(r - l, b - t, p.corner * d, p.smooth), null, 0f, DockLook.PLAIN.paint(0f), DockLook.PLAIN.paint(1f), true, 1f, p.far)
-            else glass.draw(it, View(activity), l, t, r, b, p.corner * d, p.smooth, p.rest * d, DockLook.PLAIN, 1f, p.far)
+            if (shade) shader().draw(it, l, t, r, b, SquircleCurve(r - l, b - t, p.corner * d), null, 0f, DockLook.PLAIN.paint(0f), DockLook.PLAIN.paint(1f), true, 1f, p.far)
+            else glass.draw(it, View(activity), l, t, r, b, p.corner * d, p.rest * d, DockLook.PLAIN, 1f, p.far)
         }
     }
 
@@ -112,7 +112,7 @@ class DockGlassTest {
         val fine = BitmapShader(behind, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         val l = ROOM * d
         return onGpu(w, h, Color.BLACK) {
-            shader().draw(it, l, l, l + p.w * d, l + p.h * d, SquircleCurve(p.w * d, p.h * d, p.corner * d, p.smooth), DockPicture(soft, fine, film), seen,
+            shader().draw(it, l, l, l + p.w * d, l + p.h * d, SquircleCurve(p.w * d, p.h * d, p.corner * d), DockPicture(soft, fine, film), seen,
                 look.paint(0f), look.paint(1f), pane, alpha, alpha)
         }
     }
@@ -148,6 +148,20 @@ class DockGlassTest {
             }
         }
         println("the least contrast is $least")
+    }
+
+    /** Those that are fainter lie on a pill only. */
+    @Test fun `fainter words can be read too`() {
+        val white = androidx.compose.ui.graphics.Color.White
+        for (i in 0..100 step 5) {
+            GlassLook.set((i - 50) / 50f)
+            for (seen in 0..10) {
+                val ground = DockLook.PLAIN.paint(seen / 10f).compositeOver(white)
+                val words = androidx.compose.ui.graphics.Color(Dock.soft).compositeOver(ground)
+                val c = (words.luminance() + 0.05f) / (ground.luminance() + 0.05f)
+                assertTrue("at $i, $seen of the picture: $c", c >= 4.5f)
+            }
+        }
     }
 
     @Test fun `the paint keeps the order of what is bright, and makes nothing dark lighter`() {

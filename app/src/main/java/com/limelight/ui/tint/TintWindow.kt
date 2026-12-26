@@ -470,7 +470,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         }
         // Tiles with a ground of their own need no drop any more; the pane is what it was to become
         val there = if (pane) 1f else 1 - TintFeel.part(grow.far.toDouble(), 0.78, 1.0).toFloat()
-        drop.show(box, minOf(shape.r, box.height / 2), there * home.solid(grow.away) * some.motion.all, shape.own, button, grow.away, shape.smooth)
+        drop.show(box, minOf(shape.r, box.height / 2), there * home.solid(grow.away) * some.motion.all, shape.own, button, grow.away)
         if (some === sheet) home.hide(grow.open || !grow.still, atOnce = grow.far < 0.5f)
     }
 

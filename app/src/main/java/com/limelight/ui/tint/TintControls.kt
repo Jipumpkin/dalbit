@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
@@ -17,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import com.limelight.ui.glass.SquirclePath
 import kotlin.math.roundToInt
 
 /** `.toggle` in the kit: only draws; the row it sits in is what gets pressed. */
@@ -24,7 +24,7 @@ class TintToggle(context: Context) : View(context) {
     private val d = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 }
-    private val rect = RectF()
+    private val track = SquirclePath()
     private var place = 0f
     private var moving: ValueAnimator? = null
 
@@ -57,9 +57,8 @@ class TintToggle(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val h = height.toFloat()
-        rect.set(0f, 0f, width.toFloat(), h)
         paint.color = ColorUtils.blendARGB(TRACK, Tint.OK, place.coerceIn(0f, 1f))
-        canvas.drawRoundRect(rect, h / 2, h / 2, paint)
+        canvas.drawPath(track.of(0f, 0f, width.toFloat(), h, -1f), paint)
         val r = h / 2 - 2 * d
         val x = 2 * d + r + (width - 2 * (2 * d + r)) * place.coerceIn(0f, 1f)
         canvas.drawCircle(x, h / 2 + 1f * d, r, shade)
@@ -102,6 +101,7 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
     private val row = LinearLayout(context)
     private val items: List<TextView>
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
+    private val capsule = SquirclePath()
     private var index = selected
     private var left = -1f
     private var right = -1f
@@ -195,8 +195,7 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
 
     override fun onDraw(canvas: Canvas) {
         val gap = 4 * d
-        val r = (height - 2 * gap) / 2f
-        canvas.drawRoundRect(left, gap, right, height - gap, r, r, paint)
+        canvas.drawPath(capsule.of(left, gap, right, height - gap, -1f), paint)
     }
 }
 
@@ -235,6 +234,8 @@ fun tintSlider(context: Context, max: Int, progress: Int, onRest: ((Int) -> Unit
 private class SliderTrack(private val d: Float) : Drawable() {
     private val ground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2EFFFFFF }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Tint.ACCENT }
+    private val whole = SquirclePath()
+    private val part = SquirclePath()
 
     override fun onLevelChange(level: Int): Boolean { invalidateSelf(); return true }
 
@@ -242,11 +243,11 @@ private class SliderTrack(private val d: Float) : Drawable() {
         val b = bounds
         val y = b.exactCenterY()
         val h = 3 * d
-        canvas.drawRoundRect(b.left.toFloat(), y - h, b.right.toFloat(), y + h, h, h, ground)
+        canvas.drawPath(whole.of(b.left.toFloat(), y - h, b.right.toFloat(), y + h, -1f), ground)
         // To the middle of the knob, which stays inside the track's ends
         val knob = 28 * d
         val x = b.left + knob / 2 + (b.width() - knob) * level / 10000f
-        if (level > 0) canvas.drawRoundRect(b.left.toFloat(), y - h, x, y + h, h, h, fill)
+        if (level > 0) canvas.drawPath(part.of(b.left.toFloat(), y - h, x, y + h, -1f), fill)
     }
 
     override fun setAlpha(alpha: Int) {}

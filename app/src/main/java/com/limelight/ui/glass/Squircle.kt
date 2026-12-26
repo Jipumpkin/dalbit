@@ -3,9 +3,12 @@
 package com.limelight.ui.glass
 
 import android.graphics.Canvas
+import android.graphics.Outline as ViewOutline
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Build
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.asAndroidPath
@@ -54,20 +57,37 @@ internal class SquirclePath {
 }
 
 /**
+ * For the shadow of a view and, from Android 13 on, for cutting what is in it. Before that a view cuts along round corners at most: it
+ * has to do that itself. [path] is the caller's, to be kept.
+ */
+internal fun ViewOutline.squircle(path: SquirclePath, at: Rect, radius: Float) {
+    if (at.isEmpty) return setEmpty()
+    val r = minOf(at.width(), at.height()) / 2f
+    // The GPU knows a circle without a mask
+    if (at.width() == at.height() && (radius < 0f || radius >= r)) return setOval(at)
+    val line = path.of(at.left.toFloat(), at.top.toFloat(), at.right.toFloat(), at.bottom.toFloat(), radius)
+    @Suppress("DEPRECATION")
+    when {
+        Build.VERSION.SDK_INT >= 30 -> setPath(line)
+        // Whether it is one can be a matter of rounding
+        line.isConvex -> setConvexPath(line)
+        else -> setRoundRect(at, if (radius < 0f) r else minOf(radius, r))
+    }
+}
+
+/**
  * The same corner for [SquircleShader], as a curve (x / [reachX])^[power] + (y / [reachY])^[power] = 1 around the inner end of both
  * reaches. It is within .0052 radii of the library's: a third of a pixel on a tablet (SquircleTest).
  *
  * The library lets a corner reach .667 radii further along a side than a round one, or as far as there is room up to the middle of
  * that side. So the corners of a capsule are long on one side only, and those of a circle are round.
- *
- * @param smooth less than 1 for a shape on its way from round corners (0) to these
  */
-internal class SquircleCurve(width: Float, height: Float, radius: Float, smooth: Float = 1f) {
+internal class SquircleCurve(width: Float, height: Float, radius: Float) {
     /** No more than there is room for. */
     val r = minOf(radius, width / 2f, height / 2f).coerceAtLeast(0.01f)
     /** How much of the way that a corner can reach further than a round one it does: along the top, and down the side. */
-    val roomX = ((width / 2f - r) / r).coerceIn(0f, 1f) * smooth
-    val roomY = ((height / 2f - r) / r).coerceIn(0f, 1f) * smooth
+    val roomX = ((width / 2f - r) / r).coerceIn(0f, 1f)
+    val roomY = ((height / 2f - r) / r).coerceIn(0f, 1f)
     val reachX: Float
     val reachY: Float
     val power: Float
@@ -80,8 +100,8 @@ internal class SquircleCurve(width: Float, height: Float, radius: Float, smooth:
     }
 
     /**
-     * Adds the outline of a rectangle with these corners, as a line of short pieces. For a shape that changes on every frame, or is on its
-     * way from round corners; else there is [squircle].
+     * Adds the outline of a rectangle with these corners, as a line of short pieces. For a shape that changes on every frame; else there is
+     * [squircle].
      */
     fun outline(path: Path, left: Float, top: Float, right: Float, bottom: Float) {
         points()
@@ -173,10 +193,10 @@ internal class SquirclePieces {
     private var y1 = 0f
     private var y2 = 0f
 
-    /** What [draw] is to draw. For [smooth] see [SquircleCurve]. */
-    fun shape(left: Float, top: Float, right: Float, bottom: Float, radius: Float, smooth: Float = 1f): SquirclePieces {
+    /** What [draw] is to draw. */
+    fun shape(left: Float, top: Float, right: Float, bottom: Float, radius: Float): SquirclePieces {
         at.set(left, top, right, bottom)
-        val curve = SquircleCurve(right - left, bottom - top, radius, smooth)
+        val curve = SquircleCurve(right - left, bottom - top, radius)
         // Four corners with little between them, in the place of each. The canvas is not moved, as what a paint shows would be too
         val w = minOf(right - left, 2 * curve.reachX + 2 * MORE)
         val h = minOf(bottom - top, 2 * curve.reachY + 2 * MORE)

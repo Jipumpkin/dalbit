@@ -257,10 +257,10 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
     }
 
     /**
-     * Draws a piece with the corners [corner] on [view], which [canvas] is of. [smooth]: how much of a squircle they are. [radius]: the
-     * corners it has at rest. [far]: how far it is from being the tint of a button. [pane]: it is not a pill.
+     * Draws a piece with the corners [corner] on [view], which [canvas] is of. [radius]: the corners it has
+     * at rest. [far]: how far it is from being the tint of a button. [pane]: it is not a pill.
      */
-    fun draw(canvas: Canvas, view: View, l: Float, t: Float, r: Float, b: Float, corner: Float, smooth: Float, radius: Float, look: DockLook,
+    fun draw(canvas: Canvas, view: View, l: Float, t: Float, r: Float, b: Float, corner: Float, radius: Float, look: DockLook,
              alpha: Float = 1f, far: Float = 1f, pane: Boolean = true) {
         val round = min(corner, min(r - l, b - t) / 2)
         if (round <= 0f || alpha <= 0f) return
@@ -270,17 +270,17 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
         if (Build.VERSION.SDK_INT >= 33 && shaded != null && canvas.isHardwareAccelerated) {
             val behind = if (hidden || far <= 0f) null else backdrop.behind(view, canvas, far)
             val picture = behind?.shader?.let { DockPicture(it, backdrop.fine, backdrop.film) }
-            shaded.draw(canvas, l, t, r, b, SquircleCurve(r - l, b - t, round, smooth), picture, (behind?.alpha ?: 0) / 255f,
+            shaded.draw(canvas, l, t, r, b, SquircleCurve(r - l, b - t, round), picture, (behind?.alpha ?: 0) / 255f,
                 look.paint(if (hidden) far else 0f), look.paint(1f), pane, alpha, alpha * far)
             return
         }
         val picture = if (hidden || far <= 0f) null else backdrop.behind(view, canvas, alpha * far)
         val paint = look.paint(if (hidden) far else if (picture == null) 0f else backdrop.shown * far)
         fill.color = paint.copy(alpha = paint.alpha * alpha).toArgb()
-        pieces.shape(l, t, r, b, round, smooth)
+        pieces.shape(l, t, r, b, round)
         if (picture != null) pieces.draw(canvas, picture)
         pieces.draw(canvas, fill)
-        if (far > 0f) edge(canvas, l, t, r, b, SquircleCurve(r - l, b - t, round, smooth), radius, alpha * far)
+        if (far > 0f) edge(canvas, l, t, r, b, SquircleCurve(r - l, b - t, round), radius, alpha * far)
     }
 
     /** The rim and the shadow: the corners as they are, and what is between them stretched. */
@@ -313,7 +313,7 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
         override fun draw(canvas: Canvas) {
             val b = bounds
             val r = min(min(b.width(), b.height()) / 2f, CORNER * density)
-            draw(canvas, view, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), r, 1f, r, look, pane = false)
+            draw(canvas, view, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), r, r, look, pane = false)
         }
 
         override fun setAlpha(alpha: Int) {}

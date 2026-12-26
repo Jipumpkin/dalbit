@@ -49,14 +49,13 @@ internal object MenuFeel {
 }
 
 /**
- * The one piece of glass that is a button, a menu, or on its way. [r] is the radius of its corners, [smooth] how much of a squircle
- * they are over the stream, where the buttons are circles; elsewhere they are one all the way. [size]: how large the text of the menu is, which hangs at the top left corner; [ink] how much of it is there, [haze] how
- * blurred it is in dp. [own] and [ownHaze] are the same for the icon of the button, in the middle. [body]: 0 is the glass of a
+ * The one piece of glass that is a button, a menu, or on its way. [r] is the radius of its corners. [size]: how large the text of the
+ * menu is, which hangs at the top left corner; [ink] how much of it is there, [haze] how blurred it is in dp. [own] and [ownHaze] are the same for the icon of the button, in the middle. [body]: 0 is the glass of a
  * button, 1 that of a menu. [glow]: how much white is over it. [gone] and [goneHaze]: the same as [ink] and [haze] for the text that was
  * there before. [ask]: 0 is as dark behind the text as for a menu, 1 as for a question. [there]: how much there is of all of it.
  */
 internal class MenuShape(
-    val box: Rect, val r: Float, val smooth: Float, val size: Float, val ink: Float, val haze: Float, val body: Float, val glow: Float,
+    val box: Rect, val r: Float, val size: Float, val ink: Float, val haze: Float, val body: Float, val glow: Float,
     val own: Float, val ownHaze: Float, val gone: Float = 0f, val goneHaze: Float = 0f, val ask: Float = 0f, val there: Float = 1f,
 )
 
@@ -225,7 +224,6 @@ internal class MenuMotion {
         return MenuShape(
             box = Rect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat()),
             r = minOf(mix(pressed.height / 2, corner, round), w / 2, h / 2).toFloat(),
-            smooth = round.toFloat(),
             size = size + (minOf(w / menu.width, h / menu.height).toFloat() - size) * snug.toFloat(),
             ink = ink.toFloat(), haze = (MenuFeel.Haze * (1 - sharp) * unit).toFloat(),
             body = body.toFloat(), glow = maxOf(glow, own * light).toFloat(),

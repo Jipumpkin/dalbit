@@ -42,7 +42,6 @@ internal class TintDrop(context: Context) : View(context) {
     private val shine = Matrix()
     private var box = Rect.Zero
     private var r = 0f
-    private var smooth = 1f
     private val pieces = SquirclePieces()
     private var solid = 0f
     private var own = 0f
@@ -57,12 +56,10 @@ internal class TintDrop(context: Context) : View(context) {
 
     /**
      * @param own how much of the mark of [button] there is, [far] how far it is from being that
-     * @param smooth how much of a squircle its corners are ([MenuShape.smooth][com.limelight.ui.glass.MenuShape.smooth])
      */
-    fun show(box: Rect, r: Float, solid: Float, own: Float, button: View?, far: Float = 1f, smooth: Float = 1f) {
+    fun show(box: Rect, r: Float, solid: Float, own: Float, button: View?, far: Float = 1f) {
         this.box = box
         this.r = r
-        this.smooth = smooth
         this.solid = solid
         this.own = own
         this.far = far
@@ -94,7 +91,7 @@ internal class TintDrop(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         canvas.translate(-left.toFloat(), -top.toFloat())
         val glass = glass
-        glass?.draw(canvas, this, box.left, box.top, box.right, box.bottom, r, smooth, DockGlass.CORNER * d, DockLook.PLAIN, solid, far)
+        glass?.draw(canvas, this, box.left, box.top, box.right, box.bottom, r, DockGlass.CORNER * d, DockLook.PLAIN, solid, far)
         // As TintDrawable draws it
         fill.color = GlassLook.tint(Dock.FILL)
         fill.alpha = (fill.alpha * solid).toInt()
@@ -104,7 +101,7 @@ internal class TintDrop(context: Context) : View(context) {
         if (glass == null || edge > 0f) {
             // Half a line in, as the button's own
             val i = rim.strokeWidth / 2
-            pieces.shape(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, smooth)
+            pieces.shape(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i)
             if (glass == null) pieces.draw(canvas, fill)
             if (edge > 0f) {
                 pieces.draw(canvas, rim)
