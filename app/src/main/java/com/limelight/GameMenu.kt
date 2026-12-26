@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
 import com.limelight.ui.glass.GlassSupport
 import com.limelight.ui.status.Notice
 import com.limelight.binding.input.GameInputDevice
@@ -147,14 +148,17 @@ class GameMenu @JvmOverloads constructor(
             NetworkProfileDetector.PROFILE_METERED -> R.drawable.gl_ic_cellular to Tint.WARN_TEXT
             else -> R.drawable.gl_ic_monitor to Tint.TEXT2
         }
-        fun words(text: String, ink: Int, lines: Int, bold: Boolean = false) = Dock.onPicture(ui.text(text, 15f, ink, bold), ui).apply {
+        // On glass they need no shade, which would also end where the line of text does
+        val soft = if (ui.glass != null) Dock.soft else Tint.TEXT2
+        fun TextView.shaded() = if (ui.glass != null) this else Dock.onPicture(this, ui)
+        fun words(text: String, ink: Int, lines: Int, bold: Boolean = false) = ui.text(text, 15f, ink, bold).shaded().apply {
             maxLines = lines
             ellipsize = TextUtils.TruncateAt.END
         }
         val numbers = "${sizeLabel(prefs.width, prefs.height)} ${prefs.fps.roundToInt()} · " +
             str(R.string.dock_bitrate, DecimalFormat("0.#").format(prefs.bitrate / 1000f))
 
-        val answer = Dock.onPicture(ui.text(null, 12f, Tint.TEXT2), ui).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val answer = ui.text(null, 12f, soft).shaded().apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val update = object : Runnable {
             override fun run() {
                 val rtt = game.roundTripMs
@@ -170,7 +174,7 @@ class GameMenu @JvmOverloads constructor(
         })
         val mark = ui.icon(icon, 16, ink)
         val name = NameLine(words(game.networkPresetName ?: game.appName ?: "", Tint.TEXT, 1, bold = true),
-            words(" · ", Tint.TEXT2, 1), words(numbers, Tint.TEXT2, 2))
+            words(" · ", soft, 1), words(numbers, soft, 2))
         if (ui.glass != null) return ui.line(10).apply {
             addView(mark)
             addView(ui.column().apply {
