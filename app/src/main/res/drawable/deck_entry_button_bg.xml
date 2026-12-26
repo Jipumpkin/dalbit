@@ -1,23 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Control Deck entry of the quick menu: navy in both themes -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
+<selector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <item android:state_pressed="true">
-        <shape android:shape="rectangle">
-            <solid android:color="@color/deck_entry_fill_pressed" />
-            <corners android:radius="12dp" />
-        </shape>
+        <drawable class="com.limelight.ui.SquircleDrawable"
+            android:color="@color/deck_entry_fill_pressed"
+            android:radius="12dp" />
     </item>
     <item android:state_focused="true">
-        <shape android:shape="rectangle">
-            <solid android:color="@color/deck_entry_fill" />
-            <stroke android:width="2dp" android:color="#FFFFFFFF" />
-            <corners android:radius="12dp" />
-        </shape>
+        <drawable class="com.limelight.ui.SquircleDrawable"
+            android:color="@color/deck_entry_fill"
+            android:radius="12dp"
+            app:strokeWidth="2dp"
+            app:strokeColor="#FFFFFFFF" />
     </item>
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/deck_entry_fill" />
-            <corners android:radius="12dp" />
-        </shape>
+        <drawable class="com.limelight.ui.SquircleDrawable"
+            android:color="@color/deck_entry_fill"
+            android:radius="12dp" />
     </item>
 </selector>

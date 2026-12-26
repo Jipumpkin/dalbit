@@ -51,3 +51,6 @@
 # Crown touch controls (Moonlight V+): profiles are saved and shared as JSON via Gson,
 # so the field names must stay stable for import/export.
 -keep class com.limelight.binding.input.advance_setting.** { <fields>; }
+
+# Named in drawables only, which the shrinker does not read
+-keep class com.limelight.ui.SquircleDrawable { <init>(); }

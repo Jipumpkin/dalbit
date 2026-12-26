@@ -428,9 +428,7 @@ object DeckDialog {
      */
     private fun splitDeckButton(context: Context, item: Item, owner: Array<Dialog?>,
                                 onToggle: ToggleListener): View {
-        val fill = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = dp(context, 16f).toFloat()
-        }
+        val fill = SquircleDrawable(0, dp(context, 16f).toFloat())
         val pill = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             background = fill
@@ -502,7 +500,7 @@ object DeckDialog {
         // Colours for a point between off (0) and on (1), so a toggle can fade across
         fun tint(p: Float) {
             // Off is a darker navy with dimmer text, so on and off differ in brightness
-            fill.setColor(androidx.core.graphics.ColorUtils.blendARGB(deckFillOff, deckFill, p))
+            fill.color = androidx.core.graphics.ColorUtils.blendARGB(deckFillOff, deckFill, p)
             title.setTextColor(alpha(onDeck, (190 + 65 * p).toInt()))
             status.setTextColor(alpha(onDeck, (130 + 70 * p).toInt()))
             icon.setColorFilter(alpha(onDeck, (170 + 85 * p).toInt()))

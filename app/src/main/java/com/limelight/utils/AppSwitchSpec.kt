@@ -18,6 +18,5 @@ internal object AppSwitchSpec {
     const val TRACK_HEIGHT_DP = 26
     const val THUMB_DIAMETER_DP = 20
     const val THUMB_INSET_DP = 3
-    const val CORNER_RADIUS_DP = 13
     const val STROKE_DP = 0.75f
 }

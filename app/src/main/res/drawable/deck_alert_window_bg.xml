@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Window of the standard dialogs, drawn like the Control Deck pop-ups (DeckDialog) -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:insetLeft="16dp"
     android:insetTop="16dp"
     android:insetRight="16dp"
     android:insetBottom="16dp">
-    <shape android:shape="rectangle">
-        <solid android:color="@color/crown_panel_background" />
-        <stroke
-            android:width="1dp"
-            android:color="@color/crown_panel_border" />
-        <corners android:radius="@dimen/corner_radius_overlay" />
-    </shape>
+    <drawable class="com.limelight.ui.SquircleDrawable"
+        android:color="@color/crown_panel_background"
+        android:radius="@dimen/corner_radius_overlay"
+        app:strokeWidth="1dp"
+        app:strokeColor="@color/crown_panel_border" />
 </inset>

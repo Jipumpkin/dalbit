@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Full keyboard key in the Control Deck style: raised dark key with the outline -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:bottom="2dp"
         android:left="2dp"
         android:right="2dp"
         android:top="2dp">
-        <shape>
-            <solid android:color="@color/crown_surface_raised" />
-            <stroke android:width="1dp" android:color="@color/crown_input_border" />
-            <corners android:radius="8dp" />
-        </shape>
+        <drawable class="com.limelight.ui.SquircleDrawable"
+            android:color="@color/crown_surface_raised"
+            android:radius="8dp"
+            app:strokeWidth="1dp"
+            app:strokeColor="@color/crown_input_border" />
     </item>
 </layer-list>

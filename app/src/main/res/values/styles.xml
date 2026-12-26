@@ -142,4 +142,17 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:colorAccent">#0A84FF</item>
     </style>
+
+    <!-- com.limelight.ui.SquircleDrawable: a <shape> with continuous corners -->
+    <declare-styleable name="SquircleDrawable">
+        <attr name="android:color" />
+        <attr name="android:radius" />
+        <attr name="strokeWidth" />
+        <attr name="strokeColor" />
+        <attr name="android:paddingLeft" />
+        <attr name="android:paddingTop" />
+        <attr name="android:paddingRight" />
+        <attr name="android:paddingBottom" />
+    </declare-styleable>
+
 </resources>

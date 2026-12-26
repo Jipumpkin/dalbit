@@ -33,10 +33,11 @@
         <item name="android:paddingEnd">20dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">8dp</item>
-        <item name="backgroundTint">@color/ui_shell_accent</item>
+        <!-- A background of its own, as a MaterialButton knows only round corners -->
+        <item name="android:background">@drawable/deck_dialog_primary_button_bg</item>
+        <item name="backgroundTint">@null</item>
         <item name="android:textColor">@color/crown_on_accent</item>
         <item name="android:textStyle">bold</item>
-        <item name="cornerRadius">12dp</item>
         <item name="android:layout_marginStart">8dp</item>
     </style>
 
@@ -52,9 +53,8 @@
         <item name="android:paddingEnd">20dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">8dp</item>
-        <item name="cornerRadius">12dp</item>
-        <item name="backgroundTint">@color/deck_secondary_fill</item>
-        <item name="rippleColor">@color/ui_shell_accent_focus</item>
+        <item name="android:background">@drawable/deck_dialog_tonal_button_bg</item>
+        <item name="backgroundTint">@null</item>
         <item name="android:layout_marginStart">8dp</item>
         <item name="android:textColor">@color/crown_text_primary</item>
         <item name="android:textStyle">bold</item>

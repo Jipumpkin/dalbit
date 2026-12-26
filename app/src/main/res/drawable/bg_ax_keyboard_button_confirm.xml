@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Full keyboard key while pressed or latched: violet tint and outline -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:bottom="2dp"
         android:left="2dp"
         android:right="2dp"
         android:top="2dp">
-        <shape>
-            <solid android:color="@color/ui_shell_accent_soft" />
-            <stroke android:width="1dp" android:color="@color/ui_shell_accent" />
-            <corners android:radius="8dp" />
-        </shape>
+        <drawable class="com.limelight.ui.SquircleDrawable"
+            android:color="@color/ui_shell_accent_soft"
+            android:radius="8dp"
+            app:strokeWidth="1dp"
+            app:strokeColor="@color/ui_shell_accent" />
     </item>
 </layer-list>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Secondary button of the standard dialogs before DialogButtonStyle, inset like the primary button so they line up -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetBottom="8dp">
+    <ripple android:color="@color/ui_shell_accent_focus">
+        <item>
+            <drawable class="com.limelight.ui.SquircleDrawable"
+                android:color="@color/deck_secondary_fill"
+                android:radius="12dp" />
+        </item>
+    </ripple>
+</inset>

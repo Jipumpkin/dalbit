@@ -6,13 +6,13 @@
 package com.limelight.utils
 
 import android.animation.ValueAnimator
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.View
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.limelight.R
+import com.limelight.ui.SquircleDrawable
 
 /** Game-menu switch appearance for View screens; callers retain ownership of input. */
 object AppSwitchStyle {
@@ -54,7 +54,7 @@ private class SwitchTrackDrawable(
     private val active: Int,
     private val soft: Int,
     private val outline: Int
-) : GradientDrawable() {
+) : SquircleDrawable(0, -1f) {
     private val density = switch.resources.displayMetrics.density
     private var checked = switch.isChecked
     private var enabled = switch.isEnabled
@@ -62,13 +62,11 @@ private class SwitchTrackDrawable(
     private var animator: ValueAnimator? = null
 
     init {
-        setSize(
-            (AppSwitchSpec.TRACK_WIDTH_DP * density + 0.5f).toInt(),
-            (AppSwitchSpec.TRACK_HEIGHT_DP * density + 0.5f).toInt()
-        )
-        cornerRadius = AppSwitchSpec.CORNER_RADIUS_DP * density
         updateColors()
     }
+
+    override fun getIntrinsicWidth() = (AppSwitchSpec.TRACK_WIDTH_DP * density + 0.5f).toInt()
+    override fun getIntrinsicHeight() = (AppSwitchSpec.TRACK_HEIGHT_DP * density + 0.5f).toInt()
 
     override fun isStateful() = true
 
@@ -112,10 +110,9 @@ private class SwitchTrackDrawable(
     }
 
     private fun updateColors() {
-        setColor(if (enabled) ColorUtils.blendARGB(soft, active, progress)
-            else ColorUtils.setAlphaComponent(soft, 26))
+        color = if (enabled) ColorUtils.blendARGB(soft, active, progress) else ColorUtils.setAlphaComponent(soft, 26)
         val border = if (enabled) ColorUtils.blendARGB(outline,
             ColorUtils.setAlphaComponent(active, 117), progress) else outline
-        setStroke((AppSwitchSpec.STROKE_DP * density).toInt().coerceAtLeast(1), border)
+        setStroke((AppSwitchSpec.STROKE_DP * density).toInt().coerceAtLeast(1).toFloat(), border)
     }
 }
