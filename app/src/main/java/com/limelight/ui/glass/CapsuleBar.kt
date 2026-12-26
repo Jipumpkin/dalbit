@@ -74,6 +74,8 @@ class CapsuleBarScope internal constructor(
 
 private val BarHeight = 52.dp
 private val ItemHeight = 44.dp
+/** What an item shows under a mouse pointer is 0.89 times as high as the bar: that much larger than the item. */
+private val HoverOut = (BarHeight * 0.89f - ItemHeight) / 2
 
 /**
  * Segmented capsule (scope switcher, editor tool bar). The selected item's lighter capsule sits
@@ -256,6 +258,7 @@ fun CapsuleBarScope.CapsuleItem(
                 if (copy) Modifier
                 else Modifier.focusRing(GlassShapes.Pill)
                     .clickable(interactionSource = null, indication = null, role = Role.Tab) { mark.open(index) }
+                    .then(if (selected) Modifier else Modifier.hoverVeil(GlassShapes.Pill, HoverOut))
             )
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,

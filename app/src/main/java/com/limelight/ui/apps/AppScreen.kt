@@ -20,7 +20,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,6 +111,7 @@ import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.clipInScaled
 import com.limelight.ui.glass.hideSystemStatusBar
+import com.limelight.ui.glass.hovers
 import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.glass.pressable
 import com.limelight.ui.glass.rememberDalbitStatus
@@ -354,7 +354,8 @@ private fun AppCardView(
             .then(if (selected && !byKeys) Modifier.border(2.dp, Color.White.copy(alpha = 0.85f), CardShape) else Modifier)
             .semantics { contentDescription = label }
             .focusRing(CardShape)
-            .combinedClickable(press.source, indication = null, onLongClick = onMenu, onClick = onTap),
+            .combinedClickable(press.source, indication = null, onLongClick = onMenu, onClick = onTap)
+            .hovers(press.light::hover),
     ) {
         // The cover art is recorded once, so the glass on the card samples it. The light of a press is not in it: the buttons
         // would take the cover for a brighter one.
@@ -500,8 +501,8 @@ private fun HiddenBanner(count: Int, onHide: () -> Unit) {
             Modifier.weight(1f, fill = false), maxLines = 2,
         )
         Box(
-            Modifier.heightIn(min = 32.dp).clip(GlassShapes.Pill).background(Color.White.copy(alpha = 0.14f))
-                .clickable(onClick = onHide).padding(horizontal = 14.dp),
+            Modifier.heightIn(min = 32.dp).pressable(onHide).background(Color.White.copy(alpha = 0.14f), GlassShapes.Pill)
+                .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) { GlassText(stringResource(R.string.applist_hidden_banner_hide), GlassType.Label.copy(fontSize = 13.sp)) }
     }

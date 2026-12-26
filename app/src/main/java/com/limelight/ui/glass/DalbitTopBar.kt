@@ -15,10 +15,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -91,6 +88,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.limelight.R
+import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.status.Battery
 import com.limelight.ui.status.BatteryPicture
 import com.limelight.ui.status.SessionControl
@@ -312,7 +310,7 @@ private fun StatusLine(status: DalbitStatus, pill: FocusRequester, lit: () -> Fl
         BasicText(date, style = LineStyle.copy(fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.85f)), maxLines = 1)
         Spacer(Modifier.weight(1f))
         val desc = stringResource(R.string.topbar_status_desc)
-        val source = remember { MutableInteractionSource() }
+        val press = rememberCardPress(alone = false)
         // The pill is 28dp high; what takes the tap is 48dp, from the screen's edge to the title row
         Box(
             Modifier
@@ -320,15 +318,16 @@ private fun StatusLine(status: DalbitStatus, pill: FocusRequester, lit: () -> Fl
                 .offset(y = 2.dp)
                 .semantics { contentDescription = desc }
                 .focusRequester(pill)
-                .clickable(source, indication = null, onClick = onToggle),
+                .clickable(press.source, indication = null, onClick = onToggle)
+                .hovers(press.light::hover),
             contentAlignment = Alignment.Center,
         ) { Row(
             Modifier
                 .offset(y = (-2).dp)
                 .height(28.dp)
-                .focusRing(GlassShapes.Pill, source)
+                .focusRing(GlassShapes.Pill, press.source)
                 .clip(GlassShapes.Pill)
-                .indication(source, LocalIndication.current)
+                .then(press.light.over(GlassShapes.Pill))
                 .drawBehind {
                     val p = lit()
                     if (p == 0f) return@drawBehind

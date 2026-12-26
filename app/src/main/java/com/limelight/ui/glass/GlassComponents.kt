@@ -102,7 +102,7 @@ fun Modifier.pressable(
     /** False where something else answers the finger. */
     answers: Boolean = true,
 ): Modifier {
-    val press = rememberCardPress(PressFeel.Row)
+    val press = rememberCardPress(PressFeel.Row, alone = false)
     return this
         .then(if (answers) Modifier.graphicsLayer {
             press.layer(this)
@@ -112,6 +112,7 @@ fun Modifier.pressable(
         .focusRing(shape)
         .clickable(press.source, indication = null, enabled = enabled, role = role, onClick = onClick)
         .then(if (answers) press.light.over(shape) else Modifier)
+        .then(if (answers && enabled) Modifier.hovers(press.light::hover) else Modifier)
 }
 
 /** True inside a dialog: secondary text is drawn with the Plus blend mode. */

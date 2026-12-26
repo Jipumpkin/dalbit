@@ -1,14 +1,18 @@
 // Ported from Kyant0/AndroidLiquidGlass (catalog app), Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass. Changes: package name, the strength (PressFeel), a tap that is over
 // before the light is there shows it all the same, the light fades from its middle on and reaches further, it stays in the
-// round shape and not in its rectangle, it can lie over the content, a card can press it without the gesture (CardPress), and
-// a glass of its own shape can draw it (DropGlass).
+// round shape and not in its rectangle, it can lie over the content, a card can press it without the gesture (CardPress),
+// a glass of its own shape can draw it (DropGlass), the light has springs of its own and stays where the finger was
+// (docs/ui/애플-2차-분석.md C14), and it answers a mouse pointer (Hover.kt).
 package com.limelight.ui.glass.liquid
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -29,6 +33,8 @@ import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.limelight.ui.glass.GlassSupport
+import com.limelight.ui.glass.HoverFeel
+import com.limelight.ui.glass.hovers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -51,10 +57,23 @@ class InteractiveHighlight(
         Animatable(0f, 0.001f)
     private val positionAnimation =
         Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
+    // Any less of these cannot be seen and would only ask for frames
+    private val lightAnimation =
+        Animatable(0f, 0.01f)
+    private val hoverAnimation =
+        Animatable(0f, 0.01f)
 
     private var startPosition = Offset.Zero
+    /** Where the light is. It does not spring back with the button: that would show, for it goes slowly. */
+    private var spot by mutableStateOf(Offset.Zero)
     private var release: Job? = null
     val pressProgress: Float get() = pressProgressAnimation.value
+    /** How bright the light is, 0 to 1: it is there sooner than the button has grown, and goes more slowly. */
+    val light: Float get() = lightAnimation.value
+    /** How much a mouse pointer is over it, 0 to 1. */
+    val hover: Float get() = hoverAnimation.value
+    /** How far it has grown: under a finger by all of it, under a pointer by a part. */
+    val growth: Float get() = pressProgress.let { it + HoverFeel.Grows * hover * (1f - it).fastCoerceIn(0f, 1f) }
     val offset: Offset get() = positionAnimation.value - startPosition
 
     // Made at the first press: a list has one for each row
@@ -99,11 +118,14 @@ half4 main(float2 coord) {
         }
 
     private fun DrawScope.drawLight(outline: Outline?, blend: BlendMode) {
-        val progress = pressProgressAnimation.value
-        if (progress <= 0f) return
+        val progress = light
+        val hover = hover
+        if (progress <= 0f && hover <= 0f) return
         fun fill(brush: Brush) =
             if (outline != null) drawOutline(outline, brush, blendMode = blend) else drawRect(brush, blendMode = blend)
 
+        if (hover > 0f) fill(SolidColor(Color.White.copy(HoverFeel.Light * hover)))
+        if (progress <= 0f) return
         val shader = shader
         if (shader != null) {
             fill(SolidColor(Color.White.copy((if (card) PressFeel.CardGlow else PressFeel.Glow) * progress)))
@@ -121,7 +143,7 @@ half4 main(float2 coord) {
     }
 
     /** Where the light is brightest, on something of [size]. */
-    internal fun finger(size: Size): Offset = position(size, positionAnimation.value).inside(size)
+    internal fun finger(size: Size): Offset = position(size, spot).inside(size)
 
     /**
      * The nearest point in the round-ended shape the buttons have, a little larger: so the light gathers at the edge a finger
@@ -139,7 +161,9 @@ half4 main(float2 coord) {
     fun press(at: Offset) {
         release?.cancel()
         startPosition = at
+        spot = at
         animationScope.launch {
+            launch { lightAnimation.animateTo(1f, LightComes) }
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
             launch { positionAnimation.snapTo(startPosition) }
         }
@@ -147,7 +171,11 @@ half4 main(float2 coord) {
 
     fun release() {
         release = animationScope.launch {
-            // The spring needs a tenth of a second to get there, a quick tap is shorter
+            // The springs need a tenth of a second to get there, a quick tap is shorter
+            launch {
+                withTimeoutOrNull(200) { snapshotFlow { light }.first { it >= 0.95f } }
+                lightAnimation.animateTo(0f, LightGoes)
+            }
             withTimeoutOrNull(200) { snapshotFlow { pressProgressAnimation.value }.first { it >= 0.95f } }
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
@@ -156,9 +184,15 @@ half4 main(float2 coord) {
 
     fun cancel() {
         animationScope.launch {
+            launch { lightAnimation.animateTo(0f, LightGoes) }
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
         }
+    }
+
+    /** A mouse pointer has come over it, or has gone. */
+    fun hover(over: Boolean) {
+        animationScope.launch { hoverAnimation.animateTo(if (over) 1f else 0f, HoverFeel.Motion) }
     }
 
     val gestureModifier: Modifier =
@@ -168,7 +202,16 @@ half4 main(float2 coord) {
                 onDragEnd = { release() },
                 onDragCancel = { cancel() },
             ) { change, _ ->
+                spot = change.position
                 animationScope.launch { positionAnimation.snapTo(change.position) }
             }
-        }
+        }.hovers(::hover)
+
+    internal companion object {
+        /** Those of iOS 26.1 (docs/ui/애플-자료.md 3.1): responses of 0.1 and 0.5 seconds, without a bounce. */
+        const val Comes = 3950f
+        const val Goes = 158f
+        private val LightComes = spring(1f, Comes, 0.01f)
+        private val LightGoes = spring(1f, Goes, 0.01f)
+    }
 }

@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import com.limelight.ui.glass.WindowMotion.Calm
+import com.limelight.ui.glass.liquid.InteractiveHighlight
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
@@ -77,27 +78,41 @@ internal class SheetMotion {
     }
 }
 
-/** A press, 0 to 1 and a little past both: it comes and goes on the spring the buttons of the other screens have. Only numbers. */
+/**
+ * A press, 0 to 1 and a little past both: it comes and goes on the springs the buttons of the other screens have
+ * ([InteractiveHighlight]). Only numbers.
+ */
 internal class PressMotion {
+    /** How far it has grown. */
     var x = 0.0
         private set
     private var speed = 0.0
+    /** How bright its light is: there sooner, and gone more slowly. */
+    var light = 0.0
+        private set
+    private var lightSpeed = 0.0
+    private var bright = false
+    private var lightWaits = false
     private var down = false
     /** Let go, but not up yet: a quick tap is shorter than the way there. */
     private var waits = false
     private var since = 0.0
 
     private val to get() = if (down) 1.0 else 0.0
-    val still get() = !waits && x == to && speed == 0.0
+    private val lightTo get() = if (bright) 1.0 else 0.0
+    val still get() = !waits && !lightWaits && x == to && speed == 0.0 && light == lightTo && lightSpeed == 0.0
 
     fun press() {
         if (!down) since = 0.0
         down = true
         waits = false
+        bright = true
+        lightWaits = false
     }
 
     fun release() {
         waits = down
+        lightWaits = bright
     }
 
     fun step(t: Double) {
@@ -106,6 +121,11 @@ internal class PressMotion {
             waits = false
             down = false
         }
+        if (lightWaits && (light >= 0.95 || since >= 0.2)) {
+            lightWaits = false
+            bright = false
+        }
+        glow(t)
         val q = TURNS * sqrt(1 - DAMPING * DAMPING)
         val d = x - to
         val e = exp(-DAMPING * TURNS * t)
@@ -119,10 +139,25 @@ internal class PressMotion {
         }
     }
 
+    private fun glow(t: Double) {
+        val turns = if (bright) COMES else GOES
+        val d = light - lightTo
+        val v = lightSpeed + turns * d
+        val e = exp(-turns * t)
+        light = lightTo + e * (d + v * t)
+        lightSpeed = e * (lightSpeed - turns * v * t)
+        if (abs(light - lightTo) < 0.01 && abs(lightSpeed) < 0.2) {
+            light = lightTo
+            lightSpeed = 0.0
+        }
+    }
+
     private companion object {
         /** `spring(0.5f, 300f)` */
         const val DAMPING = 0.5
         val TURNS = sqrt(300.0)
+        val COMES = sqrt(InteractiveHighlight.Comes.toDouble())
+        val GOES = sqrt(InteractiveHighlight.Goes.toDouble())
     }
 }
 
@@ -249,7 +284,7 @@ internal class TintPress(private val view: View, private val ground: TintPressDr
     }
 
     private fun show() {
-        ground.level = motion.x.toFloat()
+        ground.level = motion.light.toFloat()
         // Put into another drawable after it was the background itself, it has nobody to tell
         view.invalidate()
         if (swell == 0f) return

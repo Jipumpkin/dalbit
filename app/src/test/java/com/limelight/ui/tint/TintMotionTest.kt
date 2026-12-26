@@ -99,4 +99,37 @@ class TintMotionTest {
         repeat(12) { press.step(1 / 120.0) }
         assertTrue("on its way back at once", press.x < 0.7)
     }
+
+    /** iOS 26.1: docs/ui/애플-2차-분석.md C14 */
+    @Test fun theLightIsQuicklyThereAndSlowlyGone() {
+        press.press()
+        repeat(10) {
+            press.step(1 / 120.0)
+            assertTrue("never brighter than it stays", press.light <= 1.0)
+        }
+        assertTrue("there in 0.08 s", press.light >= 0.95)
+        repeat(110) { press.step(1 / 120.0) }
+        press.release()
+        repeat(24) { press.step(1 / 120.0) }
+        assertTrue("still to be seen after 0.2 s", press.light in 0.2..0.4)
+        repeat(24) { press.step(1 / 120.0) }
+        assertTrue("gone after 0.4 s", press.light < 0.06)
+        repeat(60) { press.step(1 / 120.0) }
+        assertTrue(press.still && press.light == 0.0)
+    }
+
+    @Test fun quickTapsDoNotFlicker() {
+        repeat(6) { tap ->
+            press.press()
+            var before = press.light
+            repeat(5) {
+                press.step(1 / 120.0)
+                assertTrue("a new tap only makes it brighter", press.light >= before - 0.02)
+                before = press.light
+            }
+            press.release()
+            repeat(12) { press.step(1 / 120.0) }
+            assertTrue("tap $tap: not dark between two", press.light > 0.5)
+        }
+    }
 }

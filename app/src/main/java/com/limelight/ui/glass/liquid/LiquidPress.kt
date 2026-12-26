@@ -29,6 +29,7 @@ import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.LocalGlassBackdrop
 import com.limelight.ui.glass.ProvideGlassBackdrop
 import com.limelight.ui.glass.focusRing
+import com.limelight.ui.glass.hovers
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -92,7 +93,7 @@ internal fun Density.pressMove(press: InteractiveHighlight, size: Size): PressMo
     val height = size.height
     if (width <= 0f || height <= 0f) return Still
 
-    val progress = press.pressProgress
+    val progress = press.growth
     // A long one is as high as others but gets wider by the same factor: that is never less than the reference's
     val swell = maxOf(4.dp.toPx() / height, minOf(PressFeel.Swell.toPx() / height, PressFeel.Wide.toPx() / width))
     val scale = lerp(1f, 1f + swell, progress)
@@ -136,11 +137,15 @@ fun Modifier.liquidClickable(
  * samples what is behind the card. What is not glass has [pressable][com.limelight.ui.glass.pressable].
  */
 @Stable
-internal class CardPress(val light: InteractiveHighlight, private val wide: Dp) {
+internal class CardPress(
+    val light: InteractiveHighlight, private val wide: Dp,
+    /** It grows a little under a mouse pointer, too. */
+    private val alone: Boolean,
+) {
     val source = MutableInteractionSource()
     /** How much larger it gets at most. Known once [layer] has run, which is before anything in the card is drawn. */
     private var swell = 0f
-    val scale: Float get() = 1f + swell * light.pressProgress
+    val scale: Float get() = 1f + swell * if (alone) light.growth else light.pressProgress
 
     val layer: GraphicsLayerScope.() -> Unit = {
         if (size.width > 0f && size.height > 0f) {
@@ -159,11 +164,14 @@ internal class CardPress(val light: InteractiveHighlight, private val wide: Dp) 
     }
 }
 
-/** @param wide how much wider it gets at most, both sides together */
+/**
+ * @param wide how much wider it gets at most, both sides together
+ * @param alone it is not one of many rows
+ */
 @Composable
-internal fun rememberCardPress(wide: Dp = PressFeel.Wide): CardPress {
+internal fun rememberCardPress(wide: Dp = PressFeel.Wide, alone: Boolean = true): CardPress {
     val scope = rememberCoroutineScope()
-    val press = remember(scope, wide) { CardPress(InteractiveHighlight(scope, card = true), wide) }
+    val press = remember(scope, wide, alone) { CardPress(InteractiveHighlight(scope, card = true), wide, alone) }
     LaunchedEffect(press) { press.follow() }
     return press
 }
@@ -171,7 +179,7 @@ internal fun rememberCardPress(wide: Dp = PressFeel.Wide): CardPress {
 /** Click handling, the focus ring and the light of a card. Put it after the glass. */
 @Composable
 internal fun Modifier.cardClickable(press: CardPress, onClick: () -> Unit, shape: Shape, role: Role = Role.Button): Modifier =
-    focusRing(shape).clickable(press.source, indication = null, role = role, onClick = onClick).then(press.light.modifier)
+    focusRing(shape).clickable(press.source, indication = null, role = role, onClick = onClick).then(press.light.modifier).hovers(press.light::hover)
 
 /** Glass in here shows what is behind the card in its own size, however large the card is just now. */
 @Composable

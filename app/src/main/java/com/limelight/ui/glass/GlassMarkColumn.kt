@@ -134,6 +134,7 @@ internal fun GlassMarkColumn(
                         .onFocusChanged { if (it.isFocused) focused = i else if (focused == i) focused = -1 }
                         // With a highlight, that answers the finger
                         .pressable({ if (marked < 0) onClick(i) else held.open(i) }, role = Role.Tab, shape = shape, answers = marked < 0)
+                        .then(if (marked < 0 || i == marked) Modifier else Modifier.hoverVeil(shape))
                         .clip(shape),
                 ) { row(i) }
             }
