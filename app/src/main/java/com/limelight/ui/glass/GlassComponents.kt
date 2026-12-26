@@ -509,6 +509,8 @@ fun SettingRow(
     afterBadge: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    // With much larger text the badge and the value would leave the title a few letters, or none
+    val large = LocalDensity.current.fontScale > BarTextScale
     Row(
         modifier
             .fillMaxWidth()
@@ -523,16 +525,17 @@ fun SettingRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The title gives way, not the badge
-                GlassText(title, GlassType.Row, Modifier.weight(1f, fill = false), maxLines = 2, mark = mark)
-                if (badge != null) ChangingBadge(badge, badgeTone)
+                GlassText(title, GlassType.Row, Modifier.weight(1f, fill = false), maxLines = if (large) 4 else 2, mark = mark)
+                if (badge != null && !large) ChangingBadge(badge, badgeTone)
                 afterBadge()
             }
-            if (value != null && valueBelow) {
+            if (badge != null && large) ChangingBadge(badge, badgeTone)
+            if (value != null && (valueBelow || large)) {
                 GlassText(value, GlassType.Label.copy(fontWeight = FontWeight.Bold), maxLines = 2)
             }
             if (sub != null) GlassText(sub, GlassType.Small)
         }
-        if (value != null && !valueBelow) {
+        if (value != null && !valueBelow && !large) {
             GlassText(
                 value, GlassType.Row.copy(fontWeight = FontWeight.Bold), Modifier.widthIn(max = 320.dp), maxLines = 2,
             )

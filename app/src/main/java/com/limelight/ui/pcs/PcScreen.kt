@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -67,6 +68,7 @@ import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.ui.glass.Appear
 import com.limelight.ui.glass.BadgeTone
+import com.limelight.ui.glass.BarTextScale
 import com.limelight.ui.glass.BusyPill
 import com.limelight.ui.glass.ButtonTone
 import com.limelight.ui.glass.DalbitTopBar
@@ -167,7 +169,8 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val compact = maxWidth < 720.dp
+            // Large text needs the wider columns of the narrow layout sooner
+            val compact = maxWidth < if (LocalDensity.current.fontScale > BarTextScale) 1008.dp else 720.dp
             // The name keeps one width so the columns line up; a portrait tablet has less to give it
             val nameWidth = if (maxWidth < 1000.dp) 180.dp else 300.dp
             val pcs = model.pcs

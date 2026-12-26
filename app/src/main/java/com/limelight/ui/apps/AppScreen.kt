@@ -398,15 +398,18 @@ private fun AppCard.lightAt(size: DpSize, start: Dp, width: Dp): Float? = light?
 /** A card without cover art: the app's name on a dark tile. */
 @Composable
 private fun Placeholder(name: String) {
+    // Large text would run under the buttons at the bottom: it has the room above them, and that of the icon
+    val large = LocalDensity.current.fontScale > 1.3f
     Column(
-        Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF3A3A40), Color(0xFF202024)), center = Offset(150f, 120f), radius = 700f)),
+        Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF3A3A40), Color(0xFF202024)), center = Offset(150f, 120f), radius = 700f))
+            .padding(bottom = if (large) ButtonHeight + ButtonGap else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
-        GlassIcon(R.drawable.gl_ic_gamepad, 56.dp, Color.White.copy(alpha = 0.92f))
+        if (!large) GlassIcon(R.drawable.gl_ic_gamepad, 56.dp, Color.White.copy(alpha = 0.92f))
         GlassText(
             name.uppercase(), GlassType.H3.copy(fontSize = 17.sp, letterSpacing = 2.sp),
-            Modifier.padding(horizontal = 16.dp), color = Color.White.copy(alpha = 0.92f), maxLines = 2,
+            Modifier.padding(horizontal = 16.dp), color = Color.White.copy(alpha = 0.92f), maxLines = if (large) 3 else 2,
         )
     }
 }
