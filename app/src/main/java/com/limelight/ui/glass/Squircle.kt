@@ -109,7 +109,7 @@ internal class SquircleCurve(width: Float, height: Float, radius: Float, smooth:
         }
     }
 
-    private fun points() {
+    fun points() {
         for (i in 0..STEPS) {
             val at = Math.PI / 2 * i / STEPS
             along[i] = reachX * (1f - cos(at).coerceAtLeast(0.0).pow(2.0 / power).toFloat())
@@ -126,7 +126,33 @@ internal class SquircleCurve(width: Float, height: Float, radius: Float, smooth:
         return (f - 1f) / hypot((x / f).pow(power - 1f) / reachX, (y / f).pow(power - 1f) / reachY)
     }
 
-    private companion object {
+    /**
+     * Half of the outline of a capsule with this curve, from the middle of its left end over the top to where [until] says that it is
+     * enough. In pixels from the middle of its right round end, up is above 0. [long]: how much longer than round it is.
+     */
+    inline fun over(long: Float, put: (x: Float, y: Float) -> Unit, until: (x: Float, y: Float) -> Boolean) {
+        points()
+        // The corners reach a little past the middle of the ends
+        for (i in 0..STEPS) put(along[i] - r - long, (r - down[i]).coerceAtLeast(0f))
+        // Points along the straight piece, too: it may be bent afterwards
+        val from = reachX - r - long
+        for (i in 1 until 12) put(from + (r - reachX - from) * i / 12, r)
+        for (i in STEPS downTo 0) {
+            val x = r - along[i]
+            val y = (r - down[i]).coerceAtLeast(0f)
+            if (until(x, y)) return
+            put(x, y)
+        }
+    }
+
+    /** How far inside a round end the outline of a capsule is, in the direction [x], [y] (together 1) from the middle of that end. */
+    fun inside(x: Float, y: Float): Float {
+        var at = r
+        repeat(3) { at -= outside(x * at - r, y * at - r) }
+        return r - at
+    }
+
+    companion object {
         const val STEPS = 24
         /** Drawing is for the main thread only. */
         val along = FloatArray(STEPS + 1)

@@ -108,7 +108,7 @@ internal fun MorphPill(
                     .then(menu?.over(press, tone.paint()) ?: Modifier)
                     .graphicsLayer {
                         liquidPress(press)
-                        shape = GlassShapes.Pill
+                        shape = GlassShapes.Cut
                         clip = true
                     }
                     .liquidClickable(press, onClick, lit = false)
@@ -123,7 +123,7 @@ internal fun MorphPill(
                     .then(shown.menu?.over(dropPress, shown.tone.paint()) ?: Modifier)
                     .graphicsLayer {
                         liquidPress(dropPress)
-                        shape = GlassShapes.Pill
+                        shape = GlassShapes.Cut
                         clip = true
                     }
                     .liquidClickable(dropPress, shown.onClick, enabled = side != null, label = shown.label, lit = false)

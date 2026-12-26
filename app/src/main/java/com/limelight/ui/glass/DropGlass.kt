@@ -1,6 +1,7 @@
 // The way in is Kyant0/AndroidLiquidGlass, catalog SdfShader (Apache License 2.0, https://github.com/Kyant0/AndroidLiquidGlass): glass of any
 // shape from a shader given to runtimeShaderEffect. The bend is that of its lens (Shaders.kt), the rim that of GlassEdge.kt. The
-// outline, with its neck and its broken ends, is the user's prototype ui-prototype/drop (index.html).
+// outline, with its neck and its broken ends, is the user's prototype ui-prototype/drop (index.html); the ends of the pill are continuous
+// (Squircle.kt), the drop is a circle.
 package com.limelight.ui.glass
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -85,6 +86,7 @@ internal class Moment(scene: DropScene, density: Density, val unit: Float) {
     val dropPress = density.pressMove(scene.dropPress, Size(Round * unit, Round * unit))
     val finger = Finger(scene.press, Size(width * unit, big * 2 * unit), unit, big - width, -big)
     val dropFinger = Finger(scene.dropPress, Size(Round * unit, Round * unit), unit, shape.d.toFloat() - Round / 2, -Round / 2)
+    val curve = SquircleCurve(width, big * 2, big)
     /** The place of the icon, from [at], and how far the farthest corner of the pill is from there. */
     val icon = minOf(IconAt, width / 2) - (width - big)
     val reach = hypot(maxOf(big - icon, icon + width - big), big)
@@ -195,12 +197,17 @@ private inline fun DrawScope.pressed(left: Float, top: Float, right: Float, bott
 
 // ---- with shaders ----
 
-private fun BackdropEffectScope.dropEffect(now: Moment, light: UISensor?) = runtimeShaderEffect("Drop", DropShader, "content") {
+private fun BackdropEffectScope.dropEffect(now: Moment, light: UISensor?) =
+    runtimeShaderEffect("Drop", DropShader, "content") { show(now, light?.gravityAngle ?: 45f, this@dropEffect) }
+
+/** @param light where it comes from, in degrees */
+internal fun RuntimeShader.show(now: Moment, light: Float, density: Density) {
     val shape = now.shape
     val unit = now.unit
     setFloatUniform("unit", unit)
     setFloatUniform("at", now.at.x, now.at.y)
     setFloatUniform("pill", now.width, now.big, shape.fat.toFloat())
+    setFloatUniform("curve", now.curve.reachX, now.curve.reachY, now.curve.power)
     setFloatUniform("drop", shape.d.toFloat(), shape.r.toFloat(), shape.middle.toFloat(), shape.wob.toFloat())
     setFloatUniform("tall", shape.tall.toFloat())
     arc("arc", shape.neck)
@@ -223,11 +230,11 @@ private fun BackdropEffectScope.dropEffect(now: Moment, light: UISensor?) = runt
     setColorUniform("under", now.ink.under)
     setColorUniform("own", now.own)
     setFloatUniform("ownEdge", now.ownEdge, now.mixed)
-    val angle = (light?.gravityAngle ?: 45f) * (PI / 180f).toFloat()
+    val angle = light * (PI / 180f).toFloat()
     setFloatUniform("dye", GlassLook.dye(Color.White, 0.75f).alpha)
     setFloatUniform("light", cos(angle), sin(angle), GlassLook.bold)
-    setFloatUniform("line", RimLook.lightWide(this@dropEffect), RimLook.light, RimLook.InnerWide.toPx(), RimLook.Inner)
-    setFloatUniform("dark", RimLook.DarkWide.toPx(), RimLook.Dark)
+    setFloatUniform("line", RimLook.lightWide(density), RimLook.light, with(density) { RimLook.InnerWide.toPx() }, RimLook.Inner)
+    setFloatUniform("dark", with(density) { RimLook.DarkWide.toPx() }, RimLook.Dark)
 }
 
 private fun RuntimeShader.arc(name: String, arc: Arc?) =
@@ -242,11 +249,12 @@ private fun RuntimeShader.finger(name: String, finger: Finger) = setFloatUniform
  * Lengths are in units from the middle of the pill's round end. An edge is (how far outside it, which way is out, how deep the
  * glass is there): the lens is as deep as the neck is thick, or it would leave a crease along the middle of it.
  */
-private const val DropShader = """
+internal const val DropShader = SquircleShader + """
 uniform shader content;
 uniform float unit;
 uniform float2 at;
 uniform float3 pill;
+uniform float3 curve;
 uniform float4 drop;
 uniform float tall;
 uniform float3 arc;
@@ -288,21 +296,26 @@ float3 hue(float3 s, float3 b) {
 }
 
 float4 capsule(float2 p) {
-    float x = p.x > 0.0 ? p.x : min(p.x + pill.x - 2.0 * pill.y, 0.0);
-    float l = length(float2(x, p.y)) + 1e-4;
-    return float4(l - pill.y, x / l, p.y / l, pill.y);
+    float2 v = p - float2(pill.y - pill.x * 0.5, 0.0);
+    float3 e = edgeOfSquircle(abs(v) - float2(pill.x * 0.5, pill.y), curve);
+    return float4(e.z, v.x < 0.0 ? -e.x : e.x, v.y < 0.0 ? -e.y : e.y, pill.y);
 }
 
-// Adds a circle at (x, 0) to a button around 0, and the two arcs c that lead there
+// Adds a circle at (x, 0) to a button around 0, and the two arcs c that lead there. They begin on a circle: the end of a pill is a little
+// inside that, and so are they there, by less and less on their way
 float4 limb(float2 p, float x, float r, float3 c, float4 edge) {
+    float less = clamp(edge.x - length(p) + edge.w, 0.0, 0.03 * edge.w);
     float2 v = p - float2(x, 0.0);
     float l = length(v) + 1e-4;
     if (l - r < edge.x) edge = float4(l - r, v / l, r);
     float y = abs(p.y);
-    if (c.y * y - c.z * p.x <= 0.0 && (c.y - x) * y - c.z * (p.x - x) >= 0.0 && y <= c.z) {
+    float from = (c.z * p.x - c.y * y) / length(c.yz);
+    float to = ((c.y - x) * y - c.z * (p.x - x)) / length(float2(c.y - x, c.z));
+    if (from >= 0.0 && to >= 0.0 && y <= c.z) {
+        less *= to / max(from + to, 1e-4);
         v = float2(p.x, y) - c.yz;
         l = length(v) + 1e-4;
-        edge = float4(c.x - l, -v.x / l, p.y < 0.0 ? v.y / l : -v.y / l, max(c.z * l / max(c.z - y, 1e-3) - c.x, 0.3));
+        edge = float4(c.x - l + less, -v.x / l, p.y < 0.0 ? v.y / l : -v.y / l, max(c.z * l / max(c.z - y, 1e-3) - c.x, 0.3));
     }
     return edge;
 }
@@ -529,16 +542,23 @@ internal class DropOutline {
         } else all.addPath(alone)
     }
 
-    /** Half of the outline of a button [long] longer than round, from its far end to the tip of the circle [tip] at [at], if [arc] leads to one. */
+    /**
+     * Half of the outline of a button [long] longer than round, from its far end to the tip of the circle [tip] at [at], if [arc] leads
+     * to one. As `limb` in the shader has it: the arc begins on the end of the button, which is a little inside a round one.
+     */
     private inline fun walk(long: Float, r: Float, inset: Float, arc: Arc?, at: Float, tip: Float, put: (x: Float, y: Float) -> Unit) {
-        val up = (PI / 2).toFloat()
-        for (a in turn(2 * up, up)) put(-long + r * cos(a), r * sin(a))
-        val a1 = if (arc == null) 0f else atan2(arc.y, arc.x).toFloat()
-        for (a in turn(up, a1)) put(r * cos(a), r * sin(a))
+        val curve = SquircleCurve(long + 2 * r, 2 * r, r)
+        curve.over(long, put) { x, y -> arc != null && y * arc.x < x * arc.y }
         if (arc == null) return
+        val a1 = atan2(arc.y, arc.x).toFloat()
         val a2 = atan2(arc.y, arc.x - at).toFloat()
         val out = arc.r.toFloat() + inset
-        for (a in turn(a1, a2)) put(arc.x.toFloat() - out * cos(a), arc.y.toFloat() - out * sin(a))
+        val less = curve.inside(cos(a1), sin(a1))
+        val arcs = turn(a1, a2)
+        arcs.forEachIndexed { i, a ->
+            val far = out + less * (1 - i / (arcs.size - 1f))
+            put(arc.x.toFloat() - far * cos(a), arc.y.toFloat() - far * sin(a))
+        }
         for (a in turn(a2, 0f)) put(at + tip * cos(a), tip * sin(a))
     }
 
