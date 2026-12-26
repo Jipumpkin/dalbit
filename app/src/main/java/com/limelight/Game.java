@@ -1772,6 +1772,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             controllerManager.getElementController().dismissWindows();
             controllerManager.getElementController().closeBackdrop();
         }
+        if (streamBackdrop != null && Build.VERSION.SDK_INT >= 31) streamBackdrop.close();
 
         instance = null;
         timerHandler.removeCallbacksAndMessages(null);
@@ -4894,6 +4895,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     /** The video surface; Artemis renders into a plain SurfaceView inside StreamContainer. */
     public SurfaceView getStreamView() {
         return streamContainer != null ? streamContainer.getSurfaceView() : null;
+    }
+
+    private com.limelight.ui.StreamBackdrop streamBackdrop;
+
+    /** The game's picture for all the glass that lies over the stream. Null on Android 11 and older, and once the stream is gone. */
+    public com.limelight.ui.StreamBackdrop getStreamBackdrop() {
+        if (Build.VERSION.SDK_INT < 31 || isDestroyed()) return null;
+        if (streamBackdrop == null) streamBackdrop = new com.limelight.ui.StreamBackdrop(this, this::getStreamView);
+        return streamBackdrop;
     }
 
     /**

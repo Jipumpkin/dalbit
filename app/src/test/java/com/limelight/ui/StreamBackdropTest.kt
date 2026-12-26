@@ -40,6 +40,36 @@ class StreamBackdropTest {
         assertTrue(Color.red(red) == 255 && Color.blue(red) == 0)
     }
 
+    @Test fun `the same picture is blurred again when it is to be softer`() {
+        val softener = StreamBackdrop.Softener(2.5f)
+        val edge = picture(160, 120) { x, _ -> if (x < 80) Color.BLACK else Color.WHITE }
+        fun steps(b: Bitmap) = (0 until 40).count { Color.red(b.getPixel(it, 15)) in 3..252 }
+        val little = steps(softener.soften(edge).bitmap)
+        val more = softener.soften(edge, 28f)
+        assertTrue(more.changed)
+        assertTrue(steps(more.bitmap) > little)
+        assertFalse(softener.soften(edge, 28f).changed)
+    }
+
+    @Test fun `black bars go into the blur, and only where they are`() {
+        val white = picture(160, 120) { _, _ -> Color.WHITE }
+        val over = StreamBackdrop.Softener(2.5f).soften(white, 14f, 2)
+        assertEquals(40 + 2 * over.more, over.bitmap.width)
+        assertEquals(30 + 2 * over.more, over.bitmap.height)
+        val down = (0 until over.bitmap.height).map { Color.red(over.bitmap.getPixel(over.bitmap.width / 2, it)) }
+        assertEquals(0, down.first())
+        assertEquals(0, down.last())
+        assertEquals(255, down[down.size / 2])
+        // Half of it at the edge of the stream, from both sides
+        assertEquals(255f, (down[over.more - 1] + down[over.more]).toFloat(), 4f)
+        assertEquals(255, Color.red(over.bitmap.getPixel(0, over.bitmap.height / 2)))
+        val beside = StreamBackdrop.Softener(2.5f).soften(white, 14f, 1).bitmap
+        assertEquals(0, Color.red(beside.getPixel(0, beside.height / 2)))
+        assertEquals(255, Color.red(beside.getPixel(beside.width / 2, 0)))
+        // Without them there is nothing around it
+        assertEquals(0, StreamBackdrop.Softener(2.5f).soften(white, 14f).more)
+    }
+
     @Test fun `an edge becomes soft, and stays where it was`() {
         val soft = StreamBackdrop.Softener(2.5f).soften(picture(160, 120) { x, _ -> if (x < 80) Color.BLACK else Color.WHITE }).bitmap
         val row = (0 until 40).map { Color.red(soft.getPixel(it, 15)) }

@@ -99,7 +99,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     /** The game's picture for blurred glass, null where the glass is clear. */
     private val backdrop: StreamBackdrop? = game?.takeIf { Build.VERSION.SDK_INT >= 31 && it.prefConfig.deckGlassBlur }
-        ?.let { StreamBackdrop(context, it::getStreamView, ::redrawGlass) }
+        ?.streamBackdrop?.also { it.add(this, ::redrawGlass) }
 
     private fun redrawGlass() {
         for (element in elementList) if (element.isShown) element.invalidate()
@@ -116,7 +116,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     /** For when the stream goes away. */
     fun closeBackdrop() {
-        backdrop?.close()
+        backdrop?.remove(this)
     }
     private val historyManager = CrownEditHistoryManager()
     private val multiSelection = LinkedHashSet<Element>()
