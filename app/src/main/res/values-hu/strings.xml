@@ -15,8 +15,6 @@
     <string name="category_advanced_settings">További beállítások</string>
     <string name="summary_checkbox_host_audio">Hang lejátszása a számítógépről és az eszközről</string>
     <string name="title_checkbox_host_audio">Hang lejátszása PC-n</string>
-    <string name="summary_checkbox_enable_sops">Engedje meg, hogy a GFE módosítsa a játék beállításait az optimális streaming érdekében</string>
-    <string name="title_checkbox_enable_sops">Optimalizálja a játék beállításait</string>
     <string name="category_host_settings">Gazdabeállítások</string>
     <string name="summary_checkbox_small_icon_mode">Az alkalmazásrács kisebbik rajza lehetővé teszi, hogy több alkalmazás is látható legyen a képernyőn</string>
     <string name="title_checkbox_small_icon_mode">Használjon kis dobozos rajzokat</string>

@@ -94,7 +94,7 @@ class SettingsRegistryTest {
     fun scopeFlagsComeFromTheLayers() {
         val keys = SettingsRegistry.all.map { it.key }.toSet()
         // The Deck profile choice is stored per PC and app but has no row of its own.
-        assertEquals(setOf("current_config_id"), SettingsLayers.OVERRIDABLE - keys)
+        assertEquals(setOf("current_config_id", SettingsLayers.RETIRED), SettingsLayers.OVERRIDABLE - keys)
         assertEquals(11, SettingsRegistry.all.count { it.presetControlled })
     }
 

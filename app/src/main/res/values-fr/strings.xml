@@ -211,8 +211,6 @@
     <string name="summary_checkbox_small_icon_mode">Des icônes plus petites permettent d\'afficher plus d\'applications en même temps</string>
 
     <string name="category_host_settings">Paramètres de l\'hôte</string>
-    <string name="title_checkbox_enable_sops">Optimiser les paramètres du jeu</string>
-    <string name="summary_checkbox_enable_sops">Autoriser GFE à modifier les paramètres du jeu pour un streaming optimal</string>
     <string name="title_checkbox_host_audio">Lire l\'audio sur le PC</string>
     <string name="summary_checkbox_host_audio">Lire l\'audio sur l\'ordinateur et sur cet appareil</string>
 
@@ -357,7 +355,7 @@
     <string name="title_trackpad_swap_axis">Échanger les axes X et Y du trackpad</string>
     <string name="summary_trackpad_swap_axis">Sur certains appareils, l\'entrée du trackpad peut être tournée sur l\'axe. L\'activation de cette option peut aider.</string>
     <string name="title_checkbox_force_qwerty">Forcer la disposition du clavier QWERTY</string>
-    <string name="summary_checkbox_force_qwerty">Forcer l\'utilisation de la disposition du clavier QWERTY.\nRequis par GFE.\nDésactivez si vous souhaitez utiliser une autre disposition de clavier.</string>
+    <string name="summary_checkbox_force_qwerty">Forcer l\'utilisation de la disposition du clavier QWERTY.\nDésactivez si vous souhaitez utiliser une autre disposition de clavier.</string>
     <string name="title_checkbox_back_as_meta">Bouton retour en tant que Meta</string>
     <string name="summary_back_as_meta">Envoyer la touche Meta(Win) lors de l\'appui sur le bouton retour physique.</string>
     <string name="title_back_as_guide">Bouton retour en tant que Guide</string>

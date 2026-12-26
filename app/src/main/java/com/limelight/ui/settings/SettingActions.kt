@@ -113,18 +113,15 @@ internal class SettingActions(
         val logs = PerformanceDataTracker().getLog(activity)
         if (logs.isNullOrEmpty()) return Notice.show(activity, R.string.toast_no_logs)
         try {
-            val file = File(activity.cacheDir, "artemistics_logs.txt")
+            val file = File(activity.cacheDir, "dalbit_performance.txt")
             file.writeText(logs)
             val uri = FileProvider.getUriForFile(activity, activity.packageName + ".fileprovider", file)
-            val mail = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_EMAIL, arrayOf(activity.getString(R.string.email_recipient)))
+            // To whom is the user's business: nothing is filled in
+            val share = Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_SUBJECT, activity.getString(R.string.email_subject))
-                .putExtra(Intent.EXTRA_TEXT, activity.getString(R.string.email_prefix_message))
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            activity.startActivity(Intent.createChooser(mail, activity.getString(R.string.email_chooser_title)))
-        } catch (e: ActivityNotFoundException) {
-            Notice.failed(activity, R.string.toast_no_email_clients)
+            activity.startActivity(Intent.createChooser(share, activity.getString(R.string.title_share_performance_logs_button)))
         } catch (e: java.io.IOException) {
             LimeLog.warning("Settings: could not write the log file: $e")
             Notice.failed(activity, R.string.pref_error_occurred, e.message)

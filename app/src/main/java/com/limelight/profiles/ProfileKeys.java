@@ -65,7 +65,7 @@ public final class ProfileKeys {
             "checkbox_smart_clipboard_sync_toast",
             "checkbox_enable_sticky_modifier_key_virtual_keyboard",
             // What the PC does
-            "checkbox_enable_sops",
+            SettingsLayers.RETIRED,
             "checkbox_host_audio",
             // Control Deck: on or off, its glass, and which of its profiles
             "checkbox_enable_crown",

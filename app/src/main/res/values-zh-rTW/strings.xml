@@ -118,16 +118,8 @@
 	<string name="perf_overlay_drawdelay">延遲：%1$.2f ms</string>
 
 	<!-- Performance Report Sharing -->
-	<string name="email_prefix_message">
-		請將此電子郵件原樣發送至 artemistics.logs@gmail.com 以支持社群。\n
-		您分享的效能數據將有助於改善並擴充資料集，該資料集可在以下位置取得：\n
-		https://tinyurl.com/artemis-performance\n\n
-	</string>
 
-	<string name="email_recipient">artemistics.logs@gmail.com</string>
 	<string name="email_subject">Artemistics - 效能日誌</string>
-	<string name="email_chooser_title">傳送效能日誌...</string>
-	<string name="toast_no_email_clients">未安裝電子郵件用戶端。</string>
 	<string name="toast_no_logs">尚未儲存任何效能數據。</string>
 
 	<!-- AppList activity -->
@@ -235,8 +227,6 @@
 	<string name="summary_checkbox_small_icon_mode">在應用程式格狀檢視中使用較小封面圖，可在同一畫面顯示更多應用程式</string>
 
 	<string name="category_host_settings">主機設定</string>
-	<string name="title_checkbox_enable_sops">最佳化遊戲設定</string>
-	<string name="summary_checkbox_enable_sops">允許 GFE 調整遊戲設定以達到最佳串流效果</string>
 	<string name="title_checkbox_host_audio">在電腦播放音訊</string>
 	<string name="summary_checkbox_host_audio">在電腦與此裝置同時播放音訊</string>
 
@@ -454,7 +444,7 @@
 	<string name="summary_trackpad_swap_axis">在部分裝置上，觸控板輸入可能發生軸向旋轉。啟用此選項或有幫助。</string>
 
 	<string name="title_checkbox_force_qwerty">強制使用 QWERTY 佈局</string>
-	<string name="summary_checkbox_force_qwerty">強制使用 QWERTY 鍵盤佈局。\nGFE 需要。\n若要使用其他佈局，請關閉此選項。</string>
+	<string name="summary_checkbox_force_qwerty">強制使用 QWERTY 鍵盤佈局。\n若要使用其他佈局，請關閉此選項。</string>
 
 	<string name="title_checkbox_back_as_meta">返回鍵作為 Meta</string>
 	<string name="summary_back_as_meta">在按下實體返回鍵時送出 Meta（Win）鍵。</string>

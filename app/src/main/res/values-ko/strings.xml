@@ -94,8 +94,6 @@
     <string name="title_checkbox_small_icon_mode">작은 아이콘 사용</string>
     <string name="summary_checkbox_small_icon_mode">한 화면에서 더 많은 게임을 볼 수 있게 게임을 더 작게 표시합니다</string>
     <string name="category_host_settings">호스트 설정</string>
-    <string name="title_checkbox_enable_sops">게임 설정 최적화</string>
-    <string name="summary_checkbox_enable_sops">GeForce Experience 전용입니다 (Apollo, Sunshine은 무시)</string>
     <string name="title_checkbox_host_audio">PC에서 소리 재생</string>
     <string name="summary_checkbox_host_audio">이 기기와 PC에서 함께 소리를 냅니다</string>
     <string name="category_advanced_settings">고급 설정</string>
@@ -289,10 +287,7 @@
     <string name="pair_pin_length_msg">PIN 4자리를 모두 넣으세요</string>
     <string name="pair_passphrase_length_msg">암호 문구를 4자 이상 넣으세요</string>
     <string name="perf_overlay_drawdelay">지연: %1$.2f ms</string>
-    <string name="email_prefix_message">커뮤니티를 돕기 위해 이 이메일을 그대로 artemistics.logs@gmail.com 으로 보내 주세요.\n공유해 주신 성능 데이터는 아래 데이터셋을 개선하고 확장하는 데 사용됩니다:\nhttps://tinyurl.com/artemis-performance\n\n</string>
     <string name="email_subject">Dalbit - 성능 로그</string>
-    <string name="email_chooser_title">성능 로그 보내기…</string>
-    <string name="toast_no_email_clients">설치된 이메일 앱이 없습니다.</string>
     <string name="toast_no_logs">저장된 성능 데이터가 아직 없습니다.</string>
     <string name="applist_menu_start_vdisplay">가상 디스플레이에서 시작</string>
     <string name="applist_menu_start_primarydisplay">기본 디스플레이에서 시작</string>
@@ -427,7 +422,7 @@
     <string name="title_trackpad_swap_axis">트랙패드 X축과 Y축 바꾸기</string>
     <string name="summary_trackpad_swap_axis">트랙패드 축이 돌아가 있으면 켜 보세요</string>
     <string name="title_checkbox_force_qwerty">QWERTY 레이아웃 강제</string>
-    <string name="summary_checkbox_force_qwerty">QWERTY 배열을 강제합니다 (GeForce Experience에는 필요)</string>
+    <string name="summary_checkbox_force_qwerty">QWERTY 배열을 강제합니다</string>
     <string name="title_checkbox_back_as_meta">뒤로 버튼을 Meta 키로</string>
     <string name="summary_back_as_meta">물리 뒤로 버튼을 누르면 Meta(Win) 키를 보냅니다.</string>
     <string name="title_checkbox_right_alt_as_meta">오른쪽 Alt를 Command 키로 (Mac)</string>
@@ -616,7 +611,6 @@
     <string name="detail_reduce_refresh_rate" formatted="false">스트리밍 FPS에 맞춰 이 기기 화면의 주사율을 낮출 수 있게 합니다.\n\n예: 120Hz 화면에서 60FPS로 스트리밍하면 화면을 60Hz로 바꿉니다.\n• 장점: 프레임과 주사율이 맞아 미세한 끊김(저더)이 줄고, 배터리를 아낍니다.\n• 단점: 화면 주사율이 낮아지는 만큼 표시 지연이 약간 늘 수 있습니다.\n\n끄면 화면을 높은 주사율로 유지합니다.</string>
     <string name="detail_full_range" formatted="false">영상의 밝기 범위를 제한(16~235) 대신 전체(0~255)로 요청하는 실험적 옵션입니다.\n\n• 기기가 제대로 처리하면 아주 어둡거나 밝은 부분의 계조가 조금 더 살아납니다.\n• 제대로 처리하지 못하면 검은색이 회색으로 뜨거나, 어두운 부분과 밝은 부분이 뭉개집니다.\n\n대부분은 끄는 것이 안전합니다.\n켰을 때 화면이 이상하면 바로 끄세요.</string>
     <string name="detail_prevent_packet_loss" formatted="false">스트리밍 중 20ms마다 PC로 아주 작은 빈 패킷을 보냅니다.\n\n일부 기기와 공유기는 받기만 하는 연결에서 Wi-Fi 절전에 들어가 영상 패킷을 놓치는데, 계속 데이터를 보내서 이를 막습니다.\n원인을 알 수 없는 패킷 손실이 생길 때 켜 보세요.\n배터리와 데이터를 아주 조금 더 씁니다.</string>
-    <string name="detail_sops" formatted="false">NVIDIA GeForce Experience 호스트에서 스트리밍 해상도에 맞게 게임 그래픽 설정을 자동으로 바꾸게 합니다.\n\nApollo, Vibepollo, Sunshine에서는 쓰이지 않는 설정입니다.</string>
     <string name="title_device_vibration">기기 진동 사용</string>
     <string name="summary_device_vibration">컨트롤러 진동을 이 기기의 진동으로 대신 냅니다</string>
     <string name="device_fallback_off">끄기</string>

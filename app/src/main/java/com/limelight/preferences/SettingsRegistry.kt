@@ -427,8 +427,6 @@ object SettingsRegistry {
     }
 
     private fun hostAndGeneralRows() = rows(SettingSection.HOST, SettingGroup.ADVANCED) {
-        toggle("checkbox_enable_sops", R.string.title_checkbox_enable_sops,
-            R.string.summary_checkbox_enable_sops, default = true)
         toggle("checkbox_host_audio", R.string.title_checkbox_host_audio, R.string.summary_checkbox_host_audio,
             group = SettingGroup.AUDIO)
     } + rows(SettingSection.GENERAL, SettingGroup.INPUT) {

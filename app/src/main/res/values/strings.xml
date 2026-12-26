@@ -169,16 +169,8 @@
     <string name="perf_overlay_drawdelay"> Delay: %1$.2f ms</string>
 
     <!-- Performance Report Sharing -->
-    <string name="email_prefix_message">
-        Please send this email as-is to artemistics.logs@gmail.com to support the community.\n
-        Your shared performance data will help improve and expand the dataset available at:\n
-        https://tinyurl.com/artemis-performance\n\n
-    </string>
 
-    <string name="email_recipient">artemistics.logs@gmail.com</string>
     <string name="email_subject">Dalbit - Performance Log</string>
-    <string name="email_chooser_title">Send performance log...</string>
-    <string name="toast_no_email_clients">No email clients installed.</string>
     <string name="toast_no_logs">There is no performance data stored yet.</string>
 
     <!-- AppList activity -->
@@ -286,8 +278,6 @@
     <string name="summary_checkbox_small_icon_mode">Smaller box art in the app grid allows more apps to be visible on screen</string>
 
     <string name="category_host_settings">Host Settings</string>
-    <string name="title_checkbox_enable_sops">Optimize game settings</string>
-    <string name="summary_checkbox_enable_sops">GeForce Experience only.\nNot used by Apollo or Sunshine.</string>
     <string name="title_checkbox_host_audio">Play audio on PC</string>
     <string name="summary_checkbox_host_audio">Play audio from the computer and this device</string>
 
@@ -468,7 +458,7 @@
     <string name="title_trackpad_swap_axis">Swap X and Y axis of the trackpad input</string>
     <string name="summary_trackpad_swap_axis">On some devices, trackpad input may be rotated in axis.\nEnabling this option may help.</string>
     <string name="title_checkbox_force_qwerty">Force QWERTY layout</string>
-    <string name="summary_checkbox_force_qwerty">Force use QWERTY keyboard layout.\nRequired by GeForce Experience.\nTurn off if you want to use a different keyboard layout.</string>
+    <string name="summary_checkbox_force_qwerty">Force use QWERTY keyboard layout.\nTurn off if you want to use a different keyboard layout.</string>
     <string name="title_checkbox_back_as_meta">Back button as Meta</string>
     <string name="summary_back_as_meta">Send Meta(Win) key on physical back button press.</string>
     <string name="title_checkbox_right_alt_as_meta">Right Alt as Command (Mac)</string>
@@ -671,7 +661,6 @@
     <string name="detail_reduce_refresh_rate" formatted="false">Allows this screen\'s refresh rate to be lowered to match the stream FPS.\n\nExample: on a 120 Hz screen, a 60 FPS stream switches the screen to 60 Hz.\n• Pros: frames line up with the refresh rate, reducing judder, and it saves battery.\n• Cons: the lower refresh rate can add a little display latency.\n\nWhen off, the screen stays at its higher refresh rate.</string>
     <string name="detail_full_range" formatted="false">An experimental option that requests full range (0-255) video instead of limited range (16-235).\n\n• If the device handles it correctly, very dark and bright areas keep a bit more detail.\n• If not, blacks turn gray, or shadows and highlights get crushed.\n\nOff is the safe choice.\nTurn it off right away if the picture looks wrong.</string>
     <string name="detail_prevent_packet_loss" formatted="false">Sends a tiny empty packet to the PC every 20 ms while streaming.\n\nSome devices and routers put Wi-Fi into power saving on connections that only receive, which drops video packets; sending data keeps it awake.\nTry it if you see packet loss with no clear cause.\nIt uses a tiny bit more battery and data.</string>
-    <string name="detail_sops" formatted="false">Lets an NVIDIA GeForce Experience host change game graphics settings to suit the stream resolution.\n\nNot used by Apollo, Vibepollo or Sunshine.</string>
     <string name="title_device_vibration">Vibrate this device</string>
     <string name="summary_device_vibration">Use the phone\'s vibration motor for controller rumble</string>
     <string name="device_fallback_off">Off</string>

@@ -216,8 +216,6 @@
     <string name="summary_checkbox_small_icon_mode">Hiển thị biểu tượng nhỏ hơn trong lưới ứng dụng để hiển thị nhiều ứng dụng hơn</string>
 
     <string name="category_host_settings">Cài đặt máy chủ</string>
-    <string name="title_checkbox_enable_sops">Tối ưu hóa cài đặt trò chơi</string>
-    <string name="summary_checkbox_enable_sops">Cho phép GFE sửa đổi cài đặt trò chơi để phát trực tuyến tối ưu</string>
     <string name="title_checkbox_host_audio">Phát âm thanh trên PC</string>
     <string name="summary_checkbox_host_audio">Phát âm thanh từ máy tính và thiết bị này</string>
 
@@ -396,7 +394,7 @@
     <string name="title_trackpad_swap_axis">Hoán đổi trục X và Y của trackpad</string>
     <string name="summary_trackpad_swap_axis">Trên một số thiết bị, tín hiệu đầu vào từ trackpad có thể bị xoay trục. Bật tùy chọn này có thể giúp khắc phục.</string>
     <string name="title_checkbox_force_qwerty">Bắt buộc dùng bố cục QWERTY</string>
-    <string name="summary_checkbox_force_qwerty">Bắt buộc sử dụng bố cục bàn phím QWERTY.\nYêu cầu bởi GFE.\nTắt nếu bạn muốn dùng bố cục bàn phím khác.</string>
+    <string name="summary_checkbox_force_qwerty">Bắt buộc sử dụng bố cục bàn phím QWERTY.\nTắt nếu bạn muốn dùng bố cục bàn phím khác.</string>
     <string name="title_checkbox_back_as_meta">Nút quay lại thành Meta</string>
     <string name="summary_back_as_meta">Gửi phím Meta (Win) khi nhấn nút vật lý quay lại.</string>
     <string name="title_back_as_guide">Nút quay lại thành Guide</string>

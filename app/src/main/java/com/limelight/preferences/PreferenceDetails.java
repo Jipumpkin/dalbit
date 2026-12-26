@@ -69,7 +69,6 @@ public final class PreferenceDetails {
         DETAILS.put("checkbox_reduce_refresh_rate", R.string.detail_reduce_refresh_rate);
         DETAILS.put("checkbox_full_range", R.string.detail_full_range);
         DETAILS.put("checkbox_prevent_packet_loss", R.string.detail_prevent_packet_loss);
-        DETAILS.put("checkbox_enable_sops", R.string.detail_sops);
 
         HOST_SETTINGS.put("list_resolution", R.string.host_setting_resolution);
         HOST_SETTINGS.put("edit_diy_w_h", R.string.host_setting_resolution);

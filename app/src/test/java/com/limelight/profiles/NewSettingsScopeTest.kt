@@ -349,23 +349,23 @@ class NewSettingsScopeTest {
     fun importTakesOverWhatAnotherAppChanged() {
         val audio = spec("checkbox_host_audio")
         val clipboard = spec("checkbox_smart_clipboard_sync")
-        val sops = spec("checkbox_enable_sops")
+        val toast = spec("checkbox_smart_clipboard_sync_toast")
         val app3 = StreamTarget("pc-b", ProfilesManager.appKey("pc-b", "app-3", 3))
-        layers.putAll(app3.appLayer!!, mapOf(audio.key to true, clipboard.key to true, sops.key to false, "current_config_id" to "deck"))
+        layers.putAll(app3.appLayer!!, mapOf(audio.key to true, clipboard.key to true, toast.key to false, "current_config_id" to "deck"))
         model.openPc(pcA)
-        model.set(sops, false)
+        model.set(toast, false)
         model.openApp(app1)
         model.set(clipboard, false)
         model.set(audio, true)
 
-        // The same already: audio. The PC's own sops is not the app's.
+        // The same already: audio. The PC's own toast is not the app's.
         val items = model.settings.importable(app3).associateBy { it.spec }
-        assertEquals(setOf(clipboard, sops), items.keys)
+        assertEquals(setOf(clipboard, toast), items.keys)
         assertTrue(items[clipboard]!!.replaces)
-        assertFalse(items[sops]!!.replaces)
+        assertFalse(items[toast]!!.replaces)
 
         model.importFrom(app3)
-        assertEquals(mapOf(audio.key to true, clipboard.key to true, sops.key to false), layers.values(StreamTarget("pc-a", app1.key).appLayer!!))
+        assertEquals(mapOf(audio.key to true, clipboard.key to true, toast.key to false), layers.values(StreamTarget("pc-a", app1.key).appLayer!!))
         assertTrue(model.settings.importable(app3).isEmpty())
         assertEquals("deck", layers.values(app3.appLayer!!)["current_config_id"])
         assertEquals(true, stream("pc-a", "app-1", 1).getBoolean(clipboard.key, false))

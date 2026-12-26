@@ -139,8 +139,6 @@
     <string name="title_checkbox_small_icon_mode">Verwende kleine Cover</string>
     <string name="summary_checkbox_small_icon_mode">Verwende kleine Cover in der Rasteransicht, um mehr gleichzeitig anzeigen zu können</string>
     <string name="category_host_settings">Host Einstellungen</string>
-    <string name="title_checkbox_enable_sops">Spieleinstellungen optimieren</string>
-    <string name="summary_checkbox_enable_sops">GFE erlauben, die Spieleinstellungen für ein optimales Streaming zu ändern</string>
     <string name="title_checkbox_host_audio">Audio auf dem Host wiedergeben</string>
     <string name="summary_checkbox_host_audio">Audio auf dem Host und auf diesem Gerät wiedergeben</string>
     <string name="category_advanced_settings">Erweiterte Einstellungen</string>
@@ -231,14 +229,7 @@
     <string name="pcview_menu_eol">NVIDIA GameStream End-of-Service</string>
     <string name="summary_share_performance_logs">Teile deine Leistungsdaten mit Freunden oder unserer Community. Wenn du sie an artemistics.logs@gmail.com sendest, erscheinen sie automatisch auf https://tinyurl.com/artemis-performance.</string>
     <string name="title_share_performance_logs_button">Leistungsdaten teilen</string>
-    <string name="email_prefix_message">
-    Bitte sende diesen Anhang unverändert an artemistics.logs@gmail.com, wenn du unsere Community unterstützen möchtest.\n
-    Deine geteilten Leistungsdaten helfen, den verfügbaren Datensatz zu verbessern und zu erweitern:\n
-     https://tinyurl.com/artemis-performance\n\n</string>
-    <string name="email_recipient">artemistics.logs@gmail.com</string>
     <string name="email_subject">Artemistics - Performance Log</string>
-    <string name="email_chooser_title">Performance Log senden...</string>
-    <string name="toast_no_email_clients">Keine E-Mail-Clients installiert.</string>
     <string name="toast_no_logs">Es sind noch keine Leistungsdaten gespeichert.</string>
     <string name="title_enable_commit_text">Commit-Text-Eingabe (Swipe/Spracherkennung) aktivieren</string>
     <string name="summary_enable_commit_text">Überträgt mehrzeilige Texte von Bildschirmtastaturen (Swipeeingabe, Wortvorschläge, Spracherkennung). Kann Spiele stören, die einzelne Tastendrücke erwarten.</string>

@@ -29,7 +29,7 @@ class SettingsLayers(private val store: SharedPreferences) {
     }
 
     /** How many settings a layer changes. */
-    fun count(layer: Layer): Int = values(layer).size
+    fun count(layer: Layer): Int = values(layer).keys.count { it != RETIRED }
 
     fun has(layer: Layer, key: String): Boolean = store.contains(layer.prefix + key)
 
@@ -98,6 +98,9 @@ class SettingsLayers(private val store: SharedPreferences) {
         private const val PRESETS_PREFIX = "presets|"
 
         /** The settings a PC or an app can change. */
+        /** "Optimize game settings", for GeForce Experience only. Nothing shows it any more, but what is stored is kept. */
+        const val RETIRED = "checkbox_enable_sops"
+
         @JvmField val OVERRIDABLE: Set<String> = ProfileKeys.NETWORK + ProfileKeys.USAGE
 
         @JvmStatic fun of(context: Context) =
