@@ -1,5 +1,5 @@
 // No reference: Kyant's catalog and DELOS-STREAM have nothing for a mouse pointer. What it does is Apple's (HIG, Pointing devices,
-// and WWDC25 208): docs/ui/애플-2차-분석.md C2.
+// and WWDC25 208): docs/ui/글래스-규칙.md, "마우스를 올렸을 때".
 package com.limelight.ui.glass
 
 import androidx.compose.animation.core.Animatable

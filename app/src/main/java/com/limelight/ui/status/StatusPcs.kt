@@ -1,4 +1,4 @@
-// No reference: which PC the status panel speaks of is the user's own rule (liquid-glass-plan.md, small task 3).
+// No reference: which PC the status panel speaks of is the user's own rule (docs/ui/상단-바.md).
 package com.limelight.ui.status
 
 import android.content.Context

@@ -1,4 +1,4 @@
-// No reference: Kyant's switch and slider are silent. Where an iPhone taps back: docs/ui/애플-2차-분석.md C13.
+// No reference: Kyant's switch and slider are silent. Where an iPhone taps back: docs/ui/글래스-규칙.md, "손끝의 진동".
 package com.limelight.ui.glass
 
 import android.os.SystemClock

@@ -29,7 +29,7 @@ import java.util.UUID;
 import static org.junit.Assert.*;
 
 /**
- * Settings layers (liquid-glass-plan.md, step 1): which layer wins, display presets over the
+ * Settings layers (docs/ui/디자인-결정.md 4): which layer wins, display presets over the
  * layers for network settings, and the one-time move from app-linked presets.
  */
 @Config(sdk = {33}, shadows = {com.limelight.shadows.ShadowMoonBridge.class, com.limelight.shadows.ShadowGameManager.class})

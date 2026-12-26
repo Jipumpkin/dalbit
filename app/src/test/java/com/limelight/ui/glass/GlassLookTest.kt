@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The setting for how clear the glass is (liquid-glass-plan.md, bundle 7): nothing changes in the middle, and text can be read all the way. */
+/** The setting for how clear the glass is (docs/ui/글래스-규칙.md 2, GlassLook): nothing changes in the middle, and text can be read all the way. */
 @Config(sdk = [33], shadows = [com.limelight.shadows.ShadowMoonBridge::class, com.limelight.shadows.ShadowGameManager::class])
 @RunWith(RobolectricTestRunner::class)
 class GlassLookTest {
@@ -93,7 +93,7 @@ class GlassLookTest {
         }
     }
 
-    /** ux-기준.md, V1: over the brightest there can be. */
+    /** docs/ui/ux-기준.md, V1: over the brightest there can be. */
     @Test
     fun textCanBeReadOverWhite() {
         for (i in 0..100 step 5) {

@@ -3,7 +3,7 @@ package com.limelight.ui.glass
 // No reference: the layout is the user's own pick from the prototype (canvas row "8. 상단 바 · G+H",
 // status line variant 2), modelled on the iPad status bar and large titles and on the Mac's
 // Control Center. Looked in the Kyant catalog, DELOS-STREAM and Artemis: none has an app-drawn
-// status bar. See liquid-glass-plan.md §9.
+// status bar. See docs/ui/상단-바.md.
 
 import android.app.Activity
 import android.os.Build

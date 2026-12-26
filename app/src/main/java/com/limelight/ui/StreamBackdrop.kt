@@ -357,7 +357,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     companion object {
         /**
          * Whether "Button glass" is offered in the settings. The blurred glass is ready, but what it costs a real stream
-         * was not measured yet (2026-12-26, docs/ui/애플-2차-분석.md, H2). Until then [PREF_TRY] shows it on one device.
+         * was not measured yet (2026-12-26, docs/기록/애플-2차-분석.md, "H2 결과"). Until then [PREF_TRY] shows it on one device.
          */
         private const val OFFERED = false
         const val PREF_TRY = "dalbit_debug_blur"

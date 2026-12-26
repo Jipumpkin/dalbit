@@ -1,4 +1,4 @@
-// 참고: liquid-glass-plan.md 4단계 (PC 카드의 슬라이더 버튼, 앱 메뉴의 "이 앱의 스트리밍 설정").
+// 참고: docs/ui/디자인-결정.md 4절 (PC 카드의 슬라이더 버튼, 앱 메뉴의 "이 앱의 스트리밍 설정").
 package com.limelight.ui.settings
 
 import android.content.Context

@@ -13,7 +13,7 @@ import com.limelight.profiles.SettingsLayers
 import com.limelight.ui.glass.GlassLook
 
 /**
- * Every setting, as a code table (liquid-glass-plan.md, step 4-1). The settings screen and its
+ * Every setting, as a code table (docs/ui/디자인-결정.md 4). The settings screen and its
  * search read it. SettingsRegistryTest compares the defaults with PreferenceConfiguration.
  */
 

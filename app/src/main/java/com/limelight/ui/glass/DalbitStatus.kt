@@ -1,4 +1,4 @@
-// No reference: see DalbitTopBar.kt. The panel measures what the user's design asks for (liquid-glass-plan.md, small task 3).
+// No reference: see DalbitTopBar.kt. The panel measures what the user's design asks for (docs/ui/상단-바.md).
 package com.limelight.ui.glass
 
 import android.content.BroadcastReceiver

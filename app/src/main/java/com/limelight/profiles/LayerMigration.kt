@@ -10,7 +10,7 @@ import java.util.UUID
 
 /**
  * One-time move from settings presets linked to apps (usage profiles) to per-app settings
- * layers (liquid-glass-plan.md, step 1, "옮기기"):
+ * layers (docs/기록/개편-0-3단계.md, "1단계"):
  * - a preset linked to one app of one PC: its settings become that app's own settings;
  * - a preset linked to every app of a name: the same, for each known PC that has an app of
  *   that name (from the cached app lists); the link is then dropped;

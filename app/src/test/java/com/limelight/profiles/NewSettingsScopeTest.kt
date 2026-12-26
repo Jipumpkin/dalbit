@@ -36,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The new settings screen's scopes (liquid-glass-plan.md, step 4-2): a value changed for a PC or an
+ * The new settings screen's scopes (docs/ui/디자인-결정.md 4): a value changed for a PC or an
  * app is stored there only, and a stream prepared the way Game does it reads what the screen shows.
  * In this package to reset [ProfilesManager.instance].
  */

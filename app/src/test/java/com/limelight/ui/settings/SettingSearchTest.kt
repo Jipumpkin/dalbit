@@ -7,7 +7,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** What the settings search finds (liquid-glass-plan.md, step 4-6). */
+/** What the settings search finds (docs/ui/ux-기준.md 2). */
 class SettingSearchTest {
     private fun found(text: String, query: String): String? = Searchable(text).find(Searchable(query))?.let { text.substring(it) }
 

@@ -3,7 +3,7 @@
 // before the light is there shows it all the same, the light fades from its middle on and reaches further, it stays in the
 // round shape and not in its rectangle, it can lie over the content, a card can press it without the gesture (CardPress),
 // a glass of its own shape can draw it (DropGlass), the light has springs of its own and stays where the finger was
-// (docs/ui/애플-2차-분석.md C14), and it answers a mouse pointer (Hover.kt).
+// (docs/ui/글래스-규칙.md, "누를 때의 빛"), and it answers a mouse pointer (Hover.kt).
 package com.limelight.ui.glass.liquid
 
 import androidx.compose.animation.core.Animatable

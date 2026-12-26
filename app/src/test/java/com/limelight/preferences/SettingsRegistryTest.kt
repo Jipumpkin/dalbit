@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The settings table: its own consistency, and its defaults against PreferenceConfiguration
- * (liquid-glass-plan.md, step 4-1).
+ * (docs/ui/디자인-결정.md 4).
  */
 @Config(
     sdk = [33],

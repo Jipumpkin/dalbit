@@ -107,7 +107,7 @@ class TintMotionTest {
         assertTrue("on its way back at once", press.x < 0.7)
     }
 
-    /** iOS 26.1: docs/ui/애플-2차-분석.md C14 */
+    /** iOS 26.1: docs/ui/애플-자료.md 3.1 */
     @Test fun theLightIsQuicklyThereAndSlowlyGone() {
         press.press()
         repeat(10) {

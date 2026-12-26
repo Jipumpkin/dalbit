@@ -1,4 +1,4 @@
-// 참고: 모양은 docs/ui/애플-2차-분석.md의 E4와 "H3 설계" 2. 뜨는 방법은 NetworkTestWindow.kt, 문구와 부르는 법은 옛 utils/UiHelper.displayConfirmationDialog.
+// 참고: 모양은 docs/기록/애플-2차-분석.md의 E4. 뜨는 방법은 NetworkTestWindow.kt, 문구와 부르는 법은 옛 utils/UiHelper.displayConfirmationDialog.
 package com.limelight.ui.glass
 
 import android.app.Activity

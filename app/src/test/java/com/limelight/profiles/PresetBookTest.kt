@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Editing display presets in the new settings (liquid-glass-plan.md, step 4-5): nothing is stored
+ * Editing display presets in the new settings (docs/ui/디자인-결정.md 4): nothing is stored
  * before saving, and a change to one PC's presets never reaches the shared ones or another PC's.
  * In this package to reset [ProfilesManager.instance].
  */

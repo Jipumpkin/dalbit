@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 /**
  * Per-PC and per-app settings overrides: the layers between the main settings and the display
- * preset (liquid-glass-plan.md, step 1). Each layer keeps only the settings that were changed
+ * preset (docs/ui/디자인-결정.md 4). Each layer keeps only the settings that were changed
  * for it, so its size is the "N custom settings" a screen shows.
  *
  * Ported from DELOS-STREAM `GameSettingsStore` (GPL-3.0, same as this project): sparse

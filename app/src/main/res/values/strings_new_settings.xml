@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The new settings screen (liquid-glass-plan.md, step 4-2). -->
+<!-- The new settings screen (docs/ui/디자인-결정.md 4). -->
 <resources>
     <string name="settings_title">Streaming settings</string>
     <string name="settings_scope">Settings scope</string>
