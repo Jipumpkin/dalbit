@@ -63,6 +63,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     private val placed = Matrix()
     private val drawn = Matrix()
     private val local = Matrix()
+    private val finePlace = Matrix()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var over = 0
 
@@ -81,6 +82,18 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
             if (going) main.post(next)
         }
     private var waits = false
+
+    /** Whether [fine] is wanted, too. */
+    @Volatile var alsoFine = false
+    private var finePicture: BitmapShader? = null
+    /** The same picture twice as sharp and not blurred, nor with its colours made stronger. Null until there is one. Placed by [behind], as [film] is. */
+    val fine: BitmapShader? get() = if (alsoFine) finePicture else null
+    /** Where the stream is on the canvas. Far away on the sides where there is nothing beside it. */
+    val film = RectF()
+    private var filmWide = 0f
+    private var filmHigh = 0f
+    private var more = 0
+    private var filmBars = 0
 
     /** How much there is of the picture: it comes over a moment, so that nothing jumps. */
     val shown: Float get() = if (picture == null) 0f else ((SystemClock.uptimeMillis() - pictureSince) / FADE_MS).coerceIn(0f, 1f)
@@ -121,6 +134,16 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         if (!placed.invert(local)) return null
         local.preConcat(toScreen)
         shader.setLocalMatrix(local)
+        finePicture?.let {
+            finePlace.set(local)
+            finePlace.preTranslate(more.toFloat(), more.toFloat())
+            finePlace.preScale(0.5f, 0.5f)
+            it.setLocalMatrix(finePlace)
+        }
+        film.set(more.toFloat(), more.toFloat(), filmWide + more, filmHigh + more)
+        local.mapRect(film)
+        if (filmBars and 1 == 0) { film.left = -FAR; film.right = FAR }
+        if (filmBars and 2 == 0) { film.top = -FAR; film.bottom = FAR }
         paint.shader = shader
         paint.alpha = (255 * alpha.coerceIn(0f, 1f) * shown).roundToInt()
         if (over != this.over) {
@@ -135,6 +158,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         main.removeCallbacks(next)
         worker?.quitSafely()
         picture = null
+        finePicture = null
     }
 
     private fun allowed() = !closed && power?.isPowerSaveMode != true && stream()?.windowVisibility == View.VISIBLE
@@ -157,14 +181,16 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     private fun clear() {
         if (picture == null) return
         picture = null
+        finePicture = null
         redraw()
     }
 
     private fun request(view: SurfaceView) {
         requested = SystemClock.uptimeMillis()
         val round = round
-        val w = view.width / SHRINK
-        val h = view.height / SHRINK
+        // So that it can be halved twice with nothing left over: the picture would end up a little too low and too far right
+        val w = view.width / SHRINK / 4 * 4
+        val h = view.height / SHRINK / 4 * 4
         if (w < 8 || h < 8 || !view.holder.surface.isValid) return arrived(null, round)
         val into = copy?.takeIf { it.width == w && it.height == h }
             ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { copy = it }
@@ -173,7 +199,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         val bars = bars(view)
         try {
             PixelCopy.request(view, into, { result ->
-                val soft = if (result == PixelCopy.SUCCESS) softener.soften(into, softness, bars) else null
+                val soft = if (result == PixelCopy.SUCCESS) softener.soften(into, softness, bars, alsoFine) else null
                 main.post { arrived(soft, round) }
             }, handler)
         } catch (_: IllegalArgumentException) {
@@ -202,6 +228,10 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
                     // Inside of another shader the paint does not say so
                     if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
                 }
+                // Not dark at the edge of the stream: what reads it there mixes it away itself
+                finePicture = soft.fine?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }?.apply {
+                    if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
+                }
             }
             if (soft.changed || moved || fading) stills = 0 else stills++
             // A still picture is looked at less often. Now and then it is drawn all the same, to see if anything asks for it
@@ -217,6 +247,10 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     /** Where the stream is on the screen; true if that is new. It may be enlarged and moved. */
     private fun place(soft: Softener.Result): Boolean {
         val view = stream() ?: return false
+        more = soft.more
+        filmWide = soft.bitmap.width - 2f * more
+        filmHigh = soft.bitmap.height - 2f * more
+        filmBars = soft.bars
         placed.reset()
         view.transformMatrixToGlobal(placed)
         placed.preScale(view.width.toFloat() / (soft.bitmap.width - 2 * soft.more), view.height.toFloat() / (soft.bitmap.height - 2 * soft.more))
@@ -242,8 +276,8 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
 
     /** Halves the copy twice more and blurs it. A copy as small as that would let small lights flicker. For one thread only. */
     internal class Softener(private val density: Float) {
-        /** [more]: how many pixels there are around the stream's own. */
-        class Result(val bitmap: Bitmap, val changed: Boolean, val more: Int)
+        /** [more]: how many pixels there are around the stream's own, for the black at the sides [bars]. [fine]: twice as sharp and without those. */
+        class Result(val bitmap: Bitmap, val changed: Boolean, val more: Int, val bars: Int, val fine: Bitmap?)
 
         /** Twice a box this far to each side is about as soft as a blur of [blur] dp. */
         private fun reach(blur: Float) = ((sqrt(6 * (blur * density / (4 * SHRINK)).let { it * it } + 1) - 1) / 2).roundToInt().coerceAtLeast(1)
@@ -262,10 +296,17 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         private var around = IntArray(0)
         /** Three, as the one on the screen and the one before it may still be read. */
         private var ring = emptyArray<Bitmap>()
+        /** As [ring], but only there when it is asked for. */
+        private var fineRing = emptyArray<Bitmap>()
         private var at = 0
+        /** Whether the picture before has a fine one. */
+        private var hadFine = false
 
-        /** @param bars see [StreamBackdrop.bars]. The black goes into the blur, which else ends in a sharp line there */
-        fun soften(copy: Bitmap, blur: Float = BUTTON_BLUR, bars: Int = 0): Result {
+        /**
+         * @param bars see [StreamBackdrop.bars]. The black goes into the blur, which else ends in a sharp line there
+         * @param fine whether [Result.fine] is wanted
+         */
+        fun soften(copy: Bitmap, blur: Float = BUTTON_BLUR, bars: Int = 0, fine: Boolean = false): Result {
             val reach = reach(blur)
             val more = if (bars == 0) 0 else 2 * reach + 1
             if (copy.width / 4 != w || copy.height / 4 != h || copy.width * copy.height != full.size) {
@@ -275,6 +316,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
                 half = IntArray(4 * w * h)
                 small = IntArray(w * h)
                 before = IntArray(w * h)
+                fineRing = emptyArray()
                 wide = 0
             }
             if (wide != w + 2 * more || high != h + 2 * more) {
@@ -289,7 +331,9 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
             copy.copyPixelsToBuffer(java.nio.IntBuffer.wrap(full))
             halve(full, copy.width, half, 2 * w, 2 * h)
             halve(half, 2 * w, small, w, h, SATURATION)
-            if (reach == this.reach && bars == this.bars && small.contentEquals(before)) return Result(ring[at], false, more)
+            if (reach == this.reach && bars == this.bars && (hadFine || !fine) && small.contentEquals(before)) {
+                return Result(ring[at], false, more, bars, if (fine) fineRing[at] else null)
+            }
             this.reach = reach
             this.bars = bars
             small.copyInto(before)
@@ -301,7 +345,12 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
             }
             at = (at + 1) % ring.size
             ring[at].copyPixelsFromBuffer(java.nio.IntBuffer.wrap(around))
-            return Result(ring[at], true, more)
+            hadFine = fine
+            if (fine) {
+                if (fineRing.isEmpty()) fineRing = Array(ring.size) { Bitmap.createBitmap(2 * w, 2 * h, Bitmap.Config.ARGB_8888) }
+                fineRing[at].copyPixelsFromBuffer(java.nio.IntBuffer.wrap(half))
+            }
+            return Result(ring[at], true, more, bars, if (fine) fineRing[at] else null)
         }
     }
 
@@ -321,6 +370,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         private const val FADE_MS = 200f
         /** The copy has this much fewer pixels each way than the stream has on the screen. */
         private const val SHRINK = 4
+        private const val FAR = 1e6f
         /** For the buttons of the Control Deck. What has words on it takes more. */
         const val BUTTON_BLUR = 8f
         private const val SATURATION = 346 // 135% of 256

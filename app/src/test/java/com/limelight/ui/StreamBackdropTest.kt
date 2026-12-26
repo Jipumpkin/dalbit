@@ -94,6 +94,29 @@ class StreamBackdropTest {
         assertEquals(Color.WHITE, one.bitmap.getPixel(5, 5))
     }
 
+    @Test fun `the sharper picture is there when it is asked for`() {
+        val softener = StreamBackdrop.Softener(2.5f)
+        val edge = picture(160, 128) { x, _ -> if (x < 80) Color.BLACK else Color.WHITE }
+        assertEquals(null, softener.soften(edge).fine)
+        // Though the picture is the same
+        val one = softener.soften(edge, bars = 0, fine = true)
+        assertTrue(one.changed)
+        val fine = one.fine!!
+        assertEquals(80, fine.width)
+        assertEquals(64, fine.height)
+        assertEquals(listOf(0, 0, 255, 255), (38..41).map { Color.red(fine.getPixel(it, 30)) })
+        val again = softener.soften(edge, fine = true)
+        assertTrue(!again.changed && again.fine === fine)
+        val other = softener.soften(picture(160, 128) { _, _ -> Color.RED }, fine = true)
+        assertTrue(other.changed && other.fine !== fine)
+        // Another size, and black beside it, which the sharper one has not
+        val large = softener.soften(picture(320, 192) { _, _ -> Color.WHITE }, bars = 2, fine = true)
+        assertEquals(160, large.fine!!.width)
+        assertEquals(2, large.bars)
+        assertTrue(large.more > 0 && Color.red(large.fine.getPixel(0, 0)) == 255)
+        assertEquals(null, softener.soften(edge).fine)
+    }
+
     @Test fun `what is behind is seen only within the glass and through it`() {
         fun draw(behind: Boolean): Bitmap {
             val bitmap = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
