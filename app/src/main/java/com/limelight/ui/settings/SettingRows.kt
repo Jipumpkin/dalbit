@@ -45,6 +45,7 @@ internal fun SettingItem(
     mark: IntRange? = null, note: String? = null,
 ) {
     val settings = model.settings
+    val touch = rememberTouchBack()
     val title = stringResource(spec.titleRes)
     val broken = model.broken(spec)
     // A stream never uses it there, whatever is stored
@@ -74,7 +75,7 @@ internal fun SettingItem(
         onClick = when {
             locked -> if (preset != null) ({ onPreset(preset) }) else null
             !usable -> null
-            toggle -> ({ actions.set(spec, value != true) })
+            toggle -> ({ touch.switched(value != true); actions.set(spec, value != true) })
             else -> onOpen
         },
         shape = ListItemShape,

@@ -70,6 +70,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
     }
     val selected by rememberUpdatedState(checked)
     val onSelect by rememberUpdatedState(onChange)
+    val touch by rememberUpdatedState(rememberTouchBack())
     val backdrop = LocalGlassBackdrop.current ?: emptyBackdrop()
 
     val density = LocalDensity.current
@@ -89,10 +90,12 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
             onDragStopped = {
                 if (didDrag) {
                     fraction = if (targetValue >= 0.5f) 1f else 0f
+                    if ((fraction == 1f) != selected) touch.switched(fraction == 1f)
                     onSelect(fraction == 1f)
                     didDrag = false
                 } else {
                     fraction = if (selected) 0f else 1f
+                    touch.switched(fraction == 1f)
                     onSelect(fraction == 1f)
                 }
             },
@@ -177,11 +180,13 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
     }
 }
 
-/** Track with accent fill and a knob that turns into a lens while held; [value] is 0..1. */
+/** Track with accent fill and a knob that turns into a lens while held; [value] is 0..1. [rest]: the default, which can be felt. */
 @Composable
-fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, rest: Float? = null) {
+    val touch by rememberUpdatedState(rememberTouchBack())
+    val stops = remember(rest) { SliderStops(rest) }
     if (!GlassSupport.shader) {
-        FlatSlider(value, onChange, modifier)
+        FlatSlider(value, onChange, modifier, stops) { touch.tick() }
         return
     }
     val current by rememberUpdatedState(value)
@@ -198,7 +203,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
         val animationScope = rememberCoroutineScope()
         val pull = rememberSliderPull()
         var didDrag by remember { mutableStateOf(false) }
-        val drag = remember(animationScope, pull) {
+        val drag = remember(animationScope, pull, stops) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = current,
@@ -206,14 +211,21 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
                 pressedScale = 1.5f,
-                onDragStarted = { pull.grab(targetValue, trackWidth.toFloat()) },
+                onDragStarted = {
+                    pull.grab(targetValue, trackWidth.toFloat())
+                    stops.start(targetValue)
+                },
                 onDragStopped = {
                     pull.release()
                     if (didDrag) onValueChange(targetValue)
                 },
                 onDrag = { _, dragAmount ->
                     if (!didDrag) didDrag = dragAmount.x != 0f
-                    if (didDrag) onValueChange(pull.move(dragAmount.x, trackWidth.toFloat()))
+                    if (didDrag) {
+                        val to = pull.move(dragAmount.x, trackWidth.toFloat())
+                        if (stops.reaches(to)) touch.tick()
+                        onValueChange(to)
+                    }
                 },
             )
         }

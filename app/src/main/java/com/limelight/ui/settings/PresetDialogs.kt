@@ -89,6 +89,7 @@ internal fun PresetsDialog(
         dialog.opened = item
         show(next)
     }
+    val touch = rememberTouchBack()
     val title = stringResource(R.string.settings_presets)
     DialogFrame(
         title, width = 1060.dp, margin = if (compact) 12.dp else 24.dp,
@@ -129,7 +130,7 @@ internal fun PresetsDialog(
                 val ask = stringResource(R.string.presets_ask)
                 SettingRow(
                     ask, if (onEverywhere) Modifier else Modifier.alpha(0.45f), sub = stringResource(R.string.presets_ask_sub),
-                    onClick = if (onEverywhere) ({ change { book.asks = !asks } }) else null, shape = ListItemShape,
+                    onClick = if (onEverywhere) ({ touch.switched(!asks); change { book.asks = !asks } }) else null, shape = ListItemShape,
                 ) { GlassToggle(asks, { if (onEverywhere) change { book.asks = it } }, label = ask) }
             }
         }
@@ -373,6 +374,7 @@ private fun PresetValueRow(
     onSet: (Any) -> Unit, onOpen: () -> Unit, onInfo: () -> Unit,
 ) {
     val settings = draft.settings
+    val touch = rememberTouchBack()
     val title = stringResource(spec.titleRes)
     val value = settings.value(spec)
     val usable = settings.enabled(spec) && !model.broken(spec)
@@ -385,7 +387,7 @@ private fun PresetValueRow(
         value = if (toggle) null else valueText(settings, spec, value, model.modes),
         onClick = when {
             !usable -> null
-            toggle -> ({ onSet(value != true) })
+            toggle -> ({ touch.switched(value != true); onSet(value != true) })
             else -> onOpen
         },
         shape = ListItemShape, valueBelow = compact,

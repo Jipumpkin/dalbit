@@ -94,7 +94,7 @@ class ScopedSettings(
         }
     }
 
-    private fun default(spec: SettingSpec): Any? =
+    fun default(spec: SettingSpec): Any? =
         if (spec.key == BITRATE) {
             // The registry's formula reads the running stream's settings; use this scope's.
             PreferenceConfiguration.getDefaultBitrate(text(RESOLUTION), text(FPS))

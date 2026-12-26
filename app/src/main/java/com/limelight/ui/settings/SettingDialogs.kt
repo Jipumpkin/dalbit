@@ -388,7 +388,7 @@ private fun SliderDialog(editor: Editor, range: SliderRange) {
                 typed = null
                 thumb = it
                 value = range.stepped(range.min + it * (range.max - range.min))
-            })
+            }, rest = remember { (editor.settings.default(spec) as? Int)?.let { range.fraction(it) } })
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 for (i in 0..4) {
                     GlassText(range.number(range.tick(i)), GlassType.Cap, maxLines = 1)

@@ -393,11 +393,12 @@ fun StatusDot(tone: DotTone = DotTone.Online, modifier: Modifier = Modifier) {
 /** iOS switch, 51x31, green when on. */
 @Composable
 internal fun FlatToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
+    val touch = rememberTouchBack()
     val knob by animateDpAsState(if (checked) 22.dp else 2.dp, spring(dampingRatio = 0.7f), label = "knob")
     Box(
         modifier
             .size(51.dp, 31.dp)
-            .pressable({ onChange(!checked) }, role = Role.Switch, label = label)
+            .pressable({ touch.switched(!checked); onChange(!checked) }, role = Role.Switch, label = label)
             .clip(GlassShapes.Pill)
             .background(if (checked) GlassColors.Ok else Color(0x5C787880)),
     ) {
@@ -414,8 +415,10 @@ internal fun FlatToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier:
 
 /** Track with accent fill and a white 28dp knob; [value] is 0..1. */
 @Composable
-internal fun FlatSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+internal fun FlatSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, stops: SliderStops, onStop: () -> Unit) {
     val change by rememberUpdatedState(onChange)
+    val current by rememberUpdatedState(value)
+    val stop by rememberUpdatedState(onStop)
     val pull = rememberSliderPull()
     BoxWithConstraints(
         modifier
@@ -425,9 +428,11 @@ internal fun FlatSlider(value: Float, onChange: (Float) -> Unit, modifier: Modif
             .pointerInput(Unit) {
                 detectTapGestures { change((it.x / size.width).coerceIn(0f, 1f)) }
             }
-            .pointerInput(pull) {
-                detectDragGestures(onDragEnd = pull::release, onDragCancel = pull::release) { finger, _ ->
-                    change(pull.to(finger.position.x, size.width.toFloat()))
+            .pointerInput(pull, stops) {
+                detectDragGestures(onDragStart = { stops.start(current) }, onDragEnd = pull::release, onDragCancel = pull::release) { finger, _ ->
+                    val to = pull.to(finger.position.x, size.width.toFloat())
+                    if (stops.reaches(to)) stop()
+                    change(to)
                 }
             },
         contentAlignment = Alignment.CenterStart,
