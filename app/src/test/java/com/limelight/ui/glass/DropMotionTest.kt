@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The numbers are those of ui-prototype/drop/sim.js, `PRESETS.d`. */
+/** The numbers are those of ui-prototype/drop/sim.js, `PRESETS.d`; how much higher both get, of ui-prototype/2차/drop/sim.js, `PRESETS.e`. */
 class DropMotionTest {
     private val frame = 1 / 120.0
 
@@ -49,6 +49,21 @@ class DropMotionTest {
         }
     }
 
+    @Test fun bothGetHigherAsInThePrototype() {
+        val outwards = mapOf(12 to 0.0008, 18 to 0.0203, 30 to 0.1286, 40 to 0.1973, 48 to 0.2091, 49 to 0.2084, 54 to 0.1103, 66 to 0.0036)
+        val inwards = mapOf(6 to 0.0, 12 to 0.0974, 18 to 0.1279, 30 to 0.0061)
+        for ((out, all) in listOf(true to outwards, false to inwards)) {
+            val motion = motion(!out)
+            motion.go(out)
+            for (n in 1..all.keys.max()) {
+                motion.step(frame)
+                all[n]?.let { assertEquals("out $out, frame $n", it, motion.shape().tall, 0.001) }
+            }
+            while (motion.moving) motion.step(frame)
+            assertEquals("as high as before at the end", 0.0, motion.shape().tall, 0.0)
+        }
+    }
+
     @Test fun turnsRoundAtAnyMoment() {
         for (start in listOf(true, false)) for (cut in 1 until 150) for (again in listOf(0, 9)) {
             val motion = motion(!start)
@@ -60,7 +75,7 @@ class DropMotionTest {
                 if (again > 0 && n == cut + again) motion.go(start)
                 motion.step(frame)
                 val now = outline(motion)
-                last?.let { assertTrue("start $start, cut $cut, again $again, frame $n: jumps by ${jump(it, now)}", jump(it, now) < 5.2) }
+                last?.let { assertTrue("start $start, cut $cut, again $again, frame $n: jumps by ${jump(it, now)}", jump(it, now) < 5.2 * (1 + max(motion.shape().tall, 0.0))) }
                 last = now
                 assertTrue("never stops", n++ < 700)
             }
@@ -130,10 +145,12 @@ class DropMotionTest {
                 if (q > 0) high = max(high, arc.y - sqrt(q))
             }
             circle(x - s.d, s.r)
+            val drops = ((x - s.middle + 2) / 4).coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
+            val tall = 1 + s.tall * (1 - drops / 2)
             s.neck?.let { n -> arc(n, 26.0, s.d, s.r, x) }
             s.pill?.let { l -> arc(l.arc, 26.0, l.at, l.tip, x); circle(x - l.at, l.tip) }
             s.drop?.let { l -> arc(l.arc, s.r, l.at, l.tip, s.d - x); circle(s.d - x - l.at, l.tip) }
-            high
+            high * tall
         }
     }
 

@@ -1,5 +1,6 @@
 // No reference: nothing in Kyant's catalog or DELOS-STREAM parts or joins. This is ui-prototype/drop/sim.js with the feel the user
-// picked there ("애플처럼", 2026-12-24), whose times were measured in Apple's own videos (docs/ui/애플-글래스-분석.md 3.1).
+// picked there ("애플처럼", 2026-12-24), whose times were measured in Apple's own videos (docs/ui/애플-글래스-분석.md 3.1). How both get
+// higher on the way is ui-prototype/2차/drop/sim.js ("부풀기 더하기", 2026-12-25).
 // A neck gets thinner by the 2/3 power of the time that is left (arXiv physics/0403056) and thicker by the 1/2 power.
 package com.limelight.ui.glass
 
@@ -24,6 +25,9 @@ private object DropFeel {
     const val Blob = 0.7
     /** How much the drop and the end of the pill swing. */
     const val Wobble = 0.8
+    /** How much higher the pill is just before the neck breaks, and how fast it starts to rise when the two join. Both 0: it never does. */
+    const val Tall = 0.21
+    const val Rise = 12.0
     /** All that moves, not what fades or changes its colour. */
     const val Speed = 1.3
 }
@@ -43,11 +47,12 @@ internal class Limb(val arc: Arc, val at: Double, val tip: Double) {
  * What there is to draw. The middle of the pill's round end is 0, and the drop is [d] from it. [r] is 0 while there is no drop.
  * [neck]: the two are one. [pill] and [drop]: what is left of a neck, or reaches out for the other one; the drop's is measured from
  * its own middle, towards the pill. [middle] is where the one ends and the other begins. [end]: how far the end of the pill has
- * swung out, [fat]: how much it bulges, [wob]: how much longer than high the drop is.
+ * swung out, [fat]: how much it bulges, [wob]: how much longer than high the drop is. [tall]: how much higher the whole pill is; the
+ * drop is by half of that.
  */
 internal class DropShape(
     val d: Double, val r: Double, val neck: Arc?, val pill: Limb?, val drop: Limb?, val middle: Double,
-    val end: Double, val fat: Double, val wob: Double,
+    val end: Double, val fat: Double, val wob: Double, val tall: Double,
 )
 
 /**
@@ -90,6 +95,7 @@ internal class DropMotion(out: Boolean, private val gap: Double = 8.0) {
     private val wob = Swing()
     private val end = Swing()
     private val fat = Swing()
+    private val tall = Swing()
     private val room = Swing()
     private val wide = Swing()
 
@@ -134,7 +140,7 @@ internal class DropMotion(out: Boolean, private val gap: Double = 8.0) {
         w = if (out) 0.0 else Hidden
         seam = if (out) 0.0 else Seam
         pull = 0.0; tailA = 1.0; tailB = 1.0; reach = 0.0
-        wob.rest(0.0); end.rest(0.0); fat.rest(0.0)
+        wob.rest(0.0); end.rest(0.0); fat.rest(0.0); tall.rest(0.0)
         room.rest(if (out) whole else 0.0)
         wide.rest(wideTo)
         tone = if (out) 1.0 else 0.0
@@ -201,6 +207,7 @@ internal class DropMotion(out: Boolean, private val gap: Double = 8.0) {
         // The end bulges first and gets a little thinner when the drop has gone
         val leaving = if (joined && out) along(far.at, big, big + 18) * (1 - along(d, big + 4, big + 30)) else 0.0
         fat.to(0.07 * leaving, 26.0, swing(0.9, 0.3), dt)
+        tall.to(if (joined && out) DropFeel.Tall * along(d, big - 14, big + 30) else 0.0, 26.0, 0.9, dt)
         end.to(0.0, 27.0, swing(0.8, 0.2), dt)
         wob.to(0.0, 31.0, swing(0.6, 0.13), dt)
         room.to(if (out) whole else 0.0, if (out) mix(4.0, 15.0, smooth(pull)) else 11.0, 1.0, dt)
@@ -220,7 +227,7 @@ internal class DropMotion(out: Boolean, private val gap: Double = 8.0) {
 
     private fun join(k: Double) {
         joined = true; seam = 0.0; w = 3.2; tailA = 1.0; tailB = 1.0; reach = 0.0
-        end.speed += 26 * k; fat.speed += 0.5 * k
+        end.speed += 26 * k; fat.speed += 0.5 * k; tall.speed += DropFeel.Rise
     }
 
     /** The drop's end is a little quicker. On the way back both hurry, to be gone before the ends reach out. */
@@ -233,15 +240,15 @@ internal class DropMotion(out: Boolean, private val gap: Double = 8.0) {
     private fun rests(): Boolean =
         t >= 0.3 && tailA >= 1 && reach <= 0 && tone == (if (out) 1.0 else 0.0) && joined != out &&
             far.rests(if (out) edge else big, 0.05) && (!out || r.rests(R, 0.05)) && wob.rests(0.0, 0.001) && end.rests(0.0, 0.05) &&
-            fat.rests(0.0, 0.001) && room.rests(if (out) whole else 0.0, 0.1) && wide.rests(wideTo, 0.1)
+            fat.rests(0.0, 0.001) && tall.rests(0.0, 0.001) && room.rests(if (out) whole else 0.0, 0.1) && wide.rests(wideTo, 0.1)
 
     fun shape(): DropShape {
         val d = d - end.at
         val r = r.at
-        if (!seen) return DropShape(d, 0.0, null, null, null, FarOff, end.at, fat.at, wob.at)
+        if (!seen) return DropShape(d, 0.0, null, null, null, FarOff, end.at, fat.at, wob.at, tall.at)
         if (joined) {
             val neck = fillet(d, r, w)
-            return DropShape(d, r, neck, null, null, neck?.x ?: big, end.at, fat.at, wob.at)
+            return DropShape(d, r, neck, null, null, neck?.x ?: big, end.at, fat.at, wob.at, tall.at)
         }
         val a: Limb?
         val b: Limb?
@@ -254,7 +261,7 @@ internal class DropMotion(out: Boolean, private val gap: Double = 8.0) {
             a = tail(big, tailA)
             b = tail(r, tailB)
         }
-        return DropShape(d, r, null, a, b, ((a?.end ?: big) + d - (b?.end ?: r)) / 2, end.at, fat.at, wob.at)
+        return DropShape(d, r, null, a, b, ((a?.end ?: big) + d - (b?.end ?: r)) / 2, end.at, fat.at, wob.at, tall.at)
     }
 
     /** The arc that touches the end of the pill and the drop and leaves a neck [w] thick (half of it). Null while the drop is in the pill. */

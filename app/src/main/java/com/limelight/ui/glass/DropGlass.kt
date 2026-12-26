@@ -102,9 +102,11 @@ internal class Moment(scene: DropScene, density: Density, val unit: Float) {
 /** The light under a finger on a button of [size] pixels, whose corner is at [left], [top]. */
 internal class Finger(press: InteractiveHighlight, size: Size, unit: Float, left: Float, top: Float) {
     /** 0 when nothing touches it. */
-    val lit = press.pressProgress.coerceAtLeast(0f)
+    val lit = press.light
     val at = if (lit > 0f) press.finger(size) / unit + Offset(left, top) else Offset.Zero
     val reach = PressFeel.Reach * size.minDimension / unit
+    /** The light of a mouse pointer over it. */
+    val hover = HoverFeel.Light * press.hover
 }
 
 /**
@@ -172,12 +174,14 @@ private fun DrawScope.shadows(now: Moment, scene: DropScene, shadow: GlassShadow
     val high = now.big * 2 * now.unit
     val top = now.at.y - high / 2
     val right = now.at.x + high / 2
-    pressed(right - now.width * now.unit, top, right, top + high, now.press) { shadow.under(this) }
+    val tall = now.shape.tall.toFloat()
+    pressed(right - now.width * now.unit, top, right, top + high, now.press) { scale(1f, 1f + tall) { shadow.under(this) } }
     if (now.shape.r <= 0.0) return
     val half = DropMotion.R.toFloat() * now.unit
     val x = now.at.x + now.shape.d.toFloat() * now.unit
     pressed(x - half, now.at.y - half, x + half, now.at.y + half, now.dropPress) {
-        scale(scene.motion.dropSize.toFloat()) { dropShadow.under(this) }
+        val s = scene.motion.dropSize.toFloat()
+        scale(s, s * (1f + tall / 2)) { dropShadow.under(this) }
     }
 }
 
@@ -198,6 +202,7 @@ private fun BackdropEffectScope.dropEffect(now: Moment, light: UISensor?) = runt
     setFloatUniform("at", now.at.x, now.at.y)
     setFloatUniform("pill", now.width, now.big, shape.fat.toFloat())
     setFloatUniform("drop", shape.d.toFloat(), shape.r.toFloat(), shape.middle.toFloat(), shape.wob.toFloat())
+    setFloatUniform("tall", shape.tall.toFloat())
     arc("arc", shape.neck)
     arc("arcA", shape.pill?.arc)
     arc("arcB", shape.drop?.arc)
@@ -209,6 +214,7 @@ private fun BackdropEffectScope.dropEffect(now: Moment, light: UISensor?) = runt
     finger("fingerA", now.finger)
     finger("fingerB", now.dropFinger)
     setFloatUniform("glow", PressFeel.Glow, PressFeel.Finger)
+    setFloatUniform("hover", now.finger.hover, now.dropFinger.hover)
     setFloatUniform("lens", GlassKind.Plain.lensHeightDp, GlassKind.Plain.lensAmountDp)
     setFloatUniform("ink", now.icon, now.reach, now.ink.edge, now.ink.front)
     setColorUniform("over", now.ink.over)
@@ -242,6 +248,7 @@ uniform float unit;
 uniform float2 at;
 uniform float3 pill;
 uniform float4 drop;
+uniform float tall;
 uniform float3 arc;
 uniform float3 arcA;
 uniform float3 arcB;
@@ -251,6 +258,7 @@ uniform float4 pressB;
 uniform float4 fingerA;
 uniform float4 fingerB;
 uniform float2 glow;
+uniform float2 hover;
 uniform float2 lens;
 uniform float4 ink;
 layout(color) uniform half4 over;
@@ -308,6 +316,9 @@ float shine(float2 q, float4 finger) {
 
 float bulge(float x) { return 1.0 + pill.z * exp(-(x + 8.0) * (x + 8.0) / 968.0); }
 
+// What was made h times higher after the edge was worked out: how far the edge is from there really
+float higher(float4 edge, float h) { return edge.x / length(float2(edge.y, edge.z / h)); }
+
 // 0 where the new colour is, 1 where it has not come yet
 float soak(float2 p, float from, float far, float edge) {
     float x = clamp((min(length(p - float2(from, 0.0)) / far, 1.0) - edge) / 0.7 + 1.0, 0.0, 1.0);
@@ -333,22 +344,26 @@ half4 main(float2 coord) {
             pulled = smoothstep(drop.z - 2.0, drop.z + 2.0, q.x);
         }
         q.x = mix(q.x, drop.x + (q.x - drop.x) / (1.0 + drop.w), pulled);
-        q.y /= mix(bulge(q.x), 1.0 - drop.w, pulled);
+        float h = 1.0 + tall * (1.0 - 0.5 * pulled);
+        q.y /= mix(bulge(q.x), 1.0 - drop.w, pulled) * h;
         edge = capsule(q);
         if (r > 0.0) edge = limb(q, drop.x, r, arc, edge);
+        edge.x = higher(edge, h);
         edge.x *= mix(min(pressA.z, pressA.w), min(pressB.z, pressB.w), side);
     } else {
         float2 q = unpressed(p, pillAt, pressA);
-        q.y /= bulge(q.x);
+        q.y /= bulge(q.x) * (1.0 + tall);
         edge = capsule(q);
         if (arcA.x > 0.0) edge = limb(q, tips.x, tips.y, arcA, edge);
+        edge.x = higher(edge, 1.0 + tall);
         edge.x *= min(pressA.z, pressA.w);
         // The drop's own end looks the other way
         float2 m = unpressed(p, dropAt, pressB) - dropAt;
-        m = float2(-m.x / (1.0 + drop.w), m.y / (1.0 - drop.w));
+        m = float2(-m.x / (1.0 + drop.w), m.y / (1.0 - drop.w) / (1.0 + 0.5 * tall));
         float l = length(m) + 1e-4;
         float4 other = float4(l - r, m / l, r);
         if (arcB.x > 0.0) other = limb(m, tips.z, tips.w, arcB, other);
+        other.x = higher(other, 1.0 + 0.5 * tall);
         other.x *= min(pressB.z, pressB.w);
         // Pressed, the pill may reach over the drop
         if (other.x < edge.x && edge.x > 0.0) {
@@ -375,7 +390,7 @@ half4 main(float2 coord) {
     float3 tint = old < 0.5 ? mix(over.rgb, between.rgb, old * 2.0) : mix(between.rgb, under.rgb, old * 2.0 - 1.0);
     if (mine > 0.0) tint = mix(tint, own.rgb, mine * (1.0 - soak(p, drop.x + r, 2.0 * r + 6.0, ownEdge.x)));
     c = mix(hue(tint, c), tint, dye) + ink.w * 4.0 * old * (1.0 - old);
-    c += mix(shine(unpressed(p, pillAt, pressA), fingerA), shine(unpressed(p, dropAt, pressB), fingerB), side);
+    c += mix(hover.x + shine(unpressed(p, pillAt, pressA), fingerA), hover.y + shine(unpressed(p, dropAt, pressB), fingerB), side);
 
     float lit = mix(0.05 + 0.95 * pow(abs(dot(edge.yz, light.xy)), 1.5), 0.6, light.z);
     c += lit * (line.y * clamp(outside + line.x + 0.5, 0.0, 1.0) + line.w * clamp(outside + line.z + 0.5, 0.0, 1.0));
@@ -417,8 +432,8 @@ private fun DrawScope.paint(now: Moment, outline: DropOutline, mode: BlendMode =
     }
     if (mode != BlendMode.SrcOver) return
     now.ink.light(from, far)?.let { drawPath(outline.pill, it, blendMode = BlendMode.Plus) }
-    val lit = Color.White.copy(alpha = PressFeel.Flat * now.finger.lit.coerceAtMost(1f))
-    val dropLit = Color.White.copy(alpha = PressFeel.Flat * now.dropFinger.lit.coerceAtMost(1f))
+    val lit = Color.White.copy(alpha = now.finger.hover + PressFeel.Flat * now.finger.lit)
+    val dropLit = Color.White.copy(alpha = now.dropFinger.hover + PressFeel.Flat * now.dropFinger.lit)
     if (lit.alpha + dropLit.alpha <= 0f) return
     if (own != null) drawPath(own, dropLit, blendMode = BlendMode.Plus)
     drawPath(
@@ -470,6 +485,7 @@ internal class DropOutline {
         val d = shape.d.toFloat()
         val r = shape.r.toFloat() - inset
         val wob = shape.wob.toFloat()
+        val tall = shape.tall.toFloat()
         fun bulge(x: Float) = 1f + shape.fat.toFloat() * exp(-(x + 8f) * (x + 8f) / 968f)
         // In pixels, where the presses have it. [side]: 0 is the pill's place, 1 the drop's
         fun put(x: Float, y: Float, side: Float) {
@@ -488,7 +504,7 @@ internal class DropOutline {
             walk(now.width - 2 * now.big, big, inset, arc, if (joined) d else shape.pill?.at?.toFloat() ?: 0f, if (joined) r else (shape.pill?.tip?.toFloat() ?: 0f) - inset) { x, y ->
                 val middle = shape.middle.toFloat()
                 val pulled = if (joined) part(x, middle - 2, middle + 2) else 0f
-                put(lerp(x, d + (x - d) * (1f + wob), pulled), sign * y * lerp(bulge(x), 1f - wob, pulled), if (joined) part(x, middle - 8, middle + 8) else 0f)
+                put(lerp(x, d + (x - d) * (1f + wob), pulled), sign * y * lerp(bulge(x), 1f - wob, pulled) * (1f + tall * (1f - pulled / 2)), if (joined) part(x, middle - 8, middle + 8) else 0f)
             }
             if (sign < 0f) turnRound(first)
         }
@@ -500,7 +516,7 @@ internal class DropOutline {
         for (sign in floatArrayOf(1f, -1f)) {
             val first = n
             walk(0f, r, inset, shape.drop?.arc, shape.drop?.at?.toFloat() ?: 0f, (shape.drop?.tip?.toFloat() ?: 0f) - inset) { x, y ->
-                put(d - x * (1f + wob), sign * y * (1f - wob), 1f)
+                put(d - x * (1f + wob), sign * y * (1f - wob) * (1f + tall / 2), 1f)
             }
             if (sign < 0f) turnRound(first)
         }
