@@ -12,6 +12,7 @@ import com.limelight.TestLogSuppressor
 import com.limelight.preferences.SettingsRegistry
 import com.limelight.profiles.SettingsLayers
 import com.limelight.ui.tint.Dock
+import com.limelight.ui.tint.DockLook
 import com.limelight.ui.tint.TintDrawable
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -108,6 +109,27 @@ class GlassLookTest {
             val dock = Color(GlassLook.tint(Dock.FILL)).compositeOver(Color.White)
             assertTrue("dock at $i: ${contrast(Color.White, dock)}", contrast(Color.White, dock) >= 4.5f)
         }
+    }
+
+    /** The quick menu's glass, with the game's picture behind it, while that comes, and without one. */
+    @Test
+    fun wordsOnTheDocksGlassCanBeReadOverWhite() {
+        for (i in 0..100 step 5) for (look in DockLook.entries) for (shown in listOf(0f, 0.3f, 0.7f, 1f)) {
+            GlassLook.set((i - 50) / 50f)
+            val ground = look.paint(shown).compositeOver(Color.White)
+            assertTrue("$look at $i, $shown of it: ${contrast(Color.White, ground)}", contrast(Color.White, ground) >= 4.5f)
+        }
+    }
+
+    /** The button on the stream becomes that glass: until there is a picture both are the same tint, and painted nothing shows through. */
+    @Test
+    fun theDocksGlassBeginsAsATint() {
+        assertEquals(Dock.FILL, DockLook.PLAIN.paint(0f).toArgb())
+        assertTrue(DockLook.PLAIN.paint(1f).alpha < 0.7f)
+        GlassLook.set(-1f)
+        for (look in DockLook.entries) assertEquals(1f, look.paint(1f).alpha)
+        GlassLook.set(1f)
+        assertTrue(DockLook.PLAIN.paint(1f).alpha < 0.62f)
     }
 
     @Test

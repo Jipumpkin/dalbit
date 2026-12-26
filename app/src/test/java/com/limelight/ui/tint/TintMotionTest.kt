@@ -12,6 +12,13 @@ class TintMotionTest {
 
     private fun go(frames: Int, each: () -> Unit = {}) = repeat(frames) { sheet.step(1 / 120.0); each() }
 
+    @Test fun aWidePaneSwingsOnlyALittleToTheSide() {
+        assertEquals(-3f, TintFeel.little(-3f, 10f), 0f)
+        assertEquals(0f, TintFeel.little(0f, 10f), 0f)
+        assertTrue(TintFeel.little(40f, 10f) in 7f..9f)
+        assertTrue(TintFeel.little(4000f, 10f) < 10f)
+    }
+
     @Test fun aPageComesWithoutGoingTooFar() {
         sheet.turn(true)
         var before = 1f

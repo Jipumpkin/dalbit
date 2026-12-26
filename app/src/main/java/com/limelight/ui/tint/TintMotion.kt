@@ -28,6 +28,9 @@ internal object TintFeel {
 
     /** 0 before [from], 1 after [to], and smooth in between. */
     fun part(p: Double, from: Double, to: Double): Double = ((p - from) / (to - from)).coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }
+
+    /** What there is of [by] when it may never get to [most]. Below 0 it is as it was. */
+    fun little(by: Float, most: Float): Float = if (by <= 0) by else by * most / (by + most)
 }
 
 /** How far a page over the stream is in. Only numbers. It can turn round at any time. */

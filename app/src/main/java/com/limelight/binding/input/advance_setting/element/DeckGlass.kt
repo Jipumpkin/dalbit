@@ -128,16 +128,28 @@ internal class DeckGlass(val density: Float) {
         return bitmap
     }
 
+    /**
+     * Only the shadow and the rim, for glass of any size with corners of [radius]: the corners of this with their shadow, and
+     * [EDGE_MIDDLE] pixels between them to be stretched.
+     */
+    fun edge(radius: Float): Bitmap {
+        val m = margin()
+        val half = radius + EDGE_MIDDLE / 2f
+        val size = (2 * (half + m)).roundToInt()
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        bitmap.density = Bitmap.DENSITY_NONE
+        val canvas = Canvas(bitmap)
+        canvas.translate(size / 2f, size / 2f)
+        val outline = Outline(Shape.BUTTON, half, half, radius, INNER * density)
+        paintShadow(canvas, outline)
+        paintRim(canvas, outline, false, GlassLook.bold)
+        return bitmap
+    }
+
     // ---- What each look is made of. All lengths in dp, distances from the edge outwards. ----
 
     private fun paintGlass(canvas: Canvas, o: Outline, tint: Int, lit: Boolean, bold: Float) {
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-        rings(canvas, o, 12, Color.BLACK) { .16f * smooth(12f, 0f, it) }
-        stroke.color = grey(0, .36f)
-        stroke.strokeWidth = .53f * density
-        canvas.drawPath(o.path(.26f * density), stroke)
-        hollow(canvas, o)
-
+        paintShadow(canvas, o)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val body = o.path(0f)
         fill.color = grey(0, if (o.shape == Shape.STICK_BASE) .25f else .35f)
@@ -150,8 +162,21 @@ internal class DeckGlass(val density: Float) {
             fill.color = grey(255, .20f)
             canvas.drawPath(body, fill)
         }
+        paintRim(canvas, o, lit, bold)
+    }
 
-        stroke.color = Color.WHITE
+    private fun paintShadow(canvas: Canvas, o: Outline) {
+        rings(canvas, o, 12, Color.BLACK) { .16f * smooth(12f, 0f, it) }
+        canvas.drawPath(o.path(.26f * density), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = grey(0, .36f)
+            strokeWidth = .53f * density
+        })
+        hollow(canvas, o)
+    }
+
+    private fun paintRim(canvas: Canvas, o: Outline, lit: Boolean, bold: Float) {
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE }
         stroke.shader = rimLight(o, lit, bold)
         stroke.alpha = (255 * .05f).roundToInt()
         stroke.strokeWidth = 1.4f * density
@@ -297,6 +322,7 @@ internal class DeckGlass(val density: Float) {
         /** Enough for a few of the largest. If one deck doesn't fit, every press paints all of it anew. */
         private val CACHE_BYTES = min(48L shl 20, Runtime.getRuntime().maxMemory() / 8).toInt()
         private const val MARGIN = 21f
+        const val EDGE_MIDDLE = 4
         private const val RIM_STOPS = 96
         private const val ARM = .34f
         private const val INNER = 7f

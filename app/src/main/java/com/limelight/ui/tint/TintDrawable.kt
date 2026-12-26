@@ -45,7 +45,7 @@ internal fun squircle(path: Path, left: Float, top: Float, right: Float, bottom:
 /**
  * The in-stream tint surface of the liquid glass redesign (`.tint` in the prototype kit): a
  * translucent dark fill, a 0.5 px light rim and a 1 px sheen on the top edge, with squircle corners.
- * No blur: glass can't sample the stream's SurfaceView.
+ * No blur: that takes a copy of the stream, which only the quick menu has ([DockGlass]).
  *
  * [radiusPx] < 0 makes a capsule (fully round ends, not squircle, as the kit's pills).
  */

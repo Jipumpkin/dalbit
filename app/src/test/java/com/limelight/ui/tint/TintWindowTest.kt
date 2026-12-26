@@ -3,14 +3,18 @@ package com.limelight.ui.tint
 import android.app.Activity
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import com.limelight.R
+import com.limelight.ui.StreamBackdrop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -39,6 +43,34 @@ class TintWindowTest {
         button = View(activity)
         activity.setContentView(FrameLayout(activity).apply { addView(button, FrameLayout.LayoutParams(50, 50)) })
         window = TintWindow(activity)
+    }
+
+    /** A dock of glass: a pane under one tile, and something over it. */
+    private lateinit var pane: View
+    private lateinit var pill: View
+    private fun glass(): TintWindow {
+        val backdrop = StreamBackdrop(activity) { null }
+        window = TintWindow(activity, DockGlass(activity, backdrop))
+        return window
+    }
+
+    private fun glassDock() = TintPage(TintGround.DOCK, name = "quick") { ui ->
+        assertNotNull(ui.glass)
+        pane = View(ui.context)
+        pill = View(ui.context)
+        ui.pane = pane
+        ui.apart += pill
+        LinearLayout(ui.context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(pill, LinearLayout.LayoutParams(100, 40))
+            addView(pane, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 90))
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        }
+    }
+
+    private fun drop(): TintDrop {
+        fun find(v: View): TintDrop? = v as? TintDrop ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        return find(root())!!
     }
 
     /** All of the lower half of it is one button. */
@@ -111,5 +143,46 @@ class TintWindowTest {
         pass(20)
         tap(0.9f)
         assertEquals(1, tapped)
+    }
+
+    /** The button turns into the pane, which stays; the pills over it come late. */
+    @Test
+    fun aDockOfGlassStaysWhatTheButtonBecame() {
+        glass().present(glassDock(), button)
+        pass(60)
+        assertEquals(View.VISIBLE, drop().visibility)
+        assertTrue(pill.alpha < 0.1f)
+        assertTrue(drop().width < root().width)
+        pass(1000)
+        assertEquals(View.VISIBLE, drop().visibility)
+        assertEquals(1f, pill.alpha)
+        // Around the pane, with room for its shadow
+        val at = IntArray(2).also(pane::getLocationInWindow)
+        assertTrue(drop().top <= at[1] && drop().bottom >= at[1] + pane.height)
+        assertTrue(drop().height < pane.height + 60 * activity.resources.displayMetrics.density)
+        assertEquals(0f, button.alpha)
+    }
+
+    @Test
+    fun aDockOfGlassThatWasPulledUpLeavesNothingBehindItsPage() {
+        glass().present(glassDock())
+        pass(1000)
+        assertEquals(View.VISIBLE, drop().visibility)
+        window.present(page(TintGround.SCRIM, "more"))
+        pass(1000)
+        assertEquals(View.INVISIBLE, drop().visibility)
+        window.present(glassDock())
+        pass(1000)
+        assertEquals(View.VISIBLE, drop().visibility)
+    }
+
+    /** With the system's animations off there is no later frame that could put it right. */
+    @Test
+    fun aDockOfGlassIsThereWithoutAnimations() {
+        Settings.Global.putFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        glass().present(glassDock(), button)
+        pass(100)
+        assertEquals(View.VISIBLE, drop().visibility)
+        assertEquals(1f, pill.alpha)
     }
 }

@@ -37,7 +37,7 @@ class DockTile(val label: CharSequence, val icon: Int, val onClick: () -> Unit) 
     var holdLabel: CharSequence? = null
 }
 
-/** A way out of the stream, over the tiles. */
+/** A way out of the stream, over the tiles. [ink] is for the tint [fill]: on glass it is white. */
 class DockExit(val label: CharSequence, val icon: Int, val ink: Int, val fill: Int, val onClick: () -> Unit)
 
 object Dock {
@@ -46,29 +46,39 @@ object Dock {
     const val DANGER = 0xB8781C18.toInt()
     const val WARN = 0xB86E4208.toInt()
 
-    /** The dock for [ui]'s window: one line of tiles where it is wide, a grid of three where it is tall. */
+    /**
+     * The dock for [ui]'s window: one line of tiles where it is wide, a grid of three where it is tall. Of glass it is one pane with
+     * all the tiles on it and a pill for each of the others; without that each of all is a tint.
+     */
     fun build(ui: TintUi, info: View, exits: List<DockExit>, tiles: List<DockTile>): View {
         val tall = ui.widthDp < ui.heightDp
         val side = when { ui.compact -> 16; tall -> 24; else -> 40 }
+        val room = if (ui.glass != null) DockGlass.ROOM else 0
+        val over = if (ui.glass != null) ui.apart else ui.parts
         val dock = ui.column(if (ui.compact) 10 else 14).apply {
-            setPadding(ui.dp(side), ui.dp(8), ui.dp(side), ui.dp(if (ui.compact) 14 else 26))
+            // The tiles are where they are without the pane
+            setPadding(ui.dp(side), ui.dp(8), ui.dp(side), ui.dp((if (ui.compact) 14 else 26) - room))
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
         }
         dock.addView(View(ui.context).apply {
             background = TintDrawable.card(ui.context, -1f, 0x73FFFFFF)
-            ui.parts += this
+            over += this
         }, LinearLayout.LayoutParams(ui.dp(44), ui.dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        ui.parts += info
+        over += info
+        // As wide as its words
+        val place = FrameLayout(ui.context).apply {
+            addView(info, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL or Gravity.START))
+        }
 
         val pills = ui.line(10)
-        for (e in exits) pills.addView(exit(ui, e).also { ui.parts += it }, if (tall) LinearLayout.LayoutParams(0, ui.dp(48), 1f)
+        for (e in exits) pills.addView(exit(ui, e).also { over += it }, if (tall) LinearLayout.LayoutParams(0, ui.dp(48), 1f)
             else LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(48)))
         if (tall) {
-            dock.addView(info, wide())
+            dock.addView(place, wide())
             dock.addView(pills, wide())
         } else {
             dock.addView(ui.line(10).apply {
-                addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(place, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(pills)
             }, wide())
         }
@@ -78,11 +88,16 @@ object Dock {
         val gap = if (ui.compact) 8 else 10
         val inLine = if (tall) 3 else tiles.size
         // Four Korean letters fit a line, whatever the system's text size: a word is not broken on a phone's narrow tiles
-        val widest = ui.dp(((ui.widthDp - side * 2f - gap * (inLine - 1)) / inLine - 8f) / 4.3f).toFloat()
+        val widest = ui.dp(((ui.widthDp - side * 2f - 2 * room - gap * (inLine - 1)) / inLine - 8f) / 4.3f).toFloat()
         val size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, label, ui.context.resources.displayMetrics).coerceAtMost(widest)
         val more = (size - ui.dp(label)).coerceAtLeast(0f) * 2.6f
         val height = ui.dp(when { ui.compact -> 84; tall -> 96; else -> 100 }) + more.toInt()
         val grid = ui.column(gap)
+        if (ui.glass != null) {
+            grid.setPadding(ui.dp(room), ui.dp(room), ui.dp(room), ui.dp(room))
+            solid(grid)
+            ui.pane = grid
+        }
         dock.addView(grid, wide())
         for (line in tiles.chunked(inLine)) {
             grid.addView(ui.line(gap).apply {
@@ -100,10 +115,41 @@ object Dock {
                 }
             }, wide())
         }
+        // The shadow of the glass is outside of it
+        if (ui.glass != null) for (one in ui.apart) {
+            letOut(one, dock)
+            // Else it is faded as a picture of the size of the view, without that
+            one.forceHasOverlappingRendering(false)
+        }
         return dock
     }
 
+    /** Nothing between [view] and [top], or that itself, cuts off what is drawn around it. */
+    private fun letOut(view: View, top: ViewGroup) {
+        var around = view.parent as? ViewGroup
+        while (around != null) {
+            around.clipChildren = false
+            around.clipToPadding = false
+            around = if (around === top) null else around.parent as? ViewGroup
+        }
+    }
+
     private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+    /** A tap on it between what can be pressed is not one outside. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun solid(view: View) = view.setOnTouchListener { _, _ -> true }
+
+    /** The ground of [info], what lies beside the ways out. */
+    fun ground(ui: TintUi, info: LinearLayout) {
+        val glass = ui.glass ?: return
+        // A line of text has more room over its letters than under them
+        info.setPadding(ui.dp(18), ui.dp(2), ui.dp(20), ui.dp(5))
+        info.minimumHeight = ui.dp(48)
+        info.gravity = Gravity.CENTER_VERTICAL
+        info.background = glass.pill(info, DockLook.PLAIN)
+        solid(info)
+    }
 
     /** Words straight on the picture, with a shade so they read over a bright one. */
     fun onPicture(text: TextView, ui: TintUi): TextView = text.apply {
@@ -115,11 +161,13 @@ object Dock {
             gravity = Gravity.CENTER
             val pad = ui.dp(if (ui.compact) 10 else 16)
             setPadding(pad, 0, pad, 0)
-            addView(ui.icon(e.icon, 18, e.ink))
-            addView(ui.text(e.label, 14f, e.ink, true).apply { maxLines = 1 })
+            val ink = if (ui.glass != null) Tint.TEXT else e.ink
+            addView(ui.icon(e.icon, 18, ink))
+            addView(ui.text(e.label, 14f, ink, true).apply { maxLines = 1 })
         }
         ui.pressable(pill, 0, -1f, true) { e.onClick() }
-        pill.background = LayerDrawable(arrayOf(TintDrawable.create(ui.context, -1f, e.fill), pill.background))
+        val ground = ui.glass?.pill(pill, when (e.fill) { DANGER -> DockLook.DANGER; WARN -> DockLook.WARN; else -> DockLook.PLAIN })
+        pill.background = LayerDrawable(arrayOf(ground ?: TintDrawable.create(ui.context, -1f, e.fill), pill.background))
         return pill
     }
 
@@ -139,11 +187,11 @@ object Dock {
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val tile: FrameLayout
         if (t.holdOn != null) {
-            tile = HoldTile(ui.context, ui.dp(radius).toFloat(), t)
+            tile = HoldTile(ui.context, ui.dp(radius).toFloat(), t, bare = ui.glass != null)
         } else {
             tile = FrameLayout(ui.context)
             ui.pressable(tile, 0, radius, true) { t.onClick() }
-            tile.background = LayerDrawable(arrayOf(TintDrawable.create(ui.context, radius, FILL), tile.background))
+            if (ui.glass == null) tile.background = LayerDrawable(arrayOf(TintDrawable.create(ui.context, radius, FILL), tile.background))
         }
         tile.addView(words, fill)
         if (t.on) tile.addView(View(ui.context).apply { background = TintDrawable.card(ui.context, -1f, Tint.OK) },
@@ -165,15 +213,38 @@ object Dock {
     }
 }
 
+/** [name] and [numbers] in one line with a dot between them, or below each other where that would cut something off. */
+@SuppressLint("ViewConstructor")
+class NameLine(private val name: TextView, private val dot: TextView, private val numbers: TextView) : LinearLayout(name.context) {
+    init {
+        for (part in arrayOf(name, dot, numbers)) addView(part)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        var wide = 0
+        for (part in arrayOf(name, dot, numbers)) {
+            part.measure(free, free)
+            wide += part.measuredWidth
+        }
+        val fits = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED || wide <= MeasureSpec.getSize(widthMeasureSpec)
+        orientation = if (fits) HORIZONTAL else VERTICAL
+        dot.visibility = if (fits) VISIBLE else GONE
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
+
 /**
  * A tile with two uses: a tap switches it (accent when on), holding it opens something. While it is
  * held it fills up from the bottom, so it shows that more happens at the end; let go halfway and
- * nothing does. The keyboard's and gamepad's confirm key work the same, and a right click opens at once.
+ * nothing does. The keyboard's and gamepad's confirm key work the same, and a right click opens at once. [bare]: it lies on glass
+ * and has no ground of its own while it is off.
  */
 @SuppressLint("ViewConstructor")
-class HoldTile(context: Context, private val radius: Float, private val tile: DockTile) : FrameLayout(context) {
+class HoldTile(context: Context, private val radius: Float, private val tile: DockTile, bare: Boolean) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
-    private val ground = TintDrawable(Dock.FILL, radius).apply { setDensity(density) }
+    private val off = if (bare) Tint.ACCENT and 0xFFFFFF else Dock.FILL
+    private val ground = (if (bare) TintDrawable(off, radius, 0, 0) else TintDrawable(off, radius)).apply { setDensity(density) }
     private val path = Path()
     private val gauge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(0f, -1f, 0f, 1f, intArrayOf(0, 0, GAUGE, GAUGE), floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.CLAMP)
@@ -213,7 +284,7 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
     }
 
     private fun paintGround() {
-        ground.fillColor = ColorUtils.blendARGB(Dock.FILL, Tint.ACCENT, colour)
+        ground.fillColor = ColorUtils.blendARGB(off, Tint.ACCENT, colour)
     }
 
     private fun switch() {

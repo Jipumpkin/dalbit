@@ -110,6 +110,11 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     /** What a page is made of that can grow out of a button: each comes when there is ground under it. */
     internal val parts = ArrayList<View>()
 
+    /** Not null: the dock is made of glass. Then it is [pane], under the tiles, that grows out of a button, and [apart] is what lies over it. */
+    internal var glass: DockGlass? = null
+    internal var pane: View? = null
+    internal val apart = ArrayList<View>()
+
     private val syncs = ArrayList<() -> Unit>()
 
     /** Runs [update] now and at every [sync]. */

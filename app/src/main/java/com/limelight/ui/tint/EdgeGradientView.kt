@@ -29,6 +29,10 @@ class EdgeGradientView @JvmOverloads constructor(
     var sheet = false
         set(value) { field = value; shader = null; invalidate() }
 
+    /** Under glass, which has a ground of its own: only as much as makes the picture calmer there. */
+    var faint = false
+        set(value) { field = value; shader = null; invalidate() }
+
     private val paint = Paint()
     private var shader: Shader? = null
 
@@ -51,6 +55,7 @@ class EdgeGradientView @JvmOverloads constructor(
         val (alphas, positions) = when {
             // The buttons being edited lie under it, bright and in the way of the words
             sheet -> floatArrayOf(0.94f, 0.88f, 0.4f, 0f) to floatArrayOf(0f, SOLID, 0.86f, 1f)
+            faint -> floatArrayOf(0.30f, 0.20f, 0f) to floatArrayOf(0f, 0.45f, 1f)
             edge == Edge.BOTTOM -> floatArrayOf(0.78f, 0.5f, 0f) to floatArrayOf(0f, 0.45f, 1f)
             else -> floatArrayOf(0.86f, 0.74f, 0.35f, 0f) to floatArrayOf(0f, SOLID, 0.86f, 1f)
         }

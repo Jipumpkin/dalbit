@@ -4,17 +4,15 @@ package com.limelight
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.Typeface
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableStringBuilder
 import android.text.TextUtils
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import com.limelight.ui.glass.GlassSupport
 import com.limelight.ui.status.Notice
 import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.GyroAssistant
@@ -22,7 +20,9 @@ import com.limelight.binding.input.KeyboardTranslator
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.ui.tint.Dock
 import com.limelight.ui.tint.DockExit
+import com.limelight.ui.tint.DockGlass
 import com.limelight.ui.tint.DockTile
+import com.limelight.ui.tint.NameLine
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintAction
 import com.limelight.ui.tint.TintDrawable
@@ -55,7 +55,7 @@ class GameMenu @JvmOverloads constructor(
     class MenuOption(val label: String, val icon: Int, val on: Boolean, val onChange: Runnable)
 
     private val window by lazy {
-        TintWindow(host).apply {
+        TintWindow(host, glass()).apply {
             setOnDismissListener {
                 val next = afterwards
                 afterwards = null
@@ -63,6 +63,11 @@ class GameMenu @JvmOverloads constructor(
             }
         }
     }
+
+    /** The quick menu is of glass where it lies over the stream and that can be copied (Android 12). */
+    private fun glass(): DockGlass? =
+        if (Build.VERSION.SDK_INT < 31 || !onStream || !GlassSupport.blur) null else game.streamBackdrop?.let { DockGlass(host, it) }
+
     private val handler = Handler(Looper.getMainLooper())
     private var device: GameInputDevice? = null
     /** A question that came up by itself while a menu was open; asked once that closes. */
@@ -142,12 +147,12 @@ class GameMenu @JvmOverloads constructor(
             NetworkProfileDetector.PROFILE_METERED -> R.drawable.gl_ic_cellular to Tint.WARN_TEXT
             else -> R.drawable.gl_ic_monitor to Tint.TEXT2
         }
-        val name = SpannableStringBuilder(game.networkPresetName ?: game.appName ?: "")
-        name.setSpan(StyleSpan(Typeface.BOLD), 0, name.length, 0)
-        val from = name.length
-        name.append(" · ").append(sizeLabel(prefs.width, prefs.height)).append(' ').append(prefs.fps.roundToInt().toString())
-            .append(" · ").append(str(R.string.dock_bitrate, DecimalFormat("0.#").format(prefs.bitrate / 1000f)))
-        name.setSpan(ForegroundColorSpan(Tint.TEXT2), from, name.length, 0)
+        fun words(text: String, ink: Int, lines: Int, bold: Boolean = false) = Dock.onPicture(ui.text(text, 15f, ink, bold), ui).apply {
+            maxLines = lines
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val numbers = "${sizeLabel(prefs.width, prefs.height)} ${prefs.fps.roundToInt()} · " +
+            str(R.string.dock_bitrate, DecimalFormat("0.#").format(prefs.bitrate / 1000f))
 
         val answer = Dock.onPicture(ui.text(null, 12f, Tint.TEXT2), ui).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val update = object : Runnable {
@@ -163,11 +168,22 @@ class GameMenu @JvmOverloads constructor(
             override fun onViewAttachedToWindow(v: View) {}
             override fun onViewDetachedFromWindow(v: View) { answer.removeCallbacks(update) }
         })
+        val mark = ui.icon(icon, 16, ink)
+        val name = NameLine(words(game.networkPresetName ?: game.appName ?: "", Tint.TEXT, 1, bold = true),
+            words(" · ", Tint.TEXT2, 1), words(numbers, Tint.TEXT2, 2))
+        if (ui.glass != null) return ui.line(10).apply {
+            addView(mark)
+            addView(ui.column().apply {
+                addView(name)
+                addView(answer)
+            })
+            Dock.ground(ui, this)
+        }
         return ui.column(2).apply {
             setPadding(ui.dp(4), 0, ui.dp(4), 0)
             addView(ui.line(8).apply {
-                addView(ui.icon(icon, 16, ink))
-                addView(Dock.onPicture(ui.text(name, 15f), ui).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, weighted())
+                addView(mark)
+                addView(name)
             })
             addView(answer)
         }

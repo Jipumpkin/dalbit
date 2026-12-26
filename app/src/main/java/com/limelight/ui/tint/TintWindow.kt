@@ -55,19 +55,24 @@ class TintPage(
  * stream's window to have the focus back runs without delay. Asked for again on its way, it turns round where it is.
  *
  * A dock opened with a button on the stream grows out of that and goes back into it; opened in any other way it comes up from
- * the edge of the screen.
+ * the edge of the screen. With [glass] its tiles lie on a pane of that, which is what the button turns into.
  */
-class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
+class TintWindow internal constructor(base: Context, private val glass: DockGlass?) : Dialog(base, R.style.TintWindow) {
+    constructor(base: Context) : this(base, null)
+
     private fun colour(argb: Int) = Shade(View(context).apply { setBackgroundColor(argb) })
     private val scrim = colour(0x47000000)
     private val dark = colour(0x8C000000.toInt())
     private val deep = colour(0xBF000000.toInt())
-    private val dock = EdgeGradientView(context).apply { edge = EdgeGradientView.Edge.BOTTOM }
+    private val dock = EdgeGradientView(context).apply {
+        edge = EdgeGradientView.Edge.BOTTOM
+        faint = glass != null
+    }
     private val side = EdgeGradientView(context)
     private val docked = Shade(dock)
     private val sided = Shade(side)
     private val shades = listOf(scrim, dark, deep, docked, sided)
-    private val drop = TintDrop(context)
+    private val drop = TintDrop(context).also { it.glass = glass }
     private val holder = FrameLayout(context)
     private val root = Root(context)
 
@@ -115,6 +120,9 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         /** Where it and what it is made of lie in the window; null after a layout. */
         var box: Rect? = null
         val parts = ArrayList<Pair<View, Rect>>()
+        val apart = ArrayList<Pair<View, Rect>>()
+        /** It is drawn by where it lies, so not before that is known. */
+        val waits get() = view != null && box == null && (grow != null || ui?.pane != null)
 
         fun turn(open: Boolean) {
             grow?.turn(open)
@@ -202,6 +210,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         // The second tap of a double one was for the button or the page that was there before. Here it could be on anything, or beside it
         if (now !== before && (before != null || home != null)) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
         now.turn(true)
+        if (next.ground == TintGround.DOCK) glass?.open(::redrawGlass)
         scrim.turn(next.ground == TintGround.SCRIM)
         dark.turn(next.ground == TintGround.DARK)
         deep.turn(next.ground == TintGround.DEEP)
@@ -265,11 +274,15 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         val d = context.resources.displayMetrics.density
         val ui = TintUi(context, this, (root.width - holder.paddingLeft - holder.paddingRight) / d,
             (root.height - holder.paddingTop - holder.paddingBottom) / d)
+        ui.glass = glass
         val view = now.page.build(ui)
         now.view?.let { root.overlay.remove(it) }
         holder.removeAllViews()
         holder.addView(view)
-        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> now.box = null }
+        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            now.box = null
+            if (now.waits) ticker.go()
+        }
         now.view = view
         now.ui = ui
         now.box = null
@@ -281,6 +294,13 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             // With a keyboard or gamepad in use, start where a choice is made, not on the back button
             view.post { if (!view.isInTouchMode && sheet?.view === view) first.requestFocus() }
         }
+    }
+
+    /** The game's picture is a new one, or the glass moves over it. */
+    private fun redrawGlass() {
+        drop.invalidate()
+        sheet?.ui?.apart?.forEach(View::invalidate)
+        for (old in leaving) old.ui?.apart?.forEach(View::invalidate)
     }
 
     private fun focusables(view: View): List<View> = view.getFocusables(View.FOCUS_FORWARD)
@@ -301,13 +321,19 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
     }
 
     /** Everything goes on by [t] seconds. True as long as something moves. */
-    private fun step(t: Double): Boolean {
+    private fun step(t: Double): Boolean = go(t).also { glass?.moves(it) }
+
+    private fun go(t: Double): Boolean {
         for (shade in shades) shade.step(t)
         for (old in leaving.toList()) {
             advance(old, t)
             if (old.gone) {
                 leaving.remove(old)
                 old.view?.let { root.overlay.remove(it) }
+                if (old.ui?.pane != null && sheet?.page?.ground != TintGround.DOCK) {
+                    drop.hide()
+                    glass?.close()
+                }
             }
         }
         val now = sheet
@@ -317,13 +343,13 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             finishClosing()
             return false
         }
-        return now != null && now.view != null && !now.still || leaving.isNotEmpty() || shades.any { !it.still } || home?.still == false
+        return now != null && now.view != null && (!now.still || now.waits && root.windowVisibility == View.VISIBLE) || leaving.isNotEmpty() || shades.any { !it.still } || home?.still == false
     }
 
     private fun advance(some: Sheet, t: Double) {
         val view = some.view ?: return
-        // What grows needs to know how large it gets
-        if (some.grow != null && some === sheet && !measure(some, view)) return
+        // What grows needs to know how large it gets, and a pane is drawn where the tiles are
+        if ((some.grow != null || some.ui?.pane != null) && some === sheet && !measure(some, view)) return
         some.grow?.step(t)
         some.motion.step(t)
         draw(some)
@@ -334,16 +360,27 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         val view = some.view ?: return
         val motion = some.motion
         val grow = some.grow
+        val off = SIDE_DP * context.resources.displayMetrics.density * motion.off
+        if (some.ui?.pane != null) redrawGlass()
         if (grow != null) {
             view.alpha = if (some.box == null && some === sheet) 0f else motion.all
             if (some.box != null) grown(some, view, grow)
             return
         }
-        val off = SIDE_DP * context.resources.displayMetrics.density * motion.off
         when (some.page.ground) {
             TintGround.RIGHT -> view.translationX = off
             TintGround.LEFT -> view.translationX = -off
-            TintGround.DOCK -> view.translationY = off
+            TintGround.DOCK -> {
+                view.translationY = off
+                if (some.ui?.pane != null) {
+                    val box = some.box
+                    if (box != null) drop.show(box.translate(0f, off), DockGlass.CORNER * context.resources.displayMetrics.density, motion.all, 0f, null)
+                    else if (some === sheet) {
+                        view.alpha = 0f
+                        return
+                    }
+                }
+            }
             else -> {
                 val words = some.ui?.words
                 if (words != null && Build.VERSION.SDK_INT >= 29) {
@@ -367,7 +404,13 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
             return Rect(at.left.toFloat(), at.top.toFloat(), at.right.toFloat(), at.bottom.toFloat())
         }
         some.parts.clear()
+        some.apart.clear()
+        some.ui?.apart?.mapTo(some.apart) { it to place(it) }
         some.ui?.parts?.mapTo(some.parts) { it to place(it) }
+        some.ui?.pane?.let {
+            some.box = place(it)
+            return true
+        }
         // Around the tiles, not around the room beside them
         val out = OUT * context.resources.displayMetrics.density
         some.box = place(view).let {
@@ -392,9 +435,13 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         val rest = Rect(x - spot[0], y - spot[1], x - spot[0] + button.width, y - spot[1] + button.height)
         // As large as the press just now makes it
         val more = rest.width * (button.scaleX - 1) / 2
-        val shape = grow.shape(rest, rest.inflate(more), menu, CORNER * d, d)
+        val pane = some.ui?.pane != null
+        val shape = grow.shape(rest, rest.inflate(more), menu, (if (pane) DockGlass.CORNER else CORNER) * d, d)
         // Back in the button it draws itself together a little. By its share of a menu this wide that would leave nothing of it
-        val box = if (grow.far < 0) rest.inflate(rest.width * grow.far * 2) else shape.box
+        val box = if (grow.far < 0) rest.inflate(rest.width * grow.far * 2) else if (!pane) shape.box else shape.box.let {
+            // A pane is seen to the end. As wide as it is, what it swings over would reach the edge of the screen
+            Rect(menu.left - TintFeel.little(menu.left - it.left, SWING * d), it.top, menu.right + TintFeel.little(it.right - menu.right, SWING * d), it.bottom)
+        }
 
         // It hangs at the side of the drop that is near the button, and is cut off at the other
         val atX = (((rest.center.x - menu.left) / menu.width - 0.5f) * 1.2f + 0.5f).coerceIn(0f, 1f)
@@ -415,8 +462,15 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
                 box.center.y + (at.top - menu.center.y) * size - box.top, box.bottom - box.center.y - (at.bottom - menu.center.y) * size)
             part.alpha = if (arrived) 1f else shape.ink * TintFeel.part((inside / d).toDouble(), -8.0, 6.0).toFloat()
         }
-        drop.show(box, minOf(shape.r, box.height / 2), (1 - TintFeel.part(grow.far.toDouble(), 0.78, 1.0).toFloat()) * home.solid(grow.away) * some.motion.all,
-            shape.own, button)
+        // The pills over the pane come once it is nearly there and under them, and go first
+        val late = TintFeel.part(grow.far.toDouble(), 0.5, 0.95)
+        for ((part, at) in some.apart) {
+            val under = minOf(toX + (at.left - fromX) * size - box.left, box.right - toX - (at.right - fromX) * size)
+            part.alpha = if (arrived) 1f else (late * TintFeel.part((under / d).toDouble(), -24.0, 0.0)).toFloat()
+        }
+        // Tiles with a ground of their own need no drop any more; the pane is what it was to become
+        val there = if (pane) 1f else 1 - TintFeel.part(grow.far.toDouble(), 0.78, 1.0).toFloat()
+        drop.show(box, minOf(shape.r, box.height / 2), there * home.solid(grow.away) * some.motion.all, shape.own, button, grow.away)
         if (some === sheet) home.hide(grow.open || !grow.still, atOnce = grow.far < 0.5f)
     }
 
@@ -447,7 +501,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         val back = !down && home?.shown == true
         if (!back && now.grow?.still == true) {
             now.grow = null
-            drop.hide()
+            if (now.ui?.pane == null) drop.hide()
         } else if (back && now.grow == null && now.motion.there) {
             now.grow = MenuMotion().apply { turn(true); settle() }
         }
@@ -476,6 +530,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         lastFocus.clear()
         holder.removeAllViews()
         drop.hide()
+        glass?.close()
         for (shade in shades) shade.clear()
     }
 
@@ -630,6 +685,7 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
 
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
             super.onLayout(changed, left, top, right, bottom)
+            drop.fit()
             val wide = (SIDE_WIDTH * resources.displayMetrics.density).toInt() + maxOf(holder.paddingLeft, holder.paddingRight)
             if (side.edge == EdgeGradientView.Edge.LEFT) side.layout(0, 0, wide.coerceAtMost(right - left), bottom - top)
             else side.layout((right - left - wide).coerceAtLeast(0), 0, right - left, bottom - top)
@@ -652,6 +708,8 @@ class TintWindow(base: Context) : Dialog(base, R.style.TintWindow) {
         /** How far the drop reaches beyond the tiles, and the radius of its corners around theirs. */
         private const val OUT = 12
         private const val CORNER = 36
+        /** How far a pane may swing over to a side. */
+        private const val SWING = 10
         /** How far down closes the dock. Short: its tiles are close to the bottom edge. */
         private const val PULL_DP = 32
     }

@@ -9,6 +9,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.view.View
 import android.widget.ImageView
 import androidx.compose.ui.geometry.Rect
@@ -17,9 +18,13 @@ import androidx.compose.ui.graphics.toArgb
 import com.limelight.ui.glass.GlassLook
 import kotlin.math.roundToInt
 
-/** What a round button on the stream is on its way to becoming the dock: the ground of both, with the button's mark on it at first. */
+/**
+ * What a round button on the stream is on its way to becoming the dock: the ground of both, with the button's mark on it at first.
+ * With [glass] it stays when it is there, as the pane under the tiles, and is that too if the dock came another way.
+ */
 @SuppressLint("ViewConstructor")
 internal class TintDrop(context: Context) : View(context) {
+    var glass: DockGlass? = null
     private val d = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = GlassLook.line(Color(0x1FFFFFFF)).toArgb()
@@ -33,11 +38,12 @@ internal class TintDrop(context: Context) : View(context) {
         style = Paint.Style.STROKE
         strokeWidth = d
     }
-    private val top = Matrix()
+    private val shine = Matrix()
     private var box = Rect.Zero
     private var r = 0f
     private var solid = 0f
     private var own = 0f
+    private var far = 1f
     private var from: View? = null
     private var mark: Drawable? = null
 
@@ -46,12 +52,13 @@ internal class TintDrop(context: Context) : View(context) {
         visibility = INVISIBLE
     }
 
-    /** @param own how much of the mark of [button] there is */
-    fun show(box: Rect, r: Float, solid: Float, own: Float, button: View) {
+    /** @param own how much of the mark of [button] there is, [far] how far it is from being that */
+    fun show(box: Rect, r: Float, solid: Float, own: Float, button: View?, far: Float = 1f) {
         this.box = box
         this.r = r
         this.solid = solid
         this.own = own
+        this.far = far
         if (from !== button) {
             from = button
             // The button goes on drawing its own
@@ -60,7 +67,15 @@ internal class TintDrop(context: Context) : View(context) {
             }
         }
         visibility = if (solid > 0f) VISIBLE else INVISIBLE
+        fit()
         invalidate()
+    }
+
+    /** No larger than the glass with its shadow: it is drawn again for every picture of the game, and the screen as far as this reaches. */
+    fun fit() {
+        if (glass == null || visibility != VISIBLE || Build.VERSION.SDK_INT < 29) return
+        val m = 24 * d
+        setLeftTopRightBottom((box.left - m).toInt(), (box.top - m).toInt(), (box.right + m).toInt() + 1, (box.bottom + m).toInt() + 1)
     }
 
     fun hide() {
@@ -70,18 +85,24 @@ internal class TintDrop(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        canvas.translate(-left.toFloat(), -top.toFloat())
+        val glass = glass
+        glass?.draw(canvas, this, box.left, box.top, box.right, box.bottom, r, DockGlass.CORNER * d, DockLook.PLAIN, solid, far)
         // As TintDrawable draws it
         fill.color = GlassLook.tint(Dock.FILL)
         fill.alpha = (fill.alpha * solid).toInt()
-        rim.alpha = ((line ushr 24) * solid).toInt()
-        sheen.alpha = (255 * solid).toInt()
+        val edge = if (glass == null) solid else solid * (1 - far)
+        rim.alpha = ((line ushr 24) * edge).toInt()
+        sheen.alpha = (255 * edge).toInt()
         // Half a line in, as the button's own
         val i = rim.strokeWidth / 2
-        canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, fill)
-        canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, rim)
-        top.setTranslate(0f, box.top)
-        sheen.shader.setLocalMatrix(top)
-        canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, sheen)
+        if (glass == null) canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, fill)
+        if (edge > 0f) {
+            canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, rim)
+            shine.setTranslate(0f, box.top)
+            sheen.shader.setLocalMatrix(shine)
+            canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, sheen)
+        }
         val m = mark ?: return
         val button = from ?: return
         if (own <= 0f) return
