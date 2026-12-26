@@ -374,7 +374,6 @@
     <color name="deck_tone_sleep_ink">#FF7D7AFF</color>
     <!-- Selected segment (iOS segmented control) -->
     <color name="ui_deck_veil">#FFFFFFFF</color>
-    <color name="ui_card_divider">#66545458</color>
     <color name="loading_cover">#FF000000</color>
     <color name="loading_ink">#FFECE8E1</color>
     <color name="ui_switch_on">#FF30D158</color>
