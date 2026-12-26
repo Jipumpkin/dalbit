@@ -16,6 +16,7 @@ import com.limelight.nvstream.http.PairingManager
 import com.limelight.ui.StreamBackdrop
 import com.limelight.ui.glass.GlassLook
 import com.limelight.ui.glass.GlassSupport
+import com.limelight.ui.tint.DockValues
 import kotlin.math.roundToInt
 
 /**
@@ -33,6 +34,7 @@ import kotlin.math.roundToInt
  * `--ez dalbit_debug_blur true` offers the "Button glass" setting before it is ready for all (stored), and with
  * `--ei dalbit_debug_motion 1` the test picture moves, as a game does; 2 is that picture standing still. `--es dalbit_debug_video <file>` plays a video
  * there instead, which is drawn by a decoder as a real stream is.
+ * `--es dalbit_debug_dock shine=55,bend=40` tries other numbers for the glass of the quick menu ([DockValues]).
  * `--ei dalbit_debug_glass 0` draws the screens as Android 11 and older do, 1 as Android 12, 2 as this device can.
  */
 object DebugStream {
@@ -77,6 +79,7 @@ object DebugStream {
         }
         if (intent != null && intent.hasExtra("dalbit_debug_full")) full = intent.getBooleanExtra("dalbit_debug_full", false)
         if (intent != null && intent.hasExtra("dalbit_debug_glass")) GlassSupport.most = intent.getIntExtra("dalbit_debug_glass", 2)
+        intent?.getStringExtra("dalbit_debug_dock")?.let(DockValues::set)
         if (intent != null && intent.hasExtra("dalbit_debug_motion")) motion = intent.getIntExtra("dalbit_debug_motion", 0)
         intent?.getStringExtra("dalbit_debug_video")?.let { file ->
             // The player can't read where adb puts files, but it can read ours

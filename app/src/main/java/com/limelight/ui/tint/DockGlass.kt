@@ -1,4 +1,5 @@
-// The look is ui-prototype/2차/dock ("한 판 유리"), its rim and shadow are those of the buttons on the stream (DeckGlass).
+// The look is ui-prototype/2차/dock ("한 판 유리"), its edge that of ui-prototype/squircle (its numbers are in DockValues.kt). The bend there is
+// that of Kyant's lens (circleMap in its Shaders.kt). The shadow, and the rim where there is no picture, are those of the buttons (DeckGlass).
 package com.limelight.ui.tint
 
 import android.content.Context
@@ -50,9 +51,13 @@ internal enum class DockLook(private val fill: Color, private val dim: Float, pr
     }
 }
 
+/** What is behind a piece of glass, as shaders that are placed there, and where the stream is ([StreamBackdrop.film]). */
+internal class DockPicture(val soft: Shader, val fine: Shader?, val film: RectF)
+
 /**
- * Draws a piece of that glass in one go: the picture, the paint over it, the shadow and the rim, all cut along the same curve whatever the
- * shape is just now. The shadow and the rim are what [DeckGlass.edge] paints.
+ * Draws a piece of that glass in one go, all cut along the same curve whatever the shape is just now: the picture, bent near the edge as a
+ * thick pane does, the paint over it, a line of light along the edge, and the shadow. How that looks is in [DockValues]. Where there is no
+ * picture yet, it is the tint with the rim that [DeckGlass.edge] paints, and goes over into the other as the picture comes.
  */
 @RequiresApi(33)
 internal class DockShade(private val density: Float, text: String = TEXT) {
@@ -60,23 +65,51 @@ internal class DockShade(private val density: Float, text: String = TEXT) {
     private val paint = Paint().also { it.shader = shader }
     private val nothing = LinearGradient(0f, 0f, 1f, 0f, 0, 0, Shader.TileMode.CLAMP)
 
-    /** [picture]: what is seen through it and how much of that, [fill] the paint over it, [edge] how much there is of the shadow and the rim. */
-    fun draw(canvas: Canvas, l: Float, t: Float, r: Float, b: Float, curve: SquircleCurve, picture: Paint?, fill: Int, edge: Float) {
+    /**
+     * @param picture what is seen through it, and [seen] how much of that there is, up to 1
+     * @param tint the paint where there is no picture, and [fill] the even one over the picture
+     * @param pane it gets the paint that keeps the colours; else it is a pill, which has words closer to its edge
+     * @param alpha how much there is of all of it, and [edge] how much there is of the shadow and the rim besides
+     */
+    fun draw(canvas: Canvas, l: Float, t: Float, r: Float, b: Float, curve: SquircleCurve, picture: DockPicture?, seen: Float,
+             tint: Color, fill: Color, pane: Boolean, alpha: Float, edge: Float) {
+        val m = if (picture == null) 0f else seen.coerceIn(0f, 1f)
         // Each time: it keeps what the picture was as it was given
-        shader.setInputShader("picture", picture?.shader ?: nothing)
-        shader.setFloatUniform("seen", (picture?.alpha ?: 0) / 255f)
-        val much = (fill ushr 24) / 255f
-        shader.setFloatUniform("fill", (fill ushr 16 and 0xFF) / 255f * much, (fill ushr 8 and 0xFF) / 255f * much, (fill and 0xFF) / 255f * much, much)
+        shader.setInputShader("picture", picture?.soft ?: nothing)
+        shader.setInputShader("fine", picture?.fine ?: nothing)
+        shader.setFloatUniform("seen", m)
+        // Fading it is as if the picture and the paint did so one over the other
+        val much = tint.alpha + (fill.alpha - tint.alpha) * m
+        fun cover(a: Float) = 1 - (1 - a * m) * (1 - a * much)
+        shader.setFloatUniform("body", if (alpha >= 1f) 1f else cover(alpha) / cover(1f).coerceAtLeast(1e-3f))
+        shader.setFloatUniform("tint", tint.red * tint.alpha, tint.green * tint.alpha, tint.blue * tint.alpha, tint.alpha)
+        shader.setFloatUniform("fill", fill.red * fill.alpha, fill.green * fill.alpha, fill.blue * fill.alpha, fill.alpha)
         shader.setFloatUniform("box", (l + r) / 2, (t + b) / 2, (r - l) / 2, (b - t) / 2)
         shader.setFloatUniform("curve", curve.reachX, curve.reachY, curve.power)
+        val film = picture?.film
+        shader.setFloatUniform("film", film?.left ?: 0f, film?.top ?: 0f, film?.right ?: 0f, film?.bottom ?: 0f)
+        shader.setFloatUniform("dp", density)
+        // In a small piece less of both: it must not reach over the middle and show the other side
+        val room = min(r - l, b - t) / 2
+        val tone = DockValues.Tone(GlassLook.clear)
+        val few = (DockValues.bend / 8).coerceIn(0f, 1f)
+        val depth = if (DockValues.bend > 0f) min(DockValues.depth * density, 0.65f * room) else 0f
+        shader.setFloatUniform("lens", depth, min(DockValues.bend * density, room),
+            if (picture?.fine == null) 0f else DockValues.clarity * few * few * (3 - 2 * few) * (1 - tone.painted))
+        shader.setFloatUniform("tone", tone.slope, tone.slope / tone.top - 1, tone.top, tone.floor)
+        shader.setFloatUniform("fresh", if (pane) DockValues.fill else 0f, tone.painted, DockValues.SOLID)
+        // More contrast keeps the wide rim
         val bold = GlassLook.bold
+        shader.setFloatUniform("shine", DockValues.shine * (1 - bold) * m, DockValues.rim * density * if (pane) 1f else 0.75f, DockValues.side, DockValues.tint)
+        shader.setFloatUniform("band", DockValues.band)
+        val rim = edge * (1 - m * (1 - DockValues.edge) * (1 - bold))
         shader.setFloatUniform("shadow", SHADOW * edge, SHADOW_WIDE * density)
         shader.setFloatUniform("dark", DeckGlass.DARK * edge, DeckGlass.DARK_WIDE * density)
-        shader.setFloatUniform("soft", DeckGlass.SOFT * edge, DeckGlass.SOFT_WIDE * density)
-        shader.setFloatUniform("line", DeckGlass.lineLight(false, bold) * edge, DeckGlass.lineWide(bold, density))
+        shader.setFloatUniform("soft", DeckGlass.SOFT * rim, DeckGlass.SOFT_WIDE * density)
+        shader.setFloatUniform("line", DeckGlass.lineLight(false, bold) * rim, DeckGlass.lineWide(bold, density))
         shader.setFloatUniform("sun", DeckGlass.SUN_X, DeckGlass.SUN_Y, DeckGlass.leastLight(bold))
-        val m = if (edge > 0f) SHADOW_WIDE * density + 1 else 1f
-        canvas.drawRect(l - m, t - m, r + m, b + m, paint)
+        val more = if (edge > 0f) SHADOW_WIDE * density + 1 else 1f
+        canvas.drawRect(l - more, t - more, r + more, b + more, paint)
     }
 
     companion object {
@@ -87,40 +120,98 @@ internal class DockShade(private val density: Float, text: String = TEXT) {
         private const val SHADOW = 0.105f
         private const val SHADOW_WIDE = 11f
 
-        /** box: its middle and half its size. seen: how much of the picture there is. fill: with its colours as strong as it is. shadow, dark, soft, line: how strong each is, and how wide. */
+        /**
+         * box: its middle and half its size. film: the sides of the stream. lens: how deep the picture is bent, how far, and the share of the
+         * fine one. tone: see [DockValues.Tone]. fresh: how much there is of that paint, how much it is painted over, and with which grey.
+         * shine: how strong the line of light is, how wide, how strong at the sides, and its share of the colour behind it. shadow, dark,
+         * soft, line: how strong each is, and how wide. tint and fill have their colours as strong as they are.
+         */
         const val TEXT = SquircleShader + """
 uniform shader picture;
+uniform shader fine;
 uniform float seen;
+uniform float body;
+uniform float4 tint;
 uniform float4 fill;
 uniform float4 box;
 uniform float3 curve;
+uniform float4 film;
+uniform float dp;
+uniform float3 lens;
+uniform float4 tone;
+uniform float3 fresh;
+uniform float4 shine;
+uniform float band;
 uniform float2 shadow;
 uniform float2 dark;
 uniform float2 soft;
 uniform float2 line;
 uniform float3 sun;
 
+const float3 LIGHT = float3(0.2126, 0.7152, 0.0722);
+
+// How far a place is inside of the stream, from the sides and from above and below
+float2 within(float2 at) { return min(at - film.xy, film.zw - at); }
+
 half4 main(float2 at) {
     float2 p = at - box.xy;
     float3 edge = edgeOfSquircle(abs(p) - box.zw, curve);
     float cover = clamp(0.5 - edge.z, 0.0, 1.0);
-    half4 c = half4(0.0);
+    float2 way = edge.xy * float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+    float4 c = float4(0.0);
     if (cover > 0.0) {
-        c = picture.eval(at) * half(seen);
-        c = (half4(fill) + c * half(1.0 - fill.a)) * half(cover);
+        c = tint;
+        float d = max(-edge.z, 0.0);
+        if (seen > 0.0) {
+            float2 to = at;
+            float share = 0.0;
+            // Over the black beside the stream nothing is fetched from across its edge
+            float2 on = smoothstep(-3.0 * dp, 5.0 * dp, within(at));
+            if (d < lens.x) {
+                float k = 1.0 - d / lens.x;
+                to = at - way * (1.0 - sqrt(max(1.0 - k * k, 0.0))) * lens.y * on;
+                // The fine picture ends sharply with the stream, the blurred one does not
+                float2 near = within(to);
+                share = lens.z * smoothstep(0.0, 0.45, k) * smoothstep(2.0 * dp, 16.0 * dp, min(near.x, near.y));
+            }
+            float3 b = picture.eval(to).rgb;
+            if (share > 0.0) {
+                float3 e = fine.eval(to).rgb;
+                float grey = dot(e, LIGHT);
+                // As strong as the colours of the blurred one are
+                b = mix(b, clamp(grey + (e - grey) * 1.35, 0.0, 1.0), share);
+            }
+            float3 f = fill.rgb + b * (1.0 - fill.a);
+            if (fresh.x > 0.0) {
+                float y = sqrt(dot(b * b, LIGHT));
+                float t = tone.x * y / (1.0 + tone.y * y);
+                f = mix(f, mix(min(b * (t / max(y, 1e-4)) + tone.w * (1.0 - t / tone.z), 1.0), float3(fresh.z), fresh.y), fresh.x);
+            }
+            c = mix(tint, float4(f, 1.0), seen);
+            if (shine.x > 0.0 && d < 2.2 * shine.y) {
+                float3 here = picture.eval(at).rgb;
+                float light = sqrt(dot(here * here, LIGHT));
+                float t = d / shine.y;
+                float lies = mix(1.0, on.y, abs(way.y)) * mix(1.0, on.x, abs(way.x));
+                float white = shine.x * (shine.z + (1.0 - shine.z) * pow(abs(way.y), 1.5)) * exp(-0.693 * pow(t, 1.4)) * (1.0 - smoothstep(1.2, 2.2, t))
+                    * mix(0.4, 1.0, smoothstep(0.0, 0.2, light)) * mix(band, 1.0, lies);
+                float3 colour = mix(float3(1.0), b / max(max(b.r, max(b.g, b.b)), 0.02), shine.w * smoothstep(0.0, 0.08, light));
+                c += (1.0 - c) * white * float4(colour, 1.0);
+            }
+        }
+        c *= body * cover;
     }
     if (cover < 1.0) {
         float under = 1.0 - (1.0 - shadow.x * (1.0 - smoothstep(0.0, shadow.y, edge.z))) * (1.0 - dark.x * clamp(0.5 + dark.y - edge.z, 0.0, 1.0));
         under *= 1.0 - cover;
-        c = half4(c.rgb * half(1.0 - under), c.a + (1.0 - c.a) * half(under));
+        c = float4(c.rgb * (1.0 - under), c.a + (1.0 - c.a) * under);
     }
-    if (cover > 0.0 && edge.z > -max(soft.y, line.y) - 0.5) {
-        float2 way = edge.xy * float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+    if (cover > 0.0 && soft.x + line.x > 0.0 && edge.z > -max(soft.y, line.y) - 0.5) {
         float lit = sun.z + (1.0 - sun.z) * pow(abs(dot(way, sun.xy)), 1.5);
         float white = 1.0 - (1.0 - soft.x * lit * clamp(edge.z + soft.y + 0.5, 0.0, 1.0)) * (1.0 - line.x * lit * clamp(edge.z + line.y + 0.5, 0.0, 1.0));
-        c += (1.0 - c) * half(white * cover);
+        c += (1.0 - c) * white * cover;
     }
-    return c;
+    return half4(c);
 }"""
     }
 }
@@ -149,6 +240,7 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
         if (bold != GlassLook.bold) edges.clear()
         bold = GlassLook.bold
         backdrop.softness = GlassLook.haze(BLUR).coerceAtLeast(1f)
+        backdrop.alsoFine = shaded != null && DockValues.fine && GlassLook.haze(BLUR) > 0f
         backdrop.add(this, redraw)
     }
 
@@ -160,27 +252,31 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
     fun close() {
         backdrop.held = false
         backdrop.softness = StreamBackdrop.BUTTON_BLUR
+        backdrop.alsoFine = false
         backdrop.remove(this)
     }
 
     /**
      * Draws a piece with the corners [corner] on [view], which [canvas] is of. [smooth]: how much of a squircle they are. [radius]: the
-     * corners it has at rest. [far]: how far it is from being the tint of a button.
+     * corners it has at rest. [far]: how far it is from being the tint of a button. [pane]: it is not a pill.
      */
     fun draw(canvas: Canvas, view: View, l: Float, t: Float, r: Float, b: Float, corner: Float, smooth: Float, radius: Float, look: DockLook,
-             alpha: Float = 1f, far: Float = 1f) {
+             alpha: Float = 1f, far: Float = 1f, pane: Boolean = true) {
         val round = min(corner, min(r - l, b - t) / 2)
         if (round <= 0f || alpha <= 0f) return
         // Painted over there is nothing to be seen through it
         val hidden = GlassLook.haze(BLUR) <= 0f
+        val shaded = shaded
+        if (Build.VERSION.SDK_INT >= 33 && shaded != null && canvas.isHardwareAccelerated) {
+            val behind = if (hidden || far <= 0f) null else backdrop.behind(view, canvas, far)
+            val picture = behind?.shader?.let { DockPicture(it, backdrop.fine, backdrop.film) }
+            shaded.draw(canvas, l, t, r, b, SquircleCurve(r - l, b - t, round, smooth), picture, (behind?.alpha ?: 0) / 255f,
+                look.paint(if (hidden) far else 0f), look.paint(1f), pane, alpha, alpha * far)
+            return
+        }
         val picture = if (hidden || far <= 0f) null else backdrop.behind(view, canvas, alpha * far)
         val paint = look.paint(if (hidden) far else if (picture == null) 0f else backdrop.shown * far)
         fill.color = paint.copy(alpha = paint.alpha * alpha).toArgb()
-        val shaded = shaded
-        if (Build.VERSION.SDK_INT >= 33 && shaded != null && canvas.isHardwareAccelerated) {
-            shaded.draw(canvas, l, t, r, b, SquircleCurve(r - l, b - t, round, smooth), picture, fill.color, alpha * far)
-            return
-        }
         pieces.shape(l, t, r, b, round, smooth)
         if (picture != null) pieces.draw(canvas, picture)
         pieces.draw(canvas, fill)
@@ -217,7 +313,7 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
         override fun draw(canvas: Canvas) {
             val b = bounds
             val r = min(min(b.width(), b.height()) / 2f, CORNER * density)
-            draw(canvas, view, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), r, 1f, r, look)
+            draw(canvas, view, b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), r, 1f, r, look, pane = false)
         }
 
         override fun setAlpha(alpha: Int) {}

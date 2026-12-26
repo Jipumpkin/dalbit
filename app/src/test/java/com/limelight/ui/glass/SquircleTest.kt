@@ -36,8 +36,9 @@ internal fun onGpu(w: Int, h: Int, ground: Int = Color.BLACK, draw: (Canvas) -> 
         renderer.createRenderRequest().syncAndDraw()
         reader.acquireLatestImage().use { image ->
             val plane = image.planes[0]
+            // Here the renderer has blue first, whatever the format says
             fun part(x: Int, y: Int, i: Int) = plane.buffer.get(y * plane.rowStride + x * plane.pixelStride + i).toInt() and 0xFF
-            for (y in 0 until h) for (x in 0 until w) bitmap.setPixel(x, y, Color.rgb(part(x, y, 0), part(x, y, 1), part(x, y, 2)))
+            for (y in 0 until h) for (x in 0 until w) bitmap.setPixel(x, y, Color.rgb(part(x, y, 2), part(x, y, 1), part(x, y, 0)))
         }
         renderer.destroy()
     }
