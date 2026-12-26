@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.limelight.ui.glass.GlassLook
+import com.limelight.ui.glass.SquirclePieces
 import kotlin.math.roundToInt
 
 /**
@@ -41,6 +42,8 @@ internal class TintDrop(context: Context) : View(context) {
     private val shine = Matrix()
     private var box = Rect.Zero
     private var r = 0f
+    private var smooth = 1f
+    private val pieces = SquirclePieces()
     private var solid = 0f
     private var own = 0f
     private var far = 1f
@@ -52,10 +55,14 @@ internal class TintDrop(context: Context) : View(context) {
         visibility = INVISIBLE
     }
 
-    /** @param own how much of the mark of [button] there is, [far] how far it is from being that */
-    fun show(box: Rect, r: Float, solid: Float, own: Float, button: View?, far: Float = 1f) {
+    /**
+     * @param own how much of the mark of [button] there is, [far] how far it is from being that
+     * @param smooth how much of a squircle its corners are ([MenuShape.smooth][com.limelight.ui.glass.MenuShape.smooth])
+     */
+    fun show(box: Rect, r: Float, solid: Float, own: Float, button: View?, far: Float = 1f, smooth: Float = 1f) {
         this.box = box
         this.r = r
+        this.smooth = smooth
         this.solid = solid
         this.own = own
         this.far = far
@@ -87,21 +94,24 @@ internal class TintDrop(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         canvas.translate(-left.toFloat(), -top.toFloat())
         val glass = glass
-        glass?.draw(canvas, this, box.left, box.top, box.right, box.bottom, r, DockGlass.CORNER * d, DockLook.PLAIN, solid, far)
+        glass?.draw(canvas, this, box.left, box.top, box.right, box.bottom, r, smooth, DockGlass.CORNER * d, DockLook.PLAIN, solid, far)
         // As TintDrawable draws it
         fill.color = GlassLook.tint(Dock.FILL)
         fill.alpha = (fill.alpha * solid).toInt()
         val edge = if (glass == null) solid else solid * (1 - far)
         rim.alpha = ((line ushr 24) * edge).toInt()
         sheen.alpha = (255 * edge).toInt()
-        // Half a line in, as the button's own
-        val i = rim.strokeWidth / 2
-        if (glass == null) canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, fill)
-        if (edge > 0f) {
-            canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, rim)
-            shine.setTranslate(0f, box.top)
-            sheen.shader.setLocalMatrix(shine)
-            canvas.drawRoundRect(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, r - i, sheen)
+        if (glass == null || edge > 0f) {
+            // Half a line in, as the button's own
+            val i = rim.strokeWidth / 2
+            pieces.shape(box.left + i, box.top + i, box.right - i, box.bottom - i, r - i, smooth)
+            if (glass == null) pieces.draw(canvas, fill)
+            if (edge > 0f) {
+                pieces.draw(canvas, rim)
+                shine.setTranslate(0f, box.top)
+                sheen.shader.setLocalMatrix(shine)
+                pieces.draw(canvas, sheen)
+            }
         }
         val m = mark ?: return
         val button = from ?: return

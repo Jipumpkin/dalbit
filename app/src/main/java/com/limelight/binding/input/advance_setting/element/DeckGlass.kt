@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.SweepGradient
 import android.util.LruCache
 import com.limelight.ui.glass.GlassLook
+import com.limelight.ui.glass.SquircleCurve
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -107,7 +108,8 @@ internal class DeckGlass(val density: Float) {
         canvas.drawBitmap(bitmap, -margin(), -margin(), copyPaint)
     }
 
-    private fun margin() = ceil(MARGIN * density)
+    /** How much room there is around the shape in each bitmap. */
+    fun margin() = ceil(MARGIN * density)
 
     private fun look(shape: Shape, w: Float, h: Float, radius: Float, tint: Int, lit: Boolean, pressed: Boolean): Bitmap {
         val key = Key(shape, w.roundToInt(), h.roundToInt(), radius.roundToInt(), tint, lit, pressed, (GlassLook.bold * 10).roundToInt())
@@ -129,18 +131,18 @@ internal class DeckGlass(val density: Float) {
     }
 
     /**
-     * Only the shadow and the rim, for glass of any size with corners of [radius]: the corners of this with their shadow, and
-     * [EDGE_MIDDLE] pixels between them to be stretched.
+     * Only the shadow and the rim, for glass of any size with continuous corners of [radius]: the corners of this with their shadow, and
+     * at least [EDGE_MIDDLE] pixels between them to be stretched. [roomX] and [roomY] are those of its [SquircleCurve].
      */
-    fun edge(radius: Float): Bitmap {
+    fun edge(radius: Float, roomX: Float, roomY: Float): Bitmap {
         val m = margin()
-        val half = radius + EDGE_MIDDLE / 2f
-        val size = (2 * (half + m)).roundToInt()
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val w = 2 * ((radius * (1 + roomX)).roundToInt() + m.toInt()) + EDGE_MIDDLE
+        val h = 2 * ((radius * (1 + roomY)).roundToInt() + m.toInt()) + EDGE_MIDDLE
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bitmap.density = Bitmap.DENSITY_NONE
         val canvas = Canvas(bitmap)
-        canvas.translate(size / 2f, size / 2f)
-        val outline = Outline(Shape.BUTTON, half, half, radius, INNER * density)
+        canvas.translate(w / 2f, h / 2f)
+        val outline = Outline(Shape.BUTTON, w / 2f - m, h / 2f - m, radius, INNER * density, continuous = true)
         paintShadow(canvas, outline)
         paintRim(canvas, outline, false, GlassLook.bold)
         return bitmap
@@ -167,10 +169,10 @@ internal class DeckGlass(val density: Float) {
 
     private fun paintShadow(canvas: Canvas, o: Outline) {
         rings(canvas, o, 12, Color.BLACK) { .16f * smooth(12f, 0f, it) }
-        canvas.drawPath(o.path(.26f * density), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        canvas.drawPath(o.path(DARK_WIDE / 2 * density), Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = grey(0, .36f)
-            strokeWidth = .53f * density
+            color = grey(0, DARK)
+            strokeWidth = DARK_WIDE * density
         })
         hollow(canvas, o)
     }
@@ -178,12 +180,11 @@ internal class DeckGlass(val density: Float) {
     private fun paintRim(canvas: Canvas, o: Outline, lit: Boolean, bold: Float) {
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE }
         stroke.shader = rimLight(o, lit, bold)
-        stroke.alpha = (255 * .05f).roundToInt()
-        stroke.strokeWidth = 1.4f * density
-        canvas.drawPath(o.path(-.7f * density), stroke)
-        val line = .8f + (.225f + 1.2f * bold) * density
-        val light = if (lit) .80f else .50f
-        stroke.alpha = (255 * (light + (1f - light) * bold)).roundToInt()
+        stroke.alpha = (255 * SOFT).roundToInt()
+        stroke.strokeWidth = SOFT_WIDE * density
+        canvas.drawPath(o.path(-SOFT_WIDE / 2 * density), stroke)
+        val line = lineWide(bold, density)
+        stroke.alpha = (255 * lineLight(lit, bold)).roundToInt()
         stroke.strokeWidth = line
         canvas.drawPath(o.path(-line / 2), stroke)
     }
@@ -255,17 +256,24 @@ internal class DeckGlass(val density: Float) {
     private fun rimLight(o: Outline, lit: Boolean, bold: Float): SweepGradient {
         val colors = IntArray(RIM_STOPS + 1) { i ->
             val angle = 2 * PI * i / RIM_STOPS
-            val least = .35f + .65f * bold
+            val least = leastLight(bold)
             grey(255, if (lit) 1f else least + (1f - least) * o.facing(cos(angle).toFloat(), sin(angle).toFloat()).pow(1.5f))
         }
         return SweepGradient(0f, 0f, colors, null)
     }
 
-    private class Outline(val shape: Shape, val hw: Float, val hh: Float, radius: Float, private val inner: Float) {
+    private class Outline(
+        val shape: Shape, val hw: Float, val hh: Float, radius: Float, private val inner: Float, continuous: Boolean = false
+    ) {
         private val r = radius.coerceIn(0f, min(hw, hh) * if (shape == Shape.PAD) ARM else 1f)
+        private val curve = if (continuous) SquircleCurve(2 * hw, 2 * hh, r) else null
 
         /** The outline, moved outwards by [out]. */
         fun path(out: Float) = Path().apply {
+            if (curve != null) {
+                SquircleCurve(2 * (hw + out), 2 * (hh + out), r + out).outline(this, -hw - out, -hh - out, hw + out, hh + out)
+                return@apply
+            }
             if (shape != Shape.PAD) {
                 addRoundRect(RectF(-hw - out, -hh - out, hw + out, hh + out), max(0f, r + out), max(0f, r + out), Path.Direction.CW)
                 return@apply
@@ -301,7 +309,8 @@ internal class DeckGlass(val density: Float) {
         }
 
         private fun distance(x: Float, y: Float) =
-            if (shape == Shape.PAD) min(box(x, y, hw * ARM, hh), box(x, y, hw, hh * ARM)) else box(x, y, hw, hh)
+            if (curve != null) curve.outside(abs(x) - hw, abs(y) - hh)
+            else if (shape == Shape.PAD) min(box(x, y, hw * ARM, hh), box(x, y, hw, hh * ARM)) else box(x, y, hw, hh)
 
         /** How much the edge in the direction [dx], [dy] faces the light or its opposite, 0..1. */
         fun facing(dx: Float, dy: Float): Float {
@@ -326,8 +335,21 @@ internal class DeckGlass(val density: Float) {
         private const val RIM_STOPS = 96
         private const val ARM = .34f
         private const val INNER = 7f
-        private const val SUN_X = -.6097f
-        private const val SUN_Y = -.7926f
+        const val SUN_X = -.6097f
+        const val SUN_Y = -.7926f
+
+        /** The dark line at the edge of glass: how strong it is, and how wide in dp. */
+        const val DARK = .36f
+        const val DARK_WIDE = .53f
+        /** The soft light inside the edge. */
+        const val SOFT = .05f
+        const val SOFT_WIDE = 1.4f
+
+        /** The line of light in it, in pixels. */
+        fun lineWide(bold: Float, density: Float) = .8f + (.225f + 1.2f * bold) * density
+        fun lineLight(lit: Boolean, bold: Float): Float = (if (lit) .80f else .50f).let { it + (1f - it) * bold }
+        /** How much of the light there is where the edge does not face it. */
+        fun leastLight(bold: Float) = .35f + .65f * bold
 
         private fun smooth(from: Float, to: Float, x: Float): Float {
             val t = ((x - from) / (to - from)).coerceIn(0f, 1f)

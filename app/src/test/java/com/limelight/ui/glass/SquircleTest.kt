@@ -1,6 +1,7 @@
 package com.limelight.ui.glass
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.HardwareRenderer
 import android.graphics.Paint
@@ -19,6 +20,29 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+/** What [draw] draws on [ground]. Only a canvas of the GPU's kind takes shaders. */
+internal fun onGpu(w: Int, h: Int, ground: Int = Color.BLACK, draw: (Canvas) -> Unit): Bitmap {
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val node = RenderNode("test").apply { setPosition(0, 0, w, h) }
+    val canvas = node.beginRecording()
+    canvas.drawColor(ground)
+    draw(canvas)
+    node.endRecording()
+    ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 1).use { reader ->
+        val renderer = HardwareRenderer()
+        renderer.setSurface(reader.surface)
+        renderer.setContentRoot(node)
+        renderer.createRenderRequest().syncAndDraw()
+        reader.acquireLatestImage().use { image ->
+            val plane = image.planes[0]
+            fun part(x: Int, y: Int, i: Int) = plane.buffer.get(y * plane.rowStride + x * plane.pixelStride + i).toInt() and 0xFF
+            for (y in 0 until h) for (x in 0 until w) bitmap.setPixel(x, y, Color.rgb(part(x, y, 0), part(x, y, 1), part(x, y, 2)))
+        }
+        renderer.destroy()
+    }
+    return bitmap
+}
 
 /** The curve that shaders cut glass along is the one paths are drawn with. Sizes are those of a 13 inch tablet (394 dpi). */
 @RunWith(RobolectricTestRunner::class)
@@ -51,29 +75,6 @@ class SquircleTest {
         return most
     }
 
-    /** Only a canvas of the GPU's kind takes these shaders. */
-    private fun draw(bitmap: Bitmap, shader: RuntimeShader) {
-        val w = bitmap.width
-        val h = bitmap.height
-        val node = RenderNode("shader").apply { setPosition(0, 0, w, h) }
-        node.beginRecording().drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { this.shader = shader })
-        node.endRecording()
-        ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 1).use { reader ->
-            val renderer = HardwareRenderer()
-            renderer.setSurface(reader.surface)
-            renderer.setContentRoot(node)
-            renderer.createRenderRequest().syncAndDraw()
-            reader.acquireLatestImage().use { image ->
-                val plane = image.planes[0]
-                for (y in 0 until h) for (x in 0 until w) {
-                    val v = plane.buffer.get(y * plane.rowStride + x * plane.pixelStride).toInt() and 0xFF
-                    bitmap.setPixel(x, y, Color.rgb(v, v, v))
-                }
-            }
-            renderer.destroy()
-        }
-    }
-
     /** The most the shader is off, of all pixels that the edge goes through, in pixels. It is the real shader that is drawn. */
     private fun off(w: Float, h: Float, radius: Float, power: Float? = null): Float {
         val points = outline(w, h, radius)
@@ -88,8 +89,7 @@ class SquircleTest {
         """)
         shader.setFloatUniform("size", w, h)
         shader.setFloatUniform("curve", curve.reachX, curve.reachY, power ?: curve.power)
-        val bitmap = Bitmap.createBitmap(ceil(w).toInt() + 2 * ROOM, ceil(h).toInt() + 2 * ROOM, Bitmap.Config.ARGB_8888)
-        draw(bitmap, shader)
+        val bitmap = onGpu(ceil(w).toInt() + 2 * ROOM, ceil(h).toInt() + 2 * ROOM) { it.drawPaint(Paint().apply { this.shader = shader }) }
         var most = 0f
         var seen = 0
         for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
@@ -137,5 +137,31 @@ class SquircleTest {
         assertEquals(60f, round.reachX, 0.001f)
         assertEquals(60f, round.reachY, 0.001f)
         assertEquals(2f, round.power, 0.001f)
+    }
+
+    /** What changes on every frame is drawn as pieces of a line. They have to meet, and to be where the outline is. */
+    @Test fun `the pieces are the outline`() {
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x80FFFFFF.toInt() }
+        for (s in listOf(floatArrayOf(200f, 132f, 32f), floatArrayOf(200f, 96f, 32f), floatArrayOf(150f, 48f, 24f), floatArrayOf(48f, 48f, 24f))) {
+            val w = s[0] * DP
+            val h = s[1] * DP
+            val r = s[2] * DP
+            val pieces = onGpu(w.toInt() + 12, h.toInt() + 12) { SquirclePieces().shape(4.3f, 5.6f, 4.3f + w, 5.6f + h, r).draw(it, fill) }
+            val points = outline(w, h, r)
+            var most = 0f
+            for (y in 0 until pieces.height) for (x in 0 until pieces.width) {
+                val cover = (0.5f - outside(points, x + 0.5f - 4.3f, y + 0.5f - 5.6f)).coerceIn(0f, 1f)
+                most = maxOf(most, abs(Color.red(pieces.getPixel(x, y)) / 128f - cover))
+            }
+            println("pieces of ${s.toList()}: $most px")
+            assertTrue("${s.toList()}: $most", most < 0.5f)
+        }
+    }
+
+    @Test fun `the curve says the same as its shader`() {
+        val curve = SquircleCurve(200f, 100f, 40f)
+        val path = Path().also { curve.outline(it, 0f, 0f, 200f, 100f) }
+        val points = path.approximate(0.002f)
+        for (i in 0 until points.size / 3) assertEquals(0f, curve.outside(abs(points[i * 3 + 1] - 100f) - 100f, abs(points[i * 3 + 2] - 50f) - 50f), 0.1f)
     }
 }

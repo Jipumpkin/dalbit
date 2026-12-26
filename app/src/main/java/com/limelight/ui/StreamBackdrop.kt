@@ -198,7 +198,10 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
             val moved = place(soft)
             val fading = now - pictureSince < FADE_MS + 2 * INTERVAL_MS
             if (soft.changed || picture == null) {
-                picture = BitmapShader(soft.bitmap, Shader.TileMode.DECAL, Shader.TileMode.DECAL)
+                picture = BitmapShader(soft.bitmap, Shader.TileMode.DECAL, Shader.TileMode.DECAL).apply {
+                    // Inside of another shader the paint does not say so
+                    if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
+                }
             }
             if (soft.changed || moved || fading) stills = 0 else stills++
             // A still picture is looked at less often. Now and then it is drawn all the same, to see if anything asks for it
