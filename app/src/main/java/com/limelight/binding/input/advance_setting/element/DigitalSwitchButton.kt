@@ -141,7 +141,7 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
             val corner = radius.toFloat().coerceIn(4f * density, minOf(w, h) * 0.5f)
-            canvas.drawRoundRect(rect, corner, corner, paintEdit)
+            drawEditOutline(canvas, rect, corner, paintEdit)
         }
     }
 

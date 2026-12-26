@@ -10,13 +10,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.content.ContextCompat
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
+import com.limelight.ui.glass.SquirclePath
 
 /** Reusable, data-driven Crown layout preview for profile surfaces. */
 class CrownThumbnailView @JvmOverloads constructor(
@@ -24,7 +24,7 @@ class CrownThumbnailView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val frame = RectF()
+    private val frame = SquirclePath()
     private var preview: CrownProfileShareManager.ProfilePreview? = null
     /** Room in px around the layout, so that round corners don't cut what lies in the screen's corners. */
     var inset = 0f
@@ -38,6 +38,7 @@ class CrownThumbnailView @JvmOverloads constructor(
     private val fallbackAccent = ContextCompat.getColor(context, R.color.ui_shell_accent)
     private var gradient: LinearGradient? = null
     private var sortedElements: List<CrownProfileShareManager.PreviewElement> = emptyList()
+    private var outlines: List<SquirclePath> = emptyList()
 
     fun bind(value: CrownProfileShareManager.ProfilePreview?) {
         // Sort once per bind: this view sits in list rows that redraw on every
@@ -45,6 +46,7 @@ class CrownThumbnailView @JvmOverloads constructor(
         sortedElements = value?.takeUnless { it.isEmpty }?.elements
             ?.sortedBy { if (it.kind == CrownProfileShareManager.PreviewElementKind.GROUP) 0 else 1 }
             ?: emptyList()
+        outlines = sortedElements.map { SquirclePath() }
         preview = value
         invalidate()
     }
@@ -69,8 +71,7 @@ class CrownThumbnailView @JvmOverloads constructor(
         paint.style = Paint.Style.FILL
         paint.alpha = 255
         paint.shader = gradient
-        frame.set(0f, 0f, width.toFloat(), height.toFloat())
-        canvas.drawRoundRect(frame, radius, radius, paint)
+        canvas.drawPath(frame.of(0f, 0f, width.toFloat(), height.toFloat(), radius), paint)
         paint.shader = null
 
         // Keep the thumbnail readable at every card size without turning it into
@@ -102,13 +103,16 @@ class CrownThumbnailView @JvmOverloads constructor(
         val offsetY = (height - canvasHeight) / 2f
         val outline = previewInk
 
-        sortedElements.forEach { element ->
+        sortedElements.forEachIndexed { i, element ->
                 val elementWidth = (element.width * scale).coerceAtLeast(2f)
                 val elementHeight = (element.height * scale).coerceAtLeast(2f)
                 val centerX = offsetX + element.centerX * scale
                 val centerY = offsetY + element.centerY * scale
                 val left = centerX - elementWidth / 2f
                 val top = centerY - elementHeight / 2f
+                val corner = if (element.kind == CrownProfileShareManager.PreviewElementKind.GROUP) 5f * density
+                    else minOf(elementWidth, elementHeight) * 0.18f
+                val body = { outlines[i].of(left, top, left + elementWidth, top + elementHeight, corner) }
                 val alpha = (element.alpha * 190f).toInt().coerceIn(18, 190)
 
                 paint.color = element.fillColor
@@ -134,19 +138,11 @@ class CrownThumbnailView @JvmOverloads constructor(
                         paint.strokeWidth = (1f * density).coerceAtLeast(1f)
                         paint.color = outline
                         paint.alpha = 120
-                        canvas.drawRoundRect(
-                            left, top, left + elementWidth, top + elementHeight,
-                            5f * density, 5f * density, paint
-                        )
+                        canvas.drawPath(body(), paint)
                     }
                     CrownProfileShareManager.PreviewElementKind.PAD,
                     CrownProfileShareManager.PreviewElementKind.BUTTON -> {
-                        canvas.drawRoundRect(
-                            left, top, left + elementWidth, top + elementHeight,
-                            minOf(elementWidth, elementHeight) * 0.18f,
-                            minOf(elementWidth, elementHeight) * 0.18f,
-                            paint
-                        )
+                        canvas.drawPath(body(), paint)
                     }
                 }
                 if (element.kind != CrownProfileShareManager.PreviewElementKind.GROUP) {
@@ -158,12 +154,7 @@ class CrownThumbnailView @JvmOverloads constructor(
                         element.kind == CrownProfileShareManager.PreviewElementKind.WHEEL) {
                         canvas.drawCircle(centerX, centerY, minOf(elementWidth, elementHeight) / 2f, paint)
                     } else {
-                        canvas.drawRoundRect(
-                            left, top, left + elementWidth, top + elementHeight,
-                            minOf(elementWidth, elementHeight) * 0.18f,
-                            minOf(elementWidth, elementHeight) * 0.18f,
-                            paint
-                        )
+                        canvas.drawPath(body(), paint)
                     }
                 }
             }

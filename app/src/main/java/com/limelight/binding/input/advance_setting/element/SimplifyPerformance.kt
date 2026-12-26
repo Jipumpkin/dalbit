@@ -233,7 +233,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
-            canvas.drawRoundRect(rect, r.coerceAtLeast(4f * density), r.coerceAtLeast(4f * density), paintEdit)
+            drawEditOutline(canvas, rect, r.coerceAtLeast(4f * density), paintEdit)
         }
     }
 

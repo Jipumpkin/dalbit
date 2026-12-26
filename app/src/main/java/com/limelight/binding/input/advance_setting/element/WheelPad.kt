@@ -385,7 +385,7 @@ class WheelPad(attributesMap: Map<String, Any>,
             rect.bottom = height - inset
             paintEdit.setColor(if (currentMode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor)
             val corner = minOf(width, height) * 0.5f
-            canvas.drawRoundRect(rect, corner, corner, paintEdit)
+            drawEditOutline(canvas, rect, corner, paintEdit)
         }
     }
 

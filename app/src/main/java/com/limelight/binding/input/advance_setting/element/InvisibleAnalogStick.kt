@@ -345,7 +345,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
                 val inset = 1.5f * density
                 rect.set(inset, inset, w - inset, h - inset)
                 paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
-                canvas.drawRoundRect(rect, 16f * density, 16f * density, paintEdit)
+                drawEditOutline(canvas, rect, 16f * density, paintEdit)
             }
             val cx = w * 0.5f
             val cy = h * 0.5f

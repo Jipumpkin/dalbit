@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import com.limelight.R
+import com.limelight.ui.glass.SquirclePath
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintAction
 import com.limelight.ui.tint.TintDrawable
@@ -255,6 +256,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
         var tint = 0
             set(value) { if (field != value) { field = value; invalidate() } }
         private val picture = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val outline = SquirclePath()
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
             picture.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
@@ -263,7 +265,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
 
         override fun onDraw(canvas: Canvas) {
             val d = resources.displayMetrics.density
-            canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 14 * d, 14 * d, picture)
+            canvas.drawPath(outline.of(0f, 0f, width.toFloat(), height.toFloat(), 14 * d), picture)
             val side = height - 6 * d
             canvas.save()
             canvas.translate((width - side) / 2f, 3 * d)

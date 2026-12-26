@@ -375,7 +375,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
-            canvas.drawRoundRect(rect, outerR, outerR, paintEdit)
+            drawEditOutline(canvas, rect, outerR, paintEdit)
         }
     }
 

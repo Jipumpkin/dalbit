@@ -148,7 +148,7 @@ class DigitalPad(attributesMap: Map<String, Any>,
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
-            canvas.drawRoundRect(rect, 18f * density, 18f * density, paintEdit)
+            drawEditOutline(canvas, rect, 18f * density, paintEdit)
         }
     }
 

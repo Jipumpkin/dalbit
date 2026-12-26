@@ -21,6 +21,7 @@ import android.widget.FrameLayout
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.limelight.R
+import com.limelight.ui.glass.SquirclePath
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -438,6 +439,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     private val paint = Paint()
     private val rect = RectF()
+    private val editOutline = SquirclePath()
+    private val sizeBadge = SquirclePath()
     private val editSelectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var lastLabelWidth = -1
     private var lastLabelHeight = -1
@@ -706,6 +709,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         invalidate()
     }
 
+    /** The dashed line around a button while the layout is edited or buttons are chosen. */
+    protected fun drawEditOutline(canvas: Canvas, at: RectF, radius: Float, paint: Paint) =
+        canvas.drawPath(editOutline.of(at.left, at.top, at.right, at.bottom, radius), paint)
+
     private fun drawEditSelection(canvas: Canvas, isPrimary: Boolean) {
         val density = resources.displayMetrics.density
         val expand = resizeFrameExpand()
@@ -761,13 +768,14 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             }
             val textWidth = selection.measureText(sizeLabel)
             selection.color = 0xD90B0F17.toInt()
-            canvas.drawRoundRect(
-                width / 2f - textWidth / 2f - 6f * density,
-                centerY - badgeH / 2f,
-                width / 2f + textWidth / 2f + 6f * density,
-                centerY + badgeH / 2f,
-                6f * density,
-                6f * density,
+            canvas.drawPath(
+                sizeBadge.of(
+                    width / 2f - textWidth / 2f - 6f * density,
+                    centerY - badgeH / 2f,
+                    width / 2f + textWidth / 2f + 6f * density,
+                    centerY + badgeH / 2f,
+                    6f * density
+                ),
                 selection
             )
             selection.color = 0xFFF2F6FF.toInt()

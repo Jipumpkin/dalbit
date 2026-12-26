@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.Shader
 import android.text.InputFilter
 import android.text.InputType
@@ -18,6 +17,8 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.core.widget.doAfterTextChanged
 import com.limelight.R
+import com.limelight.ui.glass.SquirclePath
+import com.limelight.ui.glass.squircle
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintAction
 import com.limelight.ui.tint.TintGround
@@ -169,7 +170,7 @@ internal class ColorPicker(private val context: Context) {
         protected val d = resources.displayMetrics.density
         protected val picture = Paint(Paint.ANTI_ALIAS_FLAG)
         private val knob = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val area = RectF()
+        private val outline = SquirclePath()
         protected var over: Paint? = null
 
         init {
@@ -183,9 +184,9 @@ internal class ColorPicker(private val context: Context) {
 
         override fun onDraw(canvas: Canvas) {
             paint()
-            area.set(0f, 0f, width.toFloat(), height.toFloat())
-            canvas.drawRoundRect(area, 16 * d, 16 * d, picture)
-            over?.let { canvas.drawRoundRect(area, 16 * d, 16 * d, it) }
+            val area = outline.of(0f, 0f, width.toFloat(), height.toFloat(), 16 * d)
+            canvas.drawPath(area, picture)
+            over?.let { canvas.drawPath(area, it) }
             val r = 12 * d
             val (x, y) = knobAt()
             val cx = (x * width).coerceIn(r, width - r)
@@ -257,8 +258,7 @@ internal class ColorPicker(private val context: Context) {
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-            outline.rewind()
-            outline.addRoundRect(0f, 0f, w.toFloat(), h.toFloat(), 14 * d, 14 * d, Path.Direction.CW)
+            squircle(outline, 0f, 0f, w.toFloat(), h.toFloat(), 14 * d)
         }
 
         override fun onDraw(canvas: Canvas) {

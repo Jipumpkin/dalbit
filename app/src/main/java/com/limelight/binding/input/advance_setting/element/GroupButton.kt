@@ -273,7 +273,7 @@ class GroupButton(attributesMap: Map<String, Any>,
                 else -> editColor
             }
             val corner = radius.toFloat().coerceIn(4f * density, minOf(w, h) * 0.5f)
-            canvas.drawRoundRect(rect, corner, corner, paintEdit)
+            drawEditOutline(canvas, rect, corner, paintEdit)
         }
     }
 
