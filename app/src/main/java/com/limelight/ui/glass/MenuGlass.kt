@@ -562,14 +562,12 @@ internal fun BackdropEffectScope.boxEffect(
     box: Rect, r: Float, smooth: Float, deep: Float, amount: Float, fill: Color, glow: Float, light: UISensor?, edge: Float = 1f,
     even: Float = 0f,
 ) {
-    val round = lerp(1f, SquircleReach, smooth)
-    val short = box.size.minDimension / 2f
-    // On a small one there is no room for the long corners
-    val reach = minOf(r * round, maxOf(short, r))
+    val curve = SquircleCurve(box.width, box.height, r, smooth)
     val angle = (light?.gravityAngle ?: 45f) * (PI / 180f).toFloat()
     runtimeShaderEffect("Box", BoxShader, "content") {
         setFloatUniform("box", box.center.x, box.center.y, box.width / 2f, box.height / 2f)
-        setFloatUniform("corner", r, reach, 2f + (SquirclePower - 2f) * (reach / r - 1f) / (SquircleReach - 1f), minOf(r * 1.5f, short))
+        setFloatUniform("curve", curve.reachX, curve.reachY, curve.power)
+        setFloatUniform("corner", curve.r, minOf(curve.r * 1.5f, box.size.minDimension / 2f))
         setFloatUniform("lens", deep, amount)
         setColorUniform("fill", fill)
         setFloatUniform("glow", glow)
@@ -597,18 +595,12 @@ internal fun colors(dark: Float, brightness: Float = 0f, contrast: Float = 1f, s
     )
 }
 
-/**
- * The continuous corner of Kyant's RoundedRectangle as a curve x^n + y^n = 1: how many radii it reaches along the sides, and n.
- * It is within .003 radii of the path, a third of a pixel on a tablet.
- */
-private const val SquircleReach = 1.33f
-private const val SquirclePower = 2.8f
-
-/** box: its middle and half its size. corner: the radius, the reach and the power of its curve, and the radius the lens takes for the way out. */
-private const val BoxShader = """
+/** box: its middle and half its size. curve: its [SquircleCurve]. corner: the radius, and the one the lens takes for the way out. */
+private const val BoxShader = SquircleShader + """
 uniform shader content;
 uniform float4 box;
-uniform float4 corner;
+uniform float3 curve;
+uniform float2 corner;
 uniform float2 lens;
 layout(color) uniform half4 fill;
 uniform float glow;
@@ -625,12 +617,7 @@ float2 wayOut(float2 p, float2 q) {
 half4 main(float2 coord) {
     float2 p = coord - box.xy;
     float2 far = abs(p) - box.zw;
-    float outside = max(far.x, far.y);
-    float2 q = far / corner.y + 1.0;
-    if (q.x > 0.0 && q.y > 0.0) {
-        float f = pow(pow(q.x, corner.z) + pow(q.y, corner.z), 1.0 / corner.z);
-        outside = (f - 1.0) * corner.y / length(pow(q / f, float2(corner.z - 1.0)));
-    }
+    float outside = outsideSquircle(far, curve);
     float ring = dark.y * clamp(0.5 + dark.x - outside, 0.0, 1.0);
     float cover = clamp(0.5 - outside, 0.0, 1.0);
     if (cover <= 0.0) return half4(0.0, 0.0, 0.0, ring);
@@ -640,7 +627,7 @@ half4 main(float2 coord) {
     float2 at = coord;
     if (-inside < lens.x) {
         float k = 1.0 + inside / lens.x;
-        float2 way = wayOut(p, far + corner.w) + p / max(length(p), 1e-4);
+        float2 way = wayOut(p, far + corner.y) + p / max(length(p), 1e-4);
         at -= (1.0 - sqrt(max(1.0 - k * k, 0.0))) * lens.y * way / max(length(way), 1e-4);
     }
     float3 c = content.eval(at).rgb;

@@ -14,40 +14,16 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.graphics.shapes.CornerRounding
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.rectangle
-import androidx.graphics.shapes.toPath
 import com.limelight.ui.glass.GlassLook
 import com.limelight.ui.glass.liquid.PressFeel
-
-/** An iOS-like rounded rectangle; [radius] < 0 makes a capsule (fully round ends, as the kit's pills). */
-internal fun squircle(path: Path, left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
-    path.reset()
-    val w = right - left
-    val h = bottom - top
-    if (w <= 0f || h <= 0f) return
-    val r = if (radius < 0f) minOf(w, h) / 2f else minOf(radius, w / 2f, h / 2f)
-    if (radius < 0f || r <= 0f) {
-        path.addRoundRect(left, top, right, bottom, r, r, Path.Direction.CW)
-        return
-    }
-    // Smoothing 0.6 gives iOS-like continuous corners.
-    RoundedPolygon.rectangle(
-        width = w,
-        height = h,
-        rounding = CornerRounding(r, smoothing = 0.6f),
-        centerX = (left + right) / 2f,
-        centerY = (top + bottom) / 2f,
-    ).toPath(path)
-}
+import com.limelight.ui.glass.squircle
 
 /**
  * The in-stream tint surface of the liquid glass redesign (`.tint` in the prototype kit): a
  * translucent dark fill, a 0.5 px light rim and a 1 px sheen on the top edge, with squircle corners.
  * No blur: that takes a copy of the stream, which only the quick menu has ([DockGlass]).
  *
- * [radiusPx] < 0 makes a capsule (fully round ends, not squircle, as the kit's pills).
+ * [radiusPx] < 0 makes a capsule.
  */
 class TintDrawable(
     /** As the kit has it. A surface with a rim is drawn as clear as [GlassLook] says. */

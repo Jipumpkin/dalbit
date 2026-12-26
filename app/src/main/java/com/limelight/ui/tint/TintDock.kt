@@ -26,6 +26,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import com.limelight.ui.glass.squircle
 
 /** A tile of the dock. */
 class DockTile(val label: CharSequence, val icon: Int, val onClick: () -> Unit) {

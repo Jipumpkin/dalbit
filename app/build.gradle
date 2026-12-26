@@ -267,8 +267,6 @@ dependencies {
     implementation 'androidx.activity:activity-compose:1.12.2'
     implementation 'io.github.kyant0:backdrop:2.0.2'
     implementation 'io.github.kyant0:shapes:1.2.1'
-    // Squircle corners for the in-stream View overlays
-    implementation 'androidx.graphics:graphics-shapes:1.1.0'
     debugImplementation 'androidx.compose.ui:ui-tooling'
 
     // Unit test dependencies
