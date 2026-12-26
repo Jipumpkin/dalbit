@@ -37,6 +37,22 @@ internal fun squircle(path: Path, left: Float, top: Float, right: Float, bottom:
     }
 }
 
+/** The outline of [squircle] for what is drawn again and again: it is made anew only when it is to be another one. */
+internal class SquirclePath {
+    private val path = Path()
+    private val at = RectF()
+    private var radius = Float.NaN
+
+    fun of(left: Float, top: Float, right: Float, bottom: Float, radius: Float): Path {
+        if (this.radius != radius || at.left != left || at.top != top || at.right != right || at.bottom != bottom) {
+            at.set(left, top, right, bottom)
+            this.radius = radius
+            squircle(path, left, top, right, bottom, radius)
+        }
+        return path
+    }
+}
+
 /**
  * The same corner for [SquircleShader], as a curve (x / [reachX])^[power] + (y / [reachY])^[power] = 1 around the inner end of both
  * reaches. It is within .0052 radii of the library's: a third of a pixel on a tablet (SquircleTest).
@@ -68,11 +84,7 @@ internal class SquircleCurve(width: Float, height: Float, radius: Float, smooth:
      * way from round corners; else there is [squircle].
      */
     fun outline(path: Path, left: Float, top: Float, right: Float, bottom: Float) {
-        for (i in 0..STEPS) {
-            val at = Math.PI / 2 * i / STEPS
-            along[i] = reachX * (1f - cos(at).coerceAtLeast(0.0).pow(2.0 / power).toFloat())
-            down[i] = reachY * (1f - sin(at).pow(2.0 / power).toFloat())
-        }
+        points()
         // Clockwise from the left side
         path.moveTo(left, top + down[0])
         for (i in 1..STEPS) path.lineTo(left + along[i], top + down[i])
@@ -80,6 +92,29 @@ internal class SquircleCurve(width: Float, height: Float, radius: Float, smooth:
         for (i in 0..STEPS) path.lineTo(right - along[i], bottom - down[i])
         for (i in STEPS downTo 0) path.lineTo(left + along[i], bottom - down[i])
         path.close()
+    }
+
+    /**
+     * Goes on with a line that comes to the corner [x], [y] along [inX], [inY] and leaves it along [outX], [outY], each a step along one
+     * of the sides. It may turn either way: for shapes that are not a rectangle.
+     */
+    fun corner(path: Path, x: Float, y: Float, inX: Float, inY: Float, outX: Float, outY: Float) {
+        points()
+        for (i in 0..STEPS) {
+            // They go from the upright side to the level one
+            val at = if (inX == 0f) i else STEPS - i
+            val toX = x + (outX - inX) * along[at]
+            val toY = y + (outY - inY) * down[at]
+            if (path.isEmpty) path.moveTo(toX, toY) else path.lineTo(toX, toY)
+        }
+    }
+
+    private fun points() {
+        for (i in 0..STEPS) {
+            val at = Math.PI / 2 * i / STEPS
+            along[i] = reachX * (1f - cos(at).coerceAtLeast(0.0).pow(2.0 / power).toFloat())
+            down[i] = reachY * (1f - sin(at).pow(2.0 / power).toFloat())
+        }
     }
 
     /** What `outsideSquircle` of [SquircleShader] is. */

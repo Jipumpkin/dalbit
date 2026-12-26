@@ -7,14 +7,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
 import android.graphics.SweepGradient
 import android.util.LruCache
 import com.limelight.ui.glass.GlassLook
 import com.limelight.ui.glass.SquircleCurve
+import com.limelight.ui.glass.squircle
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -58,26 +57,24 @@ internal class DeckGlass(val density: Float) {
         behind: Paint? = null
     ) {
         if (w < 2f || h < 2f || opacity <= 0f) return
-        if (behind != null) {
-            if (shape == Shape.PAD) canvas.drawPath(cross(w, h, radius), behind)
-            else radius.coerceAtMost(min(w, h) / 2).let { canvas.drawRoundRect(0f, 0f, w, h, it, it, behind) }
-        }
+        if (behind != null) canvas.drawPath(body(shape, w, h, radius), behind)
         copy(canvas, look(shape, w, h, radius, tint, lit, false), opacity)
         if (press > 0f && shape == Shape.BUTTON) {
             copy(canvas, look(shape, w, h, radius, 0, false, true), opacity * press.coerceIn(0f, 1f))
         }
     }
 
-    private var crossFor: Triple<Float, Float, Float>? = null
-    private val crossPath = Path()
+    private data class Body(val shape: Shape, val w: Float, val h: Float, val radius: Float)
 
-    private fun cross(w: Float, h: Float, radius: Float): Path {
-        val now = Triple(w, h, radius)
-        if (crossFor != now) {
-            crossFor = now
-            Outline(Shape.PAD, w / 2, h / 2, radius, INNER * density).path(0f).offset(w / 2, h / 2, crossPath)
+    /** What is behind the glass is cut to these. They are kept, as with a blurred picture the whole deck is drawn for each new one. */
+    private val bodies = LruCache<Body, Path>(64)
+
+    private fun body(shape: Shape, w: Float, h: Float, radius: Float): Path {
+        val key = Body(shape, w, h, radius)
+        return bodies.get(key) ?: Outline(shape, w / 2, h / 2, radius, INNER * density).body.also {
+            it.offset(w / 2, h / 2)
+            bodies.put(key, it)
         }
-        return crossPath
     }
 
     /** Whitens the held arms of the pad, over [draw]. [arms] is left, up, right, down, each 0..1. */
@@ -142,7 +139,7 @@ internal class DeckGlass(val density: Float) {
         bitmap.density = Bitmap.DENSITY_NONE
         val canvas = Canvas(bitmap)
         canvas.translate(w / 2f, h / 2f)
-        val outline = Outline(Shape.BUTTON, w / 2f - m, h / 2f - m, radius, INNER * density, continuous = true)
+        val outline = Outline(Shape.BUTTON, w / 2f - m, h / 2f - m, radius, INNER * density)
         paintShadow(canvas, outline)
         paintRim(canvas, outline, false, GlassLook.bold)
         return bitmap
@@ -153,16 +150,15 @@ internal class DeckGlass(val density: Float) {
     private fun paintGlass(canvas: Canvas, o: Outline, tint: Int, lit: Boolean, bold: Float) {
         paintShadow(canvas, o)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        val body = o.path(0f)
         fill.color = grey(0, if (o.shape == Shape.STICK_BASE) .25f else .35f)
-        canvas.drawPath(body, fill)
+        canvas.drawPath(o.body, fill)
         if (Color.alpha(tint) != 0) {
             fill.color = readable(tint)
-            canvas.drawPath(body, fill)
+            canvas.drawPath(o.body, fill)
         }
         if (lit) {
             fill.color = grey(255, .20f)
-            canvas.drawPath(body, fill)
+            canvas.drawPath(o.body, fill)
         }
         paintRim(canvas, o, lit, bold)
     }
@@ -193,13 +189,13 @@ internal class DeckGlass(val density: Float) {
         rings(canvas, o, 20, Color.BLACK) { .26f * smooth(20f, 13f, it) }
         rings(canvas, o, 17, Color.WHITE) { min(1f, .55f * smooth(13f, 6f, it) + .2f * smooth(17f, 9f, it)) }
         hollow(canvas, o)
-        canvas.drawPath(o.path(0f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .90f) })
+        canvas.drawPath(o.body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .90f) })
     }
 
     private fun paintKnob(canvas: Canvas, o: Outline) {
         rings(canvas, o, 5, Color.BLACK) { .105f * smooth(5f, 0f, it) }
         hollow(canvas, o)
-        canvas.drawPath(o.path(0f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .34f) })
+        canvas.drawPath(o.body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .34f) })
     }
 
     /** All four arms at once; [drawArms] shows the ones that are held. */
@@ -210,7 +206,7 @@ internal class DeckGlass(val density: Float) {
             hollow(canvas, o)
         }
         fading(canvas, o, .36f, .52f) {
-            canvas.drawPath(o.path(0f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .90f) })
+            canvas.drawPath(o.body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .90f) })
         }
     }
 
@@ -233,7 +229,6 @@ internal class DeckGlass(val density: Float) {
     /** A soft edge without a blur: strokes laid on top of each other so that each distance gets its own strength. */
     private inline fun rings(canvas: Canvas, o: Outline, from: Int, color: Int, strength: (Float) -> Float) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
-        val body = o.path(0f)
         var have = 0f
         // In steps of half a dp: with whole ones the wide glow of a press shows stripes
         for (i in from * 2 downTo 1) {
@@ -242,14 +237,14 @@ internal class DeckGlass(val density: Float) {
             if (want <= have) continue
             paint.color = grey(Color.red(color), 1f - (1f - want) / (1f - have))
             paint.strokeWidth = 2f * d * density
-            canvas.drawPath(body, paint)
+            canvas.drawPath(o.body, paint)
             have = want
         }
     }
 
     /** The shadow and the glow are only around the glass, never under it. */
     private fun hollow(canvas: Canvas, o: Outline) = canvas.drawPath(
-        o.path(0f), Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
+        o.body, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
     )
 
     /** Light from the upper left: brightest where the edge faces it or faces away, never below 35%, or all of it with [bold]. */
@@ -262,28 +257,37 @@ internal class DeckGlass(val density: Float) {
         return SweepGradient(0f, 0f, colors, null)
     }
 
-    private class Outline(
-        val shape: Shape, val hw: Float, val hh: Float, radius: Float, private val inner: Float, continuous: Boolean = false
-    ) {
+    private class Outline(val shape: Shape, val hw: Float, val hh: Float, radius: Float, private val inner: Float) {
         private val r = radius.coerceIn(0f, min(hw, hh) * if (shape == Shape.PAD) ARM else 1f)
-        private val curve = if (continuous) SquircleCurve(2 * hw, 2 * hh, r) else null
+        /** The rectangles it is made of, as half their sizes: the pad is one upright and one level. */
+        private val boxes = (if (shape == Shape.PAD) listOf(hw * ARM to hh, hw to hh * ARM) else listOf(hw to hh))
+            .map { (w, h) -> Triple(w, h, SquircleCurve(2 * w, 2 * h, r)) }
+
+        /** The outline itself. A painting needs it several times. */
+        val body = path(0f)
 
         /** The outline, moved outwards by [out]. */
         fun path(out: Float) = Path().apply {
-            if (curve != null) {
-                SquircleCurve(2 * (hw + out), 2 * (hh + out), r + out).outline(this, -hw - out, -hh - out, hw + out, hh + out)
-                return@apply
-            }
-            if (shape != Shape.PAD) {
-                addRoundRect(RectF(-hw - out, -hh - out, hw + out, hh + out), max(0f, r + out), max(0f, r + out), Path.Direction.CW)
-                return@apply
-            }
+            if (shape == Shape.PAD) cross(this, out)
+            else squircle(this, -hw - out, -hh - out, hw + out, hh + out, max(0f, r + out))
+        }
+
+        private fun cross(path: Path, out: Float) {
             val w = hw + out
             val h = hh + out
             val aw = hw * ARM + out
             val ah = hh * ARM + out
             val xs = floatArrayOf(-aw, aw, aw, w, w, aw, aw, -aw, -aw, -w, -w, -aw)
             val ys = floatArrayOf(-h, -h, -ah, -ah, ah, ah, h, h, ah, ah, -ah, -ah)
+            val tip = max(.5f, r + out)
+            val bend = max(.5f, inner - out)
+            // How much further than a round one a corner reaches, as in [SquircleCurve]: along the end of an arm, and along its side,
+            // where the one at the tip and the one in the bend have to share the room
+            fun room(length: Float, corners: Float) = ((length - corners) / corners).coerceIn(0f, 1f)
+            val endX = room(aw, tip)
+            val endY = room(ah, tip)
+            val sideX = room(w - aw, tip + bend)
+            val sideY = room(h - ah, tip + bend)
             for (i in 0 until 12) {
                 val before = (i + 11) % 12
                 val after = (i + 1) % 12
@@ -291,32 +295,22 @@ internal class DeckGlass(val density: Float) {
                 val inY = compareValues(ys[i], ys[before]).toFloat()
                 val outX = compareValues(xs[after], xs[i]).toFloat()
                 val outY = compareValues(ys[after], ys[i]).toFloat()
-                val turnsRight = inX * outY - inY * outX > 0
-                val c = max(.5f, if (turnsRight) r + out else inner - out)
-                val cx = xs[i] - inX * c + outX * c
-                val cy = ys[i] - inY * c + outY * c
-                // From the middle of the bend back to where it starts
-                val start = Math.toDegrees(atan2(-outY.toDouble(), -outX.toDouble())).toFloat()
-                arcTo(RectF(cx - c, cy - c, cx + c, cy + c), start, if (turnsRight) 90f else -90f, i == 0)
+                val bends = inX * outY - inY * outX < 0
+                val c = if (bends) bend else tip
+                val roomX = if (bends || abs(xs[i]) == w) sideX else endX
+                val roomY = if (bends || abs(ys[i]) == h) sideY else endY
+                SquircleCurve(2 * c * (1 + roomX), 2 * c * (1 + roomY), c).corner(path, xs[i], ys[i], inX, inY, outX, outY)
             }
-            close()
+            path.close()
         }
 
-        private fun box(x: Float, y: Float, w: Float, h: Float): Float {
-            val a = abs(x) - (w - r)
-            val b = abs(y) - (h - r)
-            return hypot(max(a, 0f), max(b, 0f)) - r + min(max(a, b), 0f)
-        }
-
-        private fun distance(x: Float, y: Float) =
-            if (curve != null) curve.outside(abs(x) - hw, abs(y) - hh)
-            else if (shape == Shape.PAD) min(box(x, y, hw * ARM, hh), box(x, y, hw, hh * ARM)) else box(x, y, hw, hh)
+        private fun distance(x: Float, y: Float) = boxes.minOf { (w, h, curve) -> curve.outside(abs(x) - w, abs(y) - h) }
 
         /** How much the edge in the direction [dx], [dy] faces the light or its opposite, 0..1. */
         fun facing(dx: Float, dy: Float): Float {
             var near = 0f
             var far = 2 * hypot(hw, hh)
-            repeat(24) { val mid = (near + far) / 2; if (distance(dx * mid, dy * mid) < 0) near = mid else far = mid }
+            repeat(16) { val mid = (near + far) / 2; if (distance(dx * mid, dy * mid) < 0) near = mid else far = mid }
             val x = dx * near
             val y = dy * near
             val e = .1f

@@ -4,7 +4,11 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
+import com.limelight.ui.glass.squircle
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -94,6 +98,58 @@ class DeckGlassTest {
         assertTrue(Color.red(middle(1f, 1f)) > 230)
         assertTrue(Color.red(middle(0f, 1f)) < 120 && Color.alpha(middle(0f, 1f)) in 1..200)
         assertEquals(0, middle(1f, 0f))
+    }
+
+    private fun bitmap(w: Int, h: Int, draw: (Canvas) -> Unit) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+
+    /** How many pixels of a painted piece of glass are not where [outline] is. Outside of it there is only the shadow. */
+    private fun off(shape: DeckGlass.Shape, w: Int, h: Int, radius: Float, outline: Path): Int {
+        val glass = bitmap(w, h) { DeckGlass(2f).draw(it, shape, w.toFloat(), h.toFloat(), radius, 0xFFFF0000.toInt(), false, 0f, 1f) }
+        val mask = bitmap(w, h) { it.drawPath(outline, Paint(Paint.ANTI_ALIAS_FLAG)) }
+        return (0 until w * h).count {
+            val there = Color.alpha(glass.getPixel(it % w, it / w))
+            when (Color.alpha(mask.getPixel(it % w, it / w))) {
+                255 -> there < 250
+                0 -> there > 160
+                else -> false
+            }
+        }
+    }
+
+    @Test fun `buttons have continuous corners, and round ones are circles`() {
+        for ((w, h, r) in listOf(Triple(300, 300, 90f), Triple(400, 200, 100f), Triple(200, 400, 100f), Triple(260, 200, 100f), Triple(300, 200, 0f))) {
+            val outline = Path().also { squircle(it, 0f, 0f, w.toFloat(), h.toFloat(), r) }
+            assertEquals("$w x $h, $r", 0, off(DeckGlass.Shape.BUTTON, w, h, r, outline))
+        }
+        val round = Path().apply { addRoundRect(0f, 0f, 400f, 200f, 100f, 100f, Path.Direction.CW) }
+        assertTrue(off(DeckGlass.Shape.BUTTON, 400, 200, 100f, round) > 0)
+        val circle = Path().apply { addCircle(100f, 100f, 100f, Path.Direction.CW) }
+        for (shape in listOf(DeckGlass.Shape.BUTTON, DeckGlass.Shape.STICK_BASE)) assertEquals(0, off(shape, 200, 200, 100f, circle))
+    }
+
+    /** Of any size: where there is little room its corners reach less far, and never past each other. */
+    @Test fun `the pad is a cross with continuous corners`() {
+        for ((w, h) in listOf(320 to 320, 600 to 300, 300 to 600, 100 to 100, 60 to 60)) {
+            val name = "$w x $h"
+            val radius = minOf(w, h) * 0.08f
+            val see = Paint().apply { color = Color.WHITE }
+            val pad = bitmap(w, h) { DeckGlass(2f).draw(it, DeckGlass.Shape.PAD, w.toFloat(), h.toFloat(), radius, 0, false, 0f, 1f, see) }
+            fun there(x: Int, y: Int) = Color.alpha(pad.getPixel(x, y)) == 255
+            var wrong = 0
+            for (y in 0 until h) for (x in 0 until w) {
+                // Alike on all sides
+                if (there(x, y) != there(w - 1 - x, y) || there(x, y) != there(x, h - 1 - y)) wrong++
+                val dx = abs(x + 0.5f - w / 2f) / (w / 2f)
+                val dy = abs(y + 0.5f - h / 2f) / (h / 2f)
+                // The arms but for their corners, and nothing in the four empty places but for the bends
+                val armX = dy < 0.34f * 0.4f && dx < 0.97f
+                val armY = dx < 0.34f * 0.4f && dy < 0.97f
+                if ((armX || armY) && !there(x, y)) wrong++
+                if (dx > 0.34f + 24f / w && dy > 0.34f + 24f / h && there(x, y)) wrong++
+            }
+            // Pixels on the edge may fall to either side
+            assertTrue("$name: $wrong", wrong <= 8)
+        }
     }
 
     @Test fun `an old profile keeps its colours and theme`() {
