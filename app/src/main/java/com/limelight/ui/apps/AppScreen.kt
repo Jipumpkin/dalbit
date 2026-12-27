@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -14,8 +13,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -95,6 +92,7 @@ import com.limelight.ui.glass.GlassIcon
 import com.limelight.ui.glass.GlassIconButton
 import com.limelight.ui.glass.GlassMenu
 import com.limelight.ui.glass.GlassAsk
+import com.limelight.ui.glass.fade
 import com.limelight.ui.glass.question
 import com.limelight.ui.glass.GlassMenuItem
 import com.limelight.ui.glass.GlassMenuSeparator
@@ -347,8 +345,9 @@ private fun AppCardView(
             .graphicsLayer {
                 press.layer(this)
                 scaleX *= scale; scaleY *= scale
-                alpha = if (card.hidden) 0.55f else 1f
             }
+            // Not the alpha of the layer above: that would cut off the shadow
+            .then(if (card.hidden) Modifier.fade { 0.55f } else Modifier)
             .shadow(if (selected) 24.dp else 10.dp, CardShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.55f), clip = false)
             .clipInScaled(CardShape)
             .then(if (selected && !byKeys) Modifier.border(2.dp, Color.White.copy(alpha = 0.85f), CardShape) else Modifier)
@@ -373,7 +372,7 @@ private fun AppCardView(
                 if (!card.hidden && card.custom > 0) Chip(stringResource(R.string.applist_badge_custom, card.custom), icon = R.drawable.gl_ic_sliders)
                 if (card.hidden) Chip(stringResource(R.string.applist_badge_hidden), icon = R.drawable.gl_ic_eye_off)
             }
-            AnimatedVisibility(showVerb, Modifier.align(Alignment.BottomStart).padding(ButtonGap), enter = fadeIn(), exit = fadeOut()) {
+            Appear(Unit.takeIf { showVerb }, Modifier.align(Alignment.BottomStart).padding(ButtonGap)) {
                 GlassPill(
                     stringResource(if (isRunning) R.string.applist_verb_resume else R.string.applist_verb_start),
                     onTap, icon = R.drawable.gl_ic_play, tone = ButtonTone.Glass, adaptive = true,
