@@ -10,6 +10,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.limelight.ui.status.Notice
@@ -17,6 +18,7 @@ import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.GyroAssistant
 import com.limelight.binding.input.KeyboardTranslator
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.ui.AndroidKeyboard
 import com.limelight.ui.tint.Dock
 import com.limelight.ui.tint.DockExit
 import com.limelight.ui.tint.DockGlass
@@ -70,10 +72,10 @@ class GameMenu @JvmOverloads constructor(
 
     private val prefs: PreferenceConfiguration get() = game.prefConfig
     private val onStream get() = host === game
-
-    private fun str(id: Int, vararg args: Any): String = host.getString(id, *args)
     /** Phones are landscape only. */
     private val canRotate get() = !ArtemisApplication.isPhone(game)
+
+    private fun str(id: Int, vararg args: Any): String = host.getString(id, *args)
 
     // --- Leaving the menu ---
 
@@ -82,6 +84,43 @@ class GameMenu @JvmOverloads constructor(
 
     /** Closes the menu and does [action] once the stream has the input again (keyboard, clipboard). */
     private fun leaveFocused(action: () -> Unit) = window.close { whenFocused(action) }
+
+    // --- The Android keyboard ---
+
+    /** Whether it was up when the menu opened, which puts it away. Null where that can't be told. */
+    private var keyboardWasUp: Boolean? = null
+
+    private fun switchKeyboard() {
+        if (keyboardWasUp == true) leaveWithoutKeyboard() else leaveFocused(game::toggleKeyboard)
+    }
+
+    private fun switchFullKeyboard() {
+        if (keyboardWasUp != false && !game.isFullKeyboardUp) leaveWithoutKeyboard(game::toggleFullKeyboard)
+        else leaveFocused(game::toggleFullKeyboard)
+    }
+
+    /**
+     * Closes the menu, and the keyboard that was up before it stays away; then does [action]. Android may bring that back with the focus ("commit text"):
+     * the screen under the menu says no to it until it has the focus, or the keyboard would come up and go again.
+     */
+    @Suppress("DEPRECATION")
+    private fun leaveWithoutKeyboard(action: () -> Unit = {}) {
+        val activity = host as? Activity ?: return leaveFocused(action)
+        val screen = activity.window
+        val mode = screen.attributes.softInputMode
+        screen.setSoftInputMode(mode and WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE.inv() or
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        fun settle(tries: Int) {
+            if (tries > 0 && !screen.decorView.hasWindowFocus()) {
+                handler.postDelayed({ settle(tries - 1) }, FOCUS_POLL)
+                return
+            }
+            AndroidKeyboard.hide(activity)
+            screen.setSoftInputMode(mode)
+            if (!game.isFinishing) action()
+        }
+        window.close { settle(FOCUS_TRIES) }
+    }
 
     private fun whenFocused(action: () -> Unit) {
         if (game.isFinishing) return
@@ -100,6 +139,8 @@ class GameMenu @JvmOverloads constructor(
 
     override fun showMenu(device: GameInputDevice?, from: View?) {
         this.device = device
+        // On the way from one page to another it is away already
+        if (!window.isShowing) keyboardWasUp = (host as? Activity)?.let(AndroidKeyboard::isUp)
         quick(from)
     }
 
@@ -111,7 +152,8 @@ class GameMenu @JvmOverloads constructor(
         val tiles = listOfNotNull(
             DockTile(str(R.string.game_menu_upload_clipboard), R.drawable.gl_ic_clip_up) { leaveFocused { game.sendClipboard(true) } },
             DockTile(str(R.string.game_menu_fetch_clipboard), R.drawable.gl_ic_clip_down) { leaveFocused { game.getClipboard(0) } },
-            DockTile(str(R.string.dock_keyboard), R.drawable.gl_ic_keyboard) { leaveFocused(game::toggleKeyboard) },
+            DockTile(str(R.string.dock_full_keyboard), R.drawable.gl_ic_keyboard) { switchFullKeyboard() }
+                .apply { on = game.isFullKeyboardUp },
             DockTile(str(R.string.dock_zoom), R.drawable.gl_ic_zoom) { leaveFocused(game::toggleZoomMode) }
                 .apply { on = game.isZoomModeEnabled },
             if (game.allowChangeMouseMode || !onStream) DockTile(str(R.string.mouse_page_title), R.drawable.gl_ic_mouse) { mouse() }
@@ -220,9 +262,10 @@ class GameMenu @JvmOverloads constructor(
             switchOn = game.isFloatingButtonShown
             onSwitch = { if (it != game.isFloatingButtonShown) game.toggleFloatingButtonVisibility() }
         }
-        rows += TintRow(str(R.string.menu_full_keyboard)).apply {
-            icon = R.drawable.gl_ic_keyboard
-            onClick = { leaveFocused(game::toggleFullKeyboard) }
+        rows += TintRow(str(R.string.menu_android_keyboard)).apply {
+            icon = R.drawable.ic_android_keyboard
+            switchOn = keyboardWasUp == true
+            onSwitch = { switchKeyboard() }
         }
         rows += TintRow(str(R.string.game_menu_task_manager)).apply {
             icon = R.drawable.gl_ic_monitor
@@ -605,6 +648,8 @@ class GameMenu @JvmOverloads constructor(
     companion object {
         const val KEY_UP_DELAY = 25L
         private const val FOCUS_POLL = 10L
+        /** The control screen of an external display may not get the focus back. */
+        private const val FOCUS_TRIES = 100
 
         /** Where the combinations imported in the settings are kept. */
         const val PREF_NAME = "specialPrefs"

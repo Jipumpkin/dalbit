@@ -916,7 +916,7 @@
     <string name="mouse_page_title">Mouse mode</string>
     <string name="menu_perf_overlay">Performance overlay</string>
     <string name="menu_floating_button">Floating button</string>
-    <string name="menu_full_keyboard">On-screen full keyboard</string>
+    <string name="menu_android_keyboard">Android keyboard</string>
     <string name="menu_mouse_emulation">Controller moves the mouse</string>
     <string name="mouse_emulation_on">The controller now moves the mouse</string>
     <string name="mouse_emulation_off">The controller no longer moves the mouse</string>
@@ -955,7 +955,7 @@
     <string name="server_cmd_run">Run</string>
     <string name="title_confirm_quit">Ask before ending the session</string>
     <string name="summary_confirm_quit">Off: \"End session\" in the quick menu and the status panel closes the app on the PC right away. Sleep always asks.</string>
-    <string name="dock_keyboard">Keyboard</string>
+    <string name="dock_full_keyboard">Full keyboard</string>
     <string name="dock_bitrate">%1$s Mbps</string>
     <string name="title_swipe_menu">Swipe up for the quick menu</string>
     <string name="summary_swipe_menu">A swipe up from the lower middle of the screen opens the quick menu while streaming. Turn it off if it gets in the way of a game.</string>

@@ -867,7 +867,7 @@
     <string name="mouse_page_title">마우스 모드</string>
     <string name="menu_perf_overlay">성능 오버레이</string>
     <string name="menu_floating_button">플로팅 버튼</string>
-    <string name="menu_full_keyboard">화면 전체 키보드</string>
+    <string name="menu_android_keyboard">안드로이드 키보드</string>
     <string name="menu_mouse_emulation">컨트롤러로 마우스 움직이기</string>
     <string name="mouse_emulation_on">컨트롤러가 이제 마우스를 움직입니다</string>
     <string name="mouse_emulation_off">컨트롤러가 다시 게임패드로 쓰입니다</string>
@@ -906,7 +906,7 @@
     <string name="server_cmd_run">실행</string>
     <string name="title_confirm_quit">세션 종료 전에 확인</string>
     <string name="summary_confirm_quit">끄면 빠른 메뉴와 상태 판의 세션 종료를 누르자마자 PC의 앱이 종료됩니다. 절전은 항상 확인합니다.</string>
-    <string name="dock_keyboard">키보드</string>
+    <string name="dock_full_keyboard">전체 키보드</string>
     <string name="dock_bitrate">%1$s Mbps</string>
     <string name="title_swipe_menu">위로 밀어 빠른 메뉴 열기</string>
     <string name="summary_swipe_menu">스트리밍 중 화면 아래 가운데에서 위로 밀면 빠른 메뉴가 열립니다. 게임 조작과 겹치면 끄세요.</string>

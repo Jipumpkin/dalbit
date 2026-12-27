@@ -40,6 +40,7 @@ import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.profiles.SettingsProfile;
+import com.limelight.ui.AndroidKeyboard;
 import com.limelight.ui.ExternalControllerView;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamContainer;
@@ -1188,11 +1189,21 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             ExternalDisplayControlActivity.toggleFullKeyboard();
             return;
         }
+        // One keyboard at a time
+        if (!isFullKeyboardUp()) {
+            AndroidKeyboard.hide(this);
+        }
         if (keyBoardLayoutController == null) {
             initkeyBoardLayoutController();
             return;
         }
         keyBoardLayoutController.toggleVisibility();
+    }
+
+    /** Here or on the control screen of an external display. */
+    public boolean isFullKeyboardUp() {
+        return isOnExternalDisplay() ? ExternalDisplayControlActivity.isFullKeyboardUp()
+                : keyBoardLayoutController != null && keyBoardLayoutController.isKeyboardVisible();
     }
 
     /** Closes the full keyboard, here or on the control screen of an external display. False when none is up. */
@@ -2506,6 +2517,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             ExternalDisplayControlActivity.toggleKeyboard();
         } else {
             LimeLog.info("Toggling keyboard overlay");
+            // One keyboard at a time
+            if (!Boolean.TRUE.equals(AndroidKeyboard.isUp(this))) {
+                closeFullKeyboard();
+            }
             InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             inputManager.toggleSoftInput(0, 0);
         }
@@ -4491,6 +4506,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public void rotateScreen() {
+        // Dalbit: phones are landscape only
+        if (ArtemisApplication.isPhone(this)) return;
+
         if (currentOrientation == Configuration.ORIENTATION_LANDSCAPE) {
             currentOrientation = Configuration.ORIENTATION_PORTRAIT;
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
@@ -4506,9 +4524,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
      *
      * Behavior:
      * - If the app is in secondary display mode:
-        // Dalbit: phones are landscape only
-        if (ArtemisApplication.isPhone(this)) return;
-
      *   - Applies the user's saved mouse mode if it's one of the supported modes:
      *     "Trackpad Natural", "Trackpad Gaming", or "Disabled".
      *   - Otherwise, defaults to applying the "Trackpad Natural" mode.

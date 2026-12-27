@@ -43,6 +43,7 @@ import com.limelight.R;
 import com.limelight.StartExternalDisplayControlReceiver;
 import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.ui.AndroidKeyboard;
 import com.limelight.ui.ExternalControllerView;
 import com.limelight.ui.external.ExternalDisplayActions;
 import com.limelight.ui.external.ExternalDisplayModel;
@@ -98,6 +99,10 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
         if (instance != null) {
             instance._toggleFullKeyboard();
         }
+    }
+
+    public static boolean isFullKeyboardUp() {
+        return instance != null && instance.keyBoardLayoutController != null && instance.keyBoardLayoutController.isKeyboardVisible();
     }
 
     /** False when it isn't up. */
@@ -485,6 +490,10 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
      */
     private void _toggleKeyboard() {
         LimeLog.info("Toggling keyboard overlay on ExternalDisplayControlActivity");
+        // One keyboard at a time, as in Game
+        if (!Boolean.TRUE.equals(AndroidKeyboard.isUp(this))) {
+            closeFullKeyboard();
+        }
         InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         inputManager.toggleSoftInput(0, 0);
     }
@@ -500,6 +509,9 @@ public class ExternalDisplayControlActivity extends AppCompatActivity implements
      * Toggles the visibility of the full screen keyboard
      */
     private void _toggleFullKeyboard() {
+        if (!isFullKeyboardUp()) {
+            AndroidKeyboard.hide(this);
+        }
         if (keyBoardLayoutController == null) {
             initFullKeyboard(prefConfig);
             return;
