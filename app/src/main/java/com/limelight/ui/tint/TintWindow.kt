@@ -483,9 +483,11 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         if (!some.last) some.ui?.plate?.show(now.there, now.more.width, now.more.height)
         (view as? ViewGroup)?.clipChildren = now.more.width <= 0f && now.more.height <= 0f
         val ink = if (some.last) now.gone else now.ink
-        words.alpha = ink * now.there
+        // The first frame has enough to do with the glass, and nobody would see them in it yet
+        val seen = (ink * now.there).let { if (it < FAINT) 0f else it }
+        words.alpha = seen
         // As a picture while it moves: every letter would be drawn anew for each size
-        val layer = if (now.moves || ink < 1f) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
+        val layer = if (seen > 0f && (now.moves || ink < 1f)) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
         if (words.layerType != layer) words.setLayerType(layer, null)
         val wide = middle.wide + now.more.width
         val high = middle.high + now.more.height
@@ -812,6 +814,8 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         /** About how long a page takes to come, and one that another follows to fade. */
         const val ENTER_MS = 340L
         internal const val LEAVE_MS = 130L
+        /** Letters with less than this of them there are not drawn. */
+        private const val FAINT = 0.05f
         /** How far from its place a page at an edge of the screen comes in. */
         internal const val SIDE_DP = 48
         private const val SIDE_WIDTH = 600
