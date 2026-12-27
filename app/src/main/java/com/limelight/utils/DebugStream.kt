@@ -31,6 +31,7 @@ import kotlin.math.roundToInt
  * `--ez dalbit_debug_full true` its card has all the buttons of a real PC, which do nothing. With `--activity-single-top` both
  * also change a list that is up, as does `--es dalbit_debug_pcs 1,3,4`: which pretend PCs there are. 1 is the one meant above, the
  * others only stand in the list.
+ * `--ei dalbit_debug_notice 6000` says something over the stream every 6 seconds, by itself as in a game.
  * `--ez dalbit_debug_blur true` offers the "Button glass" setting before it is ready for all (stored), and with
  * `--ei dalbit_debug_motion 1` the test picture moves, as a game does; 2 is that picture standing still. `--es dalbit_debug_video <file>` plays a video
  * there instead, which is drawn by a decoder as a real stream is.
@@ -89,6 +90,7 @@ object DebugStream {
             PreferenceManager.getDefaultSharedPreferences(context).edit()
                 .putBoolean(StreamBackdrop.PREF_TRY, intent.getBooleanExtra(StreamBackdrop.PREF_TRY, false)).apply()
         }
+        if (intent != null && intent.hasExtra("dalbit_debug_notice")) notices = intent.getIntExtra("dalbit_debug_notice", 0)
         // 0 to 100, as the setting but not stored. Below 0: what is stored
         if (intent != null && intent.hasExtra("dalbit_debug_clear")) GlassLook.tried = intent.getIntExtra("dalbit_debug_clear", -1).takeIf { it >= 0 }
         if (intent == null || !intent.hasExtra(EXTRA_ENABLE)) return false
@@ -216,6 +218,22 @@ object DebugStream {
         var y = minOf(h * 0.78f, h - 48f - (words.size - 1) * 74f)
         for (word in words) { c.drawText(word, 40f, y, p); y += 74f }
         return bmp
+    }
+
+    /** Milliseconds from one notice to the next, 0 for none. */
+    private var notices = 0
+
+    /** Says something over [game], again and again until that is gone. */
+    @JvmStatic
+    fun sayNow(game: Game) {
+        if (notices <= 0) return
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        main.postDelayed({
+            if (!game.isFinishing && !game.isDestroyed) {
+                com.limelight.ui.status.Notice.done(game, com.limelight.R.string.game_menu_upload_clipboard)
+                sayNow(game)
+            }
+        }, notices.toLong())
     }
 
     /** The loading stages as a real connection reports them, a beat apart. */

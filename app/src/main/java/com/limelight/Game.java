@@ -3557,6 +3557,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             dismissLoadingNow();
             hideSystemUi(1000);
             debugPerfNumbers();
+            com.limelight.utils.DebugStream.sayNow(this);
         }, 550L * stages.length + 1400);
     }
 
