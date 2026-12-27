@@ -50,7 +50,6 @@ class RoundCornersTest {
             // Never to be seen as an edge
             Known("Squircle.kt", "setRoundRect(at", 1, "the shadow of a view up to Android 9, where an outline that is not convex cannot be given"),
             Known("GlassEdge.kt", "drawContext.canvas.drawRoundRect(out", 1, "a shadow: all blur"),
-            Known("PillLens.kt", "canvas.drawRoundRect(", 2, "a shadow, all blur, and what is cut out of it under the lens"),
             Known("GlassTheme.kt", "val Cut = Capsule(RoundedCornerStyle.Circular)", 1, "only cuts text off, outside the edge of the glass"),
             Known("MenuGlass.kt", "Outline.Rounded(RoundRect(at, CornerRadius(r)))", 1, "only cuts text off, outside the edge of the glass"),
             // Takes along what the library gives for a circle

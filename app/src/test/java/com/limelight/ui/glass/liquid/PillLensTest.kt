@@ -8,7 +8,10 @@ import android.graphics.RuntimeShader
 import com.limelight.ui.glass.SquircleCurve
 import com.limelight.ui.glass.onGpu
 import com.limelight.ui.glass.squircle
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.exp
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +41,48 @@ class PillLensTest {
             for (y in 0 until h) for (x in 0 until w) most = maxOf(most, abs(four(cut, x, y) - four(drawn, x, y)))
             println("$w x $h: ${most / 255f}")
             assertTrue("$w x $h: ${most / 255f}", most / 255f < 0.5f)
+        }
+    }
+
+    /** Android's own blur of a capsule runs down in a strip at one end (tablet and emulator, 2026-12-27). */
+    @Test fun `the shadow is the blur of a capsule on all sides`() {
+        // A mark of a CapsuleBar and the knob of a switch: size, and how wide the blur is
+        for ((w, h, wide) in listOf(Triple(264, 108, 34.6f), Triple(180, 108, 34.6f), Triple(98, 59, 6.2f))) {
+            val room = ceil(3.4f * wide).toInt()
+            val down = 0.29f * wide
+            val curve = SquircleCurve(w.toFloat(), h.toFloat(), h / 2f)
+            val shader = RuntimeShader(PillShader)
+            shader.setFloatUniform("size", w.toFloat(), h.toFloat())
+            shader.setFloatUniform("curve", curve.reachX, curve.reachY, curve.power)
+            shader.setFloatUniform("part", PillLight.SHADOW, down, wide, 1f)
+            val drawn = onGpu(w + 2 * room, h + 2 * room, Color.WHITE) {
+                it.translate(room.toFloat(), room.toFloat())
+                it.drawPaint(Paint().apply { this.shader = shader })
+            }
+            val r = h / 2f
+            /** Summed up pixel by pixel. */
+            fun blur(x: Float, y: Float): Float {
+                var sum = 0.0
+                for (j in 0 until h) for (i in 0 until w) {
+                    val a = i + 0.5f
+                    val b = j + 0.5f
+                    val along = maxOf(r - a, a - (w - r), 0f)
+                    if (along * along + (b - r) * (b - r) > r * r) continue
+                    sum += exp(-((a - x) * (a - x) + (b - y) * (b - y)) / (2.0 * wide * wide))
+                }
+                return (sum / (2 * PI * wide * wide)).toFloat()
+            }
+            var most = 0f
+            for (y in 0 until h + 2 * room step 7) for (x in 0 until w + 2 * room step 7) {
+                val atX = x + 0.5f - room
+                val atY = y + 0.5f - room
+                val outside = curve.outside(abs(atX - w / 2f) - w / 2f, abs(atY - h / 2f) - h / 2f)
+                if (outside < 0f) continue
+                most = maxOf(most, abs(1f - Color.green(drawn.getPixel(x, y)) / 255f - blur(atX, atY - down)))
+            }
+            println("$w x $h: $most")
+            // The shadow is a tenth black at most: this is half a step of a colour
+            assertTrue("$w x $h: $most", most < 0.02f)
         }
     }
 }
