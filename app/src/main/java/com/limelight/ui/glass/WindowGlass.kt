@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy as LayerStrategy
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -43,8 +44,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,7 +60,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -74,17 +76,15 @@ import kotlinx.coroutines.launch
 import android.graphics.ColorMatrix as AndroidColorMatrix
 import android.graphics.RenderEffect as AndroidRenderEffect
 
-/** Room for the dark line around the glass. */
-private val Bleed = 4.dp
+/** Room for the dark line around the glass, and for what it swings over: half a hundredth of its size. */
+private val Bleed = 8.dp
 
 /**
- * The glass of the windows of one [GlassPopup], gathering where it is or on its way out. Another window takes the place of the last in
- * the same glass. What it looks like is read while drawing. [dim]: how dark the screen around it is just now.
+ * The glass of the windows of one [GlassPopup], which pops up where it is. Another window takes the place of the last in the same glass.
+ * What it looks like is read while drawing.
  */
 @Stable
-internal class WindowGrowth(
-    private val scope: CoroutineScope, private val context: GraphicsContext, private val dim: () -> Float,
-) : Growth {
+internal class WindowGrowth(private val scope: CoroutineScope, private val context: GraphicsContext) : Growth {
     private val motion = WindowMotion()
     /** Goes up with every step: the numbers of [motion] are not watched by themselves. */
     private var steps by mutableIntStateOf(0)
@@ -111,23 +111,20 @@ internal class WindowGrowth(
     /** The text that was there before, and how large. */
     private var before: GraphicsLayer? = null
 
-    /** How dark what the glass shows is: at first as the screen around it, then more, so text can be read over a cover of any colour. */
-    fun dark(now: WindowShape): Float = lerp(dim(), GlassLook.dim(PopupLook.Window.glassDim, PopupLook.Window.clearDim), now.body)
-
     fun now(density: Density): WindowShape {
         steps
         return motion.shape(density.density)
     }
 
-    /** Where the window is, in an element with its content in the middle. */
-    fun box(element: Size, now: WindowShape): Rect {
-        val half = Offset(size.width + now.more.width, size.height + now.more.height) / 2f
+    /** Where the window is, in an element with its content in the middle. [zoom]: 1 for where it is in its own size. */
+    fun box(element: Size, now: WindowShape, zoom: Float = now.size): Rect {
+        val half = Offset(size.width + now.more.width, size.height + now.more.height) * (zoom / 2f)
         val middle = Offset(element.width / 2f, element.height / 2f)
         return Rect(middle - half, middle + half)
     }
 
     /** The radius of its corners. */
-    fun corner(now: WindowShape): Float = corner + now.rounder
+    fun corner(now: WindowShape): Float = (corner + now.rounder) * now.size
 
     /** The text that was there before, from the top left corner of what is there now. It stays in the middle and hangs at the top. */
     fun last(): Pair<GraphicsLayer, Float>? = before?.takeIf { !it.isReleased }?.let { it to (size.width - it.size.width) / 2f }
@@ -334,24 +331,29 @@ internal fun Modifier.comesLater(): Modifier {
     return graphicsLayer { alpha = part(here.value, 0.55f, 1f) }
 }
 
-/** The text: it comes blurred and gets sharp. It hangs at the top of the window and ends where that ends. */
+/** The text: it comes and goes with the glass, but blurred in a window that is there already. It hangs at the top of the window and ends where that ends. */
 private fun Modifier.windowInk(page: WindowPage): Modifier = this
     .drawWithContent {
         val growth = page.growth
         if (!growth.out) return@drawWithContent
         val now = growth.now(this)
-        page.picture.alpha = now.ink
-        page.picture.renderEffect = veil(now.haze)
+        val alone = now.moves || now.haze > 0f
+        page.picture.alpha = now.ink * now.there
+        page.picture.renderEffect = if (alone) veil(now.haze) else null
+        // As a picture while it changes its size: every letter would be drawn anew otherwise
+        page.picture.compositingStrategy = if (now.moves) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         val top = (-now.more.height / 2f).roundToInt().toFloat()
         fun draw() {
             if (now.gone > 0f) growth.last()?.let { (last, left) ->
-                last.alpha = now.gone
+                last.alpha = now.gone * now.there
                 last.renderEffect = veil(now.goneHaze)
                 translate(left, top) { drawLayer(last) }
             }
             translate(0f, top) { this@drawWithContent.drawContent() }
         }
-        if (now.more == Size.Zero) draw() else growth.box(size, now).let { clipRect(it.left, it.top, it.right, it.bottom) { draw() } }
+        scale(now.size) {
+            if (now.more == Size.Zero) draw() else growth.box(size, now, 1f).let { clipRect(it.left, it.top, it.right, it.bottom) { draw() } }
+        }
     }
     // The content in a layer of its own, or each step of the way would draw it again
     .graphicsLayer()
@@ -362,11 +364,11 @@ private fun Modifier.windowInk(page: WindowPage): Modifier = this
     }
 
 /**
- * Blurs text that is not there yet or not any more. As a picture of its own it is laid over the glass, where secondary text is
- * otherwise added to it ([LocalGlassPlusText]): that much more keeps it as bright, or it would jump when the blur is gone.
+ * Blurs text that is not there yet or not any more, if at all. As a picture of its own it is laid over the glass, where secondary text is
+ * otherwise added to it ([LocalGlassPlusText]): that much more keeps it as bright, or it would jump when that is over.
  */
 private fun veil(haze: Float): RenderEffect? {
-    if (haze <= 0f || !GlassSupport.blur || Build.VERSION.SDK_INT < 31) return null
+    if (!GlassSupport.blur || Build.VERSION.SDK_INT < 31) return null
     val blur = blurOf(haze)?.asAndroidRenderEffect()
     return (if (blur != null) AndroidRenderEffect.createColorFilterEffect(Brighter, blur) else AndroidRenderEffect.createColorFilterEffect(Brighter))
         .asComposeRenderEffect()
@@ -397,7 +399,7 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
             alpha = if (growth.out) now.there else 0f
             shape = Placed(growth.box(size, now), growth.corner(now))
             clip = true
-            shadowElevation = 14.dp.toPx() * now.body
+            shadowElevation = 14.dp.toPx()
             ambientShadowColor = Color.Black.copy(alpha = 0.3f)
             spotShadowColor = ambientShadowColor
         }
@@ -407,13 +409,18 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
             val now = growth.now(this)
             line(growth.box(size, now), growth.corner(now), 0f, ceil(GlassLook.lineWide(0.5f).dp.toPx()), GlassLook.line(GlassColors.Line))
         }
-    val shade = remember(growth, density) { { growth.now(density).body } }
+    val shade = remember { { 1f } }
     val shadow = rememberGlassShadow(GlassShapes.Dialog, shade, lined = false)
     // Made anew only when something in it changes: the library draws a surface again for every new modifier
     return then(
         remember(backdrop, light, growth, panel, shadow) {
             var element = Size.Zero
             Modifier
+                .graphicsLayer {
+                    alpha = growth.now(this).there
+                    // Not as one picture, which would cut the shadow off
+                    compositingStrategy = LayerStrategy.ModulateAlpha
+                }
                 .drawWithContent {
                     element = size
                     if (growth.out) drawContent()
@@ -423,7 +430,7 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
                     val at = growth.box(size, now)
                     val r = growth.corner(now)
                     inset(at.left, at.top, size.width - at.right, size.height - at.bottom) { shadow.under(this, r) }
-                    if (!GlassSupport.shader) line(at, r, -RimLook.DarkWide.toPx(), 0f, Color.Black.copy(alpha = RimLook.Dark * now.edge))
+                    if (!GlassSupport.shader) line(at, r, -RimLook.DarkWide.toPx(), 0f, Color.Black.copy(alpha = RimLook.Dark))
                 }
                 .drawBackdrop(
                     backdrop = backdrop,
@@ -431,14 +438,12 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
                     effects = {
                         if (Build.VERSION.SDK_INT >= 31) {
                             val now = growth.now(this)
-                            colorFilter(ColorFilter.colorMatrix(colors(1f - growth.dark(now), saturation = lerp(1f, 1.5f, now.body))))
-                            val wide = kind.haze.dp.toPx() * now.body
-                            if (wide > 0.5f) renderEffect = BlurEffect(renderEffect, wide, wide)
-                            // The edge comes first: that is what shows that there is glass
+                            val dark = GlassLook.dim(PopupLook.Window.glassDim, PopupLook.Window.clearDim)
+                            colorFilter(ColorFilter.colorMatrix(colors(1f - dark)))
+                            val wide = kind.haze.dp.toPx()
+                            renderEffect = BlurEffect(renderEffect, wide, wide)
                             if (GlassSupport.shader) boxEffect(
-                                growth.box(size, now), growth.corner(now), kind.lensHeightDp.dp.toPx(), kind.lensAmountDp.dp.toPx() * now.edge,
-                                kind.paint.let { it.copy(alpha = it.alpha * now.body) }, 0f, light, now.edge,
-                                even = 1f - now.body,
+                                growth.box(size, now), growth.corner(now), kind.lensHeightDp.dp.toPx(), kind.lensAmountDp.dp.toPx(), kind.paint, 0f, light,
                             )
                         }
                         // What is beyond the edges of the element does not show
@@ -459,9 +464,9 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
                             val now = growth.now(this)
                             val at = growth.box(size, now)
                             val r = growth.corner(now)
-                            drawRect(kind.paint, alpha = now.body)
-                            line(at, r, 0f, RimLook.InnerWide.toPx(), Color.White.copy(alpha = RimLook.Inner * now.edge), BlendMode.Plus)
-                            line(at, r, 0f, RimLook.lightWide(this), Color.White.copy(alpha = RimLook.flatLight * now.edge), BlendMode.Plus)
+                            drawRect(kind.paint)
+                            line(at, r, 0f, RimLook.InnerWide.toPx(), Color.White.copy(alpha = RimLook.Inner), BlendMode.Plus)
+                            line(at, r, 0f, RimLook.lightWide(this), Color.White.copy(alpha = RimLook.flatLight), BlendMode.Plus)
                         }
                     },
                 )

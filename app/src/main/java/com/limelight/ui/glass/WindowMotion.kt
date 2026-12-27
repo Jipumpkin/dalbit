@@ -1,18 +1,24 @@
-// No reference: nothing in Kyant's catalog or DELOS-STREAM lets glass gather. This is ui-prototype/window/sim.js, "맺히기" at the size
-// it stays, as fast as Apple's. The times were measured in Apple's own video (docs/ui/애플-글래스-분석.md 3.5).
+// No reference: Kyant's dialog and those of DELOS-STREAM only fade. This is ui-prototype/morph/sim.js, "제자리에서 톡", which the user
+// approved on 2026-12-27. The glass gathered slowly before that, and an empty edge of it was left for .2 s when it went.
 package com.limelight.ui.glass
 
-import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Size
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.pow
 
 /** What is only a matter of taste. */
 internal object WindowFeel {
-    /** Responses in seconds. Nothing of a window bounces. */
-    const val OpenResponse = 0.50
-    const val ShutResponse = 0.36
+    /** How large it is at first, and at last, and how it goes from there. */
+    const val From = 0.86
+    const val Last = 0.93
+    val Open = Way(0.0, 0.30, 0.70)
+    val Shut = Way(0.0, 0.24, 0.999)
+    /** How long it takes to be there and to be gone, in seconds: all of it at once, so nothing empty is left. */
+    const val Shows = 0.09
+    const val Hides = 0.13
     /** For a window whose content gets larger or smaller. */
     const val ResizeResponse = 0.34
     /** For a window or a menu that a back swipe pulls at. */
@@ -22,36 +28,38 @@ internal object WindowFeel {
     /** How far the text is blurred at most, in dp. */
     const val Haze = 6.0
 
-    /** The same springs for what goes along with it. */
-    fun spring(open: Boolean): SpringSpec<Float> = calmSpring((if (open) OpenResponse else ShutResponse).toFloat())
+    /** The same for how dark it gets behind it. */
+    fun dims(open: Boolean): AnimationSpec<Float> = tween(((if (open) Shows else Hides) * 1000).toInt(), easing = CubicBezierEasing(0.33f, 0f, 0.67f, 1f))
 }
 
 /**
- * What a window looks like just now. [edge]: how much there is of its rim and of the lens, which come first. [body]: how far its
- * glass blurs, darkens and is filled, and how much of its shadow there is. [ink]: how much of the text is there, [haze] how blurred
- * that is in pixels. [gone] and [goneHaze] are the same for the text that was there before. [more]: how much larger than its content
- * it is, and [rounder] how much more the radius of its corners. [low]: how far below its place its last row is. [there] is for where nothing can be blurred: how much there is of
- * the whole window.
+ * What a window looks like just now. [there]: how much there is of all of it, and [size] how large it is. [ink]: how much of the text is
+ * there, [haze] how blurred that is in pixels. [gone] and [goneHaze] are the same for the text that was there before. [more]: how much
+ * larger than its content it is, and [rounder] how much more the radius of its corners. [low]: how far below its place its last row is.
  */
 internal class WindowShape(
-    val edge: Float, val body: Float, val ink: Float, val haze: Float, val gone: Float, val goneHaze: Float, val more: Size,
-    val rounder: Float, val low: Float, val there: Float,
-)
+    val there: Float, val size: Float, val ink: Float, val haze: Float, val gone: Float, val goneHaze: Float, val more: Size,
+    val rounder: Float, val low: Float,
+) {
+    /** It is on its way in or out. */
+    val moves: Boolean get() = there < 1f || size != 1f
+}
 
-/** A window that gathers in its place, gets another size or other content, and goes. Only numbers. It can turn round at any time. */
+/** A window that pops up in its place, gets another size or other content, and goes. Only numbers. It can turn round at any time. */
 internal class WindowMotion {
     var open = false
         private set
-    /** How far it is out, and how much wider and higher than its content. */
-    private val out = Calm(0.0008)
+    private var there = 0.0
+    private val size = Swing(0.0005, 0.0125)
+    /** How much wider and higher than its content it is. */
     private val wide = Calm()
     private val high = Calm()
     private val round = Calm()
     private val low = Calm()
     /** What goes to another place in it by itself. */
     private val slides = ArrayList<Calm>()
-    private var ink = 0.0
-    private var sharp = 0.0
+    private var ink = 1.0
+    private var sharp = 1.0
     private var gone = 0.0
     /** The text came into a window that was there, which then had this much further to go to its new size. */
     private var second = false
@@ -59,32 +67,28 @@ internal class WindowMotion {
 
     /** How much of its way back a finger holds it. */
     private var pulled = 0.0
-    private val end get() = if (open) 1 - pulled else 0.0
-    private val comes get() = open && gone < 0.3
+    private val end get() = 1 - (1 - WindowFeel.Last) * if (open) pulled else 1.0
+    private val comes get() = gone < 0.3
     private val sized get() = if (second) 1 - maxOf(left(wide, far.width), left(high, far.height)) else 1.0
-    private val inkTo get() = if (comes) minOf(part(out.x, 0.22, 0.62), part(sized, 0.6, 0.95)) else 0.0
-    // What a finger holds can still be read
-    private val sharpTo get() = if (comes && pulled > 0) 1.0 else if (comes) minOf(part(out.x, 0.40, 0.90), part(sized, 0.75, 1.0)) else 0.0
+    private val inkTo get() = if (comes) part(sized, 0.6, 0.95) else 0.0
+    private val sharpTo get() = if (comes) part(sized, 0.75, 1.0) else 0.0
     val still: Boolean
-        get() = out.still && wide.still && high.still && round.still && low.still && slides.all { it.still } &&
-            ink == inkTo && sharp == sharpTo && gone == 0.0
+        get() = if (!open && unseen) true else there == 1.0 && open && size.still(end) && wide.still && high.still && round.still && low.still &&
+            slides.all { it.still } && ink == inkTo && sharp == sharpTo && gone == 0.0
     /** Nothing of it has been seen yet. */
-    val unseen: Boolean get() = out.x == 0.0
+    val unseen: Boolean get() = there == 0.0
     val more: Size get() = Size(wide.x.toFloat(), high.x.toFloat())
 
     fun turn(open: Boolean) {
+        if (open != this.open) size.go(if (open) WindowFeel.Open else WindowFeel.Shut, 0.0)
+        if (unseen) size.rest(WindowFeel.From)
         this.open = open
         pulled = 0.0
-        out.to = end
-        // Nobody sees the last of it, and what comes after takes a while: that is not to fall together with the end of the dim
-        out.near = if (open) 0.0008 else 0.01
     }
 
-    /** A back swipe has come this far, from 0 to 1: it goes a little of the way it would go, and stays there while the finger does. */
+    /** A back swipe has come this far, from 0 to 1: it gets a little smaller, and stays so while the finger does. */
     fun pull(by: Float) {
-        if (!open) return
-        pulled = WindowFeel.Pull * by
-        out.to = end
+        if (open) pulled = by.toDouble()
     }
 
     /**
@@ -125,7 +129,8 @@ internal class WindowMotion {
 
     /** At rest at once. */
     fun settle() {
-        out.settle()
+        there = if (open) 1.0 else 0.0
+        size.rest(end)
         fits()
         gone = 0.0
         second = false
@@ -135,29 +140,32 @@ internal class WindowMotion {
 
     /** Goes on by [t] seconds. */
     fun step(t: Double) {
-        out.step(t, if (pulled > 0) WindowFeel.PullResponse else if (open) WindowFeel.OpenResponse else WindowFeel.ShutResponse)
+        if (!open && unseen) return
+        size.step(t, end, if (pulled > 0) Pull else null)
+        there = chase(there, if (open) 1.0 else 0.0, t / if (open) WindowFeel.Shows else WindowFeel.Hides)
         wide.step(t, WindowFeel.ResizeResponse)
         high.step(t, WindowFeel.ResizeResponse)
         round.step(t, WindowFeel.ResizeResponse)
         low.step(t, WindowFeel.ResizeResponse)
         for (slide in slides) slide.step(t, WindowFeel.ResizeResponse)
-        // The text comes blurred when the glass is half there, and goes first of all
         gone = chase(gone, 0.0, 16 * t)
         // In a window that is there already it waits for that to have its size: it would be cut off at the sides
-        ink = chase(ink, inkTo, (if (open) 14 else 16) * t)
-        sharp = chase(sharp, sharpTo, (if (open) 14 else 16) * t)
+        ink = chase(ink, inkTo, 14 * t)
+        sharp = chase(sharp, sharpTo, 14 * t)
         if (sharp == 1.0) second = false
+        if (!open && unseen) settle()
     }
 
     /** @param unit pixels to a dp */
-    fun shape(unit: Float = 1f): WindowShape {
-        val p = out.x.coerceIn(0.0, 1.0)
-        return WindowShape(
-            edge = part(out.x, 0.0, 0.22).toFloat(), body = p.pow(1.35).toFloat(),
-            ink = ink.toFloat(), haze = (WindowFeel.Haze * (1 - sharp) * unit).toFloat(),
-            gone = gone.toFloat(), goneHaze = (WindowFeel.Haze * (1 - gone) * unit).toFloat(),
-            more = more, rounder = round.x.toFloat(), low = low.x.toFloat(), there = part(out.x, 0.0, 0.5).toFloat(),
-        )
+    fun shape(unit: Float = 1f) = WindowShape(
+        there = part(there, 0.0, 1.0).toFloat(), size = size.x.toFloat(),
+        ink = ink.toFloat(), haze = (WindowFeel.Haze * (1 - sharp) * unit).toFloat(),
+        gone = gone.toFloat(), goneHaze = (WindowFeel.Haze * (1 - gone) * unit).toFloat(),
+        more = more, rounder = round.x.toFloat(), low = low.x.toFloat(),
+    )
+
+    private companion object {
+        val Pull = Way(0.0, WindowFeel.PullResponse, 0.95)
     }
 
     private fun part(p: Double, from: Double, to: Double): Double = ((p - from) / (to - from)).coerceIn(0.0, 1.0).let { it * it * (3 - 2 * it) }

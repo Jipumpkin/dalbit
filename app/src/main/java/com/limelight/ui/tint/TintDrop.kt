@@ -1,4 +1,4 @@
-// Drawn as TintDrawable draws the button and the tiles. The shape comes from ui/glass/MenuMotion.kt.
+// Drawn as TintDrawable draws the button and the tiles. The shape comes from DockMotion.kt.
 package com.limelight.ui.tint
 
 import android.annotation.SuppressLint

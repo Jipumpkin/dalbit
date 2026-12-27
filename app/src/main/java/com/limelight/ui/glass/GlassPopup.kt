@@ -33,7 +33,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -138,7 +137,7 @@ internal enum class PopupLook(val dim: Float, val glassDim: Float, val clearDim:
     Menu(0.18f, 0.45f, 0.50f),
     /** A question ([GlassAsk]) in the same way, or in the glass of the menu that led to it. Without a button it is a [Window]. */
     Ask(0.28f, 0.56f, 0.52f),
-    /** In the middle of the screen, where its glass gathers ([WindowGrowth]). */
+    /** In the middle of the screen, where it pops up ([WindowGrowth]). */
     Window(0.45f, 0.56f, 0.52f),
     /** The same for what explains something that should stay in sight. */
     Note(0.30f, 0.56f, 0.52f),
@@ -204,14 +203,10 @@ internal class PopupButton {
         private set
 
     private val rest = here.graphicsLayer {
-        menu?.takeIf { it.out }?.let {
-            alpha = it.under
-            // Not as one picture, which would cut its shadow off
-            compositingStrategy = CompositingStrategy.ModulateAlpha
-        }
+        if (menu?.out == true) alpha = 0f
     }
 
-    /** On the outside of the glass: while the menu is out, only an empty button is left here, or nothing. */
+    /** On the outside of the glass: while the menu is out, there is nothing here. */
     @Composable
     fun place(press: InteractiveHighlight, glass: GlassLuminance?, paint: (() -> Color)? = null): Modifier {
         this.press = press
@@ -344,7 +339,7 @@ internal fun <T : Any> GlassPopup(
             val again = shown.firstOrNull { it.item == item }
                 ?: shown.firstOrNull { it.growth.let { old -> if (old is MenuGrowth) old.button === button else button == null } }
             again?.item = item
-            if (again == null) shown += Shown(item, if (button != null) MenuGrowth(button, scope, graphics) else WindowGrowth(scope, graphics) { dim.value })
+            if (again == null) shown += Shown(item, if (button != null) MenuGrowth(button, scope, graphics) else WindowGrowth(scope, graphics))
             else if (again !== shown.last()) { shown -= again; shown += again }
             shown.last().growth.let {
                 it.wary = looks(item) == PopupLook.Ask || warns(item)
@@ -359,7 +354,7 @@ internal fun <T : Any> GlassPopup(
             if (layer !in overlay.layers) return@LaunchedEffect
             if (overlay.top == null && input.inputMode == InputMode.Keyboard) overlay.focus.back()
         }
-        val calm = if (shown.last().growth is MenuGrowth) MenuFeel.spring(item != null) else WindowFeel.spring(item != null)
+        val calm = if (shown.last().growth is MenuGrowth) MenuFeel.spring(item != null) else WindowFeel.dims(item != null)
         // What comes in the place of what goes is made in the next frame, and that one is late. By then the other pop-ups are here, too
         fun follows() = shown.size > 1 || item == null && overlay.top != null
         coroutineScope {

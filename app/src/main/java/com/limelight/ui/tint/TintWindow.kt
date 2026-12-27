@@ -23,7 +23,6 @@ import androidx.compose.ui.geometry.Rect
 import com.limelight.R
 import com.limelight.ui.UiDismissKeyHandler
 import com.limelight.ui.glass.MenuFeel
-import com.limelight.ui.glass.MenuMotion
 import com.limelight.ui.glass.WindowMotion.Calm
 import kotlin.math.abs
 
@@ -116,7 +115,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         var ui: TintUi? = null
         val motion = SheetMotion()
         /** Not null: it comes out of the button, or goes back into it. */
-        var grow: MenuMotion? = null
+        var grow: DockMotion? = null
         /** Where it and what it is made of lie in the window; null after a layout. */
         var box: Rect? = null
         val parts = ArrayList<Pair<View, Rect>>()
@@ -205,7 +204,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         sheet = now
         if (fresh && from != null && next.ground == TintGround.DOCK) {
             home = Home(from, from.alpha)
-            now.grow = MenuMotion()
+            now.grow = DockMotion()
         }
         // The second tap of a double one was for the button or the page that was there before. Here it could be on anything, or beside it
         if (now !== before && (before != null || home != null)) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
@@ -422,7 +421,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
     private val spot = IntArray(2)
 
     /** The dock on its way out of the button or back: the drop, and on it what there already is ground for. */
-    private fun grown(some: Sheet, view: View, grow: MenuMotion) {
+    private fun grown(some: Sheet, view: View, grow: DockMotion) {
         val home = home ?: return
         val menu = some.box ?: return
         val d = context.resources.displayMetrics.density
@@ -436,7 +435,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         // As large as the press just now makes it
         val more = rest.width * (button.scaleX - 1) / 2
         val pane = some.ui?.pane != null
-        val shape = grow.shape(rest, rest.inflate(more), menu, (if (pane) DockGlass.CORNER else CORNER) * d, d)
+        val shape = grow.shape(rest, rest.inflate(more), menu, (if (pane) DockGlass.CORNER else CORNER) * d)
         // Back in the button it draws itself together a little. By its share of a menu this wide that would leave nothing of it
         val box = if (grow.far < 0) rest.inflate(rest.width * grow.far * 2) else if (!pane) shape.box else shape.box.let {
             // A pane is seen to the end. As wide as it is, what it swings over would reach the edge of the screen
@@ -503,7 +502,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
             now.grow = null
             if (now.ui?.pane == null) drop.hide()
         } else if (back && now.grow == null && now.motion.there) {
-            now.grow = MenuMotion().apply { turn(true); settle() }
+            now.grow = DockMotion().apply { turn(true); settle() }
         }
     }
 

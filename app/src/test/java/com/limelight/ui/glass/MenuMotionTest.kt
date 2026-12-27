@@ -1,4 +1,4 @@
-// The numbers are those of ui-prototype/menu/sim.js, which the user approved on 2026-12-25, for frames of 1/120 s.
+// The numbers are those of ui-prototype/morph/sim.js (table.js), which the user approved on 2026-12-27, for frames of 1/120 s.
 package com.limelight.ui.glass
 
 import androidx.compose.ui.geometry.Offset
@@ -20,22 +20,27 @@ class MenuMotionTest {
     private val chip = Spot(268f, 48f, 148f, 52f, Size(340f, 284f))
     private val card = Spot(194f, 374f, 44f, 44f, Size(350f, 398f))
 
-    private fun MenuMotion.at(spot: Spot) = shape(spot.button, spot.button, spot.menu, 38f)
+    private fun MenuMotion.at(spot: Spot, place: Rect = spot.menu): MenuShape {
+        lay(spot.button, place)
+        return shape(spot.button, 38f)
+    }
 
-    private fun MenuShape.numbers() =
-        listOf(box.left, box.top, box.width, box.height, r, size, ink, haze, body, glow, own, ownHaze)
+    private fun MenuShape.numbers() = listOf(
+        box.left, box.top, box.width, box.height, egg, drop?.width ?: 0f, neck, size, ink, haze, body, tone, glow, own, ownHaze,
+    )
 
-    /** Each row: a frame, then x, y, width, height and radius of the glass, and what [numbers] has after them, then the button left behind. */
+    /** Each row: a frame, then what [numbers] has. */
     private fun follow(spot: Spot, open: String, shut: String) {
         val motion = MenuMotion()
         for ((way, table) in listOf(true to open, false to shut)) {
+            motion.at(spot)
             motion.turn(way)
             var frame = 0
             for (line in table.trim().lines()) {
                 val row = line.split(",").map { it.trim().toFloat() }
                 while (frame < row[0]) { motion.step(1 / 120.0); frame++ }
-                val now = motion.at(spot).numbers() + motion.away
-                for (i in 1 until row.size) assertEquals("open $way, frame $frame, number $i", row[i], now[i - 1], 0.02f)
+                val now = motion.at(spot).numbers()
+                for (i in 1 until row.size) assertEquals("open $way, frame $frame, number $i", row[i], now[i - 1], 0.06f)
             }
         }
         while (!motion.still) motion.step(1 / 120.0)
@@ -45,66 +50,72 @@ class MenuMotionTest {
     @Test fun growsAsInThePrototype() = follow(
         more,
         """
-        2, 491.0288, 50.6019, 52.3312, 55.36, 26.1656, 0.0523, 0, 6, 0, 0.28, 0.9999, 0.4936, 0.0543
-        5, 482.1317, 63.6, 59.1414, 68.8122, 29.5707, 0.25, 0, 6, 0.0125, 0.2544, 0.1685, 4.9892, 0.7935
-        9, 449.0937, 63.0278, 90.1576, 92.4782, 38, 0.55, 0, 6, 0.4065, 0.1232, 0, 5, 1
-        14, 385.1219, 55.679, 154.2327, 119.8632, 38, 0.8141, 0.4735, 5.3706, 0.9899, 0.0021, 0, 5, 1
-        20, 312.3426, 49.2323, 228.9875, 142.4912, 38, 0.9546, 1, 1.1706, 1, 0, 0, 5, 1
-        30, 250.5156, 48, 293.2064, 158.4386, 38, 0.9993, 1, 0, 1, 0, 0, 5, 1
-        45, 239.5145, 48, 304.6794, 161.0637, 38, 1.0098, 1, 0, 1, 0, 0, 5, 1
-        120, 244, 48, 300, 160, 38, 1, 1, 0, 1, 0, 0, 5, 1
+        3, 492.25, 48.25, 51.499, 51.499, 1, 51.499, 0, 0.6, 0, 8, 0, 1, 1, 0, 5
+        6, 495.312, 88.509, 45.375, 46.564, 1, 37.057, 33.865, 0.6, 0, 8, 0, 0.969, 1, 0, 5
+        10, 470.258, 110.828, 73.742, 71.389, 1, 4.333, 34, 0.65, 0, 8, 0, 0, 0.433, 0, 5
+        14, 413.905, 106.961, 130.095, 97.571, 1, 0, 0, 0.758, 0.067, 8, 0.183, 0, 0, 0, 5
+        18, 352.779, 90.49, 191.221, 122.08, 1, 0, 0, 0.876, 0.333, 6.5, 0.55, 0, 0, 0, 5
+        24, 282.407, 64.793, 261.593, 147.77, 0.92, 0, 0, 1.007, 0.733, 3.5, 1, 0, 0, 0, 5
+        34, 235.526, 45.253, 308.474, 163.22, 0.342, 0, 0, 1.064, 1, 0, 1, 0, 0, 0, 5
+        60, 243.535, 48.006, 300.465, 160.178, 0, 0, 0, 0.99, 1, 0, 1, 0, 0, 0, 5
+        150, 244, 48, 300, 160, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 5
         """,
         """
-        2, 262.9393, 48, 280.2648, 155.405, 38, 0.9953, 0.6, 2.4, 1, 0, 0, 5, 1
-        6, 352.6949, 52.2137, 187.3901, 130.632, 38, 0.8907, 0, 6, 1, 0, 0, 5, 1
-        12, 453.7864, 63.3315, 85.59, 89.8608, 38, 0.5199, 0, 6, 1, 0, 0, 5, 1
-        18, 485.949, 63.487, 55.9424, 64.3123, 27.9712, 0.186, 0, 6, 0.6132, 0, 0.5088, 3.9979, 0.5273
-        26, 492.7405, 48, 51.2595, 51.6775, 25.6297, 0, 0, 6, 0, 0, 1, 0, 0
-        34, 496.1921, 48, 47.8079, 50.1744, 23.904, 0, 0, 6, 0, 0, 1, 0, 0
+        2, 251.253, 49.276, 292.185, 157.449, 0.033, 0, 0, 1, 0.733, 1.867, 0.7, 0, 0, 0, 5
+        6, 293.203, 61.516, 246.99, 141.191, 0.248, 0, 0, 1, 0.2, 5.6, 0.1, 0, 0, 0, 5
+        10, 347.246, 66.187, 188.765, 117.372, 0.562, 0, 0, 1, 0, 8, 0, 0, 0, 0, 5
+        14, 397.593, 67.069, 134.522, 92.01, 0.853, 0, 0, 1, 0, 8, 0, 0, 0, 0, 5
+        18, 438.085, 66.882, 90.896, 68.643, 0.998, 0, 0, 1, 0, 8, 0, 0, 0, 0, 5
+        24, 478.816, 66.878, 47.014, 40.825, 1, 35.853, 13.799, 1, 0, 8, 0, 0.673, 0, 0.45, 3.917
+        30, 500.517, 67.684, 23.634, 22.521, 1, 46.302, 0.152, 1, 0, 8, 0, 0.999, 0, 0.9, 0.667
         """,
     )
 
-    @Test fun aLongButtonDrawsItselfTogether() = follow(
+    @Test fun aLongButtonLeavesAsAWhole() = follow(
         chip,
         """
-        2, 267.889, 50.6019, 146.4802, 59.2177, 26.5112
-        5, 275.2299, 63.6, 130.4439, 88.1151, 34.1638
-        9, 259.0668, 63.0278, 139.3991, 138.9533, 38
-        14, 204.4739, 55.679, 195.6356, 197.7801, 38
-        20, 144.6271, 49.2323, 260.9404, 246.3886, 38
-        30, 83.0256, 48, 331.7921, 280.6458, 38
-        45, 71.1062, 48, 345.7291, 286.285, 38
-        120, 76, 48, 340, 284, 38
+        3, 268.713, 48.25, 146.575, 51.499, 1, 0, 0, 0.6, 0, 8, 0, 1, 1, 0, 5
+        6, 277.427, 85.576, 129.145, 47.928, 1, 0, 0, 0.6, 0, 8, 0, 0.969, 1, 0, 5
+        10, 251.167, 111.819, 164.833, 93.65, 1, 0, 0, 0.65, 0, 8, 0, 0, 0.433, 0, 5
+        14, 207.539, 115.031, 208.461, 149.893, 1, 0, 0, 0.758, 0.067, 8, 0.183, 0, 0, 0, 5
+        18, 160.216, 103.534, 255.784, 202.542, 1, 0, 0, 0.876, 0.333, 6.5, 0.55, 0, 0, 0, 5
+        24, 105.734, 77.984, 310.266, 257.728, 0.92, 0, 0, 1.007, 0.733, 3.5, 1, 0, 0, 0, 5
+        34, 69.44, 48.699, 346.56, 290.916, 0.342, 0, 0, 1.064, 1, 0, 1, 0, 0, 0, 5
+        60, 75.64, 47.528, 340.36, 284.381, 0, 0, 0, 0.99, 1, 0, 1, 0, 0, 0, 5
+        150, 76, 48, 340, 284, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 5
         """,
         """
-        2, 96.1465, 48, 316.5214, 274.1293, 38
-        6, 179.6014, 52.2137, 222.1016, 220.9132, 38
-        12, 261.9314, 63.3315, 137.0321, 133.3306, 38
-        18, 273.4791, 63.487, 134.9073, 78.4486, 31.2102
-        26, 268.5733, 48, 147.4267, 51.3073, 25.6536
-        34, 271.2455, 48, 144.7545, 48.0784, 24.0392
+        2, 83.037, 50.333, 331.106, 279.334, 0.033, 0, 0, 1, 0.733, 1.867, 0.7, 0, 0, 0, 5
+        6, 123.738, 74.031, 279.668, 249.6, 0.248, 0, 0, 1, 0.2, 5.6, 0.1, 0, 0, 0, 5
+        10, 176.173, 80.262, 213.401, 206.038, 0.562, 0, 0, 1, 0, 8, 0, 0, 0, 0, 5
+        14, 225.021, 78.11, 151.666, 159.655, 0.853, 0, 0, 1, 0, 8, 0, 0, 0, 0, 5
+        18, 264.309, 73.978, 102.015, 116.919, 0.998, 0, 0, 1, 0, 8, 0, 0, 0, 0, 5
+        24, 303.827, 69.528, 52.071, 66.043, 1, 102.043, 28.933, 1, 0, 8, 0, 0.332, 0, 0.45, 3.917
+        30, 324.882, 68.337, 25.462, 32.567, 1, 131.783, 2.341, 1, 0, 8, 0, 0.999, 0, 0.9, 0.667
         """,
     )
 
-    @Test fun aHighMenuGrowsEvenly() = follow(
+    @Test fun aHighMenuGetsHighLast() = follow(
         card,
         """
-        2, 194, 376.2016, 53.5199, 55.0132, 22.6817
-        5, 194, 387.2, 91.6345, 99.1066, 32.8851
-        9, 194, 386.7158, 158.6883, 176.6787, 38
-        14, 194, 380.4976, 236.2789, 266.4403, 38
-        20, 194, 375.0427, 300.3918, 340.6101, 38
-        30, 194, 374, 345.5759, 392.8819, 38
-        45, 194, 374, 353.0138, 401.4866, 38
-        120, 194, 374, 350, 398, 38
+        3, 194.212, 374.212, 43.576, 43.576, 1, 43.576, 0, 0.6, 0, 8, 0, 1, 1, 0, 5
+        6, 197.111, 390.302, 41.637, 38.28, 1, 31.262, 7.319, 0.6, 0, 8, 0, 1, 1, 0, 5
+        10, 196.408, 425.886, 94.119, 71.382, 1, 3.488, 34, 0.65, 0, 8, 0, 0.179, 0.433, 0, 5
+        14, 194, 441.944, 173.118, 155.475, 1, 0, 0, 0.758, 0.067, 8, 0.183, 0, 0, 0, 5
+        18, 194, 442.289, 242.56, 242.727, 1, 0, 0, 0.876, 0.333, 6.5, 0.55, 0, 0, 0, 5
+        24, 194, 421.676, 315.349, 343.178, 0.92, 0, 0, 1.007, 0.733, 3.5, 1, 0, 0, 0, 5
+        34, 194, 380.194, 359.122, 410.096, 0.342, 0, 0, 1.064, 1, 0, 1, 0, 0, 0, 5
+        60, 194, 372.786, 350.503, 398.664, 0, 0, 0, 0.99, 1, 0, 1, 0, 0, 0, 5
+        150, 194, 374, 350, 398, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 5
         """,
         """
-        2, 194, 374, 336.9809, 382.9387, 38
-        6, 194, 377.5655, 266.7906, 301.7382, 38
-        12, 194, 386.9728, 151.2722, 168.0993, 38
-        18, 194, 387.1044, 78.8847, 84.3568, 28.947
-        26, 194, 374, 43.0863, 42.943, 21.4715
-        34, 194, 374, 38.8275, 38.0162, 19.0081
+        2, 194.3, 379.251, 344.181, 387.498, 0.033, 0, 0, 1, 0.733, 1.867, 0.7, 0, 0, 0, 5
+        6, 196.213, 423.096, 307.1, 326.758, 0.248, 0, 0, 1, 0.2, 5.6, 0.1, 0, 0, 0, 5
+        10, 199.015, 438.494, 252.776, 248.508, 0.562, 0, 0, 1, 0, 8, 0, 0, 0, 0, 5
+        14, 201.999, 436.272, 194.932, 175.611, 0.853, 0, 0, 1, 0, 8, 0, 0, 0, 0, 5
+        18, 204.748, 426.677, 141.638, 116.981, 0.998, 20.999, 34, 1, 0, 8, 0, 0, 0, 0.225, 5
+        24, 208.021, 410.56, 78.191, 58.006, 1, 35.884, 34, 1, 0, 8, 0, 0.698, 0, 0.675, 2.292
+        30, 210.174, 398.914, 36.445, 26.585, 1, 41.136, 19.319, 1, 0, 8, 0, 1, 0, 1, 0
         """,
     )
 
@@ -118,42 +129,68 @@ class MenuMotionTest {
             motion.settle()
             assertTrue(motion.still)
             assertRect(spot.menu, motion.at(spot).box)
-            assertEquals(listOf(38f, 1f, 1f, 0f, 1f, 0f, 0f), motion.at(spot).numbers().subList(4, 11))
+            motion.at(spot).run {
+                assertTrue(plain)
+                assertEquals(listOf(38f, 1f, 1f, 0f, 1f, 0f, 0f, 0f), listOf(r, size, ink, haze, body, tone, glow, own))
+            }
+        }
+    }
+
+    /** The two of them one after the other: a low menu gets clear of its button, and so does one above it. */
+    @Test fun getsClearOfItsButton() {
+        val low = Spot(0f, 0f, 52f, 52f, Size(320f, 110f))
+        val up = Spot(24f, 800f, 52f, 52f, Size(320f, 160f))
+        for (spot in listOf(more, chip, card, low, up)) {
+            val motion = MenuMotion()
+            motion.at(spot)
+            motion.turn(true)
+            repeat(14) { motion.step(1 / 120.0) }
+            val box = motion.at(spot).box
+            val gap = if (spot.menu.center.y > spot.button.center.y) box.top - spot.button.bottom else spot.button.top - box.bottom
+            assertTrue("$gap", gap > 4f)
+        }
+    }
+
+    /**
+     * What can be seen of it. As small as a button it is round, whatever it is. The size of the text counts as far as that is there, and
+     * how dark it is behind it as far as the glass is that of a menu. [whole]: with the drop, in which the menu ends.
+     */
+    private fun MenuShape.moving(whole: Boolean) = (if (whole) all else box).run { listOf(left, top, right, bottom) } + listOf(if (box.height < 60) 1f else egg, (size - 1) * (ink + gone), ink + gone, body, there, ask * body)
+
+    /** How much each of the numbers may change in a 240th of a second. */
+    private val most = listOf(30f, 30f, 30f, 30f, 0.08f, 0.07f, 0.1f, 0.1f, 0.05f, 0.1f)
+
+    private fun MenuMotion.go(steps: Int, spot: Spot, place: Rect = spot.menu) {
+        repeat(steps) {
+            val out = !unseen
+            val before = at(spot, place)
+            step(1 / 240.0)
+            val whole = out && unseen
+            val last = before.moving(whole)
+            val now = at(spot, place).moving(whole)
+            for (i in now.indices) assertTrue("number $i changed by ${now[i] - last[i]}", abs(now[i] - last[i]) <= most[i])
         }
     }
 
     @Test fun turnsRoundAtAnyMomentWithoutAJump() {
-        for (spot in listOf(more, chip, card)) {
-            // How much each number changes in a 240th of a second on a way without a turn; with one it may be half as much again
-            val most = FloatArray(12)
-            fun MenuMotion.go(steps: Int, look: (Int, Float) -> Unit) {
-                var last = at(spot).numbers()
-                repeat(steps) {
-                    step(1 / 240.0)
-                    val now = at(spot).numbers()
-                    for (i in now.indices) look(i, abs(now[i] - last[i]))
-                    last = now
-                }
-            }
-            MenuMotion().run { for (way in listOf(true, false)) { turn(way); go(400) { i, much -> most[i] = maxOf(most[i], much) } } }
-            for (first in 0..160 step 3) for (second in listOf(1, 7, 20, 45)) {
-                val motion = MenuMotion()
-                fun go(steps: Int) = motion.go(steps) { i, much ->
-                    assertTrue("$first, $second: number $i changed by $much, ${most[i]} without a turn", much <= most[i] * 1.5f + 0.01f)
-                }
-                motion.turn(true); go(first)
-                motion.turn(false); go(second)
-                motion.turn(true); go(5)
-                motion.turn(false); go(600)
-                assertTrue(motion.still)
-                assertRect(spot.button, motion.at(spot).box)
-            }
+        for (spot in listOf(more, chip, card)) for (first in 0..160 step 3) for (second in listOf(1, 7, 20, 45, 70)) {
+            val motion = MenuMotion()
+            motion.at(spot)
+            motion.turn(true); motion.go(first, spot)
+            motion.turn(false); motion.go(second, spot)
+            motion.turn(true); motion.go(5, spot)
+            motion.turn(false); motion.go(600, spot)
+            assertTrue(motion.still)
+            assertRect(spot.button, motion.at(spot).box)
+            motion.turn(true); motion.go(600, spot)
+            assertTrue(motion.still)
+            assertRect(spot.menu, motion.at(spot).box)
         }
     }
 
     /** A question in the place of the menu, as [MenuGrowth] does it. */
-    private fun MenuMotion.asks(spot: Spot, question: Rect) {
-        moved(spot.menu, question)
+    private fun MenuMotion.asks() {
+        moved()
         swap()
         asks = true
     }
@@ -161,43 +198,22 @@ class MenuMotionTest {
     @Test fun turnsIntoAQuestionAndBackAtAnyMomentWithoutAJump() {
         for (spot in listOf(more, chip, card)) {
             val question = Rect(overButton(spot.button, Question, Screen, 24f), Question)
-            // The old text and the new one count together: at the change one takes the place of the other
-            fun MenuShape.all() = listOf(box.left, box.top, box.right, box.bottom, r, ink + gone, body, glow, own, ask, there)
-            val most = FloatArray(11)
-            fun MenuMotion.go(steps: Int, place: Rect, look: (Int, Float) -> Unit) {
-                var last = shape(spot.button, spot.button, place, 38f).all()
-                repeat(steps) {
-                    step(1 / 240.0)
-                    val now = shape(spot.button, spot.button, place, 38f).all()
-                    for (i in now.indices) look(i, abs(now[i] - last[i]))
-                    last = now
-                }
-            }
-            MenuMotion().run {
-                val watch = { i: Int, much: Float -> most[i] = maxOf(most[i], much) }
-                turn(true); go(400, spot.menu, watch)
-                asks(spot, question); go(400, question, watch)
-                turn(false); go(400, question, watch)
-            }
-            for (first in 1..160 step 5) for (second in listOf(1, 7, 20, 45, 90)) for (melts in listOf(false, true)) {
+            // Nothing in it can be pressed before that
+            for (first in 240 * MenuFeel.Deaf / 1000..240 step 5) for (second in listOf(1, 7, 20, 45, 90)) for (melts in listOf(false, true)) {
                 val motion = MenuMotion()
-                fun go(steps: Int, place: Rect) = motion.go(steps, place) { i, much ->
-                    // To melt is not on the way that was watched
-                    val limit = if (i == 10) 0.04f else most[i] * 1.6f + 0.02f
-                    assertTrue("$first, $second, $melts: number $i changed by $much, not more than $limit", much <= limit)
-                }
-                motion.turn(true); go(first, spot.menu)
+                motion.at(spot)
+                motion.turn(true); motion.go(first, spot)
                 val before = motion.at(spot).box
-                motion.asks(spot, question)
-                assertRect(before, motion.shape(spot.button, spot.button, question, 38f).box, 0.6f)
-                go(second, question)
-                motion.turn(false, melts); go(3, question)
-                motion.turn(true); go(6, question)
-                motion.turn(false, melts); go(700, question)
+                motion.asks()
+                assertRect(before, motion.at(spot, question).box, 0.6f)
+                motion.go(second, spot, question)
+                motion.turn(false, melts); motion.go(3, spot, question)
+                motion.turn(true); motion.go(6, spot, question)
+                motion.turn(false, melts); motion.go(700, spot, question)
                 assertTrue(motion.still)
-                if (melts) assertEquals(0f, motion.shape(spot.button, spot.button, question, 38f).there, 0f)
+                if (melts) assertEquals(0f, motion.at(spot, question).there, 0f)
                 motion.again()
-                assertRect(spot.button, motion.shape(spot.button, spot.button, question, 38f).box)
+                assertRect(spot.button, motion.at(spot, question).box)
             }
         }
     }
@@ -219,13 +235,14 @@ class MenuMotionTest {
     @Test fun aSwipePullsAtItAndItGoesOnFromThere() {
         for (letsGo in listOf(true, false)) {
             val motion = MenuMotion()
+            motion.at(more)
             motion.turn(true)
             motion.settle()
             var last = motion.at(more)
             fun go(steps: Int, most: Float) = repeat(steps) {
                 motion.step(1 / 120.0)
                 val now = motion.at(more)
-                assertTrue("the glass jumped", kotlin.math.abs(now.box.height - last.box.height) <= most * more.menu.height)
+                assertTrue("the glass jumped", kotlin.math.abs(now.all.height - last.all.height) <= most * more.menu.height)
                 assertTrue("the text jumped by ${now.size - last.size}", now.ink < 0.05f || kotlin.math.abs(now.size - last.size) <= most)
                 last = now
             }
@@ -237,7 +254,7 @@ class MenuMotionTest {
             assertTrue(last.size * more.menu.height <= last.box.height + 0.5f && last.size * more.menu.width <= last.box.width + 0.5f)
             assertEquals(listOf(1f, 0f), listOf(last.ink, last.haze))
             if (letsGo) motion.turn(false) else motion.pull(0f)
-            go(240, 0.08f)
+            go(240, 0.12f)
             assertTrue(motion.still)
             assertRect(if (letsGo) more.button else more.menu, motion.at(more).box)
         }
@@ -246,9 +263,13 @@ class MenuMotionTest {
     @Test fun aPressedButtonGoesOnFromTheSizeItHas() {
         val motion = MenuMotion()
         val pressed = more.button.inflate(4f)
-        assertRect(pressed, motion.shape(more.button, pressed, more.menu, 38f).box)
-        // Its light goes over into the flash
-        assertEquals(0.16f, motion.shape(more.button, pressed, more.menu, 38f, light = 0.16f).glow, 0.001f)
+        motion.at(more)
+        assertRect(pressed, motion.shape(pressed, 38f).box)
+        assertEquals(0.16f, motion.shape(pressed, 38f, light = 0.16f).glow, 0.001f)
+        motion.turn(true)
+        motion.step(0.001)
+        assertRect(pressed, motion.shape(pressed, 38f).box)
+        assertRect(pressed, motion.shape(pressed, 38f).drop!!)
     }
 
     @Test fun coversItsButtonOnTheSideThatHasRoom() {

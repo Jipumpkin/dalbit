@@ -1,4 +1,4 @@
-// The springs of ui/glass/WindowMotion.kt and MenuMotion.kt and the press of ui/glass/liquid/LiquidPress.kt, for Views.
+// The springs of ui/glass/WindowMotion.kt and the press of ui/glass/liquid/LiquidPress.kt, for Views.
 // How the dock grows out of the button is ui-prototype/stream/sim.js, "방울이 퍼진다".
 package com.limelight.ui.tint
 
