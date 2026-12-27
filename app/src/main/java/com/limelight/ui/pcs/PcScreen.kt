@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limelight.R
@@ -132,6 +133,8 @@ private val RowInsetCompact = 16.dp
 /** Wide rows: the icon is 18dp from the start but 24dp from top and bottom; its corner follows the nearer edge. */
 private val RowInsetWide = 18.dp
 private val MenuWidth = 320.dp
+/** Two round buttons and what is between them: the button under them ends where they do. */
+private val PairWidth = 52.dp + 8.dp + 52.dp
 /** What the top bar and the add button cover of the list. */
 private val ListTop = 124.dp
 private val ListBottom = 120.dp
@@ -142,6 +145,16 @@ private val RowRoom = 24.dp
 /** The rows below pass over one that goes, and make room for one that comes: it is gone before, and comes after. */
 private val RowComes = tween<Float>(220, delayMillis = 100)
 private val RowGoes = tween<Float>(110)
+
+/** How a card is laid out: all in one line, in two with the buttons in two lines at the end (user, 2026-12-28), or one thing under the other. */
+internal enum class PcLayout { Line, Two, Stack }
+
+/** For a window of this size. Only an upright one gets the two lines: on its side a tablet keeps the one line. [largeText] needs the wider columns sooner. */
+internal fun pcLayout(width: Dp, height: Dp, largeText: Boolean): PcLayout = when {
+    width < if (largeText) 1008.dp else 720.dp -> PcLayout.Stack
+    height > width -> PcLayout.Two
+    else -> PcLayout.Line
+}
 
 /** What a [button] of a card turns into: its menu, or the question before what is to be done to the PC. */
 private data class CardPage(val card: PcCard, val button: PopupButton, val ask: PcAction? = null)
@@ -169,9 +182,8 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Large text needs the wider columns of the narrow layout sooner
-            val compact = maxWidth < if (LocalDensity.current.fontScale > BarTextScale) 1008.dp else 720.dp
-            // The name keeps one width so the columns line up; a portrait tablet has less to give it
+            val layout = pcLayout(maxWidth, maxHeight, LocalDensity.current.fontScale > BarTextScale)
+            // The name keeps one width so the columns line up; a small window has less to give it
             val nameWidth = if (maxWidth < 1000.dp) 180.dp else 300.dp
             val pcs = model.pcs
             val scroll = rememberLazyListState()
@@ -196,7 +208,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                         Box(Modifier.animateItem(fadeInSpec = RowComes, fadeOutSpec = RowGoes).padding(RowRoom)) {
                             val own = buttons.getOrPut(card.uuid, ::CardButtons)
                             PcRow(
-                                card, compact, nameWidth, actions,
+                                card, layout, nameWidth, actions,
                                 onTap = { if (actions.tapCard(card)) page = CardPage(card, own.menu) },
                                 onMenu = { page = CardPage(card, own.menu) },
                                 onPower = { button ->
@@ -268,8 +280,8 @@ private fun HeaderActions(actions: PcScreenActions, more: PopupButton, onMore: (
 @Composable
 private fun PcRow(
     card: PcCard,
-    compact: Boolean,
-    nameWidth: androidx.compose.ui.unit.Dp,
+    layout: PcLayout,
+    nameWidth: Dp,
     actions: PcScreenActions,
     onTap: () -> Unit,
     onMenu: () -> Unit,
@@ -287,8 +299,8 @@ private fun PcRow(
         .glass(RowShape, GlassKind.Panel, layerBlock = press.layer)
         .cardClickable(press, onTap, RowShape)
     InCard(press) {
-        if (compact) {
-            Column(shell.padding(RowInsetCompact), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        when (layout) {
+            PcLayout.Stack -> Column(shell.padding(RowInsetCompact), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     PcIcon(64.dp, RowInsetCompact, dim)
                     NameAndStatus(card, Modifier.weight(1f), dim)
@@ -301,8 +313,27 @@ private fun PcRow(
                     MenuButton(card, onMenu, buttons.menu)
                 }
             }
-        } else {
-            Row(
+            PcLayout.Two -> Row(
+                shell.heightIn(min = 152.dp).padding(start = RowInsetWide, top = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                PcIcon(84.dp, RowInsetWide, dim)
+                val spare = remember { mutableIntStateOf(0) }
+                Column(Modifier.weight(1f).leaving(spare), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    NameAndStatus(card, Modifier.fillMaxWidth(), dim)
+                    SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
+                }
+                // The large button is as wide as the two above it, and the sleep button parts from its other end: so both lines end together
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PcSettingsButton(card, actions)
+                        MenuButton(card, onMenu, buttons.menu)
+                    }
+                    PowerButtons(card, actions, buttons, onPower, spare, PairWidth, sleepFirst = true)
+                }
+            }
+            PcLayout.Line -> Row(
                 shell.heightIn(min = 132.dp).padding(start = RowInsetWide, top = 14.dp, end = 16.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -322,7 +353,7 @@ private fun PcRow(
 }
 
 @Composable
-private fun PcIcon(size: androidx.compose.ui.unit.Dp, inset: androidx.compose.ui.unit.Dp, dim: () -> Float) {
+private fun PcIcon(size: Dp, inset: Dp, dim: () -> Float) {
     Box(
         Modifier.size(size).graphicsLayer { alpha = dim() }.clip(RowShape.inner(inset)).background(GlassColors.Fill2),
         contentAlignment = Alignment.Center,
@@ -405,6 +436,7 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: () -> Float) 
 @Composable
 private fun PowerButtons(
     card: PcCard, actions: PcScreenActions, buttons: CardButtons, onPower: (PopupButton) -> Unit, spare: MutableIntState? = null,
+    width: Dp = Dp.Unspecified, sleepFirst: Boolean = false,
 ) {
     val mode = card.powerMode
     MorphPill(
@@ -425,7 +457,7 @@ private fun PowerButtons(
         onClick = { if (card.powerMode == PowerMode.WAKE) onPower(buttons.power) else actions.primary(card) },
         side = if (mode != PowerMode.SLEEP || actions.isDebug(card)) null
         else SideButton(R.drawable.gl_ic_moon, stringResource(R.string.pcview_menu_sleep_pc), ButtonTone.Warn, buttons.side) { onPower(buttons.side) },
-        spare = spare, menu = buttons.power,
+        spare = spare, menu = buttons.power, width = width, sideFirst = sleepFirst,
     )
 }
 

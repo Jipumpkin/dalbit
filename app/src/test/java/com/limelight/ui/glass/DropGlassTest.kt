@@ -3,6 +3,7 @@ package com.limelight.ui.glass
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RuntimeShader as AndroidShader
@@ -17,6 +18,7 @@ import com.limelight.ui.glass.liquid.InteractiveHighlight
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,11 +36,11 @@ class DropGlassTest {
 
     private fun motion(out: Boolean) = DropMotion(out).apply { wideTo = if (out) 140.0 else 126.0; settle() }
 
-    private fun moment(motion: DropMotion): Moment {
+    private fun moment(motion: DropMotion, toLeft: Boolean = false): Moment {
         val scope = CoroutineScope(Dispatchers.Unconfined)
-        val scene = DropScene(motion, Ink(Ground.White) { Offset.Zero }, InteractiveHighlight(scope), InteractiveHighlight(scope)) {}
+        val scene = DropScene(motion, Ink(Ground.White) { Offset.Zero }, InteractiveHighlight(scope), InteractiveHighlight(scope), {}, toLeft)
         scene.own = Ground.White
-        return with(scene) { density.now(unit) }
+        return with(scene) { density.now(unit, w.toFloat()) }
     }
 
     private val w = 780
@@ -99,6 +101,39 @@ class DropGlassTest {
                 val off = most(shaded, path)
                 assertTrue("out $out, frame $n: $off", off < 0.6f)
             }
+        }
+    }
+
+    /** Each row of a picture the other way round. */
+    private fun mirrored(a: IntArray) = IntArray(w * h) { a[it / w * w + w - 1 - it % w] }
+
+    @Test fun `a drop on the left is the mirror image of one on the right`() {
+        for (out in listOf(true, false)) {
+            val motion = motion(!out)
+            motion.turn(out)
+            motion.wideTo = if (out) 140.0 else 126.0
+            for (n in 1..60) {
+                motion.step(1 / 120.0)
+                if (n % 8 != 0 && n !in 47..49) continue
+                val right = moment(motion)
+                val left = moment(motion, toLeft = true)
+                val shader = most(shaded(left), mirrored(shaded(right)))
+                assertTrue("shader, out $out, frame $n: $shader", shader < 0.02f)
+                // The path is turned round and not its picture: a slanted edge is not smoothed the same way in both directions
+                val turned = DropOutline().also { it.make(right) }.all.asAndroidPath().apply { transform(Matrix().apply { setScale(-1f, 1f); postTranslate(w.toFloat(), 0f) }) }
+                val path = most(drawn(DropOutline().also { it.make(left) }.all.asAndroidPath()), drawn(turned))
+                assertTrue("path, out $out, frame $n: $path", path < 0.1f)
+            }
+        }
+    }
+
+    /** The colour comes from the icon, and that is at the pill's left end on whichever side the drop is. */
+    @Test fun `the colour of a pill comes from its icon on both sides`() {
+        val motion = motion(true)
+        for (toLeft in listOf(false, true)) {
+            val now = moment(motion, toLeft)
+            val left = minOf(now.x(now.big), now.x(now.big - now.width))
+            assertEquals(33f, (now.x(now.icon) - left) / unit, 0.01f)
         }
     }
 }

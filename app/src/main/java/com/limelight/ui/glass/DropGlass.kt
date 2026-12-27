@@ -53,7 +53,7 @@ import kotlin.math.hypot
 import kotlin.math.round
 import kotlin.math.sin
 
-/** Where the colour of a pill comes from: its icon. In dp from its left end. */
+/** Where the colour of a pill comes from, if nothing else is said: its icon. In dp from its left end. */
 private const val IconAt = 33f
 
 /** What the glass of a pill and its drop is drawn from. All of it is read while drawing. */
@@ -61,34 +61,46 @@ internal class DropScene(
     val motion: DropMotion, val ink: Ink, val press: InteractiveHighlight, val dropPress: InteractiveHighlight,
     /** Reads what tells that the motion has gone on. */
     private val look: () -> Unit,
+    /** The drop is on the left of the pill. The motion does not know: it always goes away from the end that parts. */
+    val toLeft: Boolean = false,
 ) {
+    /** The middle of the pill's icon, from its left end and in units of the motion. */
+    var iconAt = IconAt
     /** The colour of the drop when it is on its own. */
     var own = Color.Unspecified
 
-    /** Everything at this moment. [unit]: pixels to a unit of the motion. */
-    fun Density.now(unit: Float): Moment {
+    /** Everything at this moment. [unit]: pixels to a unit of the motion, [wide]: the width of what it is drawn on, in pixels. */
+    fun Density.now(unit: Float, wide: Float): Moment {
         look()
-        return Moment(this@DropScene, this, unit)
+        return Moment(this@DropScene, this, unit, wide)
     }
 
     /** The glass around both buttons is this much larger on all sides: they swell, lean and swing. */
     companion object { val Bleed = 40.dp }
 }
 
-internal class Moment(scene: DropScene, density: Density, val unit: Float) {
+/**
+ * Lengths along the pill are from [at] towards the drop, on whichever side that is: [way] is 1 when it is on the right and -1 on the
+ * left. Only where the outline meets the screen it counts: what is behind the glass, the light and the fingers are not mirrored.
+ */
+internal class Moment(scene: DropScene, density: Density, val unit: Float, wide: Float) {
+    val way = if (scene.toLeft) -1f else 1f
     val ink = scene.ink
     val shape = scene.motion.shape()
     val big = scene.motion.big.toFloat()
     val width = scene.motion.width.toFloat()
     /** The middle of the pill's round end, in pixels. */
-    val at = with(density) { DropScene.Bleed.roundToPx() }.let { Offset(it + (width - big) * unit, it + big * unit) }
+    val at = with(density) { DropScene.Bleed.roundToPx() }.let {
+        val x = it + (width - big) * unit
+        Offset(if (scene.toLeft) wide - x else x, it + big * unit)
+    }
     val press = density.pressMove(scene.press, Size(width * unit, big * 2 * unit))
     val dropPress = density.pressMove(scene.dropPress, Size(Round * unit, Round * unit))
-    val finger = Finger(scene.press, Size(width * unit, big * 2 * unit), unit, big - width, -big)
-    val dropFinger = Finger(scene.dropPress, Size(Round * unit, Round * unit), unit, shape.d.toFloat() - Round / 2, -Round / 2)
+    val finger = Finger(scene.press, Size(width * unit, big * 2 * unit), unit, big - width, -big, scene.toLeft)
+    val dropFinger = Finger(scene.dropPress, Size(Round * unit, Round * unit), unit, shape.d.toFloat() - Round / 2, -Round / 2, scene.toLeft)
     val curve = SquircleCurve(width, big * 2, big)
     /** The place of the icon, from [at], and how far the farthest corner of the pill is from there. */
-    val icon = minOf(IconAt, width / 2) - (width - big)
+    val icon = minOf(scene.iconAt, width / 2).let { if (scene.toLeft) big - it else it - (width - big) }
     val reach = hypot(maxOf(big - icon, icon + width - big), big)
     val own = scene.own
     /** How far the drop's own colour has got; it comes from its far end. */
@@ -96,16 +108,19 @@ internal class Moment(scene: DropScene, density: Density, val unit: Float) {
     /** How wide the two colours mix where the buttons are one. */
     val mixed = (shape.neck?.neck?.toFloat() ?: 0f).coerceIn(1f, 7f)
 
+    /** Where [along] is on the screen, in pixels. */
+    fun x(along: Float) = at.x + way * along * unit
+
     private companion object {
         const val Round = 2 * DropMotion.R.toFloat()
     }
 }
 
-/** The light under a finger on a button of [size] pixels, whose corner is at [left], [top]. */
-internal class Finger(press: InteractiveHighlight, size: Size, unit: Float, left: Float, top: Float) {
+/** The light under a finger on a button of [size] pixels, which begins at [from], [top]. [back]: from its right end on. */
+internal class Finger(press: InteractiveHighlight, size: Size, unit: Float, from: Float, top: Float, back: Boolean) {
     /** 0 when nothing touches it. */
     val lit = press.light
-    val at = if (lit > 0f) press.finger(size) / unit + Offset(left, top) else Offset.Zero
+    val at = if (lit > 0f) press.finger(size).let { if (back) Offset(size.width - it.x, it.y) else it } / unit + Offset(from, top) else Offset.Zero
     val reach = PressFeel.Reach * size.minDimension / unit
     /** The light of a mouse pointer over it. */
     val hover = HoverFeel.Light * press.hover
@@ -124,7 +139,7 @@ internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
     if (backdrop == null || !GlassSupport.blur) {
         val inner = remember { DropOutline() }
         return drawBehind {
-            val now = with(scene) { now(unit) }
+            val now = with(scene) { now(unit, size.width) }
             outline.make(now)
             paint(now, outline)
             // As topSheen: a border is inside the edge, and whole pixels wide
@@ -140,7 +155,7 @@ internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
         remember(backdrop, light, scene, unit, shadow, dropShadow) {
             Modifier
                 .drawBehind {
-                    val now = with(scene) { now(unit) }
+                    val now = with(scene) { now(unit, size.width) }
                     shadows(now, scene, shadow, dropShadow)
                     if (!GlassSupport.shader) {
                         outline.make(now)
@@ -155,12 +170,12 @@ internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
                         blur(GlassKind.Plain.haze.dp.toPx())
                         // The edge of the picture is far outside the glass
                         padding = 0f
-                        if (GlassSupport.shader) dropEffect(with(scene) { now(unit) }, light)
+                        if (GlassSupport.shader) dropEffect(with(scene) { now(unit, size.width) }, light)
                     },
                     highlight = null,
                     shadow = null,
                     onDrawSurface = {
-                        val now = with(scene) { now(unit) }
+                        val now = with(scene) { now(unit, size.width) }
                         // With shaders there is nothing left to draw, but an effect that only gets new numbers does not ask for a frame
                         if (GlassSupport.shader) {
                             light?.gravityAngle
@@ -175,12 +190,13 @@ internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
 private fun DrawScope.shadows(now: Moment, scene: DropScene, shadow: GlassShadow, dropShadow: GlassShadow) {
     val high = now.big * 2 * now.unit
     val top = now.at.y - high / 2
-    val right = now.at.x + high / 2
+    val end = now.x(now.big)
+    val far = end - now.way * now.width * now.unit
     val tall = now.shape.tall.toFloat()
-    pressed(right - now.width * now.unit, top, right, top + high, now.press) { scale(1f, 1f + tall) { shadow.under(this) } }
+    pressed(minOf(far, end), top, maxOf(far, end), top + high, now.press) { scale(1f, 1f + tall) { shadow.under(this) } }
     if (now.shape.r <= 0.0) return
     val half = DropMotion.R.toFloat() * now.unit
-    val x = now.at.x + now.shape.d.toFloat() * now.unit
+    val x = now.x(now.shape.d.toFloat())
     pressed(x - half, now.at.y - half, x + half, now.at.y + half, now.dropPress) {
         val s = scene.motion.dropSize.toFloat()
         scale(s, s * (1f + tall / 2)) { dropShadow.under(this) }
@@ -206,6 +222,7 @@ internal fun RuntimeShader.show(now: Moment, light: Float, density: Density) {
     val unit = now.unit
     setFloatUniform("unit", unit)
     setFloatUniform("at", now.at.x, now.at.y)
+    setFloatUniform("way", now.way)
     setFloatUniform("pill", now.width, now.big, shape.fat.toFloat())
     setFloatUniform("curve", now.curve.reachX, now.curve.reachY, now.curve.power)
     setFloatUniform("drop", shape.d.toFloat(), shape.r.toFloat(), shape.middle.toFloat(), shape.wob.toFloat())
@@ -216,8 +233,8 @@ internal fun RuntimeShader.show(now: Moment, light: Float, density: Density) {
     setFloatUniform(
         "tips", (shape.pill?.at ?: 0.0).toFloat(), (shape.pill?.tip ?: 0.0).toFloat(), (shape.drop?.at ?: 0.0).toFloat(), (shape.drop?.tip ?: 0.0).toFloat(),
     )
-    press("pressA", now.press, unit)
-    press("pressB", now.dropPress, unit)
+    press("pressA", now.press, now)
+    press("pressB", now.dropPress, now)
     finger("fingerA", now.finger)
     finger("fingerB", now.dropFinger)
     setFloatUniform("glow", PressFeel.Glow, PressFeel.Finger)
@@ -232,7 +249,7 @@ internal fun RuntimeShader.show(now: Moment, light: Float, density: Density) {
     setFloatUniform("ownEdge", now.ownEdge, now.mixed)
     val angle = light * (PI / 180f).toFloat()
     setFloatUniform("dye", GlassLook.dye(Color.White, 0.75f).alpha)
-    setFloatUniform("light", cos(angle), sin(angle), GlassLook.bold)
+    setFloatUniform("light", now.way * cos(angle), sin(angle), GlassLook.bold)
     setFloatUniform("line", RimLook.lightWide(density), RimLook.light, with(density) { RimLook.InnerWide.toPx() }, RimLook.Inner)
     setFloatUniform("dark", with(density) { RimLook.DarkWide.toPx() }, RimLook.Dark)
 }
@@ -240,19 +257,20 @@ internal fun RuntimeShader.show(now: Moment, light: Float, density: Density) {
 private fun RuntimeShader.arc(name: String, arc: Arc?) =
     if (arc == null) setFloatUniform(name, 0f, 0f, 0f) else setFloatUniform(name, arc.r.toFloat(), arc.x.toFloat(), arc.y.toFloat())
 
-private fun RuntimeShader.press(name: String, move: PressMove, unit: Float) =
-    setFloatUniform(name, move.x / unit, move.y / unit, move.scaleX, move.scaleY)
+private fun RuntimeShader.press(name: String, move: PressMove, now: Moment) =
+    setFloatUniform(name, now.way * move.x / now.unit, move.y / now.unit, move.scaleX, move.scaleY)
 
 private fun RuntimeShader.finger(name: String, finger: Finger) = setFloatUniform(name, finger.at.x, finger.at.y, finger.reach, finger.lit)
 
 /**
- * Lengths are in units from the middle of the pill's round end. An edge is (how far outside it, which way is out, how deep the
+ * Lengths are in units from the middle of the pill's round end, along `way` as [Moment] has them. An edge is (how far outside it, which way is out, how deep the
  * glass is there): the lens is as deep as the neck is thick, or it would leave a crease along the middle of it.
  */
 internal const val DropShader = SquircleShader + """
 uniform shader content;
 uniform float unit;
 uniform float2 at;
+uniform float way;
 uniform float3 pill;
 uniform float3 curve;
 uniform float4 drop;
@@ -340,6 +358,7 @@ float soak(float2 p, float from, float far, float edge) {
 
 half4 main(float2 coord) {
     float2 p = (coord - at) / unit;
+    p.x *= way;
     float2 pillAt = float2(pill.y - pill.x * 0.5, 0.0);
     float2 dropAt = float2(drop.x, 0.0);
     float r = drop.y;
@@ -396,8 +415,9 @@ half4 main(float2 coord) {
     float bend = (1.0 - sqrt(max(1.0 - k * k, 0.0))) * lens.y * deep / lens.x;
     float2 a = p - pillAt;
     float2 b = p - dropAt;
-    float2 way = edge.yz + mix(a / (length(a) + 1e-4), b / (length(b) + 1e-4), side);
-    float3 c = content.eval(coord - bend * unit * way / max(length(way), 1e-3)).rgb;
+    float2 to = edge.yz + mix(a / (length(a) + 1e-4), b / (length(b) + 1e-4), side);
+    to.x *= way;
+    float3 c = content.eval(coord - bend * unit * to / max(length(to), 1e-3)).rgb;
 
     float old = soak(p, ink.x, ink.y, ink.z);
     float3 tint = old < 0.5 ? mix(over.rgb, between.rgb, old * 2.0) : mix(between.rgb, under.rgb, old * 2.0 - 1.0);
@@ -415,7 +435,7 @@ half4 main(float2 coord) {
 /** The colours of both, and the light of a finger on them. */
 private fun DrawScope.paint(now: Moment, outline: DropOutline, mode: BlendMode = BlendMode.SrcOver, alpha: Float = 1f) {
     val unit = now.unit
-    val from = now.at + Offset(now.icon * unit, 0f)
+    val from = Offset(now.x(now.icon), now.at.y)
     val far = now.reach * unit
     val own = outline.drop
     fun pill() = drawPath(outline.pill, now.ink.brush(from, far), alpha, blendMode = mode)
@@ -432,15 +452,16 @@ private fun DrawScope.paint(now: Moment, outline: DropOutline, mode: BlendMode =
             val color = mine * (1f - part((end - x) / (2 * r + 6), now.ownEdge - Ink.Soft, now.ownEdge))
             it / 8f to lerp(now.ink.at(((x - now.icon) / now.reach).coerceAtMost(1f)), now.own, color)
         }
-        val brush = Brush.horizontalGradient(*stops, startX = now.at.x + start * unit, endX = now.at.x + end * unit)
+        val brush = Brush.horizontalGradient(*stops, startX = now.x(start), endX = now.x(end))
         if (own != null) {
             drawPath(own, brush, alpha, blendMode = mode)
             pill()
         } else {
             // To a pixel, or the background would show through between the two
-            val split = round(now.at.x + start * unit)
-            clipRect(right = split) { pill() }
-            clipRect(left = split) { drawPath(outline.pill, brush, alpha, blendMode = mode) }
+            val split = round(now.x(start))
+            fun mixed() = drawPath(outline.pill, brush, alpha, blendMode = mode)
+            clipRect(right = split) { if (now.way > 0) pill() else mixed() }
+            clipRect(left = split) { if (now.way > 0) mixed() else pill() }
         }
     }
     if (mode != BlendMode.SrcOver) return
@@ -452,7 +473,7 @@ private fun DrawScope.paint(now: Moment, outline: DropOutline, mode: BlendMode =
     drawPath(
         outline.pill,
         if (own != null || r <= 0f) SolidColor(lit)
-        else Brush.horizontalGradient(listOf(lit, dropLit), startX = now.at.x + (middle - 8) * unit, endX = now.at.x + (middle + 8) * unit),
+        else Brush.horizontalGradient(listOf(lit, dropLit), startX = now.x(middle - 8), endX = now.x(middle + 8)),
         blendMode = BlendMode.Plus,
     )
 }
@@ -504,7 +525,7 @@ internal class DropOutline {
         fun put(x: Float, y: Float, side: Float) {
             val a = now.press
             val b = now.dropPress
-            half[n++] = now.at.x + lerp(((x - pillAt) * a.scaleX + pillAt) * now.unit + a.x, ((x - d) * b.scaleX + d) * now.unit + b.x, side)
+            half[n++] = lerp(now.x((x - pillAt) * a.scaleX + pillAt) + a.x, now.x((x - d) * b.scaleX + d) + b.x, side)
             half[n++] = now.at.y + lerp(y * a.scaleY * now.unit + a.y, y * b.scaleY * now.unit + b.y, side)
         }
 
