@@ -90,22 +90,31 @@ class GameMenu @JvmOverloads constructor(
     /** Whether it was up when the menu opened, which puts it away. Null where that can't be told. */
     private var keyboardWasUp: Boolean? = null
 
-    private fun switchKeyboard() {
-        if (keyboardWasUp == true) leaveWithoutKeyboard() else leaveFocused(game::toggleKeyboard)
+    /** It always comes up: the menu puts away the one that was up, so nobody sees one to close here. */
+    private fun showKeyboard() {
+        if (keyboardWasUp == false) return leaveFocused(game::toggleKeyboard)
+        leaveUnrevived { activity ->
+            // Toggled, one that is up would go away
+            if (activity == null || AndroidKeyboard.isUp(activity) != true) game.toggleKeyboard()
+            else if (game.isFullKeyboardUp) game.toggleFullKeyboard()
+        }
     }
 
     private fun switchFullKeyboard() {
-        if (keyboardWasUp != false && !game.isFullKeyboardUp) leaveWithoutKeyboard(game::toggleFullKeyboard)
-        else leaveFocused(game::toggleFullKeyboard)
+        if (keyboardWasUp == false || game.isFullKeyboardUp) return leaveFocused(game::toggleFullKeyboard)
+        leaveUnrevived { activity ->
+            activity?.let(AndroidKeyboard::hide)
+            game.toggleFullKeyboard()
+        }
     }
 
     /**
-     * Closes the menu, and the keyboard that was up before it stays away; then does [action]. Android may bring that back with the focus ("commit text"):
-     * the screen under the menu says no to it until it has the focus, or the keyboard would come up and go again.
+     * Closes the menu and does [action] once the screen under it, which that gets, has the focus. Android may bring the keyboard that was up before
+     * the menu back with the focus ("commit text"): that screen says no to it until then, or the keyboard would come up and go again.
      */
     @Suppress("DEPRECATION")
-    private fun leaveWithoutKeyboard(action: () -> Unit = {}) {
-        val activity = host as? Activity ?: return leaveFocused(action)
+    private fun leaveUnrevived(action: (Activity?) -> Unit) {
+        val activity = host as? Activity ?: return leaveFocused { action(null) }
         val screen = activity.window
         val mode = screen.attributes.softInputMode
         screen.setSoftInputMode(mode and WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE.inv() or
@@ -115,9 +124,8 @@ class GameMenu @JvmOverloads constructor(
                 handler.postDelayed({ settle(tries - 1) }, FOCUS_POLL)
                 return
             }
-            AndroidKeyboard.hide(activity)
             screen.setSoftInputMode(mode)
-            if (!game.isFinishing) action()
+            if (!game.isFinishing) action(activity)
         }
         window.close { settle(FOCUS_TRIES) }
     }
@@ -264,8 +272,7 @@ class GameMenu @JvmOverloads constructor(
         }
         rows += TintRow(str(R.string.menu_android_keyboard)).apply {
             icon = R.drawable.ic_android_keyboard
-            switchOn = keyboardWasUp == true
-            onSwitch = { switchKeyboard() }
+            onClick = { showKeyboard() }
         }
         rows += TintRow(str(R.string.game_menu_task_manager)).apply {
             icon = R.drawable.gl_ic_monitor
