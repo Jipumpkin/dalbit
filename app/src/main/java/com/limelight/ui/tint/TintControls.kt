@@ -125,9 +125,8 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(-1)
-                val ground = TintPressDrawable(0, Tint.PRESS, -1f, d)
-                background = android.graphics.drawable.InsetDrawable(ground, 0, gap, 0, gap)
-                TintPress(this, ground, 4f, TintPress.ROW)
+                // For the ring and the mouse. A press shows nothing: the capsule comes here next, and there would be two of them
+                background = android.graphics.drawable.InsetDrawable(TintPressDrawable(0, Tint.PRESS, -1f, d), 0, gap, 0, gap)
                 // After the background, which brings a padding of its own
                 val pad = ((if (fill) 6 else 16) * d).roundToInt()
                 setPadding(pad, 0, pad, 0)
