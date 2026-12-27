@@ -192,6 +192,17 @@ class DockGlassTest {
         }
     }
 
+    /** A picture that gets lighter slowly has bands, each of one colour. The grain mixes the two colours where they meet, and adds no other. */
+    @Test fun `bands are broken up`() {
+        val a = over(shapes[0]) { x, _ -> (30 + x / 40).let { Color.rgb(it, it, it) } }
+        val y = a.height / 2
+        val row = (a.width / 4 until a.width * 3 / 4).map { Color.green(a.getPixel(it, y)) }
+        val changes = row.zipWithNext().count { (p, q) -> p != q }
+        println("grain: $changes changes in ${row.size}, ${row.min()} to ${row.max()}")
+        assertTrue("$changes", changes > row.size / 8)
+        assertTrue(row.zipWithNext().all { (p, q) -> abs(p - q) <= 1 })
+    }
+
     /** A line across the picture 20 dp in is there, and seen again close to the edge; and further in than the bend goes nothing moves. */
     @Test fun `the picture is bent at the edge and only there`() {
         val under = (ROOM + shapes[0].h) * d // The lower edge

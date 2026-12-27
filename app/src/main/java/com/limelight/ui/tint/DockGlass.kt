@@ -62,7 +62,9 @@ internal class DockPicture(val soft: Shader, val fine: Shader?, val film: RectF)
 @RequiresApi(33)
 internal class DockShade(private val density: Float, text: String = TEXT) {
     private val shader = RuntimeShader(text)
-    private val paint = Paint().also { it.shader = shader }
+    // The picture is blurred so far that a step of one in 255 is a band as wide as a finger. Dithering breaks it up: Skia adds a pattern of
+    // 8x8 pixels, at most half a step up or down, which stays where it is on the screen however the glass moves
+    private val paint = Paint(Paint.DITHER_FLAG).also { it.shader = shader }
     private val nothing = LinearGradient(0f, 0f, 1f, 0f, 0, 0, Shader.TileMode.CLAMP)
 
     /**
