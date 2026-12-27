@@ -10,6 +10,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
+import com.limelight.ui.glass.WindowFeel
+import com.limelight.ui.glass.WindowMotion
 import com.limelight.ui.glass.WindowMotion.Calm
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import kotlin.math.abs
@@ -33,7 +35,26 @@ internal object TintFeel {
     fun little(by: Float, most: Float): Float = if (by <= 0) by else by * most / (by + most)
 }
 
-/** How far a page over the stream is in. Only numbers. It can turn round at any time. */
+/** How dark it is behind a page. Only numbers. [brisk]: behind a window in the middle, and as quick as that ([WindowFeel.dims]). */
+internal class Dim(private val brisk: Boolean) {
+    private val calm = Calm(0.004)
+    private var at = 0.0
+    var on = false
+        set(value) { field = value; calm.to = to }
+    private val to get() = if (on) 1.0 else 0.0
+    val still get() = if (brisk) at == to else calm.still
+    val x: Double get() = if (brisk) TintFeel.part(at, 0.0, 1.0) else calm.x
+
+    fun settle() { at = to; calm.settle() }
+
+    fun step(t: Double) {
+        if (!brisk) return calm.step(t, TintFeel.response(on))
+        val most = t / if (on) WindowFeel.Shows else WindowFeel.Hides
+        at += (to - at).coerceIn(-most, most)
+    }
+}
+
+/** How far a dock or a panel at the side is in; a window in the middle has a [WindowMotion]. Only numbers. It can turn round at any time. */
 internal class SheetMotion {
     /** How much there is of it, and how close it is to its place. */
     private val seen = Calm(NEAR)
@@ -44,10 +65,8 @@ internal class SheetMotion {
     /** At rest in its place. */
     val there get() = still && seen.x == 1.0
 
-    /** How much there is of the page, how much of a panel's ground, and how much of the words on it, which come later and go first. */
+    /** How much there is of the page. */
     val all get() = seen.x.toFloat()
-    val face get() = TintFeel.part(seen.x, 0.0, 0.5).toFloat()
-    val ink get() = TintFeel.part(seen.x, 0.25, 0.8).toFloat()
     /** The part of its way that it still has to go. */
     val off get() = (1 - near.x).toFloat()
 
@@ -175,6 +194,11 @@ internal class Ticker(private val context: Context, private val step: (Double) -
     private var before = 0L
     private var pace = 1f
 
+    /** The system's animations are off. */
+    val off get() = speed() <= 0f
+
+    private fun speed() = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+
     private val frame = Choreographer.FrameCallback { now -> if (running) tick(now) }
 
     private fun tick(now: Long) {
@@ -192,7 +216,7 @@ internal class Ticker(private val context: Context, private val step: (Double) -
     fun go() {
         asked = true
         if (running) return
-        pace = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        pace = speed()
         // What has no size yet is not at its end after that
         if (pace <= 0f && !step(DONE)) return
         running = true

@@ -116,8 +116,8 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
 
     /** Not null: all is made of glass. In the dock it is [pane], under the tiles, that grows out of a button, and [apart] is what lies over it. */
     internal var glass: DockGlass? = null
-    /** That of a panel, under its [words]. */
-    internal var plate: DockPane? = null
+    /** The ground of a panel, under its [words]. */
+    internal var plate: PanelGround? = null
     internal var pane: View? = null
     internal val apart = ArrayList<View>()
 
@@ -247,18 +247,16 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         content.setPadding(pad, pad, pad, pad)
         val radius = if (compact) 34f else 44f
         val glass = glass
-        if (glass == null || Build.VERSION.SDK_INT < 31) content.background = TintDrawable.create(context, radius)
-        else plate = DockPane(glass, content, radius * density)
+        val ground = if (glass == null || Build.VERSION.SDK_INT < 31) TintPane(content, radius) else DockPane(glass, content, radius * density)
+        plate = ground
         words = content
         // Swallows the taps that would otherwise count as outside
         content.setOnTouchListener { _, _ -> true }
         return FrameLayout(context).apply {
             val room = dp(widthDp) - 2 * panelMargin
-            plate?.let {
-                // Its shadow reaches into the margin
-                clipToPadding = false
-                addView(it)
-            }
+            // Its shadow reaches into the margin
+            clipToPadding = false
+            addView(ground)
             addView(content, FrameLayout.LayoutParams(minOf(dp(maxWidthDp), room),
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             setPadding(0, panelMargin, 0, panelMargin)

@@ -23,11 +23,18 @@ import androidx.compose.ui.geometry.Rect
 import com.limelight.R
 import com.limelight.ui.UiDismissKeyHandler
 import com.limelight.ui.glass.MenuFeel
+import com.limelight.ui.glass.WindowMotion
 import com.limelight.ui.glass.WindowMotion.Calm
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** What lies between the stream and a page. DEEP is for where bright letters would show through: over the layout editor, or behind many rows. */
-enum class TintGround { SCRIM, DARK, DEEP, DOCK, RIGHT, LEFT }
+enum class TintGround {
+    SCRIM, DARK, DEEP, DOCK, RIGHT, LEFT;
+
+    /** The page is a window in the middle of the screen. */
+    internal val middle get() = this == SCRIM || this == DARK || this == DEEP
+}
 
 /**
  * One page of a [TintWindow]. [build] makes its view for the window's size, and makes it again when
@@ -55,11 +62,14 @@ class TintPage(
  *
  * A dock opened with a button on the stream grows out of that and goes back into it; opened in any other way it comes up from
  * the edge of the screen. With [glass] its tiles lie on a pane of that, which is what the button turns into, and so do the panels.
+ *
+ * What is in the middle moves as the windows of the other screens do ([WindowMotion]): it pops up over the page before it, and
+ * another one takes its place in the same ground.
  */
 class TintWindow internal constructor(base: Context, private val glass: DockGlass?) : Dialog(base, R.style.TintWindow) {
     constructor(base: Context) : this(base, null)
 
-    private fun colour(argb: Int) = Shade(View(context).apply { setBackgroundColor(argb) })
+    private fun colour(argb: Int) = Shade(View(context).apply { setBackgroundColor(argb) }, brisk = true)
     private val scrim = colour(0x47000000)
     private val dark = colour(0x8C000000.toInt())
     private val deep = colour(0xBF000000.toInt())
@@ -72,12 +82,14 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
     private val sided = Shade(side)
     private val shades = listOf(scrim, dark, deep, docked, sided)
     private val drop = TintDrop(context).also { it.glass = glass }
+    /** In its overlay is the page that a window came over. Nothing there takes a finger or the focus. */
+    private val behind = FrameLayout(context)
     private val holder = FrameLayout(context)
     private val root = Root(context)
 
     private val ticker = Ticker(context, ::step)
     private var sheet: Sheet? = null
-    /** Pages that went before, fading over the one that followed. */
+    /** Pages that went before, on their way out. */
     private val leaving = ArrayList<Sheet>()
     private var home: Home? = null
     private var closing = false
@@ -90,30 +102,44 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
     val isOpen: Boolean get() = isShowing && !closing
 
     /** Something that lies between the stream and a page. */
-    private class Shade(val view: View) {
-        private val there = Calm(0.004)
+    private class Shade(val view: View, brisk: Boolean = false) {
+        private val there = Dim(brisk)
         val still get() = there.still
 
-        fun turn(on: Boolean) { there.to = if (on) 1.0 else 0.0 }
+        fun turn(on: Boolean) { there.on = on }
 
         fun clear() {
-            there.to = 0.0
+            there.on = false
             there.settle()
             view.alpha = 0f
         }
 
         fun step(t: Double) {
             if (there.still) return
-            there.step(t, TintFeel.response(there.to == 1.0))
+            there.step(t)
             view.alpha = there.x.toFloat()
         }
     }
 
+    /** What is in the middle: one page after another can be in it. [wide], [high]: how large the words of the last one are. */
+    private class Middle {
+        val motion = WindowMotion()
+        var wide = 0
+        var high = 0
+    }
+
     /** A page, its view once the window has a size, and how far it is in. */
-    private class Sheet(var page: TintPage) {
+    private class Sheet(var page: TintPage, val middle: Middle?) {
         var view: View? = null
         var ui: TintUi? = null
+        /** Of the dock and of what is at the side. */
         val motion = SheetMotion()
+        /** Another page is in its [middle] now: only its words are left. */
+        var last = false
+        /** It comes into a [middle] that is there, which does not yet know how large it is. */
+        var arrives = false
+        /** What it is in the overlay of on its way out. */
+        var over: ViewGroup? = null
         /** Not null: it comes out of the button, or goes back into it. */
         var grow: DockMotion? = null
         /** Where it and what it is made of lie in the window; null after a layout. */
@@ -121,16 +147,21 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         val parts = ArrayList<Pair<View, Rect>>()
         val apart = ArrayList<Pair<View, Rect>>()
         /** It is drawn by where it lies, so not before that is known. */
-        val waits get() = view != null && box == null && (grow != null || ui?.pane != null)
+        val waits get() = view != null && (arrives || box == null && (grow != null || ui?.pane != null))
 
         fun turn(open: Boolean) {
+            middle?.motion?.turn(open)
             grow?.turn(open)
             if (grow == null) motion.turn(open)
             else if (open) { motion.turn(true); motion.settle() }
         }
 
-        val still get() = motion.still && grow?.still != false
-        val gone get() = view == null || motion.gone || grow?.let { !it.open && it.still } == true
+        val still get() = if (middle != null) middle.motion.still else motion.still && grow?.still != false
+        val gone get() = view == null || when {
+            middle == null -> motion.gone || grow?.let { !it.open && it.still } == true
+            last -> middle.motion.shape().gone == 0f || middle.motion.unseen
+            else -> !middle.motion.open && middle.motion.unseen
+        }
     }
 
     /** The button on the stream that the window was opened with, as opaque as it is at rest. It is the dock while that is up. */
@@ -164,6 +195,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
             root.addView(v, fill)
         }
         root.addView(drop, fill)
+        root.addView(behind, fill)
         root.addView(holder, fill)
     }
 
@@ -197,9 +229,12 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         val before = sheet
         // The same page again, or one that is still on its way out: it goes on from where it is
         fun same(s: Sheet) = next.name != null && s.page.name == next.name && s.page.ground == next.ground
-        val now = before?.takeIf(::same) ?: leaving.find(::same) ?: Sheet(next)
+        // One window that follows another takes over what that is in
+        val into = before?.middle?.takeIf { next.ground.middle && before.ui?.words != null && !it.motion.unseen }
+        val now = before?.takeIf(::same) ?: (if (into == null) leaving.find { !it.last && same(it) } else null)
+            ?: Sheet(next, into ?: if (next.ground.middle) Middle() else null)
         now.page = next
-        if (before != null && before !== now) leave(before)
+        if (before != null && before !== now) leave(before, now)
         leaving.remove(now)
         sheet = now
         if (fresh && from != null && next.ground == TintGround.DOCK) {
@@ -275,11 +310,17 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
             (root.height - holder.paddingTop - holder.paddingBottom) / d)
         ui.glass = glass
         val view = now.page.build(ui)
-        now.view?.let { root.overlay.remove(it) }
+        takeOut(now)
+        if (now.view != null && !now.arrives) now.middle?.motion?.fits()
         holder.removeAllViews()
+        // The shadow of a window that is still small lies where its larger one will
+        holder.clipChildren = now.middle == null
+        holder.clipToPadding = now.middle == null
         holder.addView(view)
         view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (now !== sheet || now.view !== view) return@addOnLayoutChangeListener
             now.box = null
+            now.middle?.let { fit(now, it) }
             if (now.waits) ticker.go()
         }
         now.view = view
@@ -316,12 +357,50 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         if (at >= 0) lastFocus[name] = at
     }
 
-    /** The page before fades out over the new one's entrance, taking no more input. */
-    private fun leave(before: Sheet) {
+    /** The page before goes, taking no more input: under a window, and over anything else. */
+    private fun leave(before: Sheet, now: Sheet) {
         val view = before.view ?: return
-        before.motion.fade()
-        root.overlay.add(view)
+        val middle = before.middle
+        if (middle != null && middle === now.middle) {
+            now.arrives = true
+            // Nobody has seen it: what was there before it is still the last
+            if (before.arrives) return
+            for (old in leaving.filter { it.last && it.middle === middle }) {
+                takeOut(old)
+                leaving.remove(old)
+            }
+            before.ui?.words?.let {
+                middle.wide = it.width
+                middle.high = it.height
+            }
+            before.last = true
+            before.ui?.plate?.visibility = View.INVISIBLE
+            middle.motion.swap()
+        } else if (middle != null) middle.motion.turn(false)
+        else before.motion.fade()
+        val over = if (now.middle != null && !before.last) behind else root
+        over.overlay.add(view)
+        before.over = over
         leaving += before
+    }
+
+    private fun takeOut(old: Sheet) {
+        old.view?.let { old.over?.overlay?.remove(it) }
+        old.over = null
+    }
+
+    /** [now] has been laid out: what it is in starts from the size it had with the page before. */
+    private fun fit(now: Sheet, middle: Middle) {
+        val words = now.ui?.words
+        if (words != null && now.arrives) {
+            middle.motion.resized(middle.wide - words.width, middle.high - words.height, other = true)
+            // No later frame would put it right
+            if (ticker.off) middle.motion.settle()
+        }
+        now.arrives = false
+        middle.wide = words?.width ?: 0
+        middle.high = words?.height ?: 0
+        draw(now)
     }
 
     /** Everything goes on by [t] seconds. True as long as something moves. */
@@ -329,16 +408,16 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
 
     private fun go(t: Double): Boolean {
         for (shade in shades) shade.step(t)
-        for (old in leaving.toList()) {
-            advance(old, t)
-            if (old.gone) {
-                leaving.remove(old)
-                old.view?.let { root.overlay.remove(it) }
-                if (old.ui?.pane != null && sheet?.page?.ground != TintGround.DOCK) drop.hide()
-            }
-        }
+        for (old in leaving) if (!old.last) advance(old, t)
         val now = sheet
         if (now != null) advance(now, t)
+        // They go by what the others are in
+        for (old in leaving) if (old.last) draw(old)
+        for (old in leaving.filter { it.gone }) {
+            leaving.remove(old)
+            takeOut(old)
+            if (old.ui?.pane != null && sheet?.page?.ground != TintGround.DOCK) drop.hide()
+        }
         home?.step(t)
         if (closing && now?.gone != false && leaving.isEmpty() && shades.all { it.still }) {
             finishClosing()
@@ -351,6 +430,8 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         val view = some.view ?: return
         // What grows needs to know how large it gets, and a pane is drawn where the tiles are
         if ((some.grow != null || some.ui?.pane != null) && some === sheet && !measure(some, view)) return
+        if (some.arrives) return
+        some.middle?.motion?.step(t)
         some.grow?.step(t)
         some.motion.step(t)
         draw(some)
@@ -359,6 +440,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
     /** Shows [some] as far in as it is. */
     private fun draw(some: Sheet) {
         val view = some.view ?: return
+        some.middle?.let { return drawMiddle(some, view, it) }
         val motion = some.motion
         val grow = some.grow
         val off = SIDE_DP * context.resources.displayMetrics.density * motion.off
@@ -382,24 +464,36 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
                     }
                 }
             }
-            else -> {
-                val words = some.ui?.words
-                val plate = some.ui?.plate
-                if (words != null && plate != null && Build.VERSION.SDK_INT >= 31) {
-                    // Not a picture of all of it that is faded: that would end where the view does, and cut off the shadow
-                    plate.level = motion.face
-                    view.alpha = 1f
-                    for (i in 0 until words.childCount) words.getChildAt(i).transitionAlpha = motion.ink * motion.face
-                    return
-                }
-                if (words != null && Build.VERSION.SDK_INT >= 29) {
-                    view.alpha = motion.face
-                    for (i in 0 until words.childCount) words.getChildAt(i).transitionAlpha = motion.ink
-                    return
-                }
-            }
+            else -> {}
         }
         view.alpha = motion.all
+    }
+
+    /** All of it is as large as [WindowMotion] says. Its words hang at the top of the ground and end where that ends. */
+    private fun drawMiddle(some: Sheet, view: View, middle: Middle) {
+        val now = middle.motion.shape()
+        view.scaleX = now.size
+        view.scaleY = now.size
+        val words = some.ui?.words
+        if (words == null) {
+            view.alpha = now.there
+            return
+        }
+        // Not a picture of all of it that is faded: that would end where the view does, and cut off the shadow
+        if (!some.last) some.ui?.plate?.show(now.there, now.more.width, now.more.height)
+        (view as? ViewGroup)?.clipChildren = now.more.width <= 0f && now.more.height <= 0f
+        val ink = if (some.last) now.gone else now.ink
+        words.alpha = ink * now.there
+        // As a picture while it moves: every letter would be drawn anew for each size
+        val layer = if (now.moves || ink < 1f) View.LAYER_TYPE_HARDWARE else View.LAYER_TYPE_NONE
+        if (words.layerType != layer) words.setLayerType(layer, null)
+        val wide = middle.wide + now.more.width
+        val high = middle.high + now.more.height
+        words.translationY = ((words.height - high) / 2).roundToInt().toFloat()
+        words.clipBounds = if (wide >= words.width && high >= words.height) null else {
+            val side = ((words.width - wide) / 2).roundToInt().coerceAtLeast(0)
+            android.graphics.Rect(side, 0, words.width - side, high.roundToInt().coerceIn(0, words.height))
+        }
     }
 
     /** Looks up where [some] and its parts are. False before they have been laid out. */
@@ -532,7 +626,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         ticker.stop()
         closing = false
         sheet = null
-        for (old in leaving) old.view?.let { root.overlay.remove(it) }
+        leaving.forEach(::takeOut)
         leaving.clear()
         home?.hide(false, atOnce = true)
         home = null
@@ -692,18 +786,25 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
             hideBars()
         }
 
+        /** How high the dock is, or was last. */
+        private var dockHigh = 0
+
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
             super.onLayout(changed, left, top, right, bottom)
             drop.fit()
             val wide = (SIDE_WIDTH * resources.displayMetrics.density).toInt() + maxOf(holder.paddingLeft, holder.paddingRight)
             if (side.edge == EdgeGradientView.Edge.LEFT) side.layout(0, 0, wide.coerceAtMost(right - left), bottom - top)
             else side.layout((right - left - wide).coerceAtLeast(0), 0, right - left, bottom - top)
-            // The gradient covers the lower part only, as far up as the dock reaches
-            val dockH = sheet?.view?.height ?: 0
-            if (sheet?.page?.ground == TintGround.DOCK && dockH > 0) {
-                val reach = (dockH + 150 * resources.displayMetrics.density).toInt().coerceAtMost(bottom - top)
+            // The gradient covers the lower part only, as far up as the dock reaches, also while that goes under a window
+            val now = sheet
+            if (now?.page?.ground == TintGround.DOCK) now.view?.height?.takeIf { it > 0 }?.let { dockHigh = it }
+            if (dockHigh > 0) {
+                val reach = (dockHigh + 150 * resources.displayMetrics.density).toInt().coerceAtMost(bottom - top)
                 dock.layout(0, bottom - top - reach, right - left, bottom - top)
             }
+            // A dock that comes back before it is gone was made anew, and is not to miss a frame
+            val view = now?.view
+            if (view != null && now.middle == null && now.grow == null && now.box == null && now.motion.all > 0f && measure(now, view)) draw(now)
         }
     }
 

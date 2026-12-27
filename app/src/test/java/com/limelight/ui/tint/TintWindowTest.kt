@@ -182,24 +182,125 @@ class TintWindowTest {
     fun aPanelOfGlassFollowsTheDock() {
         glass().present(glassDock())
         pass(1000)
-        lateinit var words: LinearLayout
-        lateinit var plate: DockPane
-        window.present(TintPage(name = "more") { ui ->
-            words = ui.column().apply { addView(View(ui.context), LinearLayout.LayoutParams(100, 200)) }
-            ui.panel(560, words).also { plate = ui.plate!! }
-        })
+        window.present(panel("more", 200))
         pass(40)
+        assertTrue(plate is DockPane)
         assertTrue(plate.level in 0.01f..0.99f)
-        assertTrue(words.getChildAt(0).transitionAlpha <= plate.level)
+        assertEquals(plate.level, words.alpha, 0.001f)
         pass(1000)
         assertEquals(View.INVISIBLE, drop().visibility)
         assertEquals(1f, plate.level)
-        assertEquals(1f, words.getChildAt(0).transitionAlpha)
-        assertNull(words.background)
+        assertEquals(1f, words.alpha)
         assertTrue(plate.left < words.left && plate.right > words.right && plate.top < words.top && plate.bottom > words.bottom)
         window.close()
         pass(100)
         assertTrue(plate.level < 1f)
+    }
+
+    private lateinit var words: LinearLayout
+    private lateinit var plate: PanelGround
+    private fun panel(name: String, high: Int, ground: TintGround = TintGround.SCRIM) = TintPage(ground, name = name) { ui ->
+        words = ui.column().apply { addView(View(ui.context), LinearLayout.LayoutParams(100, high)) }
+        ui.panel(560, words).also { plate = ui.plate!! }
+    }
+
+    /** All of what is in the middle: the words and what is under them. */
+    private fun around() = words.parent as View
+
+    /** As the windows of the other screens: 86% at first, there in 0.09 s, a little too large for a moment, and gone in 0.13 s. */
+    @Test
+    fun aWindowPopsUp() {
+        window.present(panel("more", 200))
+        pass(30)
+        assertTrue(around().scaleX in 0.86f..0.95f)
+        pass(100)
+        assertEquals(1f, plate.level)
+        assertEquals(1f, words.alpha)
+        assertTrue(around().scaleX < 1f)
+        var most = 0f
+        repeat(60) { pass(10); most = maxOf(most, around().scaleX) }
+        assertTrue(most > 1f)
+        assertEquals(1f, around().scaleX)
+        assertEquals(View.LAYER_TYPE_NONE, words.layerType)
+        window.close()
+        pass(60)
+        assertTrue(plate.level in 0.1f..0.9f)
+        assertTrue(around().scaleX in 0.93f..0.99f)
+    }
+
+    @Test
+    fun aWindowTurnsRoundWhereItIs() {
+        window.present(panel("more", 200))
+        pass(1000)
+        window.close()
+        pass(60)
+        val size = around().scaleX
+        window.present(panel("more", 200))
+        assertEquals(size, around().scaleX, 0.001f)
+        var least = 1f
+        repeat(60) { pass(10); least = minOf(least, around().scaleX) }
+        assertTrue("$least", least > size - 0.02f)
+        assertTrue(window.isOpen)
+        assertEquals(1f, plate.level)
+    }
+
+    /** The ground stays: it is there all the time, only once, and goes from one size to the other. */
+    @Test
+    fun aWindowThatFollowsAnotherTakesItsGround() {
+        window.present(panel("one", 100))
+        pass(1000)
+        val before = words
+        val ground = plate
+        window.present(panel("two", 300))
+        pass(20)
+        assertEquals(View.INVISIBLE, ground.visibility)
+        assertEquals(1f, plate.level)
+        assertEquals(1f, around().scaleX)
+        // What is seen of the new words ends where the ground does, which is about as high as it was
+        assertTrue(words.clipBounds.height() < (before.height + words.height) / 2)
+        assertTrue(before.alpha > 0.3f && words.alpha == 0f)
+        pass(1000)
+        assertNull(words.clipBounds)
+        assertEquals(0f, words.translationY)
+        assertEquals(1f, words.alpha)
+        assertNull((before.parent as View).parent)
+        // One after the other, and the last one stays
+        window.present(panel("one", 100))
+        pass(40)
+        window.present(panel("three", 200))
+        window.present(panel("two", 300))
+        pass(1000)
+        assertEquals(1f, words.alpha)
+        assertEquals(1f, plate.level)
+        assertNull(words.clipBounds)
+    }
+
+    /** What a window came over is under it, and gets no finger. */
+    @Test
+    fun aWindowComesOverTheDock() {
+        window.present(page(TintGround.DOCK, "quick"))
+        pass(1000)
+        window.present(panel("more", 200))
+        pass(320)
+        tap(0.95f)
+        assertEquals(0, tapped)
+        assertFalse(window.isOpen)
+    }
+
+    @Test
+    fun windowsAreThereWithoutAnimations() {
+        Settings.Global.putFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        window.present(panel("one", 100))
+        pass(50)
+        assertEquals(1f, plate.level)
+        assertEquals(1f, around().scaleX)
+        window.present(panel("two", 300))
+        pass(50)
+        assertEquals(1f, words.alpha)
+        assertNull(words.clipBounds)
+        window.close()
+        pass(50)
+        assertFalse(window.isShowing)
     }
 
     /** With the system's animations off there is no later frame that could put it right. */

@@ -24,7 +24,6 @@ class TintMotionTest {
         var before = 1f
         go(120) {
             assertTrue("goes on towards its place", sheet.off in 0f..before)
-            assertTrue("the ground is there before the words", sheet.face >= sheet.ink)
             before = sheet.off
         }
         assertTrue(sheet.there)
@@ -59,6 +58,31 @@ class TintMotionTest {
         }
         assertTrue("does not start afresh", furthest < 0.95f)
         assertTrue(sheet.there)
+    }
+
+    /** Behind a window it is as dark as that is there; behind the dock and the panels it goes with them. */
+    @Test fun itGetsDarkWithTheWindow() {
+        val brisk = Dim(true)
+        val calm = Dim(false)
+        fun go(frames: Int) = repeat(frames) { brisk.step(1 / 120.0); calm.step(1 / 120.0) }
+        brisk.on = true
+        calm.on = true
+        go(10)
+        assertTrue(!brisk.still && brisk.x > 0.9 && calm.x < 0.7)
+        go(1)
+        assertTrue("there in 0.09 s", brisk.still && brisk.x == 1.0)
+        brisk.on = false
+        go(6)
+        val at = brisk.x
+        brisk.on = true
+        go(1)
+        assertTrue("turns round where it is", at in 0.3..0.9 && brisk.x > at && brisk.x - at < 0.2)
+        go(20)
+        brisk.on = false
+        go(16)
+        assertTrue("gone in 0.13 s", brisk.still && brisk.x == 0.0)
+        go(200)
+        assertTrue(calm.still && calm.x == 1.0)
     }
 
     @Test fun aPageThatAnotherFollowsFadesWhereItIs() {

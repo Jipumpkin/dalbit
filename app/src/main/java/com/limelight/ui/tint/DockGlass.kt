@@ -343,13 +343,15 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
 }
 
 /**
- * The [glass] under [words], in the same parent and before them. Something of its own: with every picture of the game it alone is
- * recorded again, and no more of the screen is drawn than it covers with its shadow. [radius] is in pixels, below 0 for a capsule.
+ * What is under [words], in the same parent and before them. Something of its own: with every picture of the game it alone is
+ * recorded again, and no more of the screen is drawn than it covers with the [room] around it, in dp.
  */
-@RequiresApi(31)
 @SuppressLint("ViewConstructor")
-internal class DockPane(private val glass: DockGlass, private val words: View, private val radius: Float) : View(words.context) {
-    private val room = 24 * resources.displayMetrics.density
+internal abstract class PanelGround(private val words: View, room: Float) : View(words.context) {
+    private val out = (room * resources.displayMetrics.density).roundToInt()
+    /** How much wider and higher than the words it is just now. Its parent must not cut it off then. */
+    private var wider = 0f
+    private var higher = 0f
 
     /** How much there is of it. */
     var level = 1f
@@ -368,15 +370,48 @@ internal class DockPane(private val glass: DockGlass, private val words: View, p
     private fun fit() = layout(0, 0, 0, 0)
 
     /** Wherever its parent wants it, it is around the words. */
-    override fun layout(l: Int, t: Int, r: Int, b: Int) {
-        val out = room.roundToInt()
+    override fun layout(l: Int, t: Int, r: Int, b: Int) =
         super.layout(words.left - out, words.top - out, words.right + out, words.bottom + out)
+
+    open fun show(level: Float, wider: Float, higher: Float) {
+        this.wider = wider
+        this.higher = higher
+        this.level = level
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (words.width == 0 || words.height == 0) return
-        val out = room.roundToInt().toFloat()
-        val r = if (radius < 0f) words.height / 2f else radius
-        glass.draw(canvas, this, out, out, width - out, height - out, r, r, DockLook.PANEL, level)
+        if (words.width == 0 || words.height == 0 || level <= 0f) return
+        paint(canvas, out - wider / 2, out - higher / 2, width - out + wider / 2, height - out + higher / 2)
     }
+
+    protected abstract fun paint(canvas: Canvas, l: Float, t: Float, r: Float, b: Float)
+}
+
+/** The [glass] under [words]. [radius] is in pixels, below 0 for a capsule. */
+@RequiresApi(31)
+@SuppressLint("ViewConstructor")
+internal class DockPane(private val glass: DockGlass, words: View, private val radius: Float) : PanelGround(words, 24f) {
+    override fun paint(canvas: Canvas, l: Float, t: Float, r: Float, b: Float) {
+        val round = if (radius < 0f) (b - t) / 2 else radius
+        glass.draw(canvas, this, l, t, r, b, round, round, DockLook.PANEL, level)
+    }
+}
+
+/** The tint under [words], where there is no glass. */
+@SuppressLint("ViewConstructor")
+internal class TintPane(words: View, radiusDp: Float) : PanelGround(words, 1f) {
+    private val tint = TintDrawable.create(words.context, radiusDp)
+
+    override fun show(level: Float, wider: Float, higher: Float) {
+        super.show(level, wider, higher)
+        alpha = level
+    }
+
+    override fun paint(canvas: Canvas, l: Float, t: Float, r: Float, b: Float) {
+        tint.setBounds(l.roundToInt(), t.roundToInt(), r.roundToInt(), b.roundToInt())
+        tint.draw(canvas)
+    }
+
+    /** Faded piece by piece: a picture of it would end where the view does. */
+    override fun hasOverlappingRendering() = false
 }
