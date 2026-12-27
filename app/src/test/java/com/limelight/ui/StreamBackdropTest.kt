@@ -173,24 +173,52 @@ class StreamBackdropTest {
     @Test @Config(sdk = [30]) fun `on Android 11 there is nothing to choose`() =
         assertFalse(SettingRequirements(ApplicationProvider.getApplicationContext()).met(SettingRequirement.STREAM_GLASS))
 
-    @Test fun `the choice counts only where it is offered`() {
+    /** As a notice comes and goes, the buttons stay as soft as they were. */
+    @Test fun `the buttons have their own picture beside a softer one`() {
+        val softener = StreamBackdrop.Softener(2.5f)
+        val edge = picture(160, 120) { x, _ -> if (x < 80) Color.BLACK else Color.WHITE }
+        fun row(b: Bitmap, more: Int) = (0 until 40).map { b.getPixel(it + more, 15 + more) }
+        val alone = softener.soften(edge, bars = 3)
+        val before = row(alone.bitmap, alone.more)
+        assertEquals(null, alone.buttons)
+        val both = softener.soften(edge, 28f, 3, buttons = true)
+        assertTrue(both.changed)
+        assertEquals(before, row(both.buttons!!, both.more))
+        assertFalse(before == row(both.bitmap, both.more))
+        assertTrue(both.buttons === softener.soften(edge, 28f, 3, buttons = true).buttons)
+        // One that is less soft than the buttons
+        val little = softener.soften(edge, 1f, 3, buttons = true)
+        assertEquals(before, row(little.buttons!!, little.more))
+    }
+
+    @Test fun `the buttons ask for their own only beside other glass`() {
+        val backdrop = StreamBackdrop(ApplicationProvider.getApplicationContext()) { null }
+        backdrop.add("menu", 14f, true) {}
+        assertFalse(backdrop.alsoButtons)
+        backdrop.add("buttons") {}
+        assertTrue(backdrop.alsoButtons)
+        backdrop.remove("menu")
+        assertFalse(backdrop.alsoButtons)
+    }
+
+    @Test fun `blurred buttons are there to be chosen, and clear ones without choosing`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(context.packageManager).setSystemFeature("android.hardware.touchscreen", true)
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        prefs.edit().clear().putString(PreferenceConfiguration.DECK_GLASS_PREF_STRING, "blur").commit()
-        val offered = StreamBackdrop.isOffered(context)
-        assertEquals(offered, PreferenceConfiguration.readPreferences(context, prefs).deckGlassBlur)
-        assertEquals(offered, SettingRequirements(context).met(SettingRequirement.STREAM_BLUR))
-        prefs.edit().putBoolean(StreamBackdrop.PREF_TRY, true).commit()
-        assertTrue(PreferenceConfiguration.readPreferences(context, prefs).deckGlassBlur)
+        prefs.edit().clear().commit()
         assertTrue(SettingRequirements(context).met(SettingRequirement.STREAM_BLUR))
+        assertFalse(PreferenceConfiguration.readPreferences(context, prefs).deckGlassBlur)
+        prefs.edit().putString(PreferenceConfiguration.DECK_GLASS_PREF_STRING, "blur").commit()
+        assertTrue(PreferenceConfiguration.readPreferences(context, prefs).deckGlassBlur)
         prefs.edit().putString(PreferenceConfiguration.DECK_GLASS_PREF_STRING, "clear").commit()
         assertFalse(PreferenceConfiguration.readPreferences(context, prefs).deckGlassBlur)
     }
 
     @Test @Config(sdk = [30]) fun `never before Android 12`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(StreamBackdrop.PREF_TRY, true).commit()
-        assertFalse(StreamBackdrop.isOffered(context))
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        prefs.edit().putString(PreferenceConfiguration.DECK_GLASS_PREF_STRING, "blur").commit()
+        assertFalse(SettingRequirements(context).met(SettingRequirement.STREAM_BLUR))
+        assertFalse(PreferenceConfiguration.readPreferences(context, prefs).deckGlassBlur)
     }
 }

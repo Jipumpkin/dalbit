@@ -38,7 +38,7 @@ class SettingRequirements(private val context: Context) {
         SettingRequirement.AMPLITUDE_CONTROL -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             vibrator?.hasVibrator() == true && vibrator.hasAmplitudeControl()
         SettingRequirement.HDR10 -> hasHdr10()
-        SettingRequirement.STREAM_BLUR -> packages.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN) && StreamBackdrop.isOffered(context)
+        SettingRequirement.STREAM_BLUR -> packages.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN) && StreamBackdrop.isOffered()
         SettingRequirement.STREAM_GLASS -> GlassSupport.blur
     }
 

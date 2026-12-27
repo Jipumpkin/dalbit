@@ -108,7 +108,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     /** Lets [draw], by which [element] draws itself, show the game's picture through its glass. Not while the layout is edited. */
     internal fun overPicture(element: Element, draw: () -> Unit) {
         if (backdrop != null && mode === Mode.Normal) {
-            surfaceRenderer.behind = { canvas, opacity -> backdrop.behind(element, canvas, opacity, veilNow) }
+            surfaceRenderer.behind = { canvas, opacity -> backdrop.behind(element, canvas, opacity, veilNow, button = true) }
         }
         draw()
         surfaceRenderer.behind = null

@@ -1026,7 +1026,7 @@ private static int getFramePacingValue(Context context) {
         }
         config.enableCrownFeatures = prefs.getBoolean(CROWN_PREF_STRING, false);
         config.deckGlassBlur = "blur".equals(prefs.getString(DECK_GLASS_PREF_STRING, "clear"))
-                && com.limelight.ui.StreamBackdrop.isOffered(context);
+                && com.limelight.ui.StreamBackdrop.isOffered();
         config.menuGlass = !"tint".equals(prefs.getString(STREAM_MENU_LOOK, "liquid"));
         config.enableHdr = prefs.getBoolean(ENABLE_HDR_PREF_STRING, DEFAULT_ENABLE_HDR) && !isShieldAtvFirmwareWithBrokenHdr();
         config.enablePip = prefs.getBoolean(ENABLE_PIP_PREF_STRING, DEFAULT_ENABLE_PIP);

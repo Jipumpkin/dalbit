@@ -22,7 +22,6 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import androidx.annotation.RequiresApi
-import androidx.preference.PreferenceManager
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -71,9 +70,18 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         var moves = false
     }
 
-    /** How soft the picture is, in dp. The same for all the glass there is: words on some of it need more than the buttons do. */
+    /** How soft the picture is, in dp. The same for all the glass with words on it, as that needs more than the buttons do. */
     @Volatile var softness = BUTTON_BLUR
         private set
+    /** Whether the buttons need one of their own next to it: with the other one they would jump when a notice comes. */
+    @Volatile var alsoButtons = false
+        private set
+    private var buttonPicture: BitmapShader? = null
+    /** What the picture there is was made for. */
+    private var made: Wanted? = null
+    private data class Wanted(val softness: Float, val buttons: Boolean, val fine: Boolean)
+    private fun wanted() = Wanted(softness, alsoButtons, alsoFine)
+
     /** Some of the glass moves: see [hold]. */
     var held = false
         private set
@@ -113,7 +121,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
 
     /**
      * While glass of [user] [moves] the picture it has will do: a copy is taken by the thread that draws the window, which would be
-     * late with the movement. The first one is taken all the same.
+     * late with the movement. The first one is taken all the same, and one that was only made for other glass will not do.
      */
     fun hold(user: Any, moves: Boolean) {
         val one = users[user] ?: return
@@ -125,9 +133,10 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     /** One picture for all of them. */
     private fun settle() {
         softness = users.values.mapNotNull { it.softness }.maxOrNull() ?: BUTTON_BLUR
+        alsoButtons = softness != BUTTON_BLUR && users.values.any { it.softness == null }
         alsoFine = users.values.any { it.fine }
         held = users.values.any { it.moves }
-        if (held || !waits) return
+        if (!waits || held && made == wanted()) return
         waits = false
         if (going) main.post(next)
     }
@@ -138,16 +147,16 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
 
     /**
      * To be drawn with where [view], which is drawing on [canvas], has glass: shows the picture that is behind it there,
-     * under a veil of the colour [over], and nothing outside the stream. Good until the next call.
+     * under a veil of the colour [over], and nothing outside the stream. [button]: as soft as for the buttons. Good until the next call.
      */
-    fun behind(view: View, canvas: Canvas, alpha: Float, over: Int = 0): Paint? {
+    fun behind(view: View, canvas: Canvas, alpha: Float, over: Int = 0, button: Boolean = false): Paint? {
         unasked = 0
         if (!going && allowed()) {
             going = true
             round++
             main.post(next)
         }
-        val shader = picture ?: return null
+        val shader = (if (button) buttonPicture else null) ?: picture ?: return null
         // The canvas knows how it was moved since the view began to draw, but not where the view is
         @Suppress("DEPRECATION") canvas.getMatrix(drawn)
         placed.reset()
@@ -180,6 +189,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         main.removeCallbacks(next)
         worker?.quitSafely()
         picture = null
+        buttonPicture = null
         finePicture = null
     }
 
@@ -188,7 +198,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     private val next = Runnable {
         val view = stream()
         if (view == null || unasked >= 3 || !allowed()) rest()
-        else if (held && picture != null) waits = true
+        else if (held && picture != null && made == wanted()) waits = true
         else request(view)
     }
 
@@ -203,6 +213,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     private fun clear() {
         if (picture == null) return
         picture = null
+        buttonPicture = null
         finePicture = null
         redraw()
     }
@@ -219,10 +230,11 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         val handler = workerHandler ?: HandlerThread("StreamBackdrop", Process.THREAD_PRIORITY_DEFAULT + Process.THREAD_PRIORITY_LESS_FAVORABLE)
             .also { worker = it; it.start() }.let { Handler(it.looper) }.also { workerHandler = it }
         val bars = bars(view)
+        val wanted = wanted()
         try {
             PixelCopy.request(view, into, { result ->
-                val soft = if (result == PixelCopy.SUCCESS) softener.soften(into, softness, bars, alsoFine) else null
-                main.post { arrived(soft, round) }
+                val soft = if (result == PixelCopy.SUCCESS) softener.soften(into, wanted.softness, bars, wanted.fine, wanted.buttons) else null
+                main.post { arrived(soft, round, wanted) }
             }, handler)
         } catch (_: IllegalArgumentException) {
             // The surface went away just now
@@ -230,7 +242,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         }
     }
 
-    private fun arrived(soft: Softener.Result?, round: Int) {
+    private fun arrived(soft: Softener.Result?, round: Int, wanted: Wanted? = null) {
         if (closed || !going || round != this.round) return
         var pause = INTERVAL_MS
         if (soft == null) {
@@ -246,15 +258,14 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
             val moved = place(soft)
             val fading = now - pictureSince < FADE_MS + 2 * INTERVAL_MS
             if (soft.changed || picture == null) {
-                picture = BitmapShader(soft.bitmap, Shader.TileMode.DECAL, Shader.TileMode.DECAL).apply {
-                    // Inside of another shader the paint does not say so
-                    if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
-                }
+                picture = shader(soft.bitmap)
+                buttonPicture = soft.buttons?.let(::shader)
                 // Not dark at the edge of the stream: what reads it there mixes it away itself
                 finePicture = soft.fine?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }?.apply {
                     if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
                 }
             }
+            made = wanted
             if (soft.changed || moved || fading) stills = 0 else stills++
             // A still picture is looked at less often. Now and then it is drawn all the same, to see if anything asks for it
             if (stills == 0 || stills % 10 == 0) {
@@ -264,6 +275,11 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
             if (stills > 0) pause = STILL_MS
         }
         main.postDelayed(next, max(0L, requested + pause - SystemClock.uptimeMillis()))
+    }
+
+    private fun shader(bitmap: Bitmap) = BitmapShader(bitmap, Shader.TileMode.DECAL, Shader.TileMode.DECAL).apply {
+        // Inside of another shader the paint does not say so
+        if (Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
     }
 
     /** Where the stream is on the screen; true if that is new. It may be enlarged and moved. */
@@ -298,8 +314,8 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
 
     /** Halves the copy twice more and blurs it. A copy as small as that would let small lights flicker. For one thread only. */
     internal class Softener(private val density: Float) {
-        /** [more]: how many pixels there are around the stream's own, for the black at the sides [bars]. [fine]: twice as sharp and without those. */
-        class Result(val bitmap: Bitmap, val changed: Boolean, val more: Int, val bars: Int, val fine: Bitmap?)
+        /** [more]: how many pixels there are around the stream's own, for the black at the sides [bars]. [fine]: twice as sharp and without those. [buttons]: as [bitmap], but as soft as for the buttons. */
+        class Result(val bitmap: Bitmap, val changed: Boolean, val more: Int, val bars: Int, val fine: Bitmap?, val buttons: Bitmap?)
 
         /** Twice a box this far to each side is about as soft as a blur of [blur] dp. */
         private fun reach(blur: Float) = ((sqrt(6 * (blur * density / (4 * SHRINK)).let { it * it } + 1) - 1) / 2).roundToInt().coerceAtLeast(1)
@@ -320,17 +336,22 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         private var ring = emptyArray<Bitmap>()
         /** As [ring], but only there when it is asked for. */
         private var fineRing = emptyArray<Bitmap>()
+        private var buttonRing = emptyArray<Bitmap>()
         private var at = 0
         /** Whether the picture before has a fine one. */
         private var hadFine = false
+        private var hadButtons = false
 
         /**
          * @param bars see [StreamBackdrop.bars]. The black goes into the blur, which else ends in a sharp line there
          * @param fine whether [Result.fine] is wanted
+         * @param buttons whether [Result.buttons] is wanted
          */
-        fun soften(copy: Bitmap, blur: Float = BUTTON_BLUR, bars: Int = 0, fine: Boolean = false): Result {
+        fun soften(copy: Bitmap, blur: Float = BUTTON_BLUR, bars: Int = 0, fine: Boolean = false, buttons: Boolean = false): Result {
             val reach = reach(blur)
-            val more = if (bars == 0) 0 else 2 * reach + 1
+            val less = reach(BUTTON_BLUR)
+            // Both lie in the same place, so they have the same room around them
+            val more = if (bars == 0) 0 else 2 * (if (buttons) max(reach, less) else reach) + 1
             if (copy.width / 4 != w || copy.height / 4 != h || copy.width * copy.height != full.size) {
                 w = copy.width / 4
                 h = copy.height / 4
@@ -347,43 +368,46 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
                 around = IntArray(wide * high)
                 work = IntArray(wide * high)
                 ring = Array(3) { Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888) }
+                buttonRing = emptyArray()
                 this.reach = 0
             }
             // As they lie in memory: getPixels would convert each one
             copy.copyPixelsToBuffer(java.nio.IntBuffer.wrap(full))
             halve(full, copy.width, half, 2 * w, 2 * h)
             halve(half, 2 * w, small, w, h, SATURATION)
-            if (reach == this.reach && bars == this.bars && (hadFine || !fine) && small.contentEquals(before)) {
-                return Result(ring[at], false, more, bars, if (fine) fineRing[at] else null)
+            if (reach == this.reach && bars == this.bars && (hadFine || !fine) && (hadButtons || !buttons) && small.contentEquals(before)) {
+                return Result(ring[at], false, more, bars, if (fine) fineRing[at] else null, if (buttons) buttonRing[at] else null)
             }
             this.reach = reach
             this.bars = bars
             small.copyInto(before)
+            at = (at + 1) % ring.size
+            smear(ring[at], more, reach)
+            hadButtons = buttons
+            if (buttons) {
+                if (buttonRing.isEmpty()) buttonRing = Array(ring.size) { Bitmap.createBitmap(wide, high, Bitmap.Config.ARGB_8888) }
+                smear(buttonRing[at], more, less)
+            }
+            hadFine = fine
+            if (fine) {
+                if (fineRing.isEmpty()) fineRing = Array(ring.size) { Bitmap.createBitmap(2 * w, 2 * h, Bitmap.Config.ARGB_8888) }
+                fineRing[at].copyPixelsFromBuffer(java.nio.IntBuffer.wrap(half))
+            }
+            return Result(ring[at], true, more, bars, if (fine) fineRing[at] else null, if (buttons) buttonRing[at] else null)
+        }
+
+        private fun smear(into: Bitmap, more: Int, reach: Int) {
             if (more == 0) small.copyInto(around) else surround(small, w, h, around, more, bars)
             repeat(2) {
                 // Each turns the picture on its side, so the second one does the other direction
                 smooth(around, work, wide, high, reach)
                 smooth(work, around, high, wide, reach)
             }
-            at = (at + 1) % ring.size
-            ring[at].copyPixelsFromBuffer(java.nio.IntBuffer.wrap(around))
-            hadFine = fine
-            if (fine) {
-                if (fineRing.isEmpty()) fineRing = Array(ring.size) { Bitmap.createBitmap(2 * w, 2 * h, Bitmap.Config.ARGB_8888) }
-                fineRing[at].copyPixelsFromBuffer(java.nio.IntBuffer.wrap(half))
-            }
-            return Result(ring[at], true, more, bars, if (fine) fineRing[at] else null)
+            into.copyPixelsFromBuffer(java.nio.IntBuffer.wrap(around))
         }
     }
 
     companion object {
-        /**
-         * Whether "Button glass" is offered in the settings. The blurred glass is ready, but what it costs a real stream
-         * was not measured yet (2026-12-26, docs/기록/애플-2차-분석.md, "H2 결과"). Until then [PREF_TRY] shows it on one device.
-         */
-        private const val OFFERED = false
-        const val PREF_TRY = "dalbit_debug_blur"
-
         /** At most this many copies in a second. 30 made the buttons' own frames a sixth longer, 20 a tenth. 15 if a stream needs it. */
         private const val PER_SECOND = 20
         private const val INTERVAL_MS = 1000L / PER_SECOND
@@ -397,9 +421,12 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         const val BUTTON_BLUR = 8f
         private const val SATURATION = 346 // 135% of 256
 
+        /**
+         * Whether "Button glass" is offered in the settings. Blurred glass makes a moved stick's frames a third longer and takes
+         * four times the processor (tablet, 2026-12-26), which is why clear glass is what one has without choosing.
+         */
         @JvmStatic
-        fun isOffered(context: Context): Boolean = Build.VERSION.SDK_INT >= 31 &&
-            (OFFERED || PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_TRY, false))
+        fun isOffered(): Boolean = Build.VERSION.SDK_INT >= 31
 
         /** Averages four pixels into one, and makes the colours [strength] / 256 as strong. Red is in the lowest byte, as in a bitmap's memory. */
         internal fun halve(from: IntArray, fromWidth: Int, into: IntArray, w: Int, h: Int, strength: Int = 256) {

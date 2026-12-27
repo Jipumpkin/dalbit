@@ -13,7 +13,6 @@ import com.limelight.Game
 import com.limelight.binding.video.PerfSample
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
-import com.limelight.ui.StreamBackdrop
 import com.limelight.ui.glass.GlassLook
 import com.limelight.ui.glass.GlassSupport
 import com.limelight.ui.tint.DockValues
@@ -32,8 +31,7 @@ import kotlin.math.roundToInt
  * also change a list that is up, as does `--es dalbit_debug_pcs 1,3,4`: which pretend PCs there are. 1 is the one meant above, the
  * others only stand in the list.
  * `--ei dalbit_debug_notice 6000` says something over the stream every 6 seconds, by itself as in a game.
- * `--ez dalbit_debug_blur true` offers the "Button glass" setting before it is ready for all (stored), and with
- * `--ei dalbit_debug_motion 1` the test picture moves, as a game does; 2 is that picture standing still. `--es dalbit_debug_video <file>` plays a video
+ * With `--ei dalbit_debug_motion 1` the test picture moves, as a game does; 2 is that picture standing still. `--es dalbit_debug_video <file>` plays a video
  * there instead, which is drawn by a decoder as a real stream is.
  * `--es dalbit_debug_dock shine=55,bend=40` tries other numbers for the glass of the quick menu ([DockValues]).
  * `--ei dalbit_debug_glass 0` draws the screens as Android 11 and older do, 1 as Android 12, 2 as this device can.
@@ -85,10 +83,6 @@ object DebugStream {
         intent?.getStringExtra("dalbit_debug_video")?.let { file ->
             // The player can't read where adb puts files, but it can read ours
             video = java.io.File(context.cacheDir, "debug-video").also { java.io.File(file).copyTo(it, overwrite = true) }.path
-        }
-        if (intent != null && intent.hasExtra(StreamBackdrop.PREF_TRY)) {
-            PreferenceManager.getDefaultSharedPreferences(context).edit()
-                .putBoolean(StreamBackdrop.PREF_TRY, intent.getBooleanExtra(StreamBackdrop.PREF_TRY, false)).apply()
         }
         if (intent != null && intent.hasExtra("dalbit_debug_notice")) notices = intent.getIntExtra("dalbit_debug_notice", 0)
         // 0 to 100, as the setting but not stored. Below 0: what is stored
