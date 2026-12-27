@@ -37,7 +37,7 @@ class CrownSurfaceRenderer {
     private val iconPath = Path()
     private val fontMetrics = Paint.FontMetrics()
 
-    private var iconShadow = 1f
+    private var iconShade = ICON_SHADE
     private var glass: DeckGlass? = null
 
     /** What is to be seen through glass drawn on a canvas, at this opacity, while a button is drawing itself. */
@@ -69,12 +69,13 @@ class CrownSurfaceRenderer {
         canvas.restoreToCount(checkpoint)
     }
 
-    /** What is written on the glass: white, and dark while the glass is white under a finger. */
-    fun inkColor(pressProgress: Float, opacity: Float): Int {
-        val t = pressProgress.coerceIn(0f, 1f)
-        val level = (0xFF + (0x11 - 0xFF) * t).toInt()
-        return Color.argb(((0xF2 + (0xFF - 0xF2) * t) * opacity.coerceIn(0f, 1f)).toInt(), level, level, level)
-    }
+    /** What is written on the glass: white, also under a finger. */
+    fun inkColor(pressProgress: Float, opacity: Float): Int =
+        withAlpha(Color.WHITE, ((0xF2 + (0xFF - 0xF2) * pressProgress.coerceIn(0f, 1f)) * opacity.coerceIn(0f, 1f)).toInt())
+
+    /** Its shadow, [alpha] strong at rest. */
+    fun shadeColor(alpha: Int, pressProgress: Float, opacity: Float): Int =
+        withAlpha(0, (alpha * (1f + DeckGlass.HELD_SHADE * pressProgress.coerceIn(0f, 1f)) * opacity.coerceIn(0f, 1f)).toInt())
 
     fun drawButtonContent(
         canvas: Canvas,
@@ -94,8 +95,6 @@ class CrownSurfaceRenderer {
         val cx = width * 0.5f
         val cy = height * 0.5f
         val contentColor = inkColor(pressProgress, opacity)
-        // Dark letters on white glass need none
-        val shadow = (1f - pressProgress.coerceIn(0f, 1f)) * opacity
 
         val resolvedIcon = iconId?.takeIf { it.isNotEmpty() } ?: inferIconFromTag(valueTag, label)
         val mode = when (contentMode) {
@@ -111,10 +110,10 @@ class CrownSurfaceRenderer {
         val showBoth = mode == 2 && label.isNotEmpty()
         val iconCenterY = if (showBoth) height * 0.34f else cy
         val iconSide = min(width, if (showBoth) height * 0.68f else height)
-        iconShadow = shadow
+        iconShade = shadeColor(0x88, pressProgress, opacity)
         val iconDrawn = resolvedIcon != null && mode != 0 &&
             drawVectorIcon(canvas, resolvedIcon, cx, iconCenterY, iconSide, density, contentColor)
-        iconShadow = 1f
+        iconShade = ICON_SHADE
         if (iconDrawn) {
             if (showBoth) {
                 textPaint.color = withAlpha(contentColor, (Color.alpha(contentColor) * 0.86f).toInt())
@@ -123,7 +122,7 @@ class CrownSurfaceRenderer {
                 val measured = textPaint.measureText(label)
                 val maxWidth = width * 0.8f
                 if (measured > maxWidth && measured > 0f) textPaint.textSize *= maxWidth / measured
-                textPaint.setShadowLayer(2f * density, 0f, 1f * density, withAlpha(0, (0xAA * shadow).toInt()))
+                textPaint.setShadowLayer(2f * density, 0f, 1f * density, shadeColor(0xAA, pressProgress, opacity))
                 textPaint.getFontMetrics(fontMetrics)
                 canvas.drawText(label, cx, height * 0.76f - (fontMetrics.ascent + fontMetrics.descent) * 0.5f, textPaint)
                 textPaint.clearShadowLayer()
@@ -142,7 +141,7 @@ class CrownSurfaceRenderer {
                 textPaint.textSize = targetSize
             }
             textPaint.color = contentColor
-            textPaint.setShadowLayer(2.5f * density, 0f, 1f * density, withAlpha(0, (0x99 * shadow).toInt()))
+            textPaint.setShadowLayer(2.5f * density, 0f, 1f * density, shadeColor(0x99, pressProgress, opacity))
             textPaint.getFontMetrics(fontMetrics)
             val baselineY = cy - (fontMetrics.top + fontMetrics.bottom) * 0.5f
             canvas.drawText(label, cx, baselineY, textPaint)
@@ -324,7 +323,7 @@ class CrownSurfaceRenderer {
         val r = (minSide * 0.23f).coerceAtLeast(6f * density)
         iconPaint.color = color
         iconPaint.strokeWidth = (minSide * 0.042f).coerceIn(1.5f * density, 3.2f * density)
-        iconPaint.setShadowLayer(2f * density, 0f, 1f * density, withAlpha(0, (0x88 * iconShadow).toInt()))
+        iconPaint.setShadowLayer(2f * density, 0f, 1f * density, iconShade)
         var drawn = true
         when (icon) {
             ICON_SCROLL_UP -> {
@@ -750,6 +749,7 @@ class CrownSurfaceRenderer {
             }
         }
 
+        private const val ICON_SHADE = 0x88 shl 24
         const val ICON_SCROLL_UP = "scroll_up"
         const val ICON_SCROLL_DOWN = "scroll_down"
         const val ICON_MOUSE_LEFT = "mouse_left"

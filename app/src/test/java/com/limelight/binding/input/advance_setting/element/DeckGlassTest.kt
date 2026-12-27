@@ -89,18 +89,66 @@ class DeckGlassTest {
         assertEquals(1f, press.value, 0f)
     }
 
-    @Test fun `a pressed button is white, an unseen one draws nothing`() {
-        fun middle(press: Float, opacity: Float): Int {
-            val bitmap = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888)
-            CrownSurfaceRenderer().drawButtonSurface(Canvas(bitmap), 120f, 120f, 24f, 2f, 0, opacity, press)
-            return bitmap.getPixel(60, 60)
-        }
-        assertTrue(Color.red(middle(1f, 1f)) > 230)
-        assertTrue(Color.red(middle(0f, 1f)) < 120 && Color.alpha(middle(0f, 1f)) in 1..200)
-        assertEquals(0, middle(1f, 0f))
+    private fun bitmap(w: Int, h: Int, draw: (Canvas) -> Unit) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+
+    /** What [draw] looks like over a scene of one grey, with room for its shadow. */
+    private fun over(scene: Int, draw: (Canvas) -> Unit) = bitmap(300, 300) {
+        it.drawColor(Color.rgb(scene, scene, scene))
+        it.translate(50f, 50f)
+        draw(it)
     }
 
-    private fun bitmap(w: Int, h: Int, draw: (Canvas) -> Unit) = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+    @Test fun `a press lightens the button a little, and nothing around it`() {
+        fun button(scene: Int, press: Float, lit: Boolean = false, opacity: Float = 1f) = over(scene) {
+            CrownSurfaceRenderer().drawButtonSurface(it, 200f, 200f, 50f, 2f, 0, opacity, press, lit)
+        }
+        val outline = Path().also { squircle(it, 3f, 3f, 197f, 197f, 50f); it.offset(50f, 50f) }
+        val mask = bitmap(300, 300) { it.drawPath(outline, Paint(Paint.ANTI_ALIAS_FLAG)) }
+        for (scene in listOf(0, 128, 255)) {
+            val rest = button(scene, 0f)
+            val held = button(scene, 1f)
+            val lit = button(scene, 0f, lit = true)
+            val on = Color.red(lit.getPixel(150, 150))
+            val by = Color.red(held.getPixel(150, 150)) - Color.red(rest.getPixel(150, 150))
+            assertTrue("$scene: $by", by in 20..90)
+            assertTrue("$scene, a switch that is on: $on", Color.red(held.getPixel(150, 150)) > on)
+            // Just inside the edge it is not like at rest, nor like a switch that is on, whatever the scene
+            for (other in listOf(rest, lit)) assertTrue("$scene", Color.red(held.getPixel(150, 56)) - Color.red(other.getPixel(150, 56)) > 20)
+            // Where the edge runs through a pixel, the two may count it a little differently
+            for (y in 0 until 300) for (x in 0 until 300) if (Color.alpha(mask.getPixel(x, y)) == 0)
+                assertEquals("$scene: $x, $y", Color.red(rest.getPixel(x, y)).toFloat(), Color.red(held.getPixel(x, y)).toFloat(), 10f)
+            assertTrue(button(scene, 1f, opacity = 0f).sameAs(over(scene) {}))
+        }
+    }
+
+    @Test fun `only the arm that is held gets lighter`() {
+        fun pad(vararg arms: Float) = over(0) { CrownSurfaceRenderer().drawPad(it, 200f, 200f, 2f, 0, 1f, arms) }
+        val rest = pad(0f, 0f, 0f, 0f)
+        val right = pad(0f, 0f, 1f, 0f)
+        assertTrue(Color.red(right.getPixel(244, 135)) - Color.red(rest.getPixel(244, 135)) > 50)
+        for (y in 0 until 300) for (x in 0 until 300) if (x < 180 || x >= 248 || y !in 102..197)
+            assertEquals("$x, $y", rest.getPixel(x, y), right.getPixel(x, y))
+    }
+
+    /** The scene that is worst for white letters. Next to them is their shadow, which has to make up for the lighter glass. */
+    @Test fun `letters read as well on a held button`() {
+        fun contrast(press: Float): Double {
+            val button = over(255) {
+                CrownSurfaceRenderer().run {
+                    drawButtonSurface(it, 200f, 200f, 50f, 2f, 0, 1f, press)
+                    drawButtonContent(it, 200f, 200f, 2f, "A", null, null, 40, 1f, press, Element.CROWN_CONTENT_MODE_TEXT)
+                }
+            }
+            val shades = (100 until 200).flatMap { y -> (100 until 200).map { x -> Color.luminance(button.getPixel(x, y)).toDouble() } }.sorted()
+            val letter = shades.last()
+            // Everything near them that is darker than the plain glass
+            val near = shades.filter { it < Color.luminance(button.getPixel(70, 150)) - 0.02 }
+            return (letter + 0.05) / (near.average() + 0.05)
+        }
+        val rest = contrast(0f)
+        val held = contrast(1f)
+        assertTrue("$rest at rest, $held held", held > rest * 0.9)
+    }
 
     /** How many pixels of a painted piece of glass are not where [outline] is. Outside of it there is only the shadow. */
     private fun off(shape: DeckGlass.Shape, w: Int, h: Int, radius: Float, outline: Path): Int {

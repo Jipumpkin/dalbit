@@ -77,7 +77,7 @@ internal class DeckGlass(val density: Float) {
         }
     }
 
-    /** Whitens the held arms of the pad, over [draw]. [arms] is left, up, right, down, each 0..1. */
+    /** Lights the held arms of the pad, over [draw]. [arms] is left, up, right, down, each 0..1. */
     fun drawArms(canvas: Canvas, w: Float, h: Float, radius: Float, arms: FloatArray, opacity: Float) {
         if (arms.none { it > 0f } || opacity <= 0f) return
         val held = look(Shape.PAD, w, h, radius, 0, false, true)
@@ -118,7 +118,6 @@ internal class DeckGlass(val density: Float) {
         canvas.translate(m + key.w / 2f, m + key.h / 2f)
         val outline = Outline(shape, key.w / 2f, key.h / 2f, radius, INNER * density)
         when {
-            pressed && shape == Shape.PAD -> paintHeldArms(canvas, outline)
             pressed -> paintHeld(canvas, outline)
             shape == Shape.KNOB -> paintKnob(canvas, outline)
             else -> paintGlass(canvas, outline, tint, lit, key.bold / 10f)
@@ -185,11 +184,18 @@ internal class DeckGlass(val density: Float) {
         canvas.drawPath(o.path(-line / 2), stroke)
     }
 
+    /** What a press lays over the glass, and nothing around it. Of the pad all four arms at once; [drawArms] shows the ones that are held. */
     private fun paintHeld(canvas: Canvas, o: Outline) {
-        rings(canvas, o, 20, Color.BLACK) { .26f * smooth(20f, 13f, it) }
-        rings(canvas, o, 17, Color.WHITE) { min(1f, .55f * smooth(13f, 6f, it) + .2f * smooth(17f, 9f, it)) }
-        hollow(canvas, o)
-        canvas.drawPath(o.body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .90f) })
+        // Of the pad nothing in the middle, and all of it at the tips
+        if (o.shape == Shape.PAD) fading(canvas, o, .36f, .52f) { paintLight(canvas, o) } else paintLight(canvas, o)
+    }
+
+    private fun paintLight(canvas: Canvas, o: Outline) {
+        val saved = canvas.save()
+        canvas.clipPath(o.body)
+        canvas.drawColor(grey(255, HELD))
+        rings(canvas, o, HELD_RIM_WIDE, Color.WHITE, ::heldRim)
+        canvas.restoreToCount(saved)
     }
 
     private fun paintKnob(canvas: Canvas, o: Outline) {
@@ -198,27 +204,14 @@ internal class DeckGlass(val density: Float) {
         canvas.drawPath(o.body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .34f) })
     }
 
-    /** All four arms at once; [drawArms] shows the ones that are held. */
-    private fun paintHeldArms(canvas: Canvas, o: Outline) {
-        // Nothing in the middle and all of it at the tips. The glow begins further out than the arm
-        fading(canvas, o, .55f, 1f) {
-            rings(canvas, o, 13, Color.WHITE) { .5f * smooth(13f, 2f, it) }
-            hollow(canvas, o)
-        }
-        fading(canvas, o, .36f, .52f) {
-            canvas.drawPath(o.body, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = grey(255, .90f) })
-        }
-    }
-
     /** Keeps what [paint] draws only towards the tips: 0 at [from] and 1 at [to] of the way out from the middle. */
     private inline fun fading(canvas: Canvas, o: Outline, from: Float, to: Float, paint: () -> Unit) {
         val layer = canvas.saveLayer(null, null)
         paint()
         val mask = canvas.saveLayer(null, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
         val shade = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
-        val reach = 1f + MARGIN * density / min(o.hw, o.hh)
         for (i in 96 downTo 1) {
-            val at = reach * i / 96
+            val at = i / 96f
             shade.color = grey(255, smooth(from, to, at))
             canvas.drawRect(-o.hw * at, -o.hh * at, o.hw * at, o.hh * at, shade)
         }
@@ -230,7 +223,7 @@ internal class DeckGlass(val density: Float) {
     private inline fun rings(canvas: Canvas, o: Outline, from: Int, color: Int, strength: (Float) -> Float) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
         var have = 0f
-        // In steps of half a dp: with whole ones the wide glow of a press shows stripes
+        // In steps of half a dp: whole ones show stripes
         for (i in from * 2 downTo 1) {
             val d = i / 2f
             val want = strength(d - .25f)
@@ -242,7 +235,7 @@ internal class DeckGlass(val density: Float) {
         }
     }
 
-    /** The shadow and the glow are only around the glass, never under it. */
+    /** The shadow is only around the glass, never under it. */
     private fun hollow(canvas: Canvas, o: Outline) = canvas.drawPath(
         o.body, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
     )
@@ -324,7 +317,8 @@ internal class DeckGlass(val density: Float) {
     companion object {
         /** Enough for a few of the largest. If one deck doesn't fit, every press paints all of it anew. */
         private val CACHE_BYTES = min(48L shl 20, Runtime.getRuntime().maxMemory() / 8).toInt()
-        private const val MARGIN = 21f
+        /** Room for the shadow. */
+        private const val MARGIN = 12.5f
         const val EDGE_MIDDLE = 4
         private const val RIM_STOPS = 96
         private const val ARM = .34f
@@ -338,6 +332,18 @@ internal class DeckGlass(val density: Float) {
         /** The soft light inside the edge. */
         const val SOFT = .05f
         const val SOFT_WIDE = 1.4f
+
+        /** How white glass turns under a finger, a little more than a switch that is on (.20). The letters have to read on it. */
+        const val HELD = .25f
+        /** The light along the inside of its edge, and how far in it is gone, in dp: on a white scene it is what shows the press. */
+        const val HELD_RIM = .50f
+        const val HELD_RIM_WIDE = 6
+        /** How strong it is so many dp inside of the edge. */
+        fun heldRim(inside: Float) = HELD_RIM * smooth(HELD_RIM_WIDE.toFloat(), 0f, inside)
+        /** How dark the other slices of a wheel get while one is chosen. */
+        const val NOT_CHOSEN = .25f
+        /** How much darker the shadow of the letters gets with it, so that they read on the whiter glass as they did before. */
+        const val HELD_SHADE = .60f
 
         /** The line of light in it, in pixels. */
         fun lineWide(bold: Float, density: Float) = .8f + (.225f + 1.2f * bold) * density
@@ -355,7 +361,7 @@ internal class DeckGlass(val density: Float) {
 
         /**
          * Darkens a bright colour until white text reads on it even over a white scene.
-         * The text stays white: black text is how a held button looks.
+         * The text is always white.
          */
         fun readable(tint: Int): Int {
             val a = (tint ushr 24) / 255f

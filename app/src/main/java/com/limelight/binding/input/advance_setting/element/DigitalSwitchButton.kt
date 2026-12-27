@@ -118,7 +118,7 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
 
     private var touched = false
 
-    /** White under the finger as any button; [isPressed] is whether it is on, which shows as [drawButton]'s lit. */
+    /** Lighter under the finger as any button; [isPressed] is whether it is on, which shows as [drawButton]'s lit. */
     override val held: Boolean get() = touched
 
     override fun onModeChanged(newMode: ElementController.Mode) {

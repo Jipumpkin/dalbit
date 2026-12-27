@@ -430,7 +430,7 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         paintCenterText.setColor(surfaceRenderer.inkColor(press, opacity))
         val triggerTextSize = (triggerRadius * 2f) * (this.triggerTextSizePercent / 100.0f)
-        paintCenterText.setShadowLayer(Math.max(2f, thick * 0.35f), 0f, 1.5f, shadowOf(0x99, press))
+        paintCenterText.setShadowLayer(Math.max(2f, thick * 0.35f), 0f, 1.5f, surfaceRenderer.shadeColor(0x99, press, opacity))
         drawFittedCenterText(canvas, centerText, centerX, centerY, triggerRadius, triggerTextSize, paintCenterText)
     }
 
@@ -489,14 +489,18 @@ class WheelPad(attributesMap: Map<String, Any>,
         surfaceRenderer.drawStickBase(canvas, centerX, centerY, fillOuterRadius, density, glassTint, opacity)
         val innerDiscR = Math.max(0f, fillInnerRadius - 1.5f)
 
-        // The chosen slice turns white as a pressed button does
+        // The chosen slice gets as light as a pressed button, and the others darker, as on a white scene the light alone is easily missed
+        var most = 0f
+        for (i in 0 until segmentCount) most = Math.max(most, segPopProgress[i])
         for (i in 0 until segmentCount) {
             val chosen = segPopProgress[i]
-            if (chosen <= 0f) continue
+            if (most <= 0f) break
             buildAnnularSectorPath(segmentPath, centerX, centerY, innerDiscR, fillOuterRadius,
                 WheelPadGeometry.segmentStartAngleDegrees(i, segmentCount, alignSegmentEdge), sweepAngle)
-            paintSlice.color = whiteOf(0.90f * chosen)
-            canvas.drawPath(segmentPath, paintSlice)
+            paintSlice.color = Color.argb((255 * DeckGlass.NOT_CHOSEN * (most - chosen) * opacity).toInt(), 0, 0, 0)
+            if (chosen < most) canvas.drawPath(segmentPath, paintSlice)
+            paintSlice.color = whiteOf(DeckGlass.HELD * chosen)
+            if (chosen > 0f) canvas.drawPath(segmentPath, paintSlice)
         }
 
         paintLine.strokeWidth = Math.max(1f, density)
@@ -509,6 +513,24 @@ class WheelPad(attributesMap: Map<String, Any>,
                 centerX + dx * fillOuterRadius, centerY + dy * fillOuterRadius, paintLine)
         }
         if (innerDiscR > 0f) canvas.drawCircle(centerX, centerY, innerDiscR, paintLine)
+        // And as with a button there is more light along its edge: bands that all begin there, each narrower and on top of the last
+        for (i in 0 until segmentCount) {
+            if (segPopProgress[i] <= 0f) continue
+            val start = WheelPadGeometry.segmentStartAngleDegrees(i, segmentCount, alignSegmentEdge)
+            var have = 0f
+            for (wide in DeckGlass.HELD_RIM_WIDE downTo 1) {
+                val want = DeckGlass.heldRim(wide - 0.5f)
+                val half = wide * density / 2f
+                // Where its two sides are that far apart, if it begins in the very middle
+                val inner = Math.max(innerDiscR + half, half / Math.sin(Math.toRadians(sweepAngle / 2.0)).toFloat())
+                if (fillOuterRadius - half <= inner) continue
+                buildAnnularSectorPath(segmentPath, centerX, centerY, inner, fillOuterRadius - half, start, sweepAngle, half)
+                paintLine.strokeWidth = wide * density
+                paintLine.color = whiteOf((1f - (1f - want) / (1f - have)) * segPopProgress[i])
+                canvas.drawPath(segmentPath, paintLine)
+                have = want
+            }
+        }
 
         // 3. 中心随动方向指针
         if (activeIndex != -1 && innerDiscR > 14f) {
@@ -532,7 +554,7 @@ class WheelPad(attributesMap: Map<String, Any>,
             }
 
             paintText.color = surfaceRenderer.inkColor(pop, opacity)
-            paintText.setShadowLayer(3f, 0f, 1.5f, shadowOf(0xAA, pop))
+            paintText.setShadowLayer(3f, 0f, 1.5f, surfaceRenderer.shadeColor(0xAA, pop, opacity))
             paintText.isFakeBoldText = (i == activeIndex)
 
             val drawInnerR = fillInnerRadius + 1.5f
@@ -574,7 +596,7 @@ class WheelPad(attributesMap: Map<String, Any>,
             paintCenterText.setColor(surfaceRenderer.inkColor(0f, opacity))
             val centerTextSize = fillInnerRadius * 2f * (this.centerTextSizePercent / 100.0f)
             paintCenterText.setShadowLayer(Math.max(2f, centerTextSize * 0.06f), 0f,
-                Math.max(1f, centerTextSize * 0.04f), shadowOf(0x99, 0f))
+                Math.max(1f, centerTextSize * 0.04f), surfaceRenderer.shadeColor(0x99, 0f, opacity))
             drawFittedCenterText(canvas, displayName, centerX, centerY, innerDiscR, centerTextSize, paintCenterText)
         }
 
@@ -587,17 +609,18 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     private fun whiteOf(part: Float) = Color.argb((255 * part * opacity).toInt(), 255, 255, 255)
 
-    /** Dark letters on white need none. */
-    private fun shadowOf(alpha: Int, press: Float) = Color.argb((alpha * (1f - press) * opacity).toInt(), 0, 0, 0)
-
+    /** [inset]: how far its two sides are inside of the angles. */
     private fun buildAnnularSectorPath(path: Path, cx: Float, cy: Float,
                                        innerR: Float, outerR: Float,
-                                       startAngle: Float, sweepAngle: Float) {
+                                       startAngle: Float, sweepAngle: Float, inset: Float = 0f) {
+        fun off(r: Float) = if (inset <= 0f) 0f else Math.toDegrees(Math.asin(Math.min(1.0, (inset / r).toDouble()))).toFloat()
+        val outer = off(outerR)
+        val inner = off(innerR)
         path.reset()
         tempOuterRect.set(cx - outerR, cy - outerR, cx + outerR, cy + outerR)
         tempInnerRect.set(cx - innerR, cy - innerR, cx + innerR, cy + innerR)
-        path.arcTo(tempOuterRect, startAngle, sweepAngle, true)
-        path.arcTo(tempInnerRect, startAngle + sweepAngle, -sweepAngle, false)
+        path.arcTo(tempOuterRect, startAngle + outer, sweepAngle - 2 * outer, true)
+        path.arcTo(tempInnerRect, startAngle + sweepAngle - inner, 2 * inner - sweepAngle, false)
         path.close()
     }
 
