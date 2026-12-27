@@ -148,7 +148,9 @@
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
         </activity>
+        <!-- stateHidden: as for Game -->
         <activity android:name=".utils.ExternalDisplayControlActivity"
+            android:windowSoftInputMode="stateHidden"
             android:exported="false"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
             android:excludeFromRecents="true"
@@ -200,8 +202,11 @@
                 <data android:scheme="art" />
             </intent-filter>
         </activity>
+        <!-- stateHidden: with "checkbox_enable_commit_text" the stream is a text field, and large screens open the keyboard for one that
+             comes up focused. Not stateAlwaysHidden, which would also close it on the way back from a menu. -->
         <activity
             android:name=".Game"
+            android:windowSoftInputMode="stateHidden"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
             android:noHistory="true"
             android:supportsPictureInPicture="true"
