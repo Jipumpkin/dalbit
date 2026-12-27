@@ -502,6 +502,8 @@ fun SettingRow(
     value: String? = null,
     onClick: (() -> Unit)? = null,
     shape: Shape = GlassShapes.Row,
+    /** One of the rows of a [GlassCard], which cuts its corners: the fills meet, and [shape] is only for the light and the focus ring. */
+    joined: Boolean = false,
     /** Narrow windows: the value goes under the title, so both keep their room. */
     valueBelow: Boolean = false,
     /** Characters of the title to highlight. */
@@ -510,15 +512,18 @@ fun SettingRow(
     afterBadge: @Composable RowScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    val fill = Color.White.copy(alpha = 0.06f)
     // With much larger text the badge and the value would leave the title a few letters, or none
     val large = LocalDensity.current.fontScale > BarTextScale
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 74.dp)
+            // Outside the press: a row that grows would lay its fill over the next one, a bright line between them
+            .then(if (joined) Modifier.background(fill) else Modifier)
             .then(if (onClick != null) Modifier.pressable(onClick, shape = shape) else Modifier)
             // Not clipped: a list of rows would make a mask for each of them on each frame
-            .background(Color.White.copy(alpha = 0.06f), Shared(shape))
+            .then(if (joined) Modifier else Modifier.background(fill, Shared(shape)))
             .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
