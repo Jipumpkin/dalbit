@@ -18,6 +18,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +29,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +43,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -57,6 +65,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -65,15 +75,19 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -102,9 +116,11 @@ import com.limelight.ui.glass.GlassPopup
 import com.limelight.ui.glass.GlassRadio
 import com.limelight.ui.glass.GlassScreen
 import com.limelight.ui.glass.LimitTextScale
+import com.limelight.ui.glass.ListEdges
 import com.limelight.ui.glass.LocalGlassOverlay
 import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.DalbitTopBar
+import com.limelight.ui.glass.EdgeLook
 import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.clipInScaled
@@ -127,7 +143,7 @@ import com.limelight.ui.glass.scrollEdgeFade
 
 /*
  * The app list (prototype "앱 목록", "숨긴 앱 보기", "앱 세부정보"): the selected app's cover art as
- * a grey blurred wallpaper, one row of cards, a first tap to select and a second to start or
+ * a grey blurred wallpaper, one row of cards (several in an upright window), a first tap to select and a second to start or
  * continue, a card menu on ⋮ or a long press, and the next connection's preset in the header.
  */
 
@@ -161,6 +177,41 @@ private val FadeEnd = 64.dp
 /** Past the fade, with room for the selected card, which is drawn 4% larger. */
 private val RowStart = FadeStart + 8.dp
 private val RowEnd = FadeEnd + 8.dp
+
+/** An upright window: from its top to the first card, as over the one row, and between the cards (user's pick, 2026-12-28). */
+private val GridTop = 132.dp
+private val GridGapX = 32.dp
+private val GridGapY = 28.dp
+/** At least beside the cards. */
+private val GridSide = 40.dp
+/** What the text of the selected app takes of the window under the grid, beside its own height. */
+private val InfoAround = 80.dp
+/** How far below the top of that the last of the cards behind it is gone. */
+private val InfoFade = 52.dp
+
+/** One row of cards. [low]: they are [shrink] as large, and the text under them is one line. */
+internal class AppRow(val top: Dp, val low: Boolean, val shrink: Float)
+
+/** For a window with [height] between the system's bars. An upright one that is too low for [appGrid] has it, too. */
+internal fun appRow(height: Dp): AppRow {
+    val low = height < LowWindow
+    val top = if (low) 104.dp else 116.dp
+    return AppRow(top, low, if (low) ((height - top - 16.dp - InfoLine) / CardHeight).coerceIn(0.6f, 1f) else 1f)
+}
+
+/**
+ * Rows of [columns] cards that scroll up and down. [left] is where the first column begins, and the text of the selected app with it.
+ * That is at [infoTop], right under the cards, or stays at the bottom of the window when that is null: then the cards go on behind it.
+ */
+internal class AppGrid(val columns: Int, val left: Dp, val infoTop: Dp?)
+
+/** For a window with [width] by [height] between the system's bars, or null: that has one row. [infoRoom] is what the text needs at the bottom. */
+internal fun appGrid(upright: Boolean, width: Dp, height: Dp, apps: Int, infoRoom: Dp): AppGrid? {
+    if (!upright || height < GridTop + CardHeight + infoRoom) return null
+    val columns = ((width - GridSide * 2 + GridGapX) / (CardWidth + GridGapX)).toInt().coerceAtLeast(1)
+    val end = GridTop + (CardHeight + GridGapY) * ((apps + columns - 1) / columns) - GridGapY
+    return AppGrid(columns, ((width - (CardWidth + GridGapX) * columns + GridGapX) / 2).coerceAtLeast(0.dp), (end + 34.dp).takeIf { end + infoRoom <= height })
+}
 
 /** What ⋮ of a card turns into: its menu, or an [ask] before [action]. */
 private data class CardPage(
@@ -206,44 +257,84 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val portrait = maxHeight > maxWidth
-            // Landscape: under the header. Portrait: a little above the middle (prototype 360 of 1280).
             val bars = WindowInsets.safeDrawing.asPaddingValues()
+            val direction = LocalLayoutDirection.current
+            val start = bars.calculateStartPadding(direction)
+            val end = bars.calculateEndPadding(direction)
             val room = maxHeight - bars.calculateTopPadding() - bars.calculateBottomPadding()
-            val low = !portrait && room < LowWindow
-            val rowTop = if (portrait) maxHeight * 0.28f else if (low) 104.dp else 116.dp
-            val shrink = if (low) ((room - rowTop - 16.dp - InfoLine) / CardHeight).coerceIn(0.6f, 1f) else 1f
+            val infoRoom = InfoHeight * LocalDensity.current.fontScale + InfoAround
+            val grid = appGrid(maxHeight > maxWidth, maxWidth - start - end, room, visible.size, infoRoom)
+            val row = appRow(room)
+            val low = grid == null && row.low
+
+            @Composable
+            fun Card(card: AppCard, modifier: Modifier = Modifier) {
+                val isSel = card === selected
+                // The text of a smaller card has no room to grow; the name is under the cards as well
+                LimitTextScale(if (low) 1f else Float.MAX_VALUE) {
+                    AppCardView(
+                        card = card,
+                        size = DpSize(CardWidth, CardHeight) * if (grid == null) row.shrink else 1f,
+                        selected = isSel,
+                        showVerb = isSel && page == null,
+                        running = model.runningId,
+                        onTap = {
+                            if (!isSel) model.selectedId = card.app.appId
+                            else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
+                            else launch(card)
+                        },
+                        onMenu = { openMenu(card) }, menu = menus.getOrPut(card.app.appId, ::PopupButton),
+                        modifier = modifier,
+                    )
+                }
+            }
+
+            // The grid fills the window behind the top bar and the text: the arrow keys do not see them as above or below it (as in PcScreen.kt)
+            val list = remember { FocusRequester() }
+            val header = remember { FocusRequester() }
+            val banner = remember { FocusRequester() }
+            if (grid != null) {
+                val scroll = rememberLazyGridState()
+                FocusScrollInsets(GridTop + 8.dp + bars.calculateTopPadding(), infoRoom + bars.calculateBottomPadding()) {
+                    LazyVerticalGrid(
+                        AppColumns(grid.columns),
+                        Modifier.fillMaxSize().focusRequester(list).notTouchedBelow(infoRoom - InfoFade + bars.calculateBottomPadding()),
+                        state = scroll,
+                        contentPadding = PaddingValues(
+                            start = start, end = end,
+                            top = GridTop - CardRoom + bars.calculateTopPadding(), bottom = infoRoom - CardRoom + bars.calculateBottomPadding(),
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(GridGapX - CardRoom * 2, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(GridGapY - CardRoom * 2),
+                    ) {
+                        itemsIndexed(visible, key = { _, it -> it.app.appId }) { i, card ->
+                            Box(Modifier.animateItem().padding(CardRoom)) {
+                                Card(card, Modifier.focusProperties {
+                                    if (i < grid.columns) up = header
+                                    if (model.showHidden && i / grid.columns == visible.lastIndex / grid.columns) down = banner
+                                })
+                            }
+                        }
+                    }
+                }
+                ListEdges(
+                    scroll, EdgeLook.Bar.after(bars.calculateTopPadding()),
+                    EdgeLook.text(infoRoom - InfoFade, infoRoom + 14.dp).after(bars.calculateBottomPadding()),
+                )
+            }
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                FocusScrollInsets(RowStart, RowEnd) {
+                if (grid == null) FocusScrollInsets(RowStart, RowEnd) {
                     LazyRow(
                         modifier = Modifier
-                            .offset(y = rowTop)
+                            .offset(y = row.top)
                             .fillMaxWidth()
-                            .height(RowHeight - CardHeight * (1f - shrink))
+                            .height(RowHeight - CardHeight * (1f - row.shrink))
                             .edgeFade(FadeStart, FadeEnd),
                         contentPadding = PaddingValues(start = RowStart - CardRoom, end = RowEnd - CardRoom, top = 16.dp - CardRoom, bottom = 16.dp - CardRoom),
                         horizontalArrangement = Arrangement.spacedBy(24.dp - CardRoom * 2),
                     ) {
                         items(visible, key = { it.app.appId }) { card ->
-                            val isSel = card === selected
-                            Box(Modifier.animateItem().padding(CardRoom)) {
-                                // The text of a smaller card has no room to grow; the name is under the cards as well
-                                LimitTextScale(if (low) 1f else Float.MAX_VALUE) {
-                                    AppCardView(
-                                        card = card,
-                                        size = DpSize(CardWidth, CardHeight) * shrink,
-                                        selected = isSel,
-                                        showVerb = isSel && page == null,
-                                        running = model.runningId,
-                                        onTap = {
-                                            if (!isSel) model.selectedId = card.app.appId
-                                            else if (model.runningId != 0 && model.runningId != card.app.appId) openMenu(card)
-                                            else launch(card)
-                                        },
-                                        onMenu = { openMenu(card) }, menu = menus.getOrPut(card.app.appId, ::PopupButton),
-                                    )
-                                }
-                            }
+                            Box(Modifier.animateItem().padding(CardRoom)) { Card(card) }
                         }
                     }
                 }
@@ -254,18 +345,31 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                     title = model.pcName,
                     onBack = actions::back,
                     backLabel = stringResource(R.string.applist_back),
+                    below = list.takeIf { grid != null && visible.isNotEmpty() },
                 ) {
-                    HeaderActions(model, actions, chipButton, moreButton, onChip = { chipOpen = true }, onMore = { moreOpen = true })
+                    HeaderActions(model, actions, chipButton, moreButton, onChip = { chipOpen = true }, onMore = { moreOpen = true }, Modifier.focusRequester(header))
                 }
 
                 // The menu of a card opens over it
-                Appear(selected.takeIf { page == null && !model.showHidden }, Modifier.align(Alignment.BottomStart)) {
-                    SelectedInfo(it, model, actions, low, Modifier.padding(start = 40.dp, end = 40.dp, bottom = if (low) 10.dp else 40.dp))
+                val told = selected.takeIf { page == null && !model.showHidden }
+                // It goes away where it was: with the hidden apps there are more rows at once
+                val place = remember { arrayOf(grid) }
+                if (told != null) place[0] = grid
+                val under = place[0]?.infoTop
+                Appear(told, Modifier.align(if (under != null) Alignment.TopStart else Alignment.BottomStart)) {
+                    SelectedInfo(
+                        it, model, actions, low,
+                        if (under != null) Modifier.padding(start = place[0]!!.left, end = GridSide, top = under)
+                        else Modifier.padding(start = place[0]?.left ?: 40.dp, end = 40.dp, bottom = if (low) 10.dp else 40.dp),
+                        hangs = under != null,
+                    )
                 }
                 Appear(
                     model.hiddenCount.takeIf { model.showHidden },
                     Modifier.align(Alignment.BottomCenter).padding(bottom = if (low) 4.dp else 32.dp), rise = 8.dp,
-                ) { HiddenBanner(it) { model.showHidden = false } }
+                ) {
+                    HiddenBanner(it, if (grid != null) Modifier.focusRequester(banner).focusProperties { up = list } else Modifier) { model.showHidden = false }
+                }
                 // Which of the two it says is settled when it starts: the app is running before the mark is gone
                 val launching = remember(model.launchingId) {
                     model.apps.firstOrNull { it.app.appId == model.launchingId }?.let { it to (it.app.appId == model.runningId) }
@@ -296,6 +400,23 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                 DetailsDialog(card, model, { launch(card) }, { act(card, AppAction.APP_SETTINGS) }) { detailsFor = null }
             }
         }
+    }
+}
+
+/** [count] columns, each as wide as a card with the room around it. */
+private class AppColumns(private val count: Int) : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int) =
+        List(count) { CardWidth.roundToPx() + CardRoom.roundToPx() * 2 }
+
+    override fun equals(other: Any?) = other is AppColumns && other.count == count
+    override fun hashCode() = count
+}
+
+/** What lies in the lowest [height] cannot be tapped, only scrolled: a list goes on there without being seen. */
+private fun Modifier.notTouchedBelow(height: Dp) = pointerInput(height) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (down.position.y > size.height - height.toPx()) down.consume()
     }
 }
 
@@ -430,7 +551,8 @@ private fun Chip(text: String, dot: Color? = null, icon: Int? = null) {
 @Composable
 private fun HeaderActions(
     model: AppListModel, actions: AppScreenActions, chipButton: PopupButton, moreButton: PopupButton, onChip: () -> Unit, onMore: () -> Unit,
-) {
+    modifier: Modifier,
+) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     // Each on its own: a capsule around them would look like tabs to switch between (user, 2026-12-24)
     val chip = model.chip
     if (chip != null) GlassCapsule(onChip, stringResource(R.string.applist_chip_desc), end = 14.dp, menu = chipButton) {
@@ -448,7 +570,11 @@ private fun chipLabel(chip: NetworkChip): String {
 }
 
 @Composable
-private fun SelectedInfo(card: AppCard, model: AppListModel, actions: AppScreenActions, oneLine: Boolean, modifier: Modifier) {
+private fun SelectedInfo(
+    card: AppCard, model: AppListModel, actions: AppScreenActions, oneLine: Boolean, modifier: Modifier,
+    /** It is under something, and not at the bottom of the window. */
+    hangs: Boolean,
+) {
     val isRunning = model.runningId == card.app.appId
     val other = model.runningId != 0 && !isRunning
     val virtual = remember(card.app.appId, model.runningId, model.epoch) { actions.usesVirtualDisplay(card) }
@@ -474,10 +600,10 @@ private fun SelectedInfo(card: AppCard, model: AppListModel, actions: AppScreenA
         }
         return
     }
-    // One height for all names: it stands on its lower edge, and what goes away would jump with the upper one
+    // One height for all names: it stands on its lower edge, and what goes away would jump with the upper one. Unless it [hangs]
     Box(
         modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = InfoHeight * LocalDensity.current.fontScale).melt(says, spring = QuickSpring),
-        contentAlignment = Alignment.BottomStart,
+        contentAlignment = if (hangs) Alignment.TopStart else Alignment.BottomStart,
     ) { key(says) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             GlassText(card.name, GlassType.H1.copy(fontSize = 36.sp, letterSpacing = (-0.5).sp), maxLines = 2)
@@ -491,7 +617,7 @@ private fun SelectedInfo(card: AppCard, model: AppListModel, actions: AppScreenA
 }
 
 @Composable
-private fun HiddenBanner(count: Int, onHide: () -> Unit) {
+private fun HiddenBanner(count: Int, button: Modifier, onHide: () -> Unit) {
     Row(
         Modifier.heightIn(min = 44.dp).glass(GlassShapes.Pill).padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -503,7 +629,7 @@ private fun HiddenBanner(count: Int, onHide: () -> Unit) {
             Modifier.weight(1f, fill = false), maxLines = 2,
         )
         Box(
-            Modifier.heightIn(min = 32.dp).pressable(onHide).background(Color.White.copy(alpha = 0.14f), GlassShapes.Pill)
+            button.heightIn(min = 32.dp).pressable(onHide).background(Color.White.copy(alpha = 0.14f), GlassShapes.Pill)
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
         ) { GlassText(stringResource(R.string.applist_hidden_banner_hide), GlassType.Label.copy(fontSize = 13.sp)) }

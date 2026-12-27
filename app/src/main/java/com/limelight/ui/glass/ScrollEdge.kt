@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -110,6 +112,9 @@ class EdgeLook(internal vararg val stops: Pair<Dp, Float>) {
         val Button = EdgeLook(0.dp to 0.85f, 58.dp to 0.85f, 88.dp to 0.50f, 98.dp to 0.35f, 114.dp to 0.17f, 128.dp to 0.08f, 140.dp to 0f)
         /** Towards the edge of a panel: what [scrollEdgeFade] does. */
         val Panel = EdgeLook(*Array(9) { i -> 72.dp * (i / 8f) to 1f - smooth(0f, 1f, i / 8f) })
+
+        /** Over text that has no glass under it: nothing of the list up to [none], all of it from [all] on. */
+        fun text(none: Dp, all: Dp) = EdgeLook(0.dp to 1f, *Array(9) { i -> none + (all - none) * (i / 8f) to 1f - smooth(0f, 1f, i / 8f) })
     }
 }
 
@@ -129,25 +134,47 @@ internal fun BoxScope.ListEdges(
     list: LazyListState, top: EdgeLook, bottom: EdgeLook,
     /** Without blur the panel around the list has nothing to give: it is this colour. */
     panel: Color = GlassKind.Panel.flat,
-) {
-    val range = with(LocalDensity.current) { EdgeRange.toPx() }
-    val low = LocalConfiguration.current.screenHeightDp < LowWindow
-    ListEdge(list, if (low) top.short() else top, panel, Modifier.align(Alignment.TopCenter), up = true) {
-        if (list.firstVisibleItemIndex > 0) 1f else smooth(0f, range, list.firstVisibleItemScrollOffset.toFloat())
-    }
-    ListEdge(list, if (low) bottom.short() else bottom, panel, Modifier.align(Alignment.BottomCenter), up = false) {
+) = ListEdges(
+    list, top, bottom, panel,
+    before = { if (list.firstVisibleItemIndex > 0) Float.MAX_VALUE else list.firstVisibleItemScrollOffset.toFloat() },
+    after = {
         val at = list.layoutInfo
         val last = at.visibleItemsInfo.lastOrNull()
         when {
             last == null -> 0f
-            last.index < at.totalItemsCount - 1 -> 1f
-            else -> smooth(0f, range, (last.offset + last.size + at.afterContentPadding - at.viewportEndOffset).toFloat())
+            last.index < at.totalItemsCount - 1 -> Float.MAX_VALUE
+            else -> (last.offset + last.size + at.afterContentPadding - at.viewportEndOffset).toFloat()
         }
-    }
+    },
+)
+
+/** The same for a [grid] that scrolls up and down. */
+@Composable
+internal fun BoxScope.ListEdges(grid: LazyGridState, top: EdgeLook, bottom: EdgeLook) = ListEdges(
+    grid, top, bottom, GlassKind.Panel.flat,
+    before = { if (grid.firstVisibleItemIndex > 0) Float.MAX_VALUE else grid.firstVisibleItemScrollOffset.toFloat() },
+    after = {
+        val at = grid.layoutInfo
+        val last = at.visibleItemsInfo.lastOrNull()
+        when {
+            last == null -> 0f
+            last.index < at.totalItemsCount - 1 -> Float.MAX_VALUE
+            else -> (last.offset.y + last.size.height + at.afterContentPadding - at.viewportEndOffset).toFloat()
+        }
+    },
+)
+
+/** [before] and [after]: how much of the list is hidden there, in pixels. */
+@Composable
+private fun BoxScope.ListEdges(list: ScrollableState, top: EdgeLook, bottom: EdgeLook, panel: Color, before: () -> Float, after: () -> Float) {
+    val range = with(LocalDensity.current) { EdgeRange.toPx() }
+    val low = LocalConfiguration.current.screenHeightDp < LowWindow
+    ListEdge(list, if (low) top.short() else top, panel, Modifier.align(Alignment.TopCenter), up = true) { smooth(0f, range, before()) }
+    ListEdge(list, if (low) bottom.short() else bottom, panel, Modifier.align(Alignment.BottomCenter), up = false) { smooth(0f, range, after()) }
 }
 
 @Composable
-private fun ListEdge(list: LazyListState, look: EdgeLook, panel: Color, modifier: Modifier, up: Boolean, strength: () -> Float) {
+private fun ListEdge(list: ScrollableState, look: EdgeLook, panel: Color, modifier: Modifier, up: Boolean, strength: () -> Float) {
     val behind = LocalGlassBackdrop.current?.takeIf { GlassSupport.blur || !LocalOnGlass.current }
     var at by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     val shown = remember { Animatable(0f) }

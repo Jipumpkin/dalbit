@@ -153,6 +153,7 @@ private val SearchSpring = calmSpring(0.3f)
  * Put it in a full-size box inside the safe insets, above the content: when the status line's right end is
  * tapped, the pieces of the [StatusPanel] stand below it, over the darkened screen.
  * @param about what the screen is about just now, beside the title: it may change or go while that stays.
+ * @param below where the down key goes from the title row, for content that goes on behind the bar: that is not below it.
  */
 @Composable
 internal fun BoxScope.DalbitTopBar(
@@ -163,6 +164,7 @@ internal fun BoxScope.DalbitTopBar(
     backLabel: String = "",
     home: Boolean = false,
     search: BarSearch? = null,
+    below: FocusRequester? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     JoinScreens()
@@ -205,7 +207,8 @@ internal fun BoxScope.DalbitTopBar(
     // The screens start at a fixed distance below the bar
     LimitTextScale {
         Row(
-            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 48.dp).height(52.dp),
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 48.dp).height(52.dp)
+                .then(if (below != null) Modifier.focusProperties { down = below } else Modifier),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
