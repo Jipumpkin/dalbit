@@ -358,7 +358,9 @@ private fun glassOf(
                     if (GlassLook.clear < 0f) drawRect(GlassLook.paint(Color.Transparent, kind.solid))
                     drawRect(sheen)
                 } else {
-                    drawRect(GlassLook.paint(surface, solid(), thinner))
+                    val paint = GlassLook.paint(surface, solid(), thinner)
+                    // A button is too small to have bands
+                    if (kind == GlassKind.Plain) drawRect(paint) else drawGrained(paint)
                 }
             },
         )

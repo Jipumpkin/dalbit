@@ -632,7 +632,7 @@ internal fun colors(dark: Float, brightness: Float = 0f, contrast: Float = 1f, s
 }
 
 /** box: its middle and half its size. curve: its [SquircleCurve]. corner: the radius, and the one the lens takes for the way out. */
-private const val BoxShader = SquircleShader + """
+private const val BoxShader = SquircleShader + GrainShader + """
 uniform shader content;
 uniform float4 box;
 uniform float3 curve;
@@ -667,7 +667,7 @@ half4 main(float2 coord) {
         at -= (1.0 - sqrt(max(1.0 - k * k, 0.0))) * lens.y * way / max(length(way), 1e-4);
     }
     float3 c = content.eval(at).rgb;
-    c = mix(c, float3(fill.rgb), float(fill.a)) + glow;
+    c = mix(c, float3(fill.rgb), float(fill.a)) + glow + grain(coord);
     float lit = mix(0.05 + 0.95 * pow(abs(dot(wayOut(p, arc), light.xy)), 1.5), 0.6, light.z);
     c += lit * (line.y * clamp(outside + line.x + 0.5, 0.0, 1.0) + line.w * clamp(outside + line.z + 0.5, 0.0, 1.0));
     return half4(half3(min(c, 1.0) * cover), cover + (1.0 - cover) * ring);
