@@ -1,6 +1,6 @@
 // Toggle and slider after Kyant0/AndroidLiquidGlass (catalog LiquidToggle and LiquidSlider),
 // Apache License 2.0, https://github.com/Kyant0/AndroidLiquidGlass. Changes: Dalbit colours,
-// plain Boolean/Float parameters, and the flat versions below Android 13 (no lens shader).
+// plain Boolean/Float parameters, the edge of the knobs (KnobLens), and the flat versions below Android 13 (no lens shader).
 package com.limelight.ui.glass
 
 import androidx.compose.foundation.background
@@ -24,8 +24,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -47,14 +49,18 @@ import com.kyant.backdrop.backdrops.rememberBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
 import com.limelight.ui.glass.liquid.DampedDragAnimation
+import com.limelight.ui.glass.liquid.KnobRim
 import kotlinx.coroutines.flow.collectLatest
 import com.limelight.ui.glass.liquid.PillLight
 import com.limelight.ui.glass.liquid.SharedPill
+import com.limelight.ui.glass.liquid.knobLens
 import com.limelight.ui.glass.liquid.pillLens
 
 private val TrackColor = Color(0xFF787880).copy(alpha = 0.36f)
+
+/** Of the knob, in the picture of what is behind it: that is larger, but begins at the corner of the knob. */
+private fun DrawScope.middle(held: Float): Offset = KnobRim.room(this, held).let { center - Offset(it.toFloat(), it.toFloat()) }
 
 /**
  * On/off switch. The knob turns into a clear lens while held or dragged and squashes with its
@@ -143,7 +149,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
                         backdrop,
                         rememberBackdrop(trackBackdrop) { drawBackdrop ->
                             val progress = drag.pressProgress
-                            scale(lerp(2f / 3f, 0.75f, progress), lerp(0f, 0.75f, progress)) { drawBackdrop() }
+                            scale(lerp(2f / 3f, 0.75f, progress), lerp(0f, 0.75f, progress), middle(progress)) { drawBackdrop() }
                         },
                     ),
                     light = remember { PillLight.knob() },
@@ -151,7 +157,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
                     effects = {
                         val progress = drag.pressProgress
                         blur(8.dp.toPx() * (1f - progress))
-                        lens(5.dp.toPx() * progress, 10.dp.toPx() * progress, chromaticAberration = true)
+                        knobLens(progress, deep = 5.dp, amount = 10.dp, rim = KnobRim.Switch)
                     },
                     move = {
                         scaleX = drag.scaleX
@@ -259,7 +265,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                         backdrop,
                         rememberBackdrop(trackBackdrop) { drawBackdrop ->
                             val progress = drag.pressProgress
-                            scale(lerp(2f / 3f, 1f, progress), lerp(0f, 1f, progress)) { drawBackdrop() }
+                            scale(lerp(2f / 3f, 1f, progress), lerp(0f, 1f, progress), middle(progress)) { drawBackdrop() }
                         },
                     ),
                     light = remember { PillLight.knob() },
@@ -267,7 +273,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                     effects = {
                         val progress = drag.pressProgress
                         blur(8.dp.toPx() * (1f - progress))
-                        lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = true)
+                        knobLens(progress, deep = 10.dp, amount = 14.dp, rim = KnobRim.Slider)
                     },
                     move = {
                         scaleX = drag.scaleX
