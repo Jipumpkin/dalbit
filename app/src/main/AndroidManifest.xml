@@ -135,8 +135,12 @@
                 <data android:pathPattern=".*\.art" />
             </intent-filter>
         </activity>
+        <!-- "behind": a screen opens the way the one under it is. Without it a phone held upright draws the new screen upright
+             first and turns it once ArtemisApplication asks for landscape. Not "sensorLandscape": tablets are used upright too.
+             Game has none: a shortcut opens it right over the launcher, and it would lock a tablet's stream the way that one is. -->
         <activity
             android:name=".AppView"
+            android:screenOrientation="behind"
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true"
@@ -155,6 +159,7 @@
             android:name=".preferences.ControlDeckProfilesActivity"
             android:exported="false"
             android:enableOnBackInvokedCallback="true"
+            android:screenOrientation="behind"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
             android:theme="@style/SettingsTheme" />
@@ -169,6 +174,7 @@
             android:name=".ui.settings.SettingsActivity"
             android:exported="false"
             android:resizeableActivity="true"
+            android:screenOrientation="behind"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme">
@@ -240,6 +246,7 @@
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection">
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
+            android:screenOrientation="behind"
         </activity>
 
 
@@ -249,6 +256,7 @@
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"/>
 
         <!-- 无障碍 实体键盘 屏蔽某些快捷键 -->
+            android:screenOrientation="behind"
         <service
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:name="com.limelight.KeyboardAccessibilityService"

@@ -4506,6 +4506,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
      *
      * Behavior:
      * - If the app is in secondary display mode:
+        // Dalbit: phones are landscape only
+        if (ArtemisApplication.isPhone(this)) return;
+
      *   - Applies the user's saved mouse mode if it's one of the supported modes:
      *     "Trackpad Natural", "Trackpad Gaming", or "Disabled".
      *   - Otherwise, defaults to applying the "Trackpad Natural" mode.

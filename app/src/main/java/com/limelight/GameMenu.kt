@@ -72,6 +72,8 @@ class GameMenu @JvmOverloads constructor(
     private val onStream get() = host === game
 
     private fun str(id: Int, vararg args: Any): String = host.getString(id, *args)
+    /** Phones are landscape only. */
+    private val canRotate get() = !ArtemisApplication.isPhone(game)
 
     // --- Leaving the menu ---
 
@@ -103,17 +105,18 @@ class GameMenu @JvmOverloads constructor(
 
     private fun quick() = quick(null)
 
-    /** The dock at the bottom: what is being streamed, the ways out, and nine tools. It comes out of [from], a button on the stream. */
+    /** The dock at the bottom: what is being streamed, the ways out, and up to nine tools. It comes out of [from], a button on the stream. */
     private fun quick(from: View?): Unit = window.present(TintPage(TintGround.DOCK, name = "quick") { ui ->
         val gyro = game.controllerHandler?.gyroAssistant
-        val tiles = listOf(
+        val tiles = listOfNotNull(
             DockTile(str(R.string.game_menu_upload_clipboard), R.drawable.gl_ic_clip_up) { leaveFocused { game.sendClipboard(true) } },
             DockTile(str(R.string.game_menu_fetch_clipboard), R.drawable.gl_ic_clip_down) { leaveFocused { game.getClipboard(0) } },
             DockTile(str(R.string.dock_keyboard), R.drawable.gl_ic_keyboard) { leaveFocused(game::toggleKeyboard) },
             DockTile(str(R.string.dock_zoom), R.drawable.gl_ic_zoom) { leaveFocused(game::toggleZoomMode) }
                 .apply { on = game.isZoomModeEnabled },
             if (game.allowChangeMouseMode || !onStream) DockTile(str(R.string.mouse_page_title), R.drawable.gl_ic_mouse) { mouse() }
-            else DockTile(str(R.string.game_menu_rotate_screen), R.drawable.gl_ic_rotate) { leaveFocused(game::rotateScreen) },
+            else if (canRotate) DockTile(str(R.string.game_menu_rotate_screen), R.drawable.gl_ic_rotate) { leaveFocused(game::rotateScreen) }
+            else null,
             DockTile(str(R.string.gyro_menu_title), R.drawable.gl_ic_gyro) { gyro() }
                 .apply { on = gyro != null && gyro.hasGyroscope && gyro.mode != GyroAssistant.Mode.OFF },
             DockTile(str(R.string.game_menu_server_cmd), R.drawable.gl_ic_terminal) { serverCommands() },
@@ -203,7 +206,7 @@ class GameMenu @JvmOverloads constructor(
 
     private fun advanced(): Unit = page(str(R.string.game_menu_advanced), 560, R.string.quick_menu_title, ::quick) { ui ->
         val rows = ArrayList<TintRow>()
-        if (onStream && game.allowChangeMouseMode) rows += TintRow(str(R.string.game_menu_rotate_screen)).apply {
+        if (canRotate && onStream && game.allowChangeMouseMode) rows += TintRow(str(R.string.game_menu_rotate_screen)).apply {
             icon = R.drawable.gl_ic_rotate
             onClick = { leaveFocused(game::rotateScreen) }
         }

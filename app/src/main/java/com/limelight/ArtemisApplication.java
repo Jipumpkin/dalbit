@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
+import android.content.res.TypedArray;
 import android.os.Bundle;
 
 import com.limelight.ui.status.Notice;
@@ -24,7 +25,7 @@ public class ArtemisApplication extends Application {
         // Dalbit: on phones every screen is landscape (Game applies it in its own orientation logic)
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
-                if (isPhone(activity) && !(activity instanceof Game)) {
+                if (isPhone(activity) && !(activity instanceof Game) && !isTranslucent(activity)) {
                     activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 }
                 com.limelight.ui.ThemeMode.onCreated(activity);
@@ -38,6 +39,16 @@ public class ArtemisApplication extends Application {
             @Override public void onActivitySaveInstanceState(Activity activity, Bundle outState) {}
             @Override public void onActivityDestroyed(Activity activity) {}
         });
+    }
+
+    /** One the screen below shows through: it has that one's orientation, and Android 8.0 closes the app if it asks for its own. */
+    private static boolean isTranslucent(Activity activity) {
+        TypedArray style = activity.obtainStyledAttributes(new int[]{android.R.attr.windowIsTranslucent});
+        try {
+            return style.getBoolean(0, false);
+        } finally {
+            style.recycle();
+        }
     }
 
     /** A phone-sized screen (smallest width under 600dp), as opposed to a tablet. */
