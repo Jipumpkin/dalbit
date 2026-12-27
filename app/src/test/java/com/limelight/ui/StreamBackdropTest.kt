@@ -133,6 +133,46 @@ class StreamBackdropTest {
         assertEquals(clear.getPixel(5, 5), blurred.getPixel(5, 5)) // Outside the round corner
     }
 
+    /** A menu, a notice and the buttons can be there at the same time, and there is one picture. */
+    @Test fun `one that goes takes nothing from the others`() {
+        val backdrop = StreamBackdrop(ApplicationProvider.getApplicationContext()) { null }
+        backdrop.add("buttons") {}
+        assertEquals(StreamBackdrop.BUTTON_BLUR, backdrop.softness)
+        backdrop.add("menu", 14f, true) {}
+        backdrop.add("notice", 14f, true) {}
+        backdrop.hold("menu", true)
+        backdrop.hold("notice", true)
+        backdrop.hold("notice", false)
+        assertTrue(backdrop.held)
+        backdrop.remove("menu")
+        assertFalse(backdrop.held)
+        assertTrue(backdrop.alsoFine)
+        assertEquals(14f, backdrop.softness)
+        backdrop.remove("notice")
+        assertFalse(backdrop.alsoFine)
+        assertEquals(StreamBackdrop.BUTTON_BLUR, backdrop.softness)
+        // Of one that is not there it means nothing
+        backdrop.hold("notice", true)
+        assertFalse(backdrop.held)
+    }
+
+    /** One choice for the quick menu, the menus after it and the notices, for the device. */
+    @Test fun `the menus are of glass unless the tint is chosen`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        prefs.edit().clear().commit()
+        assertTrue(PreferenceConfiguration.readPreferences(context, prefs).menuGlass)
+        prefs.edit().putString(PreferenceConfiguration.STREAM_MENU_LOOK, "tint").commit()
+        assertFalse(PreferenceConfiguration.readPreferences(context, prefs).menuGlass)
+        val spec = com.limelight.preferences.SettingsRegistry.find(PreferenceConfiguration.STREAM_MENU_LOOK)!!
+        assertEquals("liquid", spec.default)
+        assertFalse(spec.key in com.limelight.profiles.SettingsLayers.OVERRIDABLE)
+        assertTrue(SettingRequirements(context).met(SettingRequirement.STREAM_GLASS))
+    }
+
+    @Test @Config(sdk = [30]) fun `on Android 11 there is nothing to choose`() =
+        assertFalse(SettingRequirements(ApplicationProvider.getApplicationContext()).met(SettingRequirement.STREAM_GLASS))
+
     @Test fun `the choice counts only where it is offered`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(context.packageManager).setSystemFeature("android.hardware.touchscreen", true)

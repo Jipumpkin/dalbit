@@ -92,9 +92,10 @@ class TintRadio(context: Context, private val on: Boolean) : View(context) {
 
 /**
  * `.cap-bar` in the kit: a few choices side by side; a light capsule slides to the one in use.
- * With [fill] they share the width they are given. An index of -1: none of them is.
+ * With [fill] they share the width they are given. An index of -1: none of them is. [glass]: it lies on that, which can be
+ * lighter than the tint. Its ground is a darker one there, so that the words can be read.
  */
-class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, fill: Boolean, private val onPick: (Int) -> Unit) :
+class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, fill: Boolean, glass: Boolean = false, private val onPick: (Int) -> Unit) :
     FrameLayout(context) {
 
     private val d = resources.displayMetrics.density
@@ -111,7 +112,7 @@ class TintSegments(context: Context, labels: List<CharSequence>, selected: Int, 
 
     init {
         setWillNotDraw(false)
-        background = TintDrawable.card(context, -1f)
+        background = TintDrawable.card(context, -1f, if (glass) Tint.DARK else Tint.FILL)
         row.orientation = LinearLayout.HORIZONTAL
         val gap = (4 * d).roundToInt()
         row.setPadding(gap, 0, gap, 0)

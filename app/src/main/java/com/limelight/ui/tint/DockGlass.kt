@@ -2,6 +2,7 @@
 // that of Kyant's lens (circleMap in its Shaders.kt). The shadow, and the rim where there is no picture, are those of the buttons (DeckGlass).
 package com.limelight.ui.tint
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -16,10 +17,12 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
+import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
+import com.limelight.Game
 import com.limelight.binding.input.advance_setting.element.DeckGlass
 import com.limelight.ui.StreamBackdrop
 import com.limelight.ui.glass.GlassLook
@@ -39,12 +42,14 @@ import kotlin.math.roundToInt
 internal enum class DockLook(private val fill: Color, private val dim: Float, private val clearDim: Float, private val thinner: Float, private val flat: Int) {
     PLAIN(Color(20, 20, 23, 138), 0.30f, 0.45f, 0.5f, Dock.FILL),
     DANGER(Color(214, 52, 44, 158), 0.60f, 0.60f, 0.2f, 0xCC781C18.toInt()),
-    WARN(Color(190, 112, 8, 158), 0.60f, 0.60f, 0.2f, 0xCC6E4208.toInt());
+    WARN(Color(190, 112, 8, 158), 0.60f, 0.60f, 0.2f, 0xCC6E4208.toInt()),
+    /** A panel or a notice: fainter words can be read on it too, and on a card on it. */
+    PANEL(Color(20, 20, 23, 138), 0.47f, 0.61f, 0.5f, TintDrawable.DEFAULT_FILL);
 
     /** Over the picture, of which there is [shown]. */
     fun paint(shown: Float): Color {
-        // The plain one is what the button is on the stream; the others do not get clearer, as white words are on them
-        val tint = if (this == PLAIN) Color(GlassLook.tint(flat)) else GlassLook.paint(Color(flat), Color(flat).copy(alpha = 1f), 0f)
+        // The plain one is what the button is on the stream, the panel what it is without glass; the others do not get clearer, as white words are on them
+        val tint = if (this == PLAIN || this == PANEL) Color(GlassLook.tint(flat)) else GlassLook.paint(Color(flat), Color(flat).copy(alpha = 1f), 0f)
         if (shown <= 0f) return tint
         val glass = GlassLook.paint(fill, Color(flat).copy(alpha = 1f), thinner).compositeOver(Color.Black.copy(alpha = GlassLook.dim(dim, clearDim)))
         return mixed(tint, glass, shown.coerceAtMost(1f))
@@ -71,10 +76,11 @@ internal class DockShade(private val density: Float, text: String = TEXT) {
      * @param picture what is seen through it, and [seen] how much of that there is, up to 1
      * @param tint the paint where there is no picture, and [fill] the even one over the picture
      * @param pane it gets the paint that keeps the colours; else it is a pill, which has words closer to its edge
+     * @param deep that paint is the darker one ([DockValues.Tone])
      * @param alpha how much there is of all of it, and [edge] how much there is of the shadow and the rim besides
      */
     fun draw(canvas: Canvas, l: Float, t: Float, r: Float, b: Float, curve: SquircleCurve, picture: DockPicture?, seen: Float,
-             tint: Color, fill: Color, pane: Boolean, alpha: Float, edge: Float) {
+             tint: Color, fill: Color, pane: Boolean, alpha: Float, edge: Float, deep: Boolean = false) {
         val m = if (picture == null) 0f else seen.coerceIn(0f, 1f)
         // Each time: it keeps what the picture was as it was given
         shader.setInputShader("picture", picture?.soft ?: nothing)
@@ -93,7 +99,7 @@ internal class DockShade(private val density: Float, text: String = TEXT) {
         shader.setFloatUniform("dp", density)
         // In a small piece less of both: it must not reach over the middle and show the other side
         val room = min(r - l, b - t) / 2
-        val tone = DockValues.Tone(GlassLook.clear)
+        val tone = DockValues.Tone(GlassLook.clear, deep)
         val few = (DockValues.bend / 8).coerceIn(0f, 1f)
         val depth = if (DockValues.bend > 0f) min(DockValues.depth * density, 0.65f * room) else 0f
         shader.setFloatUniform("lens", depth, min(DockValues.bend * density, room),
@@ -120,6 +126,10 @@ internal class DockShade(private val density: Float, text: String = TEXT) {
          * each other: this is what is on the screen (measured on a tablet, 2026-12-26).
          */
         private const val SHADOW = 0.105f
+        /** One for all: making it takes a moment, and a notice comes in the middle of a game. Main thread only. */
+        private var made: DockShade? = null
+        fun of(density: Float): DockShade = made?.takeIf { it.density == density } ?: DockShade(density).also { made = it }
+
         private const val SHADOW_WIDE = 11f
 
         /**
@@ -219,8 +229,9 @@ half4 main(float2 at) {
 }
 
 /**
- * The glass of the quick menu over a stream: one pane under all the tiles, and the pills over them. The game shows through it
- * blurred. It is not drawn into bitmaps, as the pane changes its size on every frame while it grows out of a button.
+ * The glass of what lies over a stream: in the quick menu one pane under all the tiles, and the pills over them; the panels of the
+ * other menus and the notices ([DockPane]). The game shows through it blurred. It is not drawn into bitmaps, as the pane changes
+ * its size on every frame while it grows out of a button. Each window or notice has its own, and all share the [backdrop].
  */
 @RequiresApi(31)
 internal class DockGlass(context: Context, private val backdrop: StreamBackdrop) {
@@ -229,7 +240,7 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
     /** For Android 12, which has no shader to draw it all at once. */
     private val edges = HashMap<Triple<Int, Int, Int>, Bitmap>()
     private val pieces = SquirclePieces()
-    private val shaded by lazy(LazyThreadSafetyMode.NONE) { if (Build.VERSION.SDK_INT >= 33 && GlassSupport.shader) DockShade(density) else null }
+    private val shaded by lazy(LazyThreadSafetyMode.NONE) { if (Build.VERSION.SDK_INT >= 33 && GlassSupport.shader) DockShade.of(density) else null }
     private var bold = 0f
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     // Its pieces meet: with soft edges there would be lines between them
@@ -241,22 +252,13 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
     fun open(redraw: () -> Unit) {
         if (bold != GlassLook.bold) edges.clear()
         bold = GlassLook.bold
-        backdrop.softness = GlassLook.haze(BLUR).coerceAtLeast(1f)
-        backdrop.alsoFine = shaded != null && DockValues.fine && GlassLook.haze(BLUR) > 0f
-        backdrop.add(this, redraw)
+        backdrop.add(this, GlassLook.haze(BLUR).coerceAtLeast(1f), shaded != null && DockValues.fine && GlassLook.haze(BLUR) > 0f, redraw)
     }
 
     /** It [moves] over the stream or changes its size. */
-    fun moves(moves: Boolean) {
-        backdrop.held = moves
-    }
+    fun moves(moves: Boolean) = backdrop.hold(this, moves)
 
-    fun close() {
-        backdrop.held = false
-        backdrop.softness = StreamBackdrop.BUTTON_BLUR
-        backdrop.alsoFine = false
-        backdrop.remove(this)
-    }
+    fun close() = backdrop.remove(this)
 
     /**
      * Draws a piece with the corners [corner] on [view], which [canvas] is of. [radius]: the corners it has
@@ -273,7 +275,7 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
             val behind = if (hidden || far <= 0f) null else backdrop.behind(view, canvas, far)
             val picture = behind?.shader?.let { DockPicture(it, backdrop.fine, backdrop.film) }
             shaded.draw(canvas, l, t, r, b, SquircleCurve(r - l, b - t, round), picture, (behind?.alpha ?: 0) / 255f,
-                look.paint(if (hidden) far else 0f), look.paint(1f), pane, alpha, alpha * far)
+                look.paint(if (hidden) far else 0f), look.paint(1f), pane, alpha, alpha * far, look == DockLook.PANEL)
             return
         }
         val picture = if (hidden || far <= 0f) null else backdrop.behind(view, canvas, alpha * far)
@@ -332,5 +334,49 @@ internal class DockGlass(context: Context, private val backdrop: StreamBackdrop)
         const val CORNER = 32
         const val ROOM = 6
         private const val ROOMS = 4
+
+        /** For what lies over [stream]. Null where that can't be copied (Android 11 and older), and where the user chose the tint. */
+        fun over(stream: Game): DockGlass? =
+            if (Build.VERSION.SDK_INT < 31 || !GlassSupport.blur || !stream.prefConfig.menuGlass) null
+            else stream.streamBackdrop?.let { DockGlass(stream, it) }
+    }
+}
+
+/**
+ * The [glass] under [words], in the same parent and before them. Something of its own: with every picture of the game it alone is
+ * recorded again, and no more of the screen is drawn than it covers with its shadow. [radius] is in pixels, below 0 for a capsule.
+ */
+@RequiresApi(31)
+@SuppressLint("ViewConstructor")
+internal class DockPane(private val glass: DockGlass, private val words: View, private val radius: Float) : View(words.context) {
+    private val room = 24 * resources.displayMetrics.density
+
+    /** How much there is of it. */
+    var level = 1f
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        // It takes no room, and what it lies under is placed after it
+        layoutParams = FrameLayout.LayoutParams(0, 0)
+        words.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fit() }
+    }
+
+    private fun fit() = layout(0, 0, 0, 0)
+
+    /** Wherever its parent wants it, it is around the words. */
+    override fun layout(l: Int, t: Int, r: Int, b: Int) {
+        val out = room.roundToInt()
+        super.layout(words.left - out, words.top - out, words.right + out, words.bottom + out)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (words.width == 0 || words.height == 0) return
+        val out = room.roundToInt().toFloat()
+        val r = if (radius < 0f) words.height / 2f else radius
+        glass.draw(canvas, this, out, out, width - out, height - out, r, r, DockLook.PANEL, level)
     }
 }

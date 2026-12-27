@@ -146,4 +146,12 @@
     <string name="title_glass_clarity">유리 투명도</string>
     <string name="summary_glass_clarity">메뉴, 창, 버튼의 유리로 뒤가 비치는 정도입니다. 50%가 기본 모양입니다</string>
     <string name="detail_glass_clarity" formatted="false">메뉴, 창, 버튼과 스트리밍 중에 뜨는 메뉴로 뒤가 비치는 정도입니다. 게임 버튼은 배치 편집에서 따로 정합니다.\n\n• 0%: 유리를 완전히 칠해서 뒤가 보이지 않습니다. 글자가 가장 잘 읽힙니다.\n• 50%: 기본 모양입니다.\n• 100%: 흐림과 칠이 옅어져서 뒤가 가장 잘 보입니다. 밝은 그림 위에서는 작은 글자가 덜 또렷할 수 있습니다.\n\n안드로이드 14 이상에서 기기의 색 대비를 높이면, 이 값과 상관없이 유리를 어둡게 칠하고 테두리를 굵게 그립니다.</string>
+    <!-- What the menus and notices over the stream are made of -->
+    <string name="title_stream_menu_look">스트리밍 중 메뉴 UI</string>
+    <string name="summary_stream_menu_look">스트리밍 중에 뜨는 빠른 메뉴, 고급 메뉴, 알림의 바탕입니다. 틴트가 배터리를 덜 씁니다. 다음 스트리밍부터 적용됩니다</string>
+    <string-array name="stream_menu_look_names">
+        <item>리퀴드글래스</item>
+        <item>틴트</item>
+    </string-array>
+    <string name="detail_stream_menu_look" formatted="false">빠른 메뉴와 거기서 여는 메뉴, 알림이 함께 바뀝니다.\n\n• 리퀴드글래스: 뒤의 게임이 흐리게 비치고 가장자리에서 휩니다.\n• 틴트: 어두운 반투명 색입니다. 영상을 복사하지 않아 배터리를 덜 씁니다.\n\n절전 모드에서는 리퀴드글래스도 게임이 비치지 않는 어두운 바탕이 됩니다. Control Deck과 배치 편집은 바뀌지 않습니다. 다음 스트리밍부터 적용됩니다.</string>
 </resources>

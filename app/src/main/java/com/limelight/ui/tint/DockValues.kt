@@ -8,7 +8,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * How the glass of the quick menu looks from Android 13 on. All of it is here, with the names and in the units of the line "코드 값" that the
+ * How the glass of the menus and notices over the stream looks from Android 13 on. All of it is here, with the names and in the units of the line "코드 값" that the
  * prototype copies: a number from there goes in as it is. What that has and is not here (mirror, fringe, inner, spread) was chosen to be 0
  * and is not built; clear is the setting [GlassLook.PREF].
  *
@@ -66,11 +66,12 @@ internal object DockValues {
      * The paint that keeps the colours: a picture as bright as y becomes slope * y / (1 + (slope / top - 1) * y) bright, so white is [top], and
      * the darker it is the more there is of the grey [floor]. White words can be read on all of it, and nothing dark gets lighter than
      * under the even paint. Painted (below 0 of [GlassLook.clear]) it turns into that one colour, as all glass does.
+     * [deep]: for fainter and smaller words, and those on a card, which is lighter (ui-prototype/t1).
      */
-    class Tone(clear: Float) {
+    class Tone(clear: Float, deep: Boolean = false) {
         private val up = clear.coerceIn(0f, 1f)
-        val slope = 0.50f + (0.54f - 0.50f) * up
-        val top = 0.38f + (0.43f - 0.38f) * up
+        val slope = if (deep) 0.44f + (0.47f - 0.44f) * up else 0.50f + (0.54f - 0.50f) * up
+        val top = if (deep) 0.29f + (0.31f - 0.29f) * up else 0.38f + (0.43f - 0.38f) * up
         val floor = 0.026f + (0.008f - 0.026f) * up
         val painted = (-clear).coerceIn(0f, 1f)
 

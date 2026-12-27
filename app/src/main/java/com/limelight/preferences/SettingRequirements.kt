@@ -10,6 +10,7 @@ import android.os.Vibrator
 import android.view.Display
 import android.view.WindowManager
 import com.limelight.ui.StreamBackdrop
+import com.limelight.ui.glass.GlassSupport
 
 /** Answers [SettingRequirement] for this device; rows whose need is not met are hidden. */
 class SettingRequirements(private val context: Context) {
@@ -38,6 +39,7 @@ class SettingRequirements(private val context: Context) {
             vibrator?.hasVibrator() == true && vibrator.hasAmplitudeControl()
         SettingRequirement.HDR10 -> hasHdr10()
         SettingRequirement.STREAM_BLUR -> packages.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN) && StreamBackdrop.isOffered(context)
+        SettingRequirement.STREAM_GLASS -> GlassSupport.blur
     }
 
     private fun has(type: Int) = sensors?.getDefaultSensor(type) != null

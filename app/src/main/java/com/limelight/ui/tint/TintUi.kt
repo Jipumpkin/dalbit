@@ -44,6 +44,10 @@ object Tint {
     const val TEXT = 0xFFFFFFFF.toInt()
     const val TEXT2 = 0xBDFFFFFF.toInt()
     const val TEXT3 = 0x99FFFFFF.toInt()
+    /** [TEXT2] on the row in use, on glass: that is the lightest ground there is. */
+    const val ON_CHOSEN = 0xE6FFFFFF.toInt()
+    /** The ground of [TintSegments] on glass. */
+    const val DARK = 0x1A000000
     const val FILL = 0x12FFFFFF
     const val FILL2 = 0x1FFFFFFF
     const val PRESS = 0x1AFFFFFF
@@ -110,10 +114,16 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     /** What a page is made of that can grow out of a button: each comes when there is ground under it. */
     internal val parts = ArrayList<View>()
 
-    /** Not null: the dock is made of glass. Then it is [pane], under the tiles, that grows out of a button, and [apart] is what lies over it. */
+    /** Not null: all is made of glass. In the dock it is [pane], under the tiles, that grows out of a button, and [apart] is what lies over it. */
     internal var glass: DockGlass? = null
+    /** That of a panel, under its [words]. */
+    internal var plate: DockPane? = null
     internal var pane: View? = null
     internal val apart = ArrayList<View>()
+
+    /** The faintest words, and coloured ones on a ground of their colour: glass over a bright picture takes more than the tint does. */
+    val faint: Int get() = if (glass != null) Tint.TEXT2 else Tint.TEXT3
+    private fun inked(color: Int) = if (glass != null) Tint.TEXT else color
 
     private val syncs = ArrayList<() -> Unit>()
 
@@ -211,7 +221,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     /** `.pill.lg` in the kit. */
     fun button(action: TintAction): View {
         val style = action.style
-        val ink = if (style == TintAction.Style.DANGER) Tint.DANGER_TEXT else Tint.TEXT
+        val ink = if (style == TintAction.Style.DANGER) inked(Tint.DANGER_TEXT) else Tint.TEXT
         val fill = when (style) {
             TintAction.Style.ACCENT -> Tint.ACCENT
             TintAction.Style.DANGER -> Tint.DANGER_FILL
@@ -235,12 +245,20 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     fun panel(maxWidthDp: Int, content: LinearLayout): View {
         val pad = dp(if (compact) 16 else 22)
         content.setPadding(pad, pad, pad, pad)
-        content.background = TintDrawable.create(context, if (compact) 34f else 44f)
+        val radius = if (compact) 34f else 44f
+        val glass = glass
+        if (glass == null || Build.VERSION.SDK_INT < 31) content.background = TintDrawable.create(context, radius)
+        else plate = DockPane(glass, content, radius * density)
         words = content
         // Swallows the taps that would otherwise count as outside
         content.setOnTouchListener { _, _ -> true }
         return FrameLayout(context).apply {
             val room = dp(widthDp) - 2 * panelMargin
+            plate?.let {
+                // Its shadow reaches into the margin
+                clipToPadding = false
+                addView(it)
+            }
             addView(content, FrameLayout.LayoutParams(minOf(dp(maxWidthDp), room),
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             setPadding(0, panelMargin, 0, panelMargin)
@@ -429,7 +447,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
 
         val texts = column(1)
         texts.addView(text(r.label, 16f, r.ink))
-        val caption = text(r.caption, 12f, Tint.TEXT3)
+        val caption = text(r.caption, 12f, if (glass != null && r.radio == true) Tint.ON_CHOSEN else faint)
         caption.visibility = if (r.caption.isNullOrEmpty()) View.GONE else View.VISIBLE
         texts.addView(caption)
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -445,7 +463,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         }
         r.end?.let { if (it.isClickable) round(it) else row.addView(it) }
         r.value?.let {
-            row.addView(text(it, 13f, Tint.TEXT3).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            row.addView(text(it, 13f, faint).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         }
         r.detail?.let { detail ->
             var open = false
@@ -454,12 +472,12 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
                 caption.text = if (open) detail else r.caption
                 caption.visibility = if (open || !r.caption.isNullOrEmpty()) View.VISIBLE else View.GONE
             }
-            (info as ImageView).imageTintList = ColorStateList.valueOf(Tint.TEXT3)
+            (info as ImageView).imageTintList = ColorStateList.valueOf(faint)
             round(info)
         }
         val toggle = (r.switchState?.invoke() ?: r.switchOn)?.let { on -> TintToggle(context).apply { set(on, false) }.also { row.addView(it) } }
         r.switchState?.let { state -> syncs.add { if (toggle!!.isOn != state()) toggle.set(state(), row.isShown) } }
-        if (r.chevron) row.addView(icon(R.drawable.gl_ic_chev, 16, Tint.TEXT3).apply {
+        if (r.chevron) row.addView(icon(R.drawable.gl_ic_chev, 16, faint).apply {
             (layoutParams as LinearLayout.LayoutParams).rightMargin = -dp(4)
         })
 
@@ -539,7 +557,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     }
 
     fun badge(label: CharSequence, ink: Int = Tint.WARN_TEXT, fill: Int = 0x38FF9F0A): View =
-        text(label, 12f, ink).apply {
+        text(label, 12f, inked(ink)).apply {
             background = TintDrawable.card(context, -1f, fill)
             setPadding(dp(9), dp(3), dp(9), dp(3))
             maxLines = 1
@@ -548,8 +566,8 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     /** A small light line of help under or over a card. */
     fun note(label: CharSequence, icon: Int = 0): View = line(8).apply {
         setPadding(dp(6), 0, dp(6), 0)
-        if (icon != 0) addView(icon(icon, 16, Tint.TEXT3))
-        addView(text(label, 13f, Tint.TEXT3), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (icon != 0) addView(icon(icon, 16, faint))
+        addView(text(label, 13f, faint), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     }
 
     /** Above a phone's keyboard a [panel]'s [content] only has room for what is typed into: [rest] and the edges go while it is open. */

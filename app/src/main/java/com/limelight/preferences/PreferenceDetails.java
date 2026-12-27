@@ -49,6 +49,7 @@ public final class PreferenceDetails {
         DETAILS.put("checkbox_enable_fullexdisplay", R.string.detail_full_external_display);
         DETAILS.put("checkbox_enable_audiofx", R.string.detail_audiofx);
         DETAILS.put(com.limelight.ui.glass.GlassLook.PREF, R.string.detail_glass_clarity);
+        DETAILS.put(PreferenceConfiguration.STREAM_MENU_LOOK, R.string.detail_stream_menu_look);
         // Controller
         DETAILS.put("checkbox_usb_driver", R.string.detail_usb_driver);
         DETAILS.put("checkbox_usb_bind_all", R.string.detail_usb_bind_all);

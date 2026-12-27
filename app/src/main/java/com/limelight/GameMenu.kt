@@ -4,7 +4,6 @@ package com.limelight
 
 import android.app.Activity
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
@@ -13,7 +12,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.limelight.ui.glass.GlassSupport
 import com.limelight.ui.status.Notice
 import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.GyroAssistant
@@ -56,7 +54,7 @@ class GameMenu @JvmOverloads constructor(
     class MenuOption(val label: String, val icon: Int, val on: Boolean, val onChange: Runnable)
 
     private val window by lazy {
-        TintWindow(host, glass()).apply {
+        TintWindow(host, if (onStream) DockGlass.over(game) else null).apply {
             setOnDismissListener {
                 val next = afterwards
                 afterwards = null
@@ -64,10 +62,6 @@ class GameMenu @JvmOverloads constructor(
             }
         }
     }
-
-    /** The quick menu is of glass where it lies over the stream and that can be copied (Android 12). */
-    private fun glass(): DockGlass? =
-        if (Build.VERSION.SDK_INT < 31 || !onStream || !GlassSupport.blur) null else game.streamBackdrop?.let { DockGlass(host, it) }
 
     private val handler = Handler(Looper.getMainLooper())
     private var device: GameInputDevice? = null
@@ -286,7 +280,7 @@ class GameMenu @JvmOverloads constructor(
             }
             val ends = ui.line()
             for (end in listOf(R.string.trackpad_speed_slow, R.string.trackpad_speed_fast)) {
-                ends.addView(ui.text(str(end), 13f, Tint.TEXT3).apply {
+                ends.addView(ui.text(str(end), 13f, ui.faint).apply {
                     gravity = if (end == R.string.trackpad_speed_slow) Gravity.START else Gravity.END
                 }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
@@ -312,7 +306,7 @@ class GameMenu @JvmOverloads constructor(
         val line = if (narrow) ui.column(8) else ui.line(12)
         if (narrow) line.setPadding(0, ui.dp(4), 0, ui.dp(4))
         line.addView(ui.text(label, 16f), if (narrow) matchWidth() else weighted())
-        val bar = TintSegments(host, choices, selected, narrow, onPick)
+        val bar = TintSegments(host, choices, selected, narrow, ui.glass != null, onPick)
         bar.contentDescription = label
         line.addView(bar, LinearLayout.LayoutParams(
             if (narrow) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT, ui.dp(48)))
@@ -365,7 +359,7 @@ class GameMenu @JvmOverloads constructor(
                 minimumHeight = ui.dp(if (ui.compact) 56 else 64)
                 setPadding(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(6))
                 addView(ui.text(name, 15f, bold = true))
-                if (note != null) addView(ui.text(note, 12f, Tint.TEXT3))
+                if (note != null) addView(ui.text(note, 12f, ui.faint))
             }
             ui.pressable(tile, Tint.FILL, 22f, true) { leave { game.sendKeys(codes) } }
             if (ui.firstFocus == null) ui.firstFocus = tile

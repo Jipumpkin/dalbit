@@ -42,7 +42,7 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     private val power = context.getSystemService(PowerManager::class.java)
     private val main = Handler(Looper.getMainLooper())
     private val softener = Softener(context.resources.displayMetrics.density)
-    private val users = LinkedHashMap<Any, () -> Unit>()
+    private val users = LinkedHashMap<Any, User>()
     private var worker: HandlerThread? = null
     private var workerHandler: Handler? = null
     private var copy: Bitmap? = null
@@ -67,24 +67,21 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var over = 0
 
-    /** How soft the picture is, in dp. The same for all the glass there is. */
-    @Volatile var softness = BUTTON_BLUR
+    private class User(val softness: Float?, val fine: Boolean, val redraw: () -> Unit) {
+        var moves = false
+    }
 
-    /**
-     * While glass moves the picture it has will do: a copy is taken by the thread that draws the window, which would be late with
-     * the movement. The first one is taken all the same.
-     */
+    /** How soft the picture is, in dp. The same for all the glass there is: words on some of it need more than the buttons do. */
+    @Volatile var softness = BUTTON_BLUR
+        private set
+    /** Some of the glass moves: see [hold]. */
     var held = false
-        set(value) {
-            field = value
-            if (value || !waits) return
-            waits = false
-            if (going) main.post(next)
-        }
+        private set
     private var waits = false
 
     /** Whether [fine] is wanted, too. */
     @Volatile var alsoFine = false
+        private set
     private var finePicture: BitmapShader? = null
     /** The same picture twice as sharp and not blurred, nor with its colours made stronger. Null until there is one. Placed by [behind], as [film] is. */
     val fine: BitmapShader? get() = if (alsoFine) finePicture else null
@@ -98,20 +95,45 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
     /** How much there is of the picture: it comes over a moment, so that nothing jumps. */
     val shown: Float get() = if (picture == null) 0f else ((SystemClock.uptimeMillis() - pictureSince) / FADE_MS).coerceIn(0f, 1f)
 
-    /** [redraw] is to draw again all of [user] that uses [behind]. */
-    fun add(user: Any, redraw: () -> Unit) {
-        users[user] = redraw
+    /** [redraw] is to draw again all of [user] that uses [behind]. [softness]: null for that of the buttons. [fine]: it uses that, too. */
+    fun add(user: Any, softness: Float? = null, fine: Boolean = false, redraw: () -> Unit) {
+        val before = users[user]
+        users[user] = User(softness, fine, redraw).apply { moves = before?.moves == true }
+        settle()
     }
 
     /** Without anything else that uses it, it is at rest at once. */
     fun remove(user: Any) {
-        if (users.remove(user) == null || users.isNotEmpty() || !going) return
+        if (users.remove(user) == null) return
+        settle()
+        if (users.isNotEmpty() || !going) return
         main.removeCallbacks(next)
         rest()
     }
 
+    /**
+     * While glass of [user] [moves] the picture it has will do: a copy is taken by the thread that draws the window, which would be
+     * late with the movement. The first one is taken all the same.
+     */
+    fun hold(user: Any, moves: Boolean) {
+        val one = users[user] ?: return
+        if (one.moves == moves) return
+        one.moves = moves
+        settle()
+    }
+
+    /** One picture for all of them. */
+    private fun settle() {
+        softness = users.values.mapNotNull { it.softness }.maxOrNull() ?: BUTTON_BLUR
+        alsoFine = users.values.any { it.fine }
+        held = users.values.any { it.moves }
+        if (held || !waits) return
+        waits = false
+        if (going) main.post(next)
+    }
+
     private fun redraw() {
-        for (one in users.values.toList()) one()
+        for (one in users.values.toList()) one.redraw()
     }
 
     /**

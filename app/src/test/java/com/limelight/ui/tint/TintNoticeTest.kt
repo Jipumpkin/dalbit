@@ -2,12 +2,14 @@ package com.limelight.ui.tint
 
 import android.app.Activity
 import android.graphics.Rect
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.limelight.R
+import com.limelight.ui.StreamBackdrop
 import com.limelight.ui.glass.NoticeLook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
@@ -51,6 +54,38 @@ class TintNoticeTest {
         assertEquals(345, NoticeLook.width(891))
         assertEquals(305, NoticeLook.width(601))
         assertEquals(328, NoticeLook.width(360))
+    }
+
+    @Test
+    fun ofGlassItLeavesNothingBehind() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        val activity = Robolectric.buildActivity(Activity::class.java).get().apply { setTheme(R.style.StreamTheme) }
+        val root = FrameLayout(activity)
+        val backdrop = StreamBackdrop(activity) { null }
+        fun pass() {
+            root.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, 1280, 800)
+            repeat(60) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
+        }
+        pass()
+        val notice = TintNotice(root, DockGlass(activity, backdrop)) { emptyList() }
+        notice.say("One", null, null, 0)
+        // The next one takes its place
+        notice.say("Another", null, null, 0)
+        pass()
+        assertEquals(2, root.childCount)
+        val pane = root.getChildAt(0) as DockPane
+        val pill = notice.pill!!
+        assertEquals(null, pill.background)
+        assertEquals(1f, pane.level)
+        assertTrue(pane.left < pill.left && pane.bottom > pill.bottom)
+        assertTrue(backdrop.softness > StreamBackdrop.BUTTON_BLUR)
+        assertFalse(backdrop.held)
+        notice.hide()
+        pass()
+        assertEquals(0, root.childCount)
+        assertEquals(StreamBackdrop.BUTTON_BLUR, backdrop.softness)
     }
 
     /** The game is a view under it. */

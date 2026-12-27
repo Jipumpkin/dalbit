@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.limelight.Game
 import com.limelight.ui.glass.NoticeLook
 import com.limelight.ui.glass.read
 import com.limelight.ui.status.Battery
@@ -17,6 +18,7 @@ import com.limelight.ui.status.BatteryPicture
 import com.limelight.ui.status.LowBattery
 import com.limelight.ui.status.Notice
 import com.limelight.ui.glass.icon
+import com.limelight.ui.tint.DockGlass
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintBar
 import com.limelight.ui.tint.TintNotice
@@ -24,8 +26,8 @@ import com.limelight.ui.tint.TintNotice
 /** What is told over the stream: the warning that the battery is low, and under it a [Notice]. [buttons] is what else can be up there. Main thread only. */
 class StreamNotices(private val activity: Activity, private vararg val buttons: View?) {
     private val root: FrameLayout = activity.findViewById(android.R.id.content)
-    private val notice = TintNotice(root) { buttons.filterNotNull() + bars(root) }
-    private val short = TintNotice(root) { buttons.filterNotNull() + bars(root) + listOfNotNull(notice.pill) }
+    private val notice = TintNotice(root, glass()) { buttons.filterNotNull() + bars(root) }
+    private val short = TintNotice(root, glass()) { buttons.filterNotNull() + bars(root) + listOfNotNull(notice.pill) }
     private var said: Notice.Said? = null
     private var title: TextView? = null
     private var picture: Picture? = null
@@ -41,6 +43,8 @@ class StreamNotices(private val activity: Activity, private vararg val buttons: 
         }
         said = now
     }
+
+    private fun glass() = (activity as? Game)?.let(DockGlass::over)
 
     /** From when the picture is there. */
     fun start() {

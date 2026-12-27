@@ -54,7 +54,7 @@ class TintPage(
  * stream's window to have the focus back runs without delay. Asked for again on its way, it turns round where it is.
  *
  * A dock opened with a button on the stream grows out of that and goes back into it; opened in any other way it comes up from
- * the edge of the screen. With [glass] its tiles lie on a pane of that, which is what the button turns into.
+ * the edge of the screen. With [glass] its tiles lie on a pane of that, which is what the button turns into, and so do the panels.
  */
 class TintWindow internal constructor(base: Context, private val glass: DockGlass?) : Dialog(base, R.style.TintWindow) {
     constructor(base: Context) : this(base, null)
@@ -209,7 +209,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         // The second tap of a double one was for the button or the page that was there before. Here it could be on anything, or beside it
         if (now !== before && (before != null || home != null)) deaf = SystemClock.uptimeMillis() + MenuFeel.Deaf
         now.turn(true)
-        if (next.ground == TintGround.DOCK) glass?.open(::redrawGlass)
+        glass?.open(::redrawGlass)
         scrim.turn(next.ground == TintGround.SCRIM)
         dark.turn(next.ground == TintGround.DARK)
         deep.turn(next.ground == TintGround.DEEP)
@@ -298,8 +298,13 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
     /** The game's picture is a new one, or the glass moves over it. */
     private fun redrawGlass() {
         drop.invalidate()
-        sheet?.ui?.apart?.forEach(View::invalidate)
-        for (old in leaving) old.ui?.apart?.forEach(View::invalidate)
+        sheet?.ui?.let(::redrawGlass)
+        for (old in leaving) old.ui?.let(::redrawGlass)
+    }
+
+    private fun redrawGlass(ui: TintUi) {
+        ui.apart.forEach(View::invalidate)
+        ui.plate?.invalidate()
     }
 
     private fun focusables(view: View): List<View> = view.getFocusables(View.FOCUS_FORWARD)
@@ -329,10 +334,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
             if (old.gone) {
                 leaving.remove(old)
                 old.view?.let { root.overlay.remove(it) }
-                if (old.ui?.pane != null && sheet?.page?.ground != TintGround.DOCK) {
-                    drop.hide()
-                    glass?.close()
-                }
+                if (old.ui?.pane != null && sheet?.page?.ground != TintGround.DOCK) drop.hide()
             }
         }
         val now = sheet
@@ -382,6 +384,14 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
             }
             else -> {
                 val words = some.ui?.words
+                val plate = some.ui?.plate
+                if (words != null && plate != null && Build.VERSION.SDK_INT >= 31) {
+                    // Not a picture of all of it that is faded: that would end where the view does, and cut off the shadow
+                    plate.level = motion.face
+                    view.alpha = 1f
+                    for (i in 0 until words.childCount) words.getChildAt(i).transitionAlpha = motion.ink * motion.face
+                    return
+                }
                 if (words != null && Build.VERSION.SDK_INT >= 29) {
                     view.alpha = motion.face
                     for (i in 0 until words.childCount) words.getChildAt(i).transitionAlpha = motion.ink

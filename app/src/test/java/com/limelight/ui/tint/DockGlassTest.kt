@@ -10,6 +10,7 @@ import android.graphics.Shader
 import android.view.View
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.ui.StreamBackdrop
 import com.limelight.ui.glass.GlassLook
@@ -113,7 +114,7 @@ class DockGlassTest {
         val l = ROOM * d
         return onGpu(w, h, Color.BLACK) {
             shader().draw(it, l, l, l + p.w * d, l + p.h * d, SquircleCurve(p.w * d, p.h * d, p.corner * d), DockPicture(soft, fine, film), seen,
-                look.paint(0f), look.paint(1f), pane, alpha, alpha)
+                look.paint(0f), look.paint(1f), pane, alpha, alpha, look == DockLook.PANEL)
         }
     }
 
@@ -125,7 +126,7 @@ class DockGlassTest {
         for (i in 0..100 step 10) {
             GlassLook.set((i - 50) / 50f)
             for (look in DockLook.entries) for (pane in listOf(true, false)) {
-                if (pane && look != DockLook.PLAIN) continue
+                if (pane && look != DockLook.PLAIN && look != DockLook.PANEL) continue
                 val p = if (pane) shapes[1] else shapes[2]
                 val a = over(p, look, pane) { _, _ -> Color.WHITE }
                 val curve = SquircleCurve(p.w * d, p.h * d, p.corner * d)
@@ -161,6 +162,39 @@ class DockGlassTest {
                 val c = (words.luminance() + 0.05f) / (ground.luminance() + 0.05f)
                 assertTrue("at $i, $seen of the picture: $c", c >= 4.5f)
             }
+        }
+    }
+
+    /** On a panel or a notice there are cards, fainter words and coloured buttons. While the picture comes it is not worse than the tint. */
+    @Test fun `every word on a panel can be read`() {
+        val white = androidx.compose.ui.graphics.Color.White
+        fun over(color: Int, ground: androidx.compose.ui.graphics.Color) = androidx.compose.ui.graphics.Color(color).compositeOver(ground)
+        fun words(ink: Int, ground: androidx.compose.ui.graphics.Color) = (over(ink, ground).luminance() + 0.05f) / (ground.luminance() + 0.05f)
+        for (i in 0..100 step 5) {
+            GlassLook.set((i - 50) / 50f)
+            val top = DockValues.Tone(GlassLook.clear, deep = true).of(1f, 1f, 1f)[0]
+            // As the shader paints it, and evenly as on Android 12
+            for (pane in listOf(androidx.compose.ui.graphics.Color(top, top, top), DockLook.PANEL.paint(1f).compositeOver(white))) {
+                val card = over(Tint.FILL, pane)
+                val bar = over(Tint.DARK, card)
+                val all = mapOf("on the pane" to words(Tint.TEXT2, pane), "on a card" to words(Tint.TEXT2, card),
+                    "the row in use" to words(Tint.ON_CHOSEN, over(Tint.PRESS, card)), "a choice" to words(Tint.TEXT2, bar),
+                    "the choice in use" to words(Tint.TEXT, over(0x33FFFFFF, bar)), "a badge" to words(Tint.TEXT, over(0x38FF9F0A, card)),
+                    "a warning" to words(Tint.TEXT2, over(Tint.WARN_FILL, pane)), "danger" to words(Tint.TEXT, over(Tint.DANGER_FILL, pane)))
+                for ((name, c) in all) assertTrue("$name at $i: $c", c >= 4.5f)
+            }
+        }
+        GlassLook.set(0f)
+        assertEquals(TintDrawable.DEFAULT_FILL, DockLook.PANEL.paint(0f).toArgb())
+    }
+
+    /** The shader paints a panel with the darker of the two. */
+    @Test fun `a panel is darker than the dock`() {
+        for (clear in listOf(0f, 1f)) {
+            GlassLook.set(clear)
+            val p = shapes[0]
+            val a = over(p, DockLook.PANEL) { _, _ -> Color.WHITE }
+            assertEquals(DockValues.Tone(clear, true).of(1f, 1f, 1f)[1] * 255, Color.green(a.getPixel(a.width / 2, a.height / 2)).toFloat(), 1.5f)
         }
     }
 

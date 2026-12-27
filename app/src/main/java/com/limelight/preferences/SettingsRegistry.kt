@@ -80,6 +80,8 @@ enum class SettingRequirement {
     AMPLITUDE_CONTROL,
     HDR10,
     STREAM_BLUR,
+    /** Glass over the stream. */
+    STREAM_GLASS,
 }
 
 class SliderRange(
@@ -444,6 +446,9 @@ object SettingsRegistry {
             R.array.app_theme_names, R.array.app_theme_values, "dark")
         slider(GlassLook.PREF, R.string.title_glass_clarity, R.string.summary_glass_clarity,
             GlassLook.DEFAULT, SliderRange(0, 100, step = 5, unit = "%"))
+        // Of the device, as the one before: no PC or app has its own
+        choice(PreferenceConfiguration.STREAM_MENU_LOOK, R.string.title_stream_menu_look, R.string.summary_stream_menu_look,
+            R.array.stream_menu_look_names, R.array.stream_menu_look_values, "liquid", requires = SettingRequirement.STREAM_GLASS)
         toggle("checkbox_resume_without_confirm", R.string.title_checkbox_resume_without_confirm,
             R.string.summary_checkbox_resume_without_confirm)
         toggle("checkbox_enable_quit_dialog", R.string.title_quit_dialog, R.string.summary_quit_dialog,

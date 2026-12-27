@@ -62,7 +62,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
     private fun label(ui: TintUi, id: Int) = ui.text(str(id), 13f, Tint.TEXT2)
 
     private fun segments(ui: TintUi, labels: List<Int>, selected: () -> Int, onPick: (Int) -> Unit): View {
-        val bar = TintSegments(context, labels.map(::str), selected(), true, onPick)
+        val bar = TintSegments(context, labels.map(::str), selected(), true, onPick = onPick)
         ui.keep { bar.show(selected()) }
         bar.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48))
         return bar

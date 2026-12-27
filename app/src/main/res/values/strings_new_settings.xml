@@ -154,4 +154,16 @@
     <string name="title_glass_clarity">Glass transparency</string>
     <string name="summary_glass_clarity">How much shows through the glass of menus, windows and buttons. 50% is the normal look</string>
     <string name="detail_glass_clarity" formatted="false">How much shows through menus, windows, buttons and the menus over the stream. Game buttons have their own setting in the layout editor.\n\n• 0%: the glass is painted and nothing shows through. Text is easiest to read.\n• 50%: the normal look.\n• 100%: less blur and less colour, so what is behind shows best. Small text can be less clear over bright pictures.\n\nWhen the colour contrast of the device is raised (Android 14 and later), the glass is painted dark with a wider rim whatever this says.</string>
+    <!-- What the menus and notices over the stream are made of -->
+    <string name="title_stream_menu_look">In-stream menu UI</string>
+    <string name="summary_stream_menu_look">What the quick menu, the advanced menu and notices are made of while streaming. Tint uses less battery. Applies from the next stream</string>
+    <string-array name="stream_menu_look_names">
+        <item>Liquid Glass</item>
+        <item>Tint</item>
+    </string-array>
+    <string-array name="stream_menu_look_values" translatable="false">
+        <item>liquid</item>
+        <item>tint</item>
+    </string-array>
+    <string name="detail_stream_menu_look" formatted="false">The quick menu, the menus it opens and notices change together.\n\n• Liquid Glass: the game shows through blurred and bends at the edges.\n• Tint: a dark translucent colour. The picture is not copied, so it uses less battery.\n\nIn battery saver, Liquid Glass shows a dark ground without the game. The Control Deck and its layout editor are not affected. Applies from the next stream.</string>
 </resources>

@@ -99,7 +99,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     /** The game's picture for blurred glass, null where the glass is clear. */
     private val backdrop: StreamBackdrop? = game?.takeIf { Build.VERSION.SDK_INT >= 31 && it.prefConfig.deckGlassBlur }
-        ?.streamBackdrop?.also { it.add(this, ::redrawGlass) }
+        ?.streamBackdrop?.also { it.add(this, redraw = ::redrawGlass) }
 
     private fun redrawGlass() {
         for (element in elementList) if (element.isShown) element.invalidate()

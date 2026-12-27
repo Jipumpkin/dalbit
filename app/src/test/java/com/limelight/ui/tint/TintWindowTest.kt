@@ -15,6 +15,7 @@ import com.limelight.ui.StreamBackdrop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -174,6 +175,31 @@ class TintWindowTest {
         window.present(glassDock())
         pass(1000)
         assertEquals(View.VISIBLE, drop().visibility)
+    }
+
+    /** A panel after it: the glass is under the words, comes and goes with them, and reaches as far as its shadow. */
+    @Test
+    fun aPanelOfGlassFollowsTheDock() {
+        glass().present(glassDock())
+        pass(1000)
+        lateinit var words: LinearLayout
+        lateinit var plate: DockPane
+        window.present(TintPage(name = "more") { ui ->
+            words = ui.column().apply { addView(View(ui.context), LinearLayout.LayoutParams(100, 200)) }
+            ui.panel(560, words).also { plate = ui.plate!! }
+        })
+        pass(40)
+        assertTrue(plate.level in 0.01f..0.99f)
+        assertTrue(words.getChildAt(0).transitionAlpha <= plate.level)
+        pass(1000)
+        assertEquals(View.INVISIBLE, drop().visibility)
+        assertEquals(1f, plate.level)
+        assertEquals(1f, words.getChildAt(0).transitionAlpha)
+        assertNull(words.background)
+        assertTrue(plate.left < words.left && plate.right > words.right && plate.top < words.top && plate.bottom > words.bottom)
+        window.close()
+        pass(100)
+        assertTrue(plate.level < 1f)
     }
 
     /** With the system's animations off there is no later frame that could put it right. */

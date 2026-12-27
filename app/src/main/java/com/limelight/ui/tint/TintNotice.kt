@@ -18,16 +18,19 @@ import kotlin.math.ceil
 
 /**
  * A short notice in the middle at the top of the stream, what `NoticePill` is on the other screens. It takes no focus, and only its ×
- * takes a finger: everything else goes on to the game. What is [inTheWay] when it comes it stands below.
+ * takes a finger: everything else goes on to the game. What is [inTheWay] when it comes it stands below. With [glass] it is of that:
+ * the tint until there is a picture of the game.
  */
-internal class TintNotice(private val root: FrameLayout, private val inTheWay: () -> List<View>) {
+internal class TintNotice(private val root: FrameLayout, private val glass: DockGlass? = null, private val inTheWay: () -> List<View>) {
     private val density = root.resources.displayMetrics.density
     private val there = Calm(0.003)
     var pill: View? = null
         private set
+    private var pane: DockPane? = null
     private val ticker = Ticker(root.context) { t ->
         there.step(t, TintFeel.response(there.to == 1.0))
         draw()
+        if (Build.VERSION.SDK_INT >= 31) glass?.moves(!there.still)
         !there.still
     }
 
@@ -38,7 +41,6 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
         val ui = TintUi.over(root.context)
         val name = ui.text(title, 15f, bold = true)
         val view = ui.line(NoticeLook.Gap).apply {
-            background = TintDrawable.create(context, -1f)
             minimumHeight = dp(NoticeLook.High)
             setPadding(dp(NoticeLook.Start), dp(6), dp(NoticeLook.End), dp(6))
             addView(lead)
@@ -51,7 +53,7 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
                 if (Build.VERSION.SDK_INT >= 26) focusable = View.NOT_FOCUSABLE
             })
         }
-        put(view, full = true)
+        put(view, -1f, full = true)
         return name
     }
 
@@ -59,8 +61,6 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
     fun say(text: CharSequence, detail: CharSequence?, icon: Int?, color: Int) {
         val ui = TintUi.over(root.context)
         put(ui.line(10).apply {
-            // A pill with one line, and no rounder than that with more
-            background = TintDrawable.create(context, NoticeLook.StreamShortHigh / 2f)
             minimumHeight = dp(NoticeLook.StreamShortHigh)
             setPadding(dp(18), dp(6), dp(18), dp(6))
             if (icon != null) addView(ui.icon(icon, 18, color))
@@ -68,12 +68,13 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
                 addView(ui.text(text, 14f, bold = true).apply { if (Build.VERSION.SDK_INT >= 23) breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED })
                 if (detail != null) addView(ui.text(detail, 12f, Tint.TEXT2).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }, full = false)
+        }, NoticeLook.StreamShortHigh / 2f, full = false) // A pill with one line, and no rounder than that with more
     }
 
     /** In the place of the last one. [full]: as wide as a notice gets, not only as its words need. */
-    private fun put(view: View, full: Boolean) {
-        pill?.let(root::removeView)
+    private fun put(view: View, radiusDp: Float, full: Boolean) {
+        clear()
+        if (glass == null || Build.VERSION.SDK_INT < 31) view.background = TintDrawable.create(root.context, radiusDp)
         val most = minOf(dp(NoticeLook.Width), root.width - 2 * dp(NoticeLook.Side))
         view.measure(MeasureSpec.makeMeasureSpec(most, if (full) MeasureSpec.EXACTLY else MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         if (!full) tighten(view, most)
@@ -82,6 +83,10 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
             topMargin = clear(width, view.measuredHeight)
         })
         pill = view
+        if (glass != null && Build.VERSION.SDK_INT >= 31) pane = DockPane(glass, view, if (radiusDp < 0f) radiusDp else radiusDp * density).also {
+            root.addView(it, root.indexOfChild(view))
+            glass.open(it::invalidate)
+        }
         there.to = 1.0
         there.near = 0.003
         draw()
@@ -113,12 +118,23 @@ internal class TintNotice(private val root: FrameLayout, private val inTheWay: (
     private fun draw() {
         val view = pill ?: return
         if (there.still && there.x == 0.0) {
-            root.removeView(view)
-            pill = null
+            clear()
+            if (Build.VERSION.SDK_INT >= 31) glass?.close()
             return
         }
         view.alpha = there.x.toFloat()
         view.translationY = -dp(NoticeLook.Drop) * (1 - there.x).toFloat()
+        pane?.let {
+            it.translationY = view.translationY
+            it.level = view.alpha
+        }
+    }
+
+    private fun clear() {
+        pill?.let(root::removeView)
+        pane?.let(root::removeView)
+        pill = null
+        pane = null
     }
 
     /** How far from the top there is room for it. */
