@@ -152,11 +152,13 @@ private val SearchSpring = calmSpring(0.3f)
  * The top of every screen but the stream: the status line, then the screen's large title row.
  * Put it in a full-size box inside the safe insets, above the content: when the status line's right end is
  * tapped, the pieces of the [StatusPanel] stand below it, over the darkened screen.
+ * @param about what the screen is about just now, beside the title: it may change or go while that stays.
  */
 @Composable
 internal fun BoxScope.DalbitTopBar(
     status: DalbitStatus,
     title: String,
+    about: String? = null,
     onBack: (() -> Unit)? = null,
     backLabel: String = "",
     home: Boolean = false,
@@ -210,7 +212,7 @@ internal fun BoxScope.DalbitTopBar(
             if (onBack != null) {
                 GlassIconButton(R.drawable.gl_ic_back, backLabel, onBack, size = 52.dp, iconSize = 24.dp)
             }
-            TitleRow(title, home, inset = onBack == null, search, open, { out.value }, actions)
+            TitleRow(title, about, home, inset = onBack == null, search, open, { out.value }, actions)
         }
     }
     // Beyond the safe insets this box ends at: the whole window
@@ -237,7 +239,7 @@ internal class BarSearch(val open: Boolean, val button: SearchButton, val field:
 /** What is beside the back button. [panel] is how far the status panel is out, which stands over it. */
 @Composable
 private fun RowScope.TitleRow(
-    title: String, home: Boolean, inset: Boolean, search: BarSearch?, panelOpen: Boolean, panel: () -> Float,
+    title: String, about: String?, home: Boolean, inset: Boolean, search: BarSearch?, panelOpen: Boolean, panel: () -> Float,
     actions: (@Composable RowScope.() -> Unit)?,
 ) {
     val searching = search?.open == true
@@ -260,18 +262,23 @@ private fun RowScope.TitleRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            BasicText(
-                title,
-                // Takes the row's free width, so the actions sit at its right end (prototype: a flex-grow spacer).
-                // Enlarged text may stand over the row's edge a little, there is room above and below
-                Modifier.weight(1f).wrapContentHeight(unbounded = true).melt(title).padding(start = if (inset) 6.dp else 0.dp),
-                style = TextStyle(
-                    fontSize = if (home) 40.sp else 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
-                    color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1f), 10f),
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            val style = TextStyle(
+                fontSize = if (home) 40.sp else 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+                color = Color.White, shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1f), 10f),
             )
+            // Takes the row's free width, so the actions sit at its right end (prototype: a flex-grow spacer).
+            // Enlarged text may stand over the row's edge a little, there is room above and below
+            Row(Modifier.weight(1f).wrapContentHeight(unbounded = true)) {
+                BasicText(
+                    title, Modifier.alignByBaseline().melt(title).padding(start = if (inset) 6.dp else 0.dp),
+                    style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                BasicText(
+                    about?.let { "· $it" }.orEmpty(),
+                    Modifier.weight(1f).alignByBaseline().melt(about, spring = QuickSpring, haze = 6.dp).padding(start = 12.dp),
+                    style = style.copy(fontWeight = FontWeight.Medium, color = GlassColors.T2), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (actions != null) Row(
                 Modifier.aside(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = actions,
             )

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +40,8 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -73,6 +76,8 @@ class CapsuleBarScope internal constructor(
 
 private val BarHeight = 52.dp
 private val ItemHeight = 44.dp
+/** At least: short words would leave the highlight almost round. */
+private val ItemWidth = 88.dp
 /** What an item shows under a mouse pointer is 0.89 times as high as the bar: that much larger than the item. */
 private val HoverOut = (BarHeight * 0.89f - ItemHeight) / 2
 
@@ -222,7 +227,11 @@ fun CapsuleBar(
     } }
 }
 
-/** One item of a [CapsuleBar]; [index] ties it to the bar's sliding highlight. */
+/**
+ * One item of a [CapsuleBar]; [index] ties it to the bar's sliding highlight. Its width does not depend on what is chosen (user,
+ * 2026-12-27): a text that changes with that would push the bar and all beside it.
+ * @param label what it says to TalkBack, where that is more than [text]
+ */
 @Composable
 fun CapsuleBarScope.CapsuleItem(
     text: String,
@@ -231,6 +240,7 @@ fun CapsuleBarScope.CapsuleItem(
     onClick: () -> Unit,
     @DrawableRes icon: Int? = null,
     caption: String? = null,
+    label: String? = null,
 ) {
     clicks[index] = onClick
     if (!copy) {
@@ -246,6 +256,8 @@ fun CapsuleBarScope.CapsuleItem(
         Modifier
             .slot(index)
             .height(ItemHeight)
+            .widthIn(min = ItemWidth)
+            .then(if (label == null || copy) Modifier else Modifier.semantics { contentDescription = label })
             // For the keyboard and TalkBack: the bar has the touches
             .then(
                 if (copy) Modifier
@@ -255,10 +267,14 @@ fun CapsuleBarScope.CapsuleItem(
             )
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         if (icon != null) GlassIcon(icon, 18.dp)
         if (caption != null) GlassText(caption, GlassType.Cap, color = Color.White.copy(alpha = 0.6f))
-        GlassText(text, GlassType.Label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium), maxLines = 1)
+        Box(contentAlignment = Alignment.Center) {
+            // As wide as when it is chosen
+            GlassText(text, GlassType.Label.copy(fontWeight = FontWeight.Bold), Modifier.alpha(0f).clearAndSetSemantics {}, maxLines = 1)
+            GlassText(text, GlassType.Label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium), maxLines = 1)
+        }
     }
 }

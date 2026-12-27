@@ -3,7 +3,6 @@
     <string name="settings_title">스트리밍 설정</string>
     <string name="settings_scope">설정 범위</string>
     <string name="settings_scope_global">전역</string>
-    <string name="settings_scope_global_name">모든 PC</string>
     <string name="settings_scope_pc">PC</string>
     <string name="settings_scope_app">앱</string>
     <string name="settings_scope_choose">고르기</string>

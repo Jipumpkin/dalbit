@@ -217,6 +217,7 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
                 DalbitTopBar(
                     status = status,
                     title = stringResource(if (compact && inGroup) model.shownGroup.titleRes else R.string.settings_title),
+                    about = model.scopeName(),
                     // Asks the model: a tap can come before the screen knows of the search
                     onBack = { if (model.query != null) model.query = null else if (compact && inGroup) inGroup = false else onClose() },
                     backLabel = stringResource(if (searching) R.string.settings_search_close else R.string.applist_back),
@@ -260,40 +261,35 @@ private fun comingKeyboard(searching: Boolean): WindowInsets {
 
 // ---- scope -----------------------------------------------------------------------------------
 
-/** Global and PC; the app joins them when the settings were opened from its menu. */
+/** Global and PC; the app joins them when the settings were opened from its menu. Which PC or app it is, the title says. */
 @Composable
 private fun ScopeBar(model: SettingsModel, onPickPc: () -> Unit) {
-    val choose = stringResource(R.string.settings_scope_choose)
     val label = stringResource(R.string.settings_scope)
     CapsuleBar(
         selected = model.scope.ordinal, modifier = Modifier.semantics { contentDescription = label },
         asking = model.dialog == SettingsDialog.PickPc,
     ) {
-        CapsuleItem(
-            stringResource(R.string.settings_scope_global_name), 0, model.scope == Scope.GLOBAL,
-            onClick = model::openGlobal, caption = stringResource(R.string.settings_scope_global),
-        )
+        CapsuleItem(stringResource(R.string.settings_scope_global), 0, model.scope == Scope.GLOBAL, onClick = model::openGlobal)
+        val pcs = stringResource(R.string.settings_scope_pc)
         // Tapping the scope one is already in picks another PC
         CapsuleItem(
-            (model.pc?.name ?: choose).short(), 1, model.scope == Scope.PC,
+            pcs, 1, model.scope == Scope.PC,
             onClick = {
                 val pc = model.pc ?: model.pcs.singleOrNull()
                 if (pc != null && model.scope != Scope.PC) model.openPc(pc) else onPickPc()
             },
-            caption = stringResource(R.string.settings_scope_pc),
+            label = stringResource(R.string.settings_scope_named, pcs, model.pc?.name ?: stringResource(R.string.settings_scope_choose)),
         )
         model.app?.let { app ->
+            val apps = stringResource(R.string.settings_scope_app)
             CapsuleItem(
-                app.name.short(), 2, model.scope == Scope.APP,
+                apps, 2, model.scope == Scope.APP,
                 onClick = { if (model.scope != Scope.APP) model.openApp(app) },
-                caption = stringResource(R.string.settings_scope_app),
+                label = stringResource(R.string.settings_scope_named, apps, app.name),
             )
         }
     }
 }
-
-/** The bar gives its items the width they ask for, so a long name would push the title away. */
-private fun String.short(max: Int = 14) = if (length <= max) this else take(max - 1).trimEnd() + "…"
 
 // ---- corners inside the two panels ----
 

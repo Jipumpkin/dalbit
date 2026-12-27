@@ -47,12 +47,14 @@ import kotlinx.coroutines.launch
  *
  * What goes away is only a picture of it: it is out of the composition at once, takes no touches and is not drawn again.
  * Content that stays the same nodes has to be in a `key(key)`, or the picture changes with it.
+ *
+ * @param haze for a word beside others that stay: it does not rise, but comes and goes this blurred, as the text of a menu does.
  */
 @Composable
-internal fun Modifier.melt(key: Any?, back: Boolean = false, spring: AnimationSpec<Float> = MeltSpring): Modifier {
+internal fun Modifier.melt(key: Any?, back: Boolean = false, spring: AnimationSpec<Float> = MeltSpring, haze: Dp = 0.dp): Modifier {
     val context = LocalGraphicsContext.current
     val scope = rememberCoroutineScope()
-    val melt = remember(context, scope, spring) { Melt(context, scope, spring, key) }
+    val melt = remember(context, scope, spring, haze) { Melt(context, scope, spring, haze, key) }
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     // After the new content is there and before it is drawn: the last picture is still the old one
@@ -118,7 +120,8 @@ private val Bleed = 40.dp
 
 @Stable
 private class Melt(
-    private val context: GraphicsContext, private val scope: CoroutineScope, private val spring: AnimationSpec<Float>, private var key: Any?,
+    private val context: GraphicsContext, private val scope: CoroutineScope, private val spring: AnimationSpec<Float>,
+    private val haze: Dp, private var key: Any?,
 ) {
     private var now by mutableStateOf(context.createGraphicsLayer())
     private var before: GraphicsLayer? by mutableStateOf(null)
@@ -166,17 +169,22 @@ private class Melt(
     fun Modifier.around(): Modifier = drawWithContent {
         val old = before
         val moving = old != null
-        val rise = Rise.toPx()
+        val rise = if (haze > 0.dp) 0f else Rise.toPx()
+        fun GraphicsLayer.blurs() {
+            if (haze > 0.dp) renderEffect = blurOf(haze.toPx() * (1f - alpha))
+        }
         // The one that is under the other fades, the one over it rises or sinks. In whole pixels and without scaling: anything
         // else makes the masks of its paths and its letters anew on each frame
         fun GraphicsLayer.under(far: Float) {
             alpha = 1f - part(far, 0f, 0.45f)
             translationY = 0f
+            blurs()
         }
         fun GraphicsLayer.over(far: Float) {
             // Later than between screens: here the two texts lie in the same place
             alpha = part(far, 0.35f, 0.9f)
             translationY = (rise * (1f - far)).fastRoundToInt().toFloat()
+            blurs()
         }
         // Not Offscreen: on a tablet two pictures of this size took a frame or two to make room for (TB390FU, 2026-12-24)
         now.compositingStrategy = if (moving) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto

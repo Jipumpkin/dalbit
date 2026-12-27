@@ -4,7 +4,6 @@
     <string name="settings_title">Streaming settings</string>
     <string name="settings_scope">Settings scope</string>
     <string name="settings_scope_global">Global</string>
-    <string name="settings_scope_global_name">All PCs</string>
     <string name="settings_scope_pc">PC</string>
     <string name="settings_scope_app">App</string>
     <string name="settings_scope_choose">Choose</string>
