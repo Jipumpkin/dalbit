@@ -1,15 +1,12 @@
-// After ui-prototype/build/src/Overlay.html and src_p/Overlay.html; the hold gauge: 참고 없음
+// After ui-prototype/build/src/Overlay.html and src_p/Overlay.html; the two pills and the hold gauge after ui-prototype/u2
 package com.limelight.ui.tint
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Shader
 import android.graphics.drawable.LayerDrawable
 import android.os.SystemClock
 import android.util.TypedValue
@@ -195,7 +192,7 @@ object Dock {
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val tile: FrameLayout
         if (t.holdOn != null) {
-            tile = HoldTile(ui.context, ui.dp(radius).toFloat(), t, bare = ui.glass != null)
+            tile = HoldTile(ui.context, ui.dp(radius).toFloat(), t, bare = ui.glass != null, words, ui.compact)
         } else {
             tile = FrameLayout(ui.context)
             ui.pressable(tile, 0, radius, true) { t.onClick() }
@@ -259,27 +256,31 @@ class YieldLine(context: Context) : LinearLayout(context) {
 
 /**
  * A tile with two uses: a tap switches it (accent when on), holding it opens something. While it is
- * held it fills up from the bottom, so it shows that more happens at the end; let go halfway and
- * nothing does. The keyboard's and gamepad's confirm key work the same, and a right click opens at once. [bare]: it lies on glass
- * and has no ground of its own while it is off.
+ * held a bar near its lower edge fills up and the [words] make room for that, so it shows that more
+ * happens at the end; let go halfway and nothing does. The keyboard's and gamepad's confirm key work the
+ * same, and a right click opens at once. [bare]: it lies on glass and has no ground of its own while it is off.
  */
 @SuppressLint("ViewConstructor")
-class HoldTile(context: Context, private val radius: Float, private val tile: DockTile, bare: Boolean) : FrameLayout(context) {
+class HoldTile(context: Context, private val radius: Float, private val tile: DockTile, bare: Boolean,
+               private val words: View, compact: Boolean) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
     private val off = if (bare) Tint.ACCENT and 0xFFFFFF else Dock.FILL
     private val ground = (if (bare) TintDrawable(off, radius, 0, 0) else TintDrawable(off, radius)).apply { setDensity(density) }
-    private val path = Path()
-    private val gauge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(0f, -1f, 0f, 1f, intArrayOf(0, 0, GAUGE, GAUGE), floatArrayOf(0f, 0.5f, 0.5f, 1f), Shader.TileMode.CLAMP)
-    }
-    private val place = Matrix()
+    private val groove = Path()
+    private val edge = Path()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = density }
+    private val side = (if (compact) 16 else 20) * density
+    private val under = (if (compact) 5 else 10) * density
 
     private var on = tile.holdOn == true
     private var colour = if (on) 1f else 0f
     private var colouring: ValueAnimator? = null
-    /** How full the gauge is, 0 to 1. */
-    private var level = 0f
-    private var filling: ValueAnimator? = null
+    /** How full the bar is, and how much there is of it, 0 to 1. */
+    internal var level = 0f
+        private set
+    internal var seen = 0f
+        private set
+    private var steppedAt = 0L
     private var downAt = 0L
     private var holding = false
 
@@ -331,16 +332,36 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
         holding = true
         downAt = SystemClock.uptimeMillis()
         isPressed = true
-        filling?.cancel()
-        filling = ValueAnimator.ofFloat(0f, 1f).apply {
-            // A tap is over before anything shows
-            startDelay = TAP_MS
-            duration = FILL_MS
-            interpolator = null
-            addUpdateListener { level = it.animatedValue as Float; invalidate() }
-            start()
-        }
+        steppedAt = downAt
+        removeCallbacks(step)
+        postOnAnimation(step)
         postDelayed(full, TAP_MS + FILL_MS)
+    }
+
+    /** By the clock and not an animator: where the system has no animations, the bar still says how long to hold. */
+    private val step = Runnable { step() }
+
+    private fun step() {
+        val now = SystemClock.uptimeMillis()
+        val passed = now - steppedAt
+        steppedAt = now
+        // A tap is over before anything shows
+        val filling = if (holding) now - downAt - TAP_MS else -1L
+        if (filling >= 0) {
+            level = (filling / FILL_MS.toFloat()).coerceAtMost(1f)
+            seen = maxOf(seen, (filling / COME_MS).coerceAtMost(1f))
+            show()
+        } else if (seen > 0f) {
+            if (level > 0f) level = (level - passed / EMPTY_MS).coerceAtLeast(0f)
+            else seen = (seen - passed / GO_MS).coerceAtLeast(0f)
+            show()
+        }
+        if (holding || seen > 0f) postOnAnimation(step)
+    }
+
+    private fun show() {
+        words.translationY = -LIFT * density * seen * (2 - seen)
+        invalidate()
     }
 
     private val full = Runnable {
@@ -349,25 +370,13 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
         open()
     }
 
-    /** Let go: a tap if [counts] and it was short; otherwise the gauge only runs out. */
+    /** Let go: a tap if [counts] and it was short; otherwise the bar only runs out. */
     private fun stop(counts: Boolean) {
         if (!holding) return
         holding = false
         isPressed = false
         removeCallbacks(full)
-        filling?.cancel()
-        val short = SystemClock.uptimeMillis() - downAt < TAP_MS + 80
-        if (counts && short) {
-            level = 0f
-            invalidate()
-            performClick()
-            return
-        }
-        filling = ValueAnimator.ofFloat(level, 0f).apply {
-            duration = 180
-            addUpdateListener { level = it.animatedValue as Float; invalidate() }
-            start()
-        }
+        if (counts && SystemClock.uptimeMillis() - downAt < TAP_MS) performClick()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -418,28 +427,54 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
 
     override fun onDetachedFromWindow() {
         removeCallbacks(full)
-        filling?.cancel()
+        removeCallbacks(step)
         colouring?.cancel()
         super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        squircle(path, 0f, 0f, w.toFloat(), h.toFloat(), radius)
+        val top = h - under - THICK * density
+        squircle(groove, side, top, w - side, h - under, -1f)
+        // The line lies around it
+        val out = density / 2
+        squircle(edge, side - out, top - out, w - side + out, h - under + out, -1f)
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (seen <= 0f) return
+        paint.style = Paint.Style.FILL
+        paint.color = faded(GROOVE)
+        canvas.drawPath(groove, paint)
+        paint.style = Paint.Style.STROKE
+        paint.color = faded(EDGE)
+        canvas.drawPath(edge, paint)
         if (level <= 0f) return
-        place.setTranslate(0f, height * (1f - level))
-        gauge.shader.setLocalMatrix(place)
-        canvas.drawPath(path, gauge)
+        paint.style = Paint.Style.FILL
+        paint.color = faded(-1)
+        // It comes in from the left, with its round end first
+        canvas.save()
+        canvas.clipPath(groove)
+        canvas.translate(-(width - 2 * side) * (1 - level), 0f)
+        canvas.drawPath(groove, paint)
+        canvas.restore()
     }
+
+    private fun faded(color: Int) = ColorUtils.setAlphaComponent(color, ((color ushr 24) * seen).toInt())
 
     private companion object {
         val CONFIRM = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE)
-        const val TAP_MS = 180L
-        const val FILL_MS = 520L
-        const val GAUGE = 0x59FFFFFF
+        /** Let go before this it is a tap; then the bar comes, and is full after [FILL_MS]. */
+        const val TAP_MS = 260L
+        const val FILL_MS = 440L
+        const val COME_MS = 80f
+        const val EMPTY_MS = 180f
+        const val GO_MS = 120f
+        /** In dp: how thick the bar is, and how far the words go up for it. */
+        const val THICK = 8
+        const val LIFT = 5
+        const val GROOVE = 0x73000000
+        const val EDGE = 0x42FFFFFF
     }
 }
