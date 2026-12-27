@@ -130,8 +130,7 @@ internal fun PresetsDialog(
                 val ask = stringResource(R.string.presets_ask)
                 SettingRow(
                     ask, if (onEverywhere) Modifier else Modifier.alpha(0.45f), sub = stringResource(R.string.presets_ask_sub),
-                    onClick = if (onEverywhere) ({ touch.switched(!asks); change { book.asks = !asks } }) else null,
-                    shape = GlassShapes.Card, joined = true,
+                    onClick = if (onEverywhere) ({ touch.switched(!asks); change { book.asks = !asks } }) else null, joined = true,
                 ) { GlassToggle(asks, { if (onEverywhere) change { book.asks = it } }, label = ask) }
             }
         }
@@ -391,7 +390,7 @@ private fun PresetValueRow(
             toggle -> ({ touch.switched(value != true); onSet(value != true) })
             else -> onOpen
         },
-        shape = GlassShapes.Card, joined = true, valueBelow = compact,
+        joined = true, valueBelow = compact,
         afterBadge = { if (spec.hasInfo) InfoButton(title, onInfo) },
     ) {
         if (toggle) GlassToggle(value == true, { if (usable) onSet(it) }, label = title)

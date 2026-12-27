@@ -488,6 +488,9 @@ fun GlassCard(
     Column((if (clip) modifier.clip(shape) else modifier).background(fill, Shared(shape)), content = content)
 }
 
+/** The light and the focus ring of a joined row: as far inside the card as in the lists of the other windows, so the press never fills it. */
+private val JoinedLight = InsetShape(6.dp, GlassShapes.Card.inner(6.dp))
+
 /**
  * A settings row (`.row`): title with an optional badge, a sub line, the value, and trailing
  * pieces (reset button, chevron).
@@ -502,7 +505,7 @@ fun SettingRow(
     value: String? = null,
     onClick: (() -> Unit)? = null,
     shape: Shape = GlassShapes.Row,
-    /** One of the rows of a [GlassCard], which cuts its corners: the fills meet, and [shape] is only for the light and the focus ring. */
+    /** One of the rows of a [GlassCard], which cuts its corners: the fills meet, and [shape] is not used. */
     joined: Boolean = false,
     /** Narrow windows: the value goes under the title, so both keep their room. */
     valueBelow: Boolean = false,
@@ -521,7 +524,7 @@ fun SettingRow(
             .heightIn(min = 74.dp)
             // Outside the press: a row that grows would lay its fill over the next one, a bright line between them
             .then(if (joined) Modifier.background(fill) else Modifier)
-            .then(if (onClick != null) Modifier.pressable(onClick, shape = shape) else Modifier)
+            .then(if (onClick != null) Modifier.pressable(onClick, shape = if (joined) JoinedLight else shape) else Modifier)
             // Not clipped: a list of rows would make a mask for each of them on each frame
             .then(if (joined) Modifier else Modifier.background(fill, Shared(shape)))
             .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),

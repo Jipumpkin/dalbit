@@ -3,13 +3,20 @@ package com.limelight.ui.glass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +84,18 @@ object GlassType {
  */
 fun RoundedRectangle.inner(gap: Dp): RoundedRectangle =
     RoundedRectangle((cornerRadius - gap).coerceAtLeast(0.dp), style)
+
+/** [shape] with [gap] around it, for what is drawn inside the bounds of something larger. */
+internal class InsetShape(private val gap: Dp, private val shape: Shape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val d = with(density) { gap.toPx() }
+        val inside = Size((size.width - 2 * d).coerceAtLeast(0f), (size.height - 2 * d).coerceAtLeast(0f))
+        return Outline.Generic(Path().apply {
+            addOutline(shape.createOutline(inside, layoutDirection, density))
+            translate(Offset(d, d))
+        })
+    }
+}
 
 /** Squircle (continuous) corners for everything, capsules too. What is as wide as high is a circle. */
 object GlassShapes {
