@@ -52,9 +52,10 @@ object Dock {
 
     /**
      * The dock for [ui]'s window: one line of tiles where it is wide, a grid of three where it is tall. Of glass it is one pane with
-     * all the tiles on it and a pill for each of the others; without that each of all is a tint.
+     * all the tiles on it and a pill for each of the others; without that each of all is a tint. Of [info], what is being streamed, the
+     * first gets narrower where there is too little room.
      */
-    fun build(ui: TintUi, info: View, exits: List<DockExit>, tiles: List<DockTile>): View {
+    fun build(ui: TintUi, info: List<YieldLine>, exits: List<DockExit>, tiles: List<DockTile>): View {
         val tall = ui.widthDp < ui.heightDp
         val side = when { ui.compact -> 16; tall -> 24; else -> 40 }
         val room = if (ui.glass != null) DockGlass.ROOM else 0
@@ -71,7 +72,12 @@ object Dock {
         over += info
         // As wide as its words
         val place = FrameLayout(ui.context).apply {
-            addView(info, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL or Gravity.START))
+            addView(ui.yielding(10).apply {
+                for (one in info) {
+                    addView(one)
+                    gives(one) { one.narrowest }
+                }
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL or Gravity.START))
         }
 
         val pills = ui.line(10)
@@ -144,14 +150,12 @@ object Dock {
     @SuppressLint("ClickableViewAccessibility")
     private fun solid(view: View) = view.setOnTouchListener { _, _ -> true }
 
-    /** The ground of [info], what lies beside the ways out. */
-    fun ground(ui: TintUi, info: LinearLayout) {
-        val glass = ui.glass ?: return
+    /** The ground of [info], a pill beside the ways out. [startDp] is what lies before its words. */
+    fun ground(ui: TintUi, info: LinearLayout, startDp: Int) {
         // A line of text has more room over its letters than under them
-        info.setPadding(ui.dp(18), ui.dp(2), ui.dp(20), ui.dp(5))
+        info.setPadding(ui.dp(startDp), ui.dp(2), ui.dp(20), ui.dp(5))
         info.minimumHeight = ui.dp(48)
-        info.gravity = Gravity.CENTER_VERTICAL
-        info.background = glass.pill(info, DockLook.PLAIN)
+        info.background = ui.glass?.pill(info, DockLook.PLAIN) ?: TintDrawable.create(ui.context, -1f, FILL)
         solid(info)
     }
 
@@ -217,23 +221,38 @@ object Dock {
     }
 }
 
-/** [name] and [numbers] in one line with a dot between them, or below each other where that would cut something off. */
+/** A line in which, where there is too little room, one part gets narrower down to its least, and then the next. */
 @SuppressLint("ViewConstructor")
-class NameLine(private val name: TextView, private val dot: TextView, private val numbers: TextView) : LinearLayout(name.context) {
-    init {
-        for (part in arrayOf(name, dot, numbers)) addView(part)
+class YieldLine(context: Context) : LinearLayout(context) {
+    private val giving = ArrayList<Pair<View, () -> Int>>()
+    /** How narrow it can get, known once it has been measured. */
+    var narrowest = 0
+        private set
+
+    /** [part], which is in the line, can get as narrow as [least], in pixels. Those said first do so first. */
+    fun gives(part: View, least: () -> Int) {
+        giving += part to least
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        var wide = 0
-        for (part in arrayOf(name, dot, numbers)) {
-            part.measure(free, free)
+        for ((part, _) in giving) part.layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT
+        val shown = (0 until childCount).map(::getChildAt).filter { it.visibility != GONE }
+        var wide = paddingLeft + paddingRight + (dividerDrawable?.intrinsicWidth ?: 0) * (shown.size - 1).coerceAtLeast(0)
+        for (part in shown) {
+            part.measure(getChildMeasureSpec(free, 0, part.layoutParams.width), free)
             wide += part.measuredWidth
         }
-        val fits = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED || wide <= MeasureSpec.getSize(widthMeasureSpec)
-        orientation = if (fits) HORIZONTAL else VERTICAL
-        dot.visibility = if (fits) VISIBLE else GONE
+        var over = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) 0 else wide - MeasureSpec.getSize(widthMeasureSpec)
+        narrowest = wide
+        for ((part, least) in giving) {
+            if (part.visibility == GONE) continue
+            val most = (part.measuredWidth - least()).coerceAtLeast(0)
+            narrowest -= most
+            val less = over.coerceIn(0, most)
+            if (less > 0) part.layoutParams.width = part.measuredWidth - less
+            over -= less
+        }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }

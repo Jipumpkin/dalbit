@@ -183,6 +183,11 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         gap(gapDp)
     }
 
+    fun yielding(gapDp: Int = 0): YieldLine = YieldLine(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        gap(gapDp)
+    }
+
     private fun LinearLayout.gap(gapDp: Int) {
         if (gapDp <= 0) return
         showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE

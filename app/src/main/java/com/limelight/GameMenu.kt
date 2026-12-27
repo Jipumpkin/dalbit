@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.ViewCompat
 import com.limelight.ui.status.Notice
 import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.GyroAssistant
@@ -23,7 +24,6 @@ import com.limelight.ui.tint.Dock
 import com.limelight.ui.tint.DockExit
 import com.limelight.ui.tint.DockGlass
 import com.limelight.ui.tint.DockTile
-import com.limelight.ui.tint.NameLine
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintAction
 import com.limelight.ui.tint.TintDrawable
@@ -33,6 +33,7 @@ import com.limelight.ui.tint.TintRow
 import com.limelight.ui.tint.TintSegments
 import com.limelight.ui.tint.TintUi
 import com.limelight.ui.tint.TintWindow
+import com.limelight.ui.tint.YieldLine
 import com.limelight.ui.tint.tintSlider
 import com.limelight.utils.HelpLauncher
 import com.limelight.utils.KeyConfigHelper
@@ -187,57 +188,73 @@ class GameMenu @JvmOverloads constructor(
         Dock.build(ui, streamInfo(ui), exits, tiles)
     }, from)
 
-    /** The preset in use and its numbers; under them the PC and how fast it answers. */
-    private fun streamInfo(ui: TintUi): View {
+    /** Two pills: the preset in use and its numbers, and the PC and how fast it answers. */
+    private fun streamInfo(ui: TintUi): List<YieldLine> {
         val (icon, ink) = when (game.networkProfile) {
             NetworkProfileDetector.PROFILE_LOCAL -> R.drawable.gl_ic_wifi to Tint.OK_TEXT
             NetworkProfileDetector.PROFILE_REMOTE -> R.drawable.gl_ic_globe to Tint.REMOTE_TEXT
             NetworkProfileDetector.PROFILE_METERED -> R.drawable.gl_ic_cellular to Tint.WARN_TEXT
             else -> R.drawable.gl_ic_monitor to Tint.TEXT2
         }
-        // On glass they need no shade, which would also end where the line of text does
-        val soft = if (ui.glass != null) Dock.soft else Tint.TEXT2
-        fun TextView.shaded() = if (ui.glass != null) this else Dock.onPicture(this, ui)
-        fun words(text: String, ink: Int, lines: Int, bold: Boolean = false) = ui.text(text, 15f, ink, bold).shaded().apply {
-            maxLines = lines
+        fun words(text: String?, ink: Int, bold: Boolean = false) = ui.text(text, 15f, ink, bold).apply {
+            maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
+        val soft = if (ui.glass != null) Dock.soft else Tint.TEXT2
+        // Below this nothing of a name could be read
+        val least = ui.dp(40)
+
+        val name = game.networkPresetName ?: game.appName ?: ""
         val numbers = "${sizeLabel(prefs.width, prefs.height)} ${prefs.fps.roundToInt()} · " +
             str(R.string.dock_bitrate, DecimalFormat("0.#").format(prefs.bitrate / 1000f))
+        val preset = ui.yielding().apply {
+            val called = words(name, Tint.TEXT, bold = true)
+            val rest = words(if (name.isEmpty()) numbers else " · $numbers", soft)
+            addView(ui.icon(icon, 16, ink).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(10) })
+            addView(called)
+            addView(rest)
+            gives(called) { least }
+            gives(rest) { 0 }
+            Dock.ground(ui, this, 18)
+            asOne(listOf(name, numbers).filter(String::isNotEmpty).joinToString())
+        }
 
-        val answer = ui.text(null, 12f, soft).shaded().apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val update = object : Runnable {
-            override fun run() {
-                val rtt = game.roundTripMs
-                val line = listOfNotNull(game.pcName, if (rtt >= 0) str(R.string.network_preset_rtt, rtt) else null).joinToString(" · ")
-                if (line != answer.text.toString()) answer.text = line
-                answer.postDelayed(this, 1000)
-            }
-        }
-        update.run()
-        answer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { answer.removeCallbacks(update) }
-        })
-        val mark = ui.icon(icon, 16, ink)
-        val name = NameLine(words(game.networkPresetName ?: game.appName ?: "", Tint.TEXT, 1, bold = true),
-            words(" · ", soft, 1), words(numbers, soft, 2))
-        if (ui.glass != null) return ui.line(10).apply {
-            addView(mark)
-            addView(ui.column().apply {
-                addView(name)
-                addView(answer)
-            })
-            Dock.ground(ui, this)
-        }
-        return ui.column(2).apply {
-            setPadding(ui.dp(4), 0, ui.dp(4), 0)
-            addView(ui.line(8).apply {
-                addView(mark)
-                addView(name)
-            })
+        val host = game.pcName.orEmpty()
+        val pc = ui.yielding().apply {
+            val called = words(host, Tint.TEXT, bold = true).apply { maxWidth = ui.dp(if (ui.compact) 150 else 220) }
+            val answer = words(null, soft)
+            addView(called)
             addView(answer)
+            gives(called) { least }
+            Dock.ground(ui, this, 20)
+            var last: Int? = null
+            val update = object : Runnable {
+                override fun run() {
+                    val rtt = game.roundTripMs.coerceAtLeast(-1)
+                    if (rtt != last) {
+                        last = rtt
+                        val short = if (rtt < 0) "" else str(R.string.dock_answer, rtt)
+                        answer.text = if (short.isEmpty() || host.isEmpty()) short else " · $short"
+                        visibility = if (host.isEmpty() && rtt < 0) View.GONE else View.VISIBLE
+                        asOne(listOfNotNull(host.ifEmpty { null }, if (rtt < 0) null else str(R.string.network_preset_rtt, rtt)).joinToString())
+                    }
+                    answer.postDelayed(this, 1000)
+                }
+            }
+            update.run()
+            answer.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+                override fun onViewDetachedFromWindow(v: View) { answer.removeCallbacks(update) }
+            })
         }
+        return listOf(preset, pc)
+    }
+
+    /** One thing to the screen reader, which says [words]. */
+    private fun ViewGroup.asOne(words: String) {
+        contentDescription = words
+        ViewCompat.setScreenReaderFocusable(this, true)
+        for (i in 0 until childCount) getChildAt(i).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     private fun sizeLabel(width: Int, height: Int): String = when {
