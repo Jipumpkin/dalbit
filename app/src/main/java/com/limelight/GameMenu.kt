@@ -201,8 +201,8 @@ class GameMenu @JvmOverloads constructor(
             ellipsize = TextUtils.TruncateAt.END
         }
         val soft = if (ui.glass != null) Dock.soft else Tint.TEXT2
-        // Below this nothing of a name could be read
-        val least = ui.dp(40)
+        // Below this nothing of a name could be read, and large letters need more
+        val least = ui.dp((40 * ui.context.resources.configuration.fontScale.coerceAtLeast(1f)).roundToInt())
 
         val name = game.networkPresetName ?: game.appName ?: ""
         val numbers = "${sizeLabel(prefs.width, prefs.height)} ${prefs.fps.roundToInt()} · " +
