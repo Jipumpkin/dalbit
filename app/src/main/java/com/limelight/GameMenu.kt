@@ -83,8 +83,8 @@ class GameMenu @JvmOverloads constructor(
     /** Closes the menu and does [action] right away. */
     private fun leave(action: () -> Unit) = window.close { action() }
 
-    /** Closes the menu and does [action] once the stream has the input again (keyboard, clipboard). */
-    private fun leaveFocused(action: () -> Unit) = window.close { whenFocused(action) }
+    /** Closes the menu and does [action] once the screen under it has the input again (keyboard, clipboard). */
+    private fun leaveFocused(action: () -> Unit) = window.close { whenFocused(action = action) }
 
     // --- The Android keyboard ---
 
@@ -131,9 +131,14 @@ class GameMenu @JvmOverloads constructor(
         window.close { settle(FOCUS_TRIES) }
     }
 
-    private fun whenFocused(action: () -> Unit) {
-        if (game.isFinishing) return
-        if (onStream && !game.hasWindowFocus()) handler.postDelayed({ whenFocused(action) }, FOCUS_POLL)
+    /**
+     * The control screen of an external display may never get the focus back, as a key or a mouse gives it to the stream:
+     * after [tries] it goes on without. Nothing is done once that screen is gone.
+     */
+    private fun whenFocused(tries: Int = FOCUS_TRIES, action: () -> Unit) {
+        val screen = host as? Activity ?: game
+        if (game.isFinishing || screen.isFinishing) return
+        if (!screen.hasWindowFocus() && (onStream || tries > 0)) handler.postDelayed({ whenFocused(tries - 1, action) }, FOCUS_POLL)
         else action()
     }
 
