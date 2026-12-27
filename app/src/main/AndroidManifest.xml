@@ -159,9 +159,9 @@
             android:theme="@style/ExternalDisplayControllerTheme"/>
         <activity
             android:name=".preferences.ControlDeckProfilesActivity"
+            android:screenOrientation="behind"
             android:exported="false"
             android:enableOnBackInvokedCallback="true"
-            android:screenOrientation="behind"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"
             android:theme="@style/SettingsTheme" />
@@ -174,9 +174,9 @@
         <!-- Recreated when the window changes; SettingsActivity.Holder keeps its state -->
         <activity
             android:name=".ui.settings.SettingsActivity"
+            android:screenOrientation="behind"
             android:exported="false"
             android:resizeableActivity="true"
-            android:screenOrientation="behind"
             android:enableOnBackInvokedCallback="true"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme">
@@ -246,22 +246,22 @@
 
         <activity
             android:name=".HelpActivity"
+            android:screenOrientation="behind"
             android:resizeableActivity="true"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection">
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
-            android:screenOrientation="behind"
         </activity>
 
 
         <activity android:name=".DebugInfoActivity" android:enableOnBackInvokedCallback="true"
+            android:screenOrientation="behind"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection"/>
 
         <!-- 无障碍 实体键盘 屏蔽某些快捷键 -->
-            android:screenOrientation="behind"
         <service
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:name="com.limelight.KeyboardAccessibilityService"
