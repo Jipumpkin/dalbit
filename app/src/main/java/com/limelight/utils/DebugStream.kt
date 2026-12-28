@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.view.Surface
 import androidx.preference.PreferenceManager
+import com.limelight.BuildConfig
 import com.limelight.Game
 import com.limelight.binding.video.PerfSample
 import com.limelight.nvstream.http.ComputerDetails
@@ -22,7 +23,7 @@ import kotlin.math.roundToInt
  * A pretend PC for UI work without a host: its card opens a stream that walks the loading
  * stages, draws a test picture and brings up the Control Deck, with nothing sent anywhere.
  *
- * Turned on or off from adb:
+ * Turned on or off from adb, but not in the app that is given out ([allowed]): any other app could do it too.
  * `am start -n <package>/com.limelight.PcView --ez dalbit_debug_pc true`
  * With `--ei dalbit_debug_running <app id>` an app already runs on it, and with
  * `--es dalbit_debug_status good` (or `poor`) the status panel shows a pretend device and network.
@@ -41,9 +42,11 @@ object DebugStream {
     const val PC_UUID = "dalbit-debug-pc"
     private const val PREF = "dalbit_debug_pc"
 
+    private val allowed = BuildConfig.BUILD_TYPE != "kr" && BuildConfig.BUILD_TYPE != "release"
+
     @JvmStatic
     fun isEnabled(context: Context): Boolean =
-        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF, false)
+        allowed && PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF, false)
 
     /** The app that "runs" on it, 0 for none. */
     @JvmField
@@ -70,6 +73,7 @@ object DebugStream {
     /** Reads the adb switches from PcView's intent; true when it turned the PC on or off. */
     @JvmStatic
     fun applyIntent(context: Context, intent: Intent?): Boolean {
+        if (!allowed) return false
         if (intent != null && intent.hasExtra("dalbit_debug_running")) running = intent.getIntExtra("dalbit_debug_running", 0)
         if (intent != null && intent.hasExtra("dalbit_debug_status")) sample = intent.getStringExtra("dalbit_debug_status")
         if (intent != null && intent.hasExtra("dalbit_debug_state")) state = intent.getStringExtra("dalbit_debug_state")

@@ -207,6 +207,8 @@ class StreamBackdrop(context: Context, private val stream: () -> SurfaceView?) {
         waits = false
         unasked = 0
         failures = 0
+        // The system may still be writing into it when the next one is asked for
+        copy = null
         clear()
     }
 

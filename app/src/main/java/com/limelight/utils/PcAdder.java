@@ -193,8 +193,10 @@ public class PcAdder implements AddPcActions {
             activity.runOnUiThread(() -> {
                 Notice.done(activity, R.string.addpc_success);
                 close.run();
-                // Its work is done
-                addThread.interrupt();
+                // Its work is done. Stopped in the meantime, there is none any more
+                if (addThread != null) {
+                    addThread.interrupt();
+                }
 
                 String pin = uri.getQueryParameter("pin");
                 String passphrase = uri.getQueryParameter("passphrase");

@@ -66,10 +66,10 @@ object LayerMigration {
 
         val layers = LinkedHashMap<SettingsLayers.Layer, MutableMap<String, Any>>()
         fun copy(appKey: String, preset: SettingsProfile) {
-            layers.getOrPut(SettingsLayers.Layer.app(appKey)) { LinkedHashMap() }.putAll(usageOptions(preset))
+            layers[SettingsLayers.Layer.app(appKey)] = LinkedHashMap(usageOptions(preset))
         }
 
-        // Every app of a name first, so a link to this app of this PC wins (as presetForApp did)
+        // Every app of a name first. A link to this app of this PC takes its place: an app never had two presets at once
         val unmatched = ArrayList<String>()
         val byName = appPresets.filterKeys { it.startsWith("*/") }
         if (byName.isNotEmpty()) {

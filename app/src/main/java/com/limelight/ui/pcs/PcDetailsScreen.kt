@@ -5,7 +5,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,8 +33,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -60,6 +60,7 @@ import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.comesLater
+import com.limelight.ui.glass.pressable
 import com.limelight.ui.glass.scrollEdgeFade
 import com.limelight.ui.glass.GlassWindow
 import com.limelight.ui.glass.SectionHeader
@@ -116,7 +117,7 @@ private class PcDetailsWindow(
         val polled = remember(version) { binder?.getComputer(uuid) }
         val computer = polled ?: fallback ?: return
         val edit = step as Edit?
-        if (edit != null && binder != null) EditCard(activity, binder, computer, uuid, edit, onDone = { this.edit = null; version++ }, onCancel = ::dismiss)
+        if (edit != null && binder != null) EditCard(activity, binder, computer, uuid, edit, open = { this.edit === edit }, onDone = { this.edit = null; version++ }, onCancel = ::dismiss)
         else DetailsCard(activity, computer, polled != null && binder != null, ::close) { this.edit = it }
     }
 }
@@ -213,7 +214,7 @@ private fun DetailRow(
     last: Boolean = false,
 ) {
     Column(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.pointerInput(onClick) { detectTapGestures { onClick() } } else Modifier),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.pressable(onClick, shape = GlassShapes.Row, answers = false) else Modifier),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 11.dp),
@@ -241,6 +242,7 @@ private fun EditCard(
     computer: ComputerDetails,
     uuid: String,
     e: Edit,
+    open: () -> Boolean,
     onDone: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -278,6 +280,8 @@ private fun EditCard(
         Thread {
             val answer = binder.probeAddress(computer, tuple)
             activity.runOnUiThread {
+                // Cancelled or removed while the PC was asked
+                if (!open()) return@runOnUiThread
                 checking = false
                 if (answer != null) save() else {
                     unanswered = raw
@@ -303,7 +307,8 @@ private fun EditCard(
                         singleLine = true, textStyle = GlassType.Row, cursorBrush = SolidColor(GlassColors.Accent),
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { apply() }),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused },
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused }
+                            .semantics { contentDescription = e.label },
                     )
                 }
             }

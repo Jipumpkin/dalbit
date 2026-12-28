@@ -448,7 +448,7 @@ private fun TextDialog(
         if (value == null) wrong = true else editor.save(value)
     }
     EditorFrame(editor, scrolls = true, onDone = done) {
-        Field(text, { if (it.length <= maxLength) { text = it; wrong = false } }, Modifier.fillMaxWidth(), keyboard, onDone = done)
+        Field(text, { if (it.length <= maxLength) { text = it; wrong = false } }, Modifier.fillMaxWidth(), keyboard, name = stringResource(editor.spec.titleRes), onDone = done)
         if (wrong && error != 0) GlassText(stringResource(error), GlassType.Small, Modifier.comesLater(), color = GlassColors.DangerText)
     }
 }
@@ -463,7 +463,7 @@ internal fun oneLine(onEnter: () -> Unit, onChange: (String) -> Unit): (String) 
 @Composable
 internal fun Field(
     text: String, onChange: (String) -> Unit, modifier: Modifier, keyboard: KeyboardType, label: String = "",
-    style: TextStyle = GlassType.Row, onDone: (() -> Unit)? = null,
+    style: TextStyle = GlassType.Row, name: String = label, onDone: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     GlassFieldBox(modifier, focused) {
@@ -477,7 +477,7 @@ internal fun Field(
                 ),
                 keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
                 modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
-                    .then(if (label.isEmpty()) Modifier else Modifier.semantics { contentDescription = label }),
+                    .then(if (name.isEmpty()) Modifier else Modifier.semantics { contentDescription = name }),
             )
         }
     }
@@ -575,6 +575,7 @@ private fun TrackpadStepsDialog(editor: Editor) {
                     Field(
                         step, { if (it.length <= 3 && it.all(Char::isDigit)) { steps[i] = it; problem = 0 } },
                         Modifier.fillMaxWidth(), KeyboardType.Number, style = GlassType.Row.copy(textAlign = TextAlign.Center),
+                        name = "${stringResource(editor.spec.titleRes)} ${i + 1}",
                     )
                     GlassText(
                         when (i) {

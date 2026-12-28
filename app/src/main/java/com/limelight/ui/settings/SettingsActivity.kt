@@ -14,6 +14,7 @@ class SettingsActivity : ComponentActivity() {
     /** Keeps the scope and category when the window is recreated. */
     class Holder(app: Application) : AndroidViewModel(app) {
         val model = SettingsModel(app)
+        var opened = false
     }
 
     private lateinit var model: SettingsModel
@@ -22,9 +23,12 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         UiHelper.setLocale(this)
         ProfilesManager.getInstance().load(this)
-        model = ViewModelProvider(this)[Holder::class.java].model
-        // Only the first time: a recreated window keeps the scope the user moved to
-        if (savedInstanceState == null) SettingsEntry.apply(intent, model)
+        val holder = ViewModelProvider(this)[Holder::class.java]
+        model = holder.model
+        // Only the first time: a recreated window keeps the scope the user moved to. After the system ended the app there is
+        // nothing to keep, and the settings must not silently become those for everything
+        if (!holder.opened) SettingsEntry.apply(intent, model)
+        holder.opened = true
         showSettingsScreen(this, model)
         UiHelper.notifyNewComposeRoot(this)
     }

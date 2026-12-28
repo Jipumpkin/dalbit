@@ -126,7 +126,7 @@ class GameMenu @JvmOverloads constructor(
                 return
             }
             screen.setSoftInputMode(mode)
-            if (!game.isFinishing) action(activity)
+            if (!game.isFinishing && !activity.isFinishing) action(activity)
         }
         window.close { settle(FOCUS_TRIES) }
     }

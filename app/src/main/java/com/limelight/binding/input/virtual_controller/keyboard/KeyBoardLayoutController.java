@@ -357,9 +357,7 @@ public class KeyBoardLayoutController {
     }
 
     public void toggleVisibility() {
-        if (keyboardView.getVisibility() == View.VISIBLE && !slide.getLeaving()) {
-            hide();
-        } else {
+        if (!close()) {
             show();
         }
     }

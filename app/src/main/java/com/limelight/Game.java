@@ -1271,7 +1271,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // A foldable folded or unfolded mid-stream: phone and tablet size the deck differently
         boolean phoneNow = ArtemisApplication.isPhone(this);
         if (keyBoardLayoutController != null && keyboardBuiltForPhone != phoneNow) {
-            keyBoardLayoutController.hide();
+            keyBoardLayoutController.close();
             keyBoardLayoutController.detach();
             keyBoardLayoutController = null;
         }
@@ -1860,6 +1860,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         Dialog.closeDialogs();
         hideGameMenu();
         if (streamNotices != null) streamNotices.stop();
+        // What is being typed for a button is saved after a pause, which may not come any more
+        if (controllerManager != null && controllerManager.getElementController() != null) {
+            controllerManager.getElementController().flushSettings();
+        }
 
         if(keyBoardLayoutController!=null){
             keyBoardLayoutController.hide();
@@ -3805,7 +3809,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     private void selectNetworkPreset() {
-        if (!NetworkPresetPicker.isEnabled(this)) {
+        // Turned off everywhere, or for this PC
+        if (!NetworkPresetPicker.isEnabled(this) || !com.limelight.profiles.SettingsLayers.of(this)
+                .presetsEnabled(getIntent().getStringExtra(EXTRA_PC_UUID))) {
             return;
         }
 

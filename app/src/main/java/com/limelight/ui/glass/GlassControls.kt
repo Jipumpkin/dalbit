@@ -36,6 +36,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -64,12 +65,14 @@ private fun DrawScope.middle(held: Float): Offset = KnobRim.room(this, held).let
 
 /**
  * On/off switch. The knob turns into a clear lens while held or dragged and squashes with its
- * speed; the track fades to green.
+ * speed; the track fades to green. Not [enabled] it shows its state and does not move; who uses it dims it.
  */
 @Composable
-fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
+fun GlassToggle(
+    checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, label: String? = null, enabled: Boolean = true,
+) {
     if (!GlassSupport.shader) {
-        FlatToggle(checked, onChange, modifier, label)
+        FlatToggle(checked, onChange, modifier, label, enabled)
         return
     }
     val selected by rememberUpdatedState(checked)
@@ -128,6 +131,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
             role = Role.Switch
             stateDescription = if (checked) "켜짐" else "꺼짐"
             if (label != null) contentDescription = label
+            if (!enabled) disabled()
         },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -143,7 +147,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
                     val padding = 2.dp.toPx()
                     translationX = lerp(padding, padding + dragWidth, drag.value)
                 }
-                .then(drag.modifier)
+                .then(if (enabled) drag.modifier else Modifier)
                 .pillLens(
                     backdrop = rememberCombinedBackdrop(
                         backdrop,

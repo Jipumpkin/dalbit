@@ -286,6 +286,13 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         else -> false
     }
 
+    /** Notes which screen a button without such a note is on. Its place stays saved as it is, also where this screen is too small for it. */
+    internal fun noteCanvas(canvasW: Int, canvasH: Int) {
+        updateCrownBaseline()
+        recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
+        persistCrownExtras()
+    }
+
     /** Saves where the button is and how big, as something that was meant for the screen as it is now. */
     fun persistCrownLayoutExtras() {
         val id = elementId ?: return
@@ -699,6 +706,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         if (activeResizeCorner == CORNER_NONE) return
         if (editTransformStarted) {
             save()
+            // On a screen of another shape than it was placed on, only this saves the size
+            persistCrownLayoutExtras()
             elementController.commitElementChange(this, editSnapshotBeforeGesture)
         }
         editSnapshotBeforeGesture = null

@@ -185,8 +185,9 @@ class Reorder internal constructor(
     private fun outside(): Float {
         val view = viewport()?.takeIf { it.isAttached } ?: return 0f
         val y = at.y
-        val start = view.localPositionOf(placed[from] ?: return 0f, Offset.Zero).y + y
-        val end = start + placed[from]!!.size.height - view.size.height
+        val item = placed[from]?.takeIf { it.isAttached } ?: return 0f
+        val start = view.localPositionOf(item, Offset.Zero).y + y
+        val end = start + item.size.height - view.size.height
         return if (y < 0f && start < 0f) start else if (y > 0f && end > 0f) end else 0f
     }
 

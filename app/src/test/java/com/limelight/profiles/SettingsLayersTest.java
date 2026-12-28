@@ -218,11 +218,11 @@ public class SettingsLayersTest {
         assertEquals("2", steamA.get(MOUSE));
         assertEquals(true, steamA.get(CROWN));
         assertFalse(steamA.containsKey(FPS));
-        // A link to this app of this PC wins over the name link
+        // A link to this app of this PC takes the place of the name link: v20.2.6.7 used only one of them
         Map<String, Object> steamB = layers.values(SettingsLayers.Layer.app("pc-b/#5"));
         assertEquals("3", steamB.get(MOUSE));
         assertEquals(150, steamB.get("seekbar_touchpad_sensitivity_opacity"));
-        assertEquals(true, steamB.get(CROWN));
+        assertFalse(steamB.containsKey(CROWN));
         assertEquals("3", layers.values(SettingsLayers.Layer.app("pc-b/desk")).get(MOUSE));
 
         // The active usage profile went into the main settings
@@ -238,6 +238,28 @@ public class SettingsLayersTest {
         assertTrue(new File(file.getParentFile(), ProfilesManager.BACKUP_PROFILES).exists());
         assertTrue(new File(file.getParentFile(), ProfilesManager.BACKUP_MAIN).exists());
         assertEquals(LayerMigration.VERSION, main.getInt(LayerMigration.DONE_PREF, 0));
+    }
+
+    /** Up to v20.2.6.4 a profile held settings of all kinds, and the active one was in use everywhere. */
+    @Test
+    public void activeProfileFromBeforeKindsGoesIntoMainSettingsWhole() throws Exception {
+        String active = "88888888-8888-8888-8888-888888888888";
+        File file = writeOldProfiles();
+        try (Writer w = new FileWriter(file)) {
+            w.write("{\"profiles\":["
+                    + "{\"uuid\":\"" + active + "\",\"name\":\"Mine\",\"options\":{\"seekbar_bitrate_kbps\":50000,\"mouse_mode_list\":\"2\",\"current_config_id\":3}},"
+                    + "{\"uuid\":\"" + USAGE_WORK + "\",\"name\":\"Other\",\"options\":{\"mouse_mode_list\":\"3\"}}"
+                    + "],\"activeProfileId\":\"" + active + "\"}");
+        }
+        restart(context);
+        assertEquals(50000, main.getInt(BITRATE, 0));
+        assertEquals("2", main.getString(MOUSE, ""));
+        // Read as a long, which an int would break
+        assertEquals(3L, main.getLong("current_config_id", 0));
+        // Once only
+        main.edit().putString(MOUSE, "4").commit();
+        restart(context);
+        assertEquals("4", main.getString(MOUSE, ""));
     }
 
     @Test

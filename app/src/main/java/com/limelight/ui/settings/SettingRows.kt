@@ -85,7 +85,7 @@ internal fun SettingItem(
     ) {
         if (toggle && !locked) {
             // A disabled toggle still shows its state; the row is dimmed
-            GlassToggle(value == true, { if (usable) actions.set(spec, it) }, label = title)
+            GlassToggle(value == true, { actions.set(spec, it) }, label = title, enabled = usable)
         }
         when {
             locked -> if (preset != null) {

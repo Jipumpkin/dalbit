@@ -131,7 +131,7 @@ internal fun PresetsDialog(
                 SettingRow(
                     ask, if (onEverywhere) Modifier else Modifier.alpha(0.45f), sub = stringResource(R.string.presets_ask_sub),
                     onClick = if (onEverywhere) ({ touch.switched(!asks); change { book.asks = !asks } }) else null, joined = true,
-                ) { GlassToggle(asks, { if (onEverywhere) change { book.asks = it } }, label = ask) }
+                ) { GlassToggle(asks, { change { book.asks = it } }, label = ask, enabled = onEverywhere) }
             }
         }
         DialogActions { GlassPill(stringResource(R.string.custom_resolution_done), { show(dialog.back()) }, tone = ButtonTone.Accent) }
@@ -393,7 +393,7 @@ private fun PresetValueRow(
         joined = true, valueBelow = compact,
         afterBadge = { if (spec.hasInfo) InfoButton(title, onInfo) },
     ) {
-        if (toggle) GlassToggle(value == true, { if (usable) onSet(it) }, label = title)
+        if (toggle) GlassToggle(value == true, { onSet(it) }, label = title, enabled = usable)
         Pop(Unit.takeIf { settings.canReset(spec) }) {
             GlassIconButton(
                 R.drawable.gl_ic_reset, stringResource(R.string.presets_take_out_one, title), { draft.reset(spec) },

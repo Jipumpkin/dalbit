@@ -23,7 +23,14 @@ public class PairingKeepAliveService extends Service {
     private static final String CHANNEL_ID = "pairing";
     private static final int NOTIFICATION_ID = 4107;
 
-    public static void start(Context context) {
+    /** Between {@link #start} and {@link #stop}. */
+    private static boolean wanted;
+    /** Android ends the app when a service is stopped before it has shown its notification. */
+    private static boolean shown;
+
+    public static synchronized void start(Context context) {
+        wanted = true;
+        shown = false;
         try {
             ContextCompat.startForegroundService(context, new Intent(context, PairingKeepAliveService.class));
         } catch (RuntimeException ignored) {
@@ -31,8 +38,10 @@ public class PairingKeepAliveService extends Service {
         }
     }
 
-    public static void stop(Context context) {
-        context.stopService(new Intent(context, PairingKeepAliveService.class));
+    public static synchronized void stop(Context context) {
+        wanted = false;
+        // Not up yet: it stops by itself as soon as it is
+        if (shown) context.stopService(new Intent(context, PairingKeepAliveService.class));
     }
 
     @Override
@@ -55,6 +64,10 @@ public class PairingKeepAliveService extends Service {
             }
         } catch (RuntimeException e) {
             stopSelf();
+        }
+        synchronized (PairingKeepAliveService.class) {
+            shown = true;
+            if (!wanted) stopSelf();
         }
         return START_NOT_STICKY;
     }

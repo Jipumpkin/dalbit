@@ -563,6 +563,9 @@ public class ProfilesManager {
     /** Device settings dropped from profiles by [splitByKind], for the same note. */
     public static final String SPLIT_DROPPED_PREF = "profiles_split_dropped";
 
+    /** What [splitByKind] took out of the active profile: that one was in use everywhere, so [migrateToLayers] keeps it. */
+    private Map<String, Object> splitFromActive = java.util.Collections.emptyMap();
+
     /**
      * Profiles saved before profiles had kinds hold almost every setting. Each becomes a network
      * profile with only the network settings; its usage settings move to a usage profile of the
@@ -596,6 +599,7 @@ public class ProfilesManager {
                 SettingsProfile u = new SettingsProfile(UUID.randomUUID(), profile.getName(), now, now, usage);
                 u.setKind(SettingsProfile.KIND_USAGE);
                 created.add(u);
+                if (profile.getUuid().equals(activeProfileId)) splitFromActive = usage;
             }
         }
         for (SettingsProfile u : created) {
@@ -639,7 +643,9 @@ public class ProfilesManager {
             for (Map.Entry<SettingsLayers.Layer, Map<String, Object>> e : result.getLayers().entrySet()) {
                 layers.putAll(e.getKey(), new LinkedHashMap<>(e.getValue()));
             }
-            SettingsLayers.writeSettings(main, new LinkedHashMap<>(result.getMainSettings()));
+            Map<String, Object> toMain = new LinkedHashMap<>(splitFromActive);
+            toMain.putAll(result.getMainSettings());
+            SettingsLayers.writeSettings(main, toMain);
             appPresets.clear();
             profiles.keySet().removeAll(result.getUnused());
             LimeLog.info("Settings layers: " + result.getLayers().size() + " apps got their settings, "

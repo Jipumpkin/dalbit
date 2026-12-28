@@ -610,8 +610,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
         controllerManager.deckPanel.show()
     }
 
-    fun dispose() {
+    /** Saves what is being changed on a settings page at once, for when the app may not come back. */
+    fun flushSettings() {
         lastInspector?.flush()
+    }
+
+    fun dispose() {
+        flushSettings()
         dismissWindows()
         closeBackdrop()
         handler.removeCallbacksAndMessages(null)
@@ -684,6 +689,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         multiDragStartCenters = emptyMap()
         multiDragBeforeSnapshot = null
         multiBatchBeforeSnapshot = null
+        beforeOpacity = null
         clearAlignmentGuides()
         currentConfigId = configId
         removeAllElementsOnScreen()
@@ -733,7 +739,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     /**
-     * Re-derives runtime geometry from the stored basis. This never writes back to the
+     * Re-derives runtime geometry from the stored basis. This never writes geometry back to the
      * database: a transient canvas (e.g. before the window rotates) can only misplace
      * elements for that frame, and the next size change restores them.
      */
@@ -743,7 +749,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (canvasW <= 0 || canvasH <= 0) return
         for (element in elementList) {
             if (element.crownExtraInt(Element.CROWN_EXTRA_REF_WIDTH) <= 0) {
-                element.persistCrownLayoutExtras()
+                element.noteCanvas(canvasW, canvasH)
             } else {
                 element.applyStoredCrownAnchor(canvasW, canvasH)
             }

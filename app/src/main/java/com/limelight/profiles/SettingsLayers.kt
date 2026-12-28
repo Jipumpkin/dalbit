@@ -119,6 +119,8 @@ class SettingsLayers(private val store: SharedPreferences) {
          */
         internal fun SharedPreferences.Editor.putSetting(key: String, value: Any?): SharedPreferences.Editor = when (value) {
             null -> remove(key)
+            // The id of a Control Deck profile is read as a long, however small it is
+            is Number if key == "current_config_id" -> putLong(key, value.toLong())
             is Boolean -> putBoolean(key, value)
             is Int -> putInt(key, value)
             is Long -> putLong(key, value)

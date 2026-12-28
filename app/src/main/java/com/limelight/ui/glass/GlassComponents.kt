@@ -393,13 +393,15 @@ fun StatusDot(tone: DotTone = DotTone.Online, modifier: Modifier = Modifier) {
 
 /** iOS switch, 51x31, green when on. */
 @Composable
-internal fun FlatToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
+internal fun FlatToggle(
+    checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, label: String? = null, enabled: Boolean = true,
+) {
     val touch = rememberTouchBack()
     val knob by animateDpAsState(if (checked) 22.dp else 2.dp, spring(dampingRatio = 0.7f), label = "knob")
     Box(
         modifier
             .size(51.dp, 31.dp)
-            .pressable({ touch.switched(!checked); onChange(!checked) }, role = Role.Switch, label = label)
+            .pressable({ touch.switched(!checked); onChange(!checked) }, enabled, role = Role.Switch, label = label)
             .clip(GlassShapes.Pill)
             .background(if (checked) GlassColors.Ok else Color(0x5C787880)),
     ) {

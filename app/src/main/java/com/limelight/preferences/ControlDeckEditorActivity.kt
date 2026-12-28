@@ -78,6 +78,11 @@ class ControlDeckEditorActivity : Activity() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
         controllerManager?.elementController?.handleEditKey(event) == true || super.onKeyUp(keyCode, event)
 
+    override fun onStop() {
+        controllerManager?.elementController?.flushSettings()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         controllerManager?.elementController?.dispose()
         controllerManager?.superConfigDatabaseHelper?.close()
