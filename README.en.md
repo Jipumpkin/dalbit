@@ -169,8 +169,7 @@ keyAlias=your_key_alias
 keyPassword=your_key_password
 ```
 
-> [!WARNING]
-> Do not commit signing keys or credentials to the repository.
+**Warning:** Do not commit signing keys or credentials to the repository.
 
 </details>
 
