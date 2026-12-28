@@ -1,6 +1,7 @@
 package com.limelight.ui.glass
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PictureLightTest {
@@ -22,6 +23,12 @@ class PictureLightTest {
         // A high one on a wide card: its white ends are
         val high = PictureLight.of(200, 400, 2f) { _, y -> if (y in 150..249) black else white }
         assertEquals(0f, high.mean(0f, 0f, 1f, 1f), 0.01f)
+    }
+
+    @Test fun nothingDrawnIsNotBlack() {
+        assertNull(brightness(IntArray(25)))
+        assertEquals(0f, brightness(IntArray(25) { black })!!, 0f)
+        assertEquals(1f, brightness(IntArray(25) { white })!!, 0.01f)
     }
 
     @Test fun aPartSmallerThanACellStillHasAValue() {

@@ -1,7 +1,7 @@
 // After Kyant0/AndroidLiquidGlass, catalog AdaptiveLuminanceGlassContent (Apache License 2.0,
 // https://github.com/Kyant0/AndroidLiquidGlass). Changes: a reusable holder instead of one demo
 // screen, no sample before the layer has been drawn, the pixel work off the main thread,
-// no sample or animation when nothing changed, and one sample at a time, only once the screen is still.
+// no sample or animation when nothing changed, and one sample at a time, only once the screen is still and while it is shown.
 package com.limelight.ui.glass
 
 import android.graphics.Bitmap
@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -55,7 +58,10 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer, sta
     /** White over dark pictures, black over light ones. */
     val contentColor: Color get() = content.value
 
+    /** Only while the screen is shown: what is out of sight loses its drawing, and there is nothing to read (user, 2026-12-28). */
     internal suspend fun follow() {
+        // Back again: once more, for a sample that was given up
+        if (changedAt != 0L) changed()
         val buffer = IntArray(25)
         kotlinx.coroutines.coroutineScope {
             for (change in changes) {
@@ -72,20 +78,25 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer, sta
                     val pixels = image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
                     val thumbnail = Bitmap.createScaledBitmap(pixels, 5, 5, false)
                     thumbnail.getPixels(buffer, 0, 5, 0, 0, 5, 5)
-                    buffer.sumOf { luminance(it).toDouble() } / buffer.size
-                }
+                    brightness(buffer)
+                } ?: continue
                 // Animate only on a real change: an animation to the same value still draws
                 // frames, which would keep a still screen redrawing.
                 // A picture of middle brightness keeps the colour it began with: the first look is not exactly the same
-                val color = if (average > if (content.targetValue == Color.Black) 0.45 else 0.55) Color.Black else Color.White
-                if (content.targetValue != color) launch { content.animateTo(color, tween(Flip)) }
-                if (abs(luminance.targetValue - average.toFloat()) > 0.02f) {
-                    luminance.animateTo(average.toFloat(), tween(Flip))
+                val color = if (average > if (content.targetValue == Color.Black) 0.45f else 0.55f) Color.Black else Color.White
+                // One that was cut short is still on its way to what it was to become
+                if (content.targetValue != color || !content.isRunning && content.value != color) launch { content.animateTo(color, tween(Flip)) }
+                if (abs(luminance.value - average) > 0.02f) {
+                    luminance.animateTo(average, tween(Flip))
                 }
             }
         }
     }
 }
+
+/** The mean of [pixels]; null where nothing was drawn, which is not the same as a black picture. */
+internal fun brightness(pixels: IntArray): Float? =
+    if (pixels.all { it ushr 24 == 0 }) null else (pixels.sumOf { luminance(it).toDouble() } / pixels.size).toFloat()
 
 /** How long nothing may have moved before a sample. */
 private const val SETTLED = 400L
@@ -101,6 +112,7 @@ private val reading = Mutex()
 fun rememberGlassLuminance(start: Float? = null): GlassLuminance {
     val layer = rememberGraphicsLayer()
     val holder = remember(layer, start) { GlassLuminance(layer, start?.takeIf { GlassSupport.blur } ?: 0f) }
-    LaunchedEffect(holder) { holder.follow() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(holder, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { holder.follow() } }
     return holder
 }
