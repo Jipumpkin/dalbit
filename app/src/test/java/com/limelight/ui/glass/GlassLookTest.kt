@@ -87,6 +87,7 @@ class GlassLookTest {
         for (i in 0..100) {
             GlassLook.set((i - 50) / 50f)
             for (kind in listOf(GlassKind.Panel, GlassKind.Menu, GlassKind.Dialog)) assertTrue(kind.paint.alpha in 0.1f..1f)
+            assertTrue(GlassKind.Card.paint.alpha in 0.1f..1f)
             val through = 1f - GlassKind.Menu.paint.alpha
             assertTrue(through >= last)
             last = through
@@ -109,6 +110,22 @@ class GlassLookTest {
             val dock = Color(GlassLook.tint(Dock.FILL)).compositeOver(Color.White)
             assertTrue("dock at $i: ${contrast(Color.White, dock)}", contrast(Color.White, dock) >= 4.5f)
         }
+    }
+
+    /** The lit edge of the wallpaper's moon is the brightest behind a PC's card. How bright it is, blurred that much, was measured at 50 and 100. */
+    @Test
+    fun textOnACardCanBeReadOverTheMoon() {
+        for ((at, grey) in listOf(50 to 81, 55 to 83, 62 to 85, 75 to 91, 88 to 97, 95 to 103, 100 to 107)) {
+            GlassLook.set((at - 50) / 50f)
+            val ground = GlassKind.Card.paint.compositeOver(Color(grey, grey, grey))
+            fun check(what: String, text: Color, on: Color) =
+                contrast(text.compositeOver(on), on).let { assertTrue("$what at $at: $it", it >= 4.5f) }
+            check("caption", CardInk.Caption, ground)
+            for (tone in listOf(BadgeTone.Neutral, BadgeTone.Teal)) check("$tone", CardInk.badge(tone), tone.fill.compositeOver(ground))
+        }
+        GlassLook.set(0f)
+        assertEquals(GlassColors.T3, CardInk.Caption)
+        assertEquals(BadgeTone.Neutral.text, CardInk.badge(BadgeTone.Neutral))
     }
 
     /** The quick menu's glass, with the game's picture behind it, while that comes, and without one. */

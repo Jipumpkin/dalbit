@@ -84,8 +84,13 @@ enum class GlassKind(
 ) {
     /** Buttons and chips. */
     Plain(GlassColors.GlassPlain, 3f, 18f, 36f, Color(0xE63A3A3C)),
-    /** Large panels on a wallpaper (settings columns, PC rows). */
+    /** Large panels on a wallpaper (settings columns). */
     Panel(GlassColors.GlassPanel, 16f, 24f, 40f, Color(0xEB222224)),
+    /**
+     * A PC in the list: clearer than a panel (user, 2026-12-28), so that the lit edge of the moon is seen through it. That is the
+     * brightest there is behind its text, and [CardInk] is as bright as it has to be there. Without blur it is a panel.
+     */
+    Card(Color(0xFF1C1C1E).copy(alpha = 0.24f), 12f, 24f, 40f, Color(0xEB222224)),
     /** What stands over other things and has much to read (the results of a search). */
     Strong(GlassColors.GlassStrong, 24f, 22f, 36f, Color(0xFF303033)),
     /** Menus, as Apple's in 2026 (user, 2026-12-24; prototype `rim`): what is behind stays in it, faint but sharp ([MenuMix]). */
@@ -100,7 +105,7 @@ enum class GlassKind(
     Piece(Color.White.copy(alpha = 0.10f), 14f, 24f, 48f, Color(0xFF2C2C2E));
 
     /** Painted: what it is when the user or Android wants nothing to be seen through it ([GlassLook]). A panel is lighter than the wallpaper then. */
-    val solid: Color get() = if (this == Panel) Color(0xFF2A2A2D) else fallback.copy(alpha = 1f)
+    val solid: Color get() = if (this == Panel || this == Card) Color(0xFF2A2A2D) else fallback.copy(alpha = 1f)
 
     /**
      * How much of [fill] goes at the clearest. Menus and windows darken what is behind them as well, a panel does not: the lit edge of the
@@ -108,6 +113,7 @@ enum class GlassKind(
      */
     val thinner: Float get() = when (this) {
         Panel -> 0.15f
+        Card -> 0.55f
         Strong -> 0.3f
         Menu, Dialog -> 0.62f
         else -> 0.5f
@@ -115,8 +121,16 @@ enum class GlassKind(
 
     /** [fill], [blurDp] and [fallback] as they are just now. For drawing: they change with [GlassLook]. */
     val paint: Color get() = GlassLook.paint(fill, solid, thinner)
-    val haze: Float get() = GlassLook.haze(blurDp)
+    val haze: Float get() = GlassLook.haze(blurDp, if (this == Card) 0.5f else 0.6f)
     val flat: Color get() = GlassLook.flat(fallback, solid, thins = this == Plain)
+}
+
+/** Text on a [GlassKind.Card] that is not white: as elsewhere in the middle, and brighter the more is seen through the card. */
+internal object CardInk {
+    val Caption: Color get() = GlassLook.ink(GlassColors.T3, Color.White.copy(alpha = 0.82f))
+    fun badge(tone: BadgeTone): Color = GlassLook.ink(if (tone == BadgeTone.Teal) Teal else tone.text, Color.White)
+    /** A little lighter than its text elsewhere: that would be 4.1:1 on the edge of the moon. */
+    private val Teal = lerp(GlassColors.TealText, Color.White, 0.25f)
 }
 
 /** How much of a [GlassKind.Menu] is what is behind it as it is, and how much is that with a [soft] blur. The rest has the menu's own. */

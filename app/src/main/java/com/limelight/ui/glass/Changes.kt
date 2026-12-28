@@ -43,10 +43,10 @@ import com.limelight.ui.glass.liquid.SharedPill
 
 /** A [GlassBadge] that goes from one text to the next: width and colour with it. */
 @Composable
-internal fun ChangingBadge(text: String, tone: BadgeTone) {
+internal fun ChangingBadge(text: String, tone: BadgeTone, ink: (BadgeTone) -> Color = BadgeTone::text) {
     ChangingPill(text to tone, { it.second.fill }) { (says, look) ->
         Box(Modifier.heightIn(min = 22.dp).padding(horizontal = 9.dp, vertical = 1.dp), contentAlignment = Alignment.Center) {
-            GlassText(says, GlassType.Cap.copy(fontWeight = FontWeight.Medium), color = look.text, maxLines = 1)
+            GlassText(says, GlassType.Cap.copy(fontWeight = FontWeight.Medium), color = ink(look), maxLines = 1)
         }
     }
 }

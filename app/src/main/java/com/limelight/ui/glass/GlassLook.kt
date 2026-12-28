@@ -115,14 +115,17 @@ object GlassLook {
         else -> fallback
     }
 
-    /** A blur of [dp]. What is painted over needs none. */
-    fun haze(dp: Float): Float {
+    /** A blur of [dp], of which [thinner] goes at the clearest. What is painted over needs none. */
+    fun haze(dp: Float, thinner: Float = 0.6f): Float {
         val clear = clear
-        return if (clear <= -1f) 0f else if (clear < 0f) dp * (1f - clear) else dp * (1f - 0.6f * clear)
+        return if (clear <= -1f) 0f else if (clear < 0f) dp * (1f - clear) else dp * (1f - thinner * clear)
     }
 
     /** How dark glass makes what is behind it. With less of a fill over it that has to do more for the text (as Apple's clear glass). */
     fun dim(dark: Float, clearest: Float): Float = lerp(dark, clearest, clear.coerceIn(0f, 1f))
+
+    /** The colour of text that what is behind the glass comes close to as that gets clearer. */
+    fun ink(color: Color, clearest: Color): Color = lerp(color, clearest, clear.coerceIn(0f, 1f))
 
     /** The share of a sharper picture in a blurred one ([MenuMix]). */
     fun share(share: Float, clearest: Float): Float =

@@ -75,6 +75,7 @@ import com.limelight.ui.glass.ButtonTone
 import com.limelight.ui.glass.DalbitTopBar
 import com.limelight.ui.glass.DotTone
 import com.limelight.ui.glass.EdgeLook
+import com.limelight.ui.glass.CardInk
 import com.limelight.ui.glass.ChangingBadge
 import com.limelight.ui.glass.GlassColors
 import com.limelight.ui.glass.GlassAsk
@@ -296,7 +297,7 @@ private fun PcRow(
     val press = rememberCardPress()
     val shell = modifier
         .fillMaxWidth()
-        .glass(RowShape, GlassKind.Panel, layerBlock = press.layer)
+        .glass(RowShape, GlassKind.Card, layerBlock = press.layer)
         .cardClickable(press, onTap, RowShape)
     InCard(press) {
         when (layout) {
@@ -410,7 +411,7 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: () -> Float) 
         horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            GlassText(stringResource(R.string.pcs_settings_caption), GlassType.Cap, maxLines = 1)
+            GlassText(stringResource(R.string.pcs_settings_caption), GlassType.Cap, maxLines = 1, color = CardInk.Caption)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
@@ -422,11 +423,12 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: () -> Float) 
                 ChangingBadge(
                     stringResource(if (card.presetsOn) R.string.pcs_presets_on else R.string.pcs_presets_off),
                     if (card.presetsOn) BadgeTone.Teal else BadgeTone.Neutral,
+                    CardInk::badge,
                 )
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            GlassText(stringResource(R.string.pcs_last_caption), GlassType.Cap, maxLines = 1)
+            GlassText(stringResource(R.string.pcs_last_caption), GlassType.Cap, maxLines = 1, color = CardInk.Caption)
             GlassText(last, GlassType.Label, maxLines = 1)
         }
     }
