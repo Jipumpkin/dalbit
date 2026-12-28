@@ -1,6 +1,7 @@
 package com.limelight.ui.tint
 
 import android.app.Activity
+import android.graphics.drawable.LayerDrawable
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -60,6 +61,19 @@ class HoldTileTest {
         assertEquals(1, switched)
         assertEquals(0, opened)
         assertEquals(0f, tile.seen, 0f)
+    }
+
+    @Test
+    fun onlyTheWordsGrow() {
+        touch(MotionEvent.ACTION_DOWN)
+        pass(400)
+        assertTrue(words.scaleX > 1.04f)
+        assertEquals(1f, tile.scaleX, 0f)
+        val press = (tile.background as LayerDrawable).getDrawable(1) as TintPressDrawable
+        assertEquals(0f, press.level, 0f)
+        touch(MotionEvent.ACTION_CANCEL)
+        pass(1000)
+        assertEquals(1f, words.scaleX, 0f)
     }
 
     @Test

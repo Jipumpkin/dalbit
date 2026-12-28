@@ -288,8 +288,12 @@ class EdgeSlide(private val view: View, private val rest: () -> Float) {
  * The press of something on a tint: under a finger, a mouse or the confirm key it gets larger and lighter, as what is pressed on
  * the other screens does ([com.limelight.ui.glass.liquid.PressFeel]). [ground] is in its background and draws the light.
  * @param highDp how much higher it gets, [wideDp] how much wider at most
+ * @param grows what gets larger. If that is only something on [view], this stays as it is and has no light.
  */
-internal class TintPress(private val view: View, private val ground: TintPressDrawable, private val highDp: Float, private val wideDp: Float) {
+internal class TintPress(
+    private val view: View, private val ground: TintPressDrawable, private val highDp: Float, private val wideDp: Float,
+    private val grows: View = view,
+) {
     private val motion = PressMotion()
     private val density = view.resources.displayMetrics.density
     private var swell = 0f
@@ -306,17 +310,19 @@ internal class TintPress(private val view: View, private val ground: TintPressDr
     private fun press() {
         swell = if (view.width == 0 || view.height == 0) 0f
             else minOf(highDp * density / view.height, wideDp * density / view.width, MOST)
-        if (swell > 0f) letOut()
+        if (swell > 0f && grows === view) letOut()
         motion.press()
     }
 
     private fun show() {
-        ground.level = motion.light.toFloat()
-        // Put into another drawable after it was the background itself, it has nobody to tell
-        view.invalidate()
+        if (grows === view) {
+            ground.level = motion.light.toFloat()
+            // Put into another drawable after it was the background itself, it has nobody to tell
+            view.invalidate()
+        }
         if (swell == 0f) return
-        view.scaleX = 1 + swell * motion.x.toFloat()
-        view.scaleY = view.scaleX
+        grows.scaleX = 1 + swell * motion.x.toFloat()
+        grows.scaleY = grows.scaleX
     }
 
     /** What it lies in would cut it off where it grows beyond that. A scroll and what is cut to a shape go on doing so. */

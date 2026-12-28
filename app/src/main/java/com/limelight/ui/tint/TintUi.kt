@@ -199,12 +199,14 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
 
     /**
      * Makes [view] something to press: its ground, the focus ring and the press. A [button] grows more than a row and is lit more
-     * under the finger. [highDp]: how much higher it gets, for where there is less room than usual.
+     * under the finger. [highDp]: how much higher it gets, for where there is less room than usual. [grows]: only this, which is
+     * on it, gets larger, and there is no light.
      */
-    fun <T : View> pressable(view: T, fill: Int, radiusDp: Float, button: Boolean, highDp: Float = TintPress.HIGH, onClick: (() -> Unit)?): T {
+    fun <T : View> pressable(view: T, fill: Int, radiusDp: Float, button: Boolean, highDp: Float = TintPress.HIGH, grows: View = view,
+                             onClick: (() -> Unit)?): T {
         val ground = TintPressDrawable(fill, Tint.PRESS, if (radiusDp < 0f) -1f else radiusDp * density, density, card = !button)
         view.background = ground
-        TintPress(view, ground, highDp, if (button) TintPress.WIDE else TintPress.ROW)
+        TintPress(view, ground, highDp, if (button) TintPress.WIDE else TintPress.ROW, grows)
         view.isFocusable = true
         if (Build.VERSION.SDK_INT >= 26) view.defaultFocusHighlightEnabled = false
         if (onClick != null) view.setOnClickListener { onClick() }

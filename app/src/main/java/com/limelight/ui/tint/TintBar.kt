@@ -111,7 +111,7 @@ class TintBar(private val ui: TintUi) : LinearLayout(ui.context) {
 
     /** The bar cuts off what is outside it, so what is on it only grows up to its edge. */
     private fun press(view: View, fill: Int, highDp: Float = 4f, onClick: () -> Unit): TintPressDrawable {
-        ui.pressable(view, fill, -1f, true, highDp, onClick)
+        ui.pressable(view, fill, -1f, true, highDp, onClick = onClick)
         val ground = view.background as TintPressDrawable
         // Drawn smaller than it is; the inset would otherwise become the view's padding
         val pad = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)

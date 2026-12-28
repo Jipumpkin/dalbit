@@ -176,6 +176,7 @@ object Dock {
         return pill
     }
 
+    /** Pressed, only its icon and name get larger: neither the pane under it nor a ground in the accent colour changes. */
     private fun tile(ui: TintUi, t: DockTile, size: Float, labels: MutableList<TextView>): View {
         val radius = 24f
         val words = ui.column(if (ui.compact) 6 else 8).apply {
@@ -195,7 +196,7 @@ object Dock {
             tile = HoldTile(ui.context, ui.dp(radius).toFloat(), t, bare = ui.glass != null, words, ui.compact)
         } else {
             tile = FrameLayout(ui.context)
-            ui.pressable(tile, 0, radius, true) { t.onClick() }
+            ui.pressable(tile, 0, radius, true, grows = words) { t.onClick() }
             if (ui.glass == null) tile.background = LayerDrawable(arrayOf(TintDrawable.create(ui.context, radius, FILL), tile.background))
         }
         tile.addView(words, fill)
@@ -287,7 +288,7 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
     init {
         val press = TintPressDrawable(0, Tint.PRESS, radius, density)
         background = LayerDrawable(arrayOf(ground, press))
-        TintPress(this, press, TintPress.HIGH, TintPress.WIDE)
+        TintPress(this, press, TintPress.HIGH, TintPress.WIDE, words)
         setWillNotDraw(false)
         isClickable = true
         isLongClickable = true
