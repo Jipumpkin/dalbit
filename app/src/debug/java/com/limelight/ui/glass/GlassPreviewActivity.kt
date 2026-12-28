@@ -18,12 +18,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -97,26 +95,6 @@ private fun SharpWallpaper() {
             if ((row + col) % 5 == 0) drawCircle(Color.White, radius = 18.dp.toPx(), center = androidx.compose.ui.geometry.Offset(col * c + c / 2, row * c + c / 2))
         }
     }
-}
-
-/** The kit's `.wall-night`: neutral grey radial blobs with a soft white glow, and the moon. */
-@Composable
-private fun NightWallpaper() {
-    // Soft by itself: no live blur. In the app a blurred background is a bitmap blurred once,
-    // because every glass element re-draws what lies under it on every frame.
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF111112)))
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF4A4A4E), Color.Transparent), center = androidx.compose.ui.geometry.Offset(80f, 60f), radius = 1100f)))
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF38383C), Color.Transparent), center = androidx.compose.ui.geometry.Offset(2200f, 1100f), radius = 1000f)))
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.30f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(1900f, 300f), radius = 700f)))
-    }
-    Box(
-        Modifier
-            .offset(x = 960.dp, y = 96.dp)
-            .size(120.dp)
-            .clip(CircleShape)
-            .background(Brush.radialGradient(listOf(Color.White, Color(0xFFD8D8DC))))
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

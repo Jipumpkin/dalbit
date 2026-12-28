@@ -2,7 +2,6 @@ package com.limelight.ui
 
 import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -314,10 +313,8 @@ class StreamLoadingOverlay(private val activity: Activity) {
             v.alpha = 0f
         }
         moon.alpha = 0f
-        // Start in the PC and app lists' night grey, so the window's fade-in never shows a black screen
         dim.animate().cancel()
         dim.alpha = 0f
-        view.setBackgroundColor(LIST_GROUND)
         view.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 view.viewTreeObserver.removeOnPreDrawListener(this)
@@ -333,11 +330,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
         pendingPoster?.let { pendingPoster = null; applyPoster(it) }
         // The panel slides in from the left, then its contents appear
         val slide = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
-        // The grey ground darkens to the loading screen's as the panel comes in
-        android.animation.ValueAnimator.ofArgb(LIST_GROUND, LOADING_GROUND).apply {
-            duration = SLIDE_MS
-            addUpdateListener { view.setBackgroundColor(it.animatedValue as Int) }
-        }.start()
         dim.animate().alpha(1f).setDuration(SLIDE_MS).start()
         for (v in listOf(panelBg, panel)) {
             v.animate().cancel()
@@ -389,9 +381,6 @@ class StreamLoadingOverlay(private val activity: Activity) {
 
     companion object {
         private const val TIP_LINES = 3
-        /** The PC and app lists' night wallpaper, where the loading screen starts. */
-        private val LIST_GROUND = Color.rgb(0x11, 0x11, 0x12)
-        private val LOADING_GROUND = Color.rgb(0x0E, 0x0E, 0x0E)
         private const val SLIDE_MS = 420L
         private const val ENTRY_DELAY_MS = 160L
         private const val BLACKEN_MS = 260L

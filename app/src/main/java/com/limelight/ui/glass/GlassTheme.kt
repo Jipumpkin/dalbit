@@ -48,7 +48,7 @@ object GlassColors {
     val Line = Color.White.copy(alpha = 0.14f)
 
     /** The app's ground behind wallpapers. */
-    val Ground = Color(0xFF111112)
+    val Ground = Color(0xFF0B0B0C)
     val Fill = Color.White.copy(alpha = 0.07f)
     val Fill2 = Color.White.copy(alpha = 0.12f)
     /** Under an item dragged over others, which must not show through. */

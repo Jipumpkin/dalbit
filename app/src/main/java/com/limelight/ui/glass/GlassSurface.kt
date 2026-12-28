@@ -103,8 +103,8 @@ enum class GlassKind(
     val solid: Color get() = if (this == Panel) Color(0xFF2A2A2D) else fallback.copy(alpha = 1f)
 
     /**
-     * How much of [fill] goes at the clearest. Menus and windows darken what is behind them as well, a panel does not: the moon of the
-     * wallpaper is behind the text on it, which must not get harder to read than it is. It gets clearer by its blur.
+     * How much of [fill] goes at the clearest. Menus and windows darken what is behind them as well, a panel does not: the lit edge of the
+     * moon in the wallpaper is behind the text on it, which must not get harder to read than it is. It gets clearer by its blur.
      */
     val thinner: Float get() = when (this) {
         Panel -> 0.15f
