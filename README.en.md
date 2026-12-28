@@ -4,7 +4,7 @@
 
 Unofficial Android streaming client based on [Artemis Android](https://github.com/ClassicOldSong/moonlight-android).
 
-Stream PC games and desktop to Android phones and tablets.
+Stream PC games and desktops to Android devices.
 
 This is an independent fork with additional features and UI modifications. It is not affiliated with Artemis, Apollo, Moonlight, or Moonlight V+.
 
@@ -14,7 +14,7 @@ This is an independent fork with additional features and UI modifications. It is
 - **Gyro Aiming** — Aim by tilting the device, as mouse or right-stick input. From Moonlight V+.
 - **Display Presets** — Separate streaming profiles for LAN, WAN, and mobile data. Managed per PC.
 - **Per-PC & Per-App Settings** — Override streaming and control settings in layers: Global → PC → App.
-- **Adaptive Bitrate** — Adjusts bitrate based on network conditions. Requires Vibepollo.
+- **Automatic Bitrate Adjustment** — Adjusts bitrate based on network conditions. Requires Vibepollo.
 - **PC Power Controls** — Wake-on-LAN and sleep commands. Sleep requires Vibepollo.
 - **Full Keyboard** — Extended on-screen keyboard with function keys, navigation keys, and right-side modifiers.
 - **Adaptive UI** — Layout adjustments for phones, tablets, and foldables. Dark theme (currently dark only).
@@ -44,7 +44,13 @@ Existing Artemis KR installations can be updated directly without losing setting
 
 Enable **Settings → Network & data → Display presets**.
 
-Create and manage presets from **⋮ → Display preset** on the PC list, the display preset button at the top of the app list (**Edit display presets**), or **Display presets → Manage presets** in Settings. PCs without their own presets use **Shared presets**.
+Create presets in any of these places:
+
+- **More → Display preset** at the top right of the PC list
+- The display preset button at the top of the app list → **Edit display presets**
+- **Shared presets** at the top of **Settings → Video** or **Network & data** (**Manage presets** when the settings scope is a PC or an app)
+
+PCs without their own presets use **Shared presets**.
 
 Available categories:
 
@@ -69,7 +75,7 @@ Settings are applied when a stream starts and cannot be changed while streaming.
 
 ### Quick Menu
 
-While streaming, swipe up from the lower middle half of the screen. This is on by default and can be turned off under **Settings → Screen → Swipe up for the quick menu**. You can also open the quick menu with the floating button or the Back button (when **Back Menu** is enabled).
+While streaming, swipe up from the lower middle half of the screen. This is on by default and can be turned off under **Settings → Screen → Swipe up for the quick menu**. The Back button and the floating button open it too. All three need **Settings → Screen → Back Menu**, which is on by default.
 
 **Full keyboard** is in the quick menu, and **Android keyboard** is in the advanced menu. Only one keyboard is shown at a time.
 
@@ -79,7 +85,7 @@ On Android 12+, **Settings → Screen → In-stream menu UI** switches the quick
 
 Enable Control Deck under **Settings → Control Deck → Use Control Deck**.
 
-While streaming, tap the **Control Deck** tile in the quick menu to toggle it on or off, or hold the tile to open the Control Deck panel.
+While streaming, tap the **Control Deck** tile in the quick menu to toggle it on or off, or hold the tile to open the **Control Deck panel**.
 
 Profiles can be edited during a session or managed under **Settings → Control Deck → Control Deck profiles**. Supports custom layouts, quick sets, import, and export.
 
@@ -91,7 +97,7 @@ Set it up before streaming under **Settings → Controller → Gyro aiming**, or
 
 - Gyro mode: Off / Gyro → right stick / Gyro → mouse
 - Activation: LT (L2) / RT (R2) / Always
-- Each press switches
+- Each press switches: one press of the trigger turns aiming on and the next turns it off. When off, you aim only while holding the trigger.
 - Sensitivity, Invert X and Y
 - High-performance mode (experimental): reads the gyro as fast as the sensor allows instead of 200 Hz. Uses more battery.
 
@@ -107,14 +113,14 @@ Sleep requires Vibepollo and the appropriate client permissions.
 
 **PC card ⋮ → View Details** lists the PC's addresses in the order they are tried; you can edit or remove them.
 
-A Tailscale address (100.x.x.x, *.ts.net) added with Add PC is kept as a separate VPN fallback. It doesn't replace a typed address such as DDNS and is used only when no other address answers.
+A Tailscale address (100.64–127.x.x, *.ts.net) added with Add PC is kept as a separate VPN fallback. It doesn't replace a typed address such as DDNS and is used only when no other address answers.
 
 ## Known Limitations
 
 - Device compatibility has only been tested on a Lenovo Android tablet. Other form factors have primarily been tested using emulators.
 - Phones currently support landscape orientation only.
-- Seamless bitrate adjustment and PC sleep require Vibepollo.
-- Glass blur, blurred button glass, and the Liquid Glass in-stream menu require Android 12+. Glass edge bending requires Android 13+.
+- Automatic bitrate adjustment and PC sleep require Vibepollo.
+- Glass blur, blurred button glass, and the Liquid Glass in-stream menu require Android 12+. Glass edge bending requires Android 13+. Android 11 and below show an opaque or translucent tint instead.
 - Only the dark theme can be selected in this version.
 - Display presets and per-PC/app settings cannot be changed during an active session.
 - Switching resolutions when reconnecting to an existing application may cause virtual display issues.
@@ -125,7 +131,7 @@ Please report bugs in [GitHub Issues](https://github.com/Jipumpkin/dalbit/issues
 
 Include your device model, app version, and screenshots when applicable.
 
-A bug report template is also available in the app through **PC list → ⋮ → Report a bug**.
+A bug report template is also available in the app through **PC list → More → Report a bug**.
 
 ## Build
 
