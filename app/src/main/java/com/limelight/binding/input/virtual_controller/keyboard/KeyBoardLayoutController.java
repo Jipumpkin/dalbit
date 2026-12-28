@@ -127,7 +127,7 @@ public class KeyBoardLayoutController {
             String tag = (String) v.getTag();
             if (TextUtils.equals("hide", tag)) {
                 if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
-                    hide();
+                    close();
                 }
                 return true;
             }
@@ -319,7 +319,7 @@ public class KeyBoardLayoutController {
     }
 
     /**
-     * For the Back key: puts the keyboard away and lets go of the modifiers a long press keeps down, or the
+     * However it is closed: puts the keyboard away and lets go of the modifiers a long press keeps down, or the
      * PC would go on holding them with no key left on the screen. False when the keyboard isn't up.
      */
     public boolean close() {

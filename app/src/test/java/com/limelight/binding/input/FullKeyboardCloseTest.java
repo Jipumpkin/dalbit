@@ -31,7 +31,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** Back closes the full keyboard and leaves no key held down on the PC. */
+/** However the full keyboard is closed, it leaves no key held down on the PC. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {33}, application = android.app.Application.class)
 public class FullKeyboardCloseTest {
@@ -70,7 +70,11 @@ public class FullKeyboardCloseTest {
     }
 
     private void touch(int keyCode, int action) {
-        View key = root.findViewWithTag(String.valueOf(keyCode));
+        touch(String.valueOf(keyCode), action);
+    }
+
+    private void touch(String tag, int action) {
+        View key = root.findViewWithTag(tag);
         MotionEvent event = MotionEvent.obtain(0, 0, action, 1, 1, 0);
         key.dispatchTouchEvent(event);
         event.recycle();
@@ -104,6 +108,27 @@ public class FullKeyboardCloseTest {
         assertTrue(keyboard.close());
         assertFalse(keyboard.isModifierKeyPressed(CTRL));
         assertEquals(Arrays.asList("+113", "-113"), sent);
+    }
+
+    @Test
+    public void itsOwnHideKeyAndTheMenuLetGoToo() {
+        Runnable[] ways = {
+                () -> { touch("hide", MotionEvent.ACTION_DOWN); touch("hide", MotionEvent.ACTION_UP); },
+                keyboard::toggleVisibility,
+        };
+        for (Runnable way : ways) {
+            sent.clear();
+            keyboard.show();
+            touch(CTRL, MotionEvent.ACTION_DOWN);
+            pass(400);
+            touch(CTRL, MotionEvent.ACTION_UP);
+            assertTrue(keyboard.isModifierKeyPressed(CTRL));
+            way.run();
+            assertFalse(keyboard.shown);
+            assertFalse(keyboard.isModifierKeyPressed(CTRL));
+            assertEquals(Arrays.asList("+113", "-113"), sent);
+            pass(500);
+        }
     }
 
     @Test
