@@ -84,10 +84,11 @@ internal fun <T : Any> Pop(value: T?, empty: @Composable () -> Unit = {}, conten
         if (here == null) Modifier
         else Modifier
             .graphicsLayer {
-                alpha = part(here.value, 0f, 0.7f)
                 scaleX = lerp(0.7f, 1f, here.value)
                 scaleY = scaleX
             }
+            // A button is still larger than its room when it goes, and its light reaches beyond that
+            .fade { part(here.value, 0f, 0.7f) }
             .then(if (value == null) NoTouch else Modifier),
     ) { content(shown) }
 }
