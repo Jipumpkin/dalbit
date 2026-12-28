@@ -475,7 +475,7 @@
         <item>blur</item>
     </string-array>
     <string name="deck_veil_title">Adjust the picture behind panels</string>
-    <string name="deck_veil_summary">While the Control Deck panel or layout editing is open, a veil covers the game picture so the buttons stand out: a dark one while the layout is edited; under the panel, a light one in the dark theme and a dark one in the light theme. Normal play is not affected.</string>
+    <string name="deck_veil_summary">While the Control Deck panel or layout editing is open, a veil covers the game picture so the buttons stand out: a dark one while the layout is edited, a light one under the panel. Normal play is not affected.</string>
     <string-array name="deck_veil_names">
         <item>Off</item>
         <item>Light</item>
@@ -486,6 +486,7 @@
         <item>weak</item>
         <item>strong</item>
     </string-array>
+    <string name="settings_choice_later">Not ready yet</string>
     <string name="app_theme_summary">Shows the app in dark or light colours</string>
     <string name="app_theme_title">Theme</string>
     <string-array name="app_theme_names">

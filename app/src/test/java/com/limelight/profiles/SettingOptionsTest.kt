@@ -4,12 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.TestLogSuppressor
 import com.limelight.preferences.SettingsRegistry
 import com.limelight.shadows.ShadowGameManager
 import com.limelight.shadows.ShadowMoonBridge
+import com.limelight.ui.ThemeMode
 import com.limelight.ui.settings.DeviceModes
 import com.limelight.ui.settings.ScopedSettings
 import com.limelight.ui.settings.choices
@@ -55,6 +57,21 @@ class SettingOptionsTest {
 
     private fun modes(vararg sizes: Pair<Int, Int>, maxWidth: Int = 3840, rate: Float = 60f, beside: Pair<Int, Int>? = null) =
         DeviceModes(beside, sizes.toList(), maxWidth, rate)
+
+    @Test
+    fun `a stored light theme counts as dark, stays stored, and cannot be chosen for now`() {
+        for (stored in listOf("light", "system")) {
+            main.edit().putString(ThemeMode.KEY, stored).commit()
+            val theme = SettingsRegistry.find(ThemeMode.KEY)!!
+            val settings = ScopedSettings(context, null, null)
+            assertEquals("dark", settings.value(theme))
+            assertFalse(settings.canReset(theme))
+            assertEquals(listOf("dark" to true, "light" to false, "system" to false), list(ThemeMode.KEY, null).map { it.value to it.usable })
+            ThemeMode.apply(context)
+            assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
+            assertEquals(stored, main.getString(ThemeMode.KEY, null))
+        }
+    }
 
     @Test
     fun `the device's own size is added and sizes it cannot show are left out`() {

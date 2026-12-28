@@ -14,13 +14,17 @@ import com.limelight.preferences.GlPreferences
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.SettingSpec
 import com.limelight.preferences.SettingsRegistry
+import com.limelight.ui.ThemeMode
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** One line of a list. [added]: not one of the app's fixed choices but this device's or the user's own. */
-internal data class Choice(val value: String, val name: String, val added: Boolean = false)
+/**
+ * One line of a list. [added]: not one of the app's fixed choices but this device's or the user's own. Not [usable]: it is shown,
+ * but cannot be chosen yet.
+ */
+internal data class Choice(val value: String, val name: String, val added: Boolean = false, val usable: Boolean = true)
 
 /** What the screen and the decoders of this device can do. */
 class DeviceModes(
@@ -111,7 +115,9 @@ private fun decoderWidth(context: Context, screenWidth: Int): Int {
  */
 internal fun choices(context: Context, settings: ScopedSettings, spec: SettingSpec, modes: DeviceModes?): List<Choice> {
     val names = context.resources.getStringArray(spec.entriesRes)
-    val list = context.resources.getStringArray(spec.valuesRes).mapIndexed { i, v -> Choice(v, names[i]) }.toMutableList()
+    val list = context.resources.getStringArray(spec.valuesRes).mapIndexed { i, v ->
+        Choice(v, names[i], usable = spec.key != ThemeMode.KEY || ThemeMode.usable(v))
+    }.toMutableList()
     when (spec.key) {
         "list_resolution" -> addResolutions(context, list, settings, modes)
         "list_fps" -> addRates(context, list, settings, modes)

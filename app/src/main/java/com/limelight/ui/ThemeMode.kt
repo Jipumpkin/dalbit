@@ -20,6 +20,19 @@ object ThemeMode {
     const val LIGHT = "light"
     const val SYSTEM = "system"
 
+    /**
+     * The new glass screens have only a look for the night yet (user, 2026-12-28). True brings light and "follow system" back: in
+     * the settings, and for those who have one of them stored.
+     */
+    private const val LIGHT_IS_READY = false
+
+    @JvmStatic
+    fun usable(value: String?): Boolean = LIGHT_IS_READY || value == DARK
+
+    /** What [stored] comes to now. That itself is left as it is. */
+    @JvmStatic
+    fun used(stored: String?): String = stored?.takeIf(::usable) ?: DARK
+
     private var generation = 0
     private val builtAt = WeakHashMap<Activity, Int>()
 
@@ -32,7 +45,7 @@ object ThemeMode {
     /** Switches the theme; open activities pick it up as they come back to the front. */
     @JvmStatic
     fun set(value: String?) {
-        val mode = when (value) {
+        val mode = when (used(value)) {
             LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
             SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             else -> AppCompatDelegate.MODE_NIGHT_YES

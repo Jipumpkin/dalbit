@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -258,24 +259,26 @@ private fun ListDialog(editor: Editor, warnNative: (Int) -> Unit) {
         }
     }) {
         ChoiceList(list.map { it.name }, list.indexOfFirst { it.value == picked }, note = { i ->
-            if (list[i].value == below) stringResource(editor.below) else null
-        }) { picked = list[it].value }
+            if (!list[i].usable) stringResource(R.string.settings_choice_later)
+            else if (list[i].value == below) stringResource(editor.below) else null
+        }, usable = { list[it].usable }) { picked = list[it].value }
     }
 }
 
 @Composable
 internal fun ColumnScope.ChoiceList(
-    names: List<String>, selected: Int, note: @Composable (Int) -> String? = { null }, onPick: (Int) -> Unit,
+    names: List<String>, selected: Int, note: @Composable (Int) -> String? = { null }, usable: (Int) -> Boolean = { true },
+    onPick: (Int) -> Unit,
 ) {
     val scroll = rememberScrollState()
     GlassCard(Modifier.weight(1f, fill = false)) {
         Column(Modifier.scrollEdgeFade(scroll, 36.dp).verticalScroll(scroll).padding(6.dp)) {
             names.forEachIndexed { i, name ->
                 Row(
-                    Modifier
+                    (if (usable(i)) Modifier else Modifier.alpha(0.45f))
                         .fillMaxWidth()
                         .semantics { this.selected = i == selected }
-                        .pressable({ onPick(i) }, role = Role.RadioButton, shape = GlassShapes.Row)
+                        .pressable({ onPick(i) }, enabled = usable(i), role = Role.RadioButton, shape = GlassShapes.Row)
                         .clip(GlassShapes.Row)
                         .heightIn(min = 52.dp)
                         .padding(horizontal = 14.dp, vertical = 8.dp),

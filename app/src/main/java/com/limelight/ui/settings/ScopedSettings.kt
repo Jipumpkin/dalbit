@@ -13,6 +13,7 @@ import com.limelight.profiles.ProfilesManager
 import com.limelight.profiles.SettingsLayers
 import com.limelight.profiles.SettingsProfile
 import com.limelight.profiles.StreamTarget
+import com.limelight.ui.ThemeMode
 import com.limelight.utils.NetworkPresetPicker
 
 private const val BITRATE = "seekbar_bitrate_kbps"
@@ -90,7 +91,7 @@ class ScopedSettings(
             SettingKind.SLIDER -> (raw as? Number)?.toInt()
                 ?.takeUnless { it == 0 && spec.key == BITRATE }
                 ?: default(spec)
-            else -> raw.toString()
+            else -> if (spec.key == ThemeMode.KEY) ThemeMode.used(raw.toString()) else raw.toString()
         }
     }
 

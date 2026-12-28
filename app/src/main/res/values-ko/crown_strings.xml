@@ -471,12 +471,13 @@
         <item>흐린 유리</item>
     </string-array>
     <string name="deck_veil_title">패널을 열 때 화면 밝기 조정</string>
-    <string name="deck_veil_summary">Control Deck 패널이나 배치 편집을 여는 동안 버튼이 잘 보이게 게임 화면을 덮습니다. 배치를 편집할 때는 어둡게, 패널을 열 때는 다크 테마에서 밝게, 라이트 테마에서 어둡게 덮습니다. 평소 플레이에는 적용되지 않습니다.</string>
+    <string name="deck_veil_summary">Control Deck 패널이나 배치 편집을 여는 동안 버튼이 잘 보이게 게임 화면을 덮습니다. 배치를 편집할 때는 어둡게, 패널을 열 때는 밝게 덮습니다. 평소 플레이에는 적용되지 않습니다.</string>
     <string-array name="deck_veil_names">
         <item>끄기</item>
         <item>약하게</item>
         <item>강하게</item>
     </string-array>
+    <string name="settings_choice_later">준비 중</string>
     <string name="app_theme_summary">앱 화면을 어둡게 또는 밝게 표시합니다</string>
     <string name="app_theme_title">테마</string>
     <string-array name="app_theme_names">
