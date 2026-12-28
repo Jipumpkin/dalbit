@@ -12,18 +12,18 @@ This is an independent fork with additional features and UI modifications. It is
 
 - **Control Deck** — Custom on-screen buttons, joysticks, and touchpads with per-game profiles. Based on Crown from [Moonlight V+](https://github.com/qiin2333/moonlight-vplus).
 - **Gyro Aiming** — Aim by tilting the device, as mouse or right-stick input. From Moonlight V+.
-- **Network Presets** — Separate streaming profiles for home Wi-Fi, external networks, and mobile data.
-- **Settings Presets** — Screen and control settings by use, such as game, remote monitor, or virtual desktop. Each app can have its own.
+- **Display Presets** — Separate streaming profiles for LAN, WAN, and mobile data. Managed per PC.
+- **Per-PC & Per-App Settings** — Override streaming and control settings in layers: Global → PC → App.
 - **Adaptive Bitrate** — Adjusts bitrate based on network conditions. Requires Vibepollo.
 - **PC Power Controls** — Wake-on-LAN and sleep commands. Sleep requires Vibepollo.
 - **Full Keyboard** — Extended on-screen keyboard with function keys, navigation keys, and right-side modifiers.
-- **Adaptive UI** — Layout adjustments for phones, tablets, and foldables. Dark and light themes.
+- **Adaptive UI** — Layout adjustments for phones, tablets, and foldables. Dark theme (currently dark only).
 - **Korean Translation** — Additional Korean translations.
 - **Standalone Package** — Can be installed alongside the official Artemis app.
 
 ## Requirements
 
-- Android 5.0+
+- Android 7.0+
 - Compatible host: [Vibepollo](https://github.com/Nonary/Vibepollo), [Apollo](https://github.com/ClassicOldSong/Apollo), or [Sunshine](https://github.com/LizardByte/Sunshine).
 
 Some features require Vibepollo.
@@ -40,46 +40,59 @@ Existing Artemis KR installations can be updated directly without losing setting
 
 ## Configuration
 
-### Network Presets
+### Display Presets
 
-Enable **Settings → Network & data → Per-network profiles**.
+Enable **Settings → Network & data → Display presets**.
 
-Create profiles from the **Network** button at the top of the PC and app lists, assign a network category, and configure resolution, FPS, bitrate, and other streaming options.
+Create and manage presets from **⋮ → Display preset** on the PC list, the display preset button at the top of the app list (**Edit display presets**), or **Display presets → Manage presets** in Settings. PCs without their own presets use **Shared presets**.
 
 Available categories:
 
 - LAN
 - WAN
 - Mobile data
-- Override
 
-Assign profiles under **Settings → Network profiles**.
+Each network can hold multiple presets with one default (★). Presets can be reordered by dragging. With **Choose a preset when connecting** enabled, a picker opens before connecting (and picks the default after 5 seconds).
 
-### Settings Presets
+Default assignments can also be viewed under **Settings → Network & data → Display presets**.
 
-A settings preset saves screen and control settings together: floating button, touch mode, virtual display, Control Deck and more.
+### Per-PC & Per-App Settings
 
-Create them under **Settings → Manage settings presets**.
+Settings are layered **Global → PC → App**, and each layer stores only the values you changed.
 
-Link a preset to an app from the app list with **⋮ → Settings preset**, for one PC or for the app of that name on every PC. Apps without a preset use the global settings (the values in Settings).
+- PC settings: **PC card ⋮ → Streaming settings for this PC** (or choose the **PC** scope in Settings)
+- App settings: **⋮ → Streaming settings for this app** from the app list
 
-The preset is chosen when a stream starts and cannot be changed while streaming.
+Use **Import from another app** inside an app's settings to copy changed settings from another app (excluding settings controlled by the display preset). When Display presets are on, preset-controlled settings take priority over app settings.
+
+Settings are applied when a stream starts and cannot be changed while streaming.
+
+### Quick Menu
+
+While streaming, swipe up from the lower middle half of the screen. This is on by default and can be turned off under **Settings → Screen → Swipe up for the quick menu**. You can also open the quick menu with the floating button or the Back button (when **Back Menu** is enabled).
+
+**Full keyboard** is in the quick menu, and **Android keyboard** is in the advanced menu. Only one keyboard is shown at a time.
+
+On Android 12+, **Settings → Screen → In-stream menu UI** switches the quick menu, advanced menu, and notices between **Liquid Glass** (default) and **Tint** (uses less battery). Changes apply from the next stream.
 
 ### Control Deck
 
-Enable Control Deck from the streaming quick menu.
+Enable Control Deck under **Settings → Control Deck → Use Control Deck**.
 
-Profiles can be edited during a session or independently through **Settings → Control Deck profiles**.
+While streaming, tap the **Control Deck** tile in the quick menu to toggle it on or off, or hold the tile to open the Control Deck panel.
 
-Supports custom layouts, presets, import, and export.
+Profiles can be edited during a session or managed under **Settings → Control Deck → Control Deck profiles**. Supports custom layouts, quick sets, import, and export.
+
+On Android 12+, choose between **Clear glass** (default) and **Blurred glass** under **Settings → Control Deck → Button glass** (applies from the next stream). Button tint is set with **Glass color** in the layout editor.
 
 ### Gyro Aiming
 
-Set it up before streaming under **Settings → Gyro aiming**, or change it from the quick menu while streaming.
+Set it up before streaming under **Settings → Controller → Gyro aiming**, or change it from the quick menu while streaming.
 
-- Gyro mode: off / mouse / right stick
-- Activation: while LT (L2) or RT (R2) is held, or always
-- Sensitivity, invert X and Y
+- Gyro mode: Off / Gyro → right stick / Gyro → mouse
+- Activation: LT (L2) / RT (R2) / Always
+- Each press switches
+- Sensitivity, Invert X and Y
 - High-performance mode (experimental): reads the gyro as fast as the sensor allows instead of 200 Hz. Uses more battery.
 
 The section is hidden on devices without a gyroscope.
@@ -101,7 +114,9 @@ A Tailscale address (100.x.x.x, *.ts.net) added with Add PC is kept as a separat
 - Device compatibility has only been tested on a Lenovo Android tablet. Other form factors have primarily been tested using emulators.
 - Phones currently support landscape orientation only.
 - Seamless bitrate adjustment and PC sleep require Vibepollo.
-- Network profiles and settings presets cannot be changed during an active session.
+- Glass blur, blurred button glass, and the Liquid Glass in-stream menu require Android 12+. Glass edge bending requires Android 13+.
+- Only the dark theme can be selected in this version.
+- Display presets and per-PC/app settings cannot be changed during an active session.
 - Switching resolutions when reconnecting to an existing application may cause virtual display issues.
 
 ## Bug Reports
@@ -146,7 +161,7 @@ keyPassword=your_key_password
 
 ## License
 
-Licensed under [GNU General Public License v3.0](LICENSE), same as the upstream project.
+Licensed under [GNU General Public License v3.0](LICENSE.txt), same as the upstream project.
 
 Based on:
 
