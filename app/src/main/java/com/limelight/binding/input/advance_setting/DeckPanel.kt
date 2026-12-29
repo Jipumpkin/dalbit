@@ -37,6 +37,7 @@ import com.limelight.ui.tint.TintAction
 import com.limelight.ui.tint.TintDrawable
 import com.limelight.ui.tint.TintGround
 import com.limelight.ui.tint.TintPage
+import com.limelight.ui.tint.TintPress
 import com.limelight.ui.tint.TintRow
 import com.limelight.ui.tint.TintSegments
 import com.limelight.ui.tint.TintUi
@@ -183,7 +184,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                     val enabled = game!!.isCrownFeatureEnabled
                     addView(ui.button(TintAction(str(R.string.crown_menu_edit_layout), TintAction.Style.ACCENT, R.drawable.gl_ic_edit) {
                         window().close(::edit)
-                    }), weighted())
+                    }, wideDp = TintPress.TIGHT), weighted())
                     addView(ui.roundButton(R.drawable.gl_ic_power,
                         str(if (enabled) R.string.deck_turn_off else R.string.deck_turn_on),
                         if (enabled) 0x24FFFFFF else 0x5230D158, 52) {
@@ -211,7 +212,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
             setPadding(ui.dp(16), 0, ui.dp(16), 0)
             addView(ui.icon(R.drawable.gl_ic_swap, 16))
             addView(ui.text(str(R.string.crown_menu_change_profile), 15f))
-        }, Tint.FILL2, -1f, true) { settings(PROFILES) }
+        }, Tint.FILL2, -1f, true, wideDp = TintPress.TIGHT) { settings(PROFILES) }
         addView(change)
         ui.firstFocus = change
     }
@@ -299,7 +300,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
         body.addView(card)
         body.addView(ui.button(TintAction(str(R.string.crown_profile_new), TintAction.Style.PLAIN, R.drawable.gl_ic_plus) {
             newProfile()
-        }), matchWidth())
+        }, wideDp = TintPress.TIGHT), matchWidth())
         body.addView(ui.note(str(R.string.crown_profile_list_hint)))
 
         fun row(id: Long) = choices.indexOfFirst { it.configId == id }.takeIf { it >= 0 }?.let { card.getChildAt(it) }

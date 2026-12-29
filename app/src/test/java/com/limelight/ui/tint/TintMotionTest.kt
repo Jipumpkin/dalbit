@@ -163,4 +163,31 @@ class TintMotionTest {
             assertTrue("tap $tap: not dark between two", press.light > 0.5)
         }
     }
+
+    @Test fun cardRowPressStaysInsideCardPaddingAndCorners() {
+        val density = 2f
+        val cardPad = 6f
+        val cardRadius = 26f
+        val rowRadius = 18f
+        val rowWidths = listOf(352f, 320f, 160f) // DeckPanel single-col, Inspector, 2-col
+        for (rowW in rowWidths) {
+            val rowH = 54f
+            val swell = TintPress.swellFor((rowW * density).toInt(), (rowH * density).toInt(), TintPress.HIGH, TintPress.ROW, density)
+            val dx = rowW * swell * TintPress.PEAK_HALF
+            val dy = rowH * swell * TintPress.PEAK_HALF
+            assertTrue("row ${rowW}dp overflows card pad: dx=$dx", dx < cardPad)
+            assertTrue("row ${rowW}dp overflows card pad: dy=$dy", dy < cardPad)
+            val rScaled = rowRadius * (1f + swell * 2f * TintPress.PEAK_HALF)
+            val cornerCenterX = (cardPad - dx) + rScaled
+            val cornerCenterY = (cardPad - dy) + rScaled
+            val dist = kotlin.math.hypot((cardRadius - cornerCenterX).toDouble(), (cardRadius - cornerCenterY).toDouble())
+            assertTrue("row ${rowW}dp pokes past card corner: ${dist + rScaled}", dist + rScaled < cardRadius)
+        }
+        // Footer edit button (TIGHT) + 52dp power button (MOST) fit inside 10dp gap
+        val editSwell = TintPress.swellFor((302f * density).toInt(), (52f * density).toInt(), TintPress.HIGH, TintPress.TIGHT, density)
+        val powerSwell = TintPress.swellFor((52f * density).toInt(), (52f * density).toInt(), TintPress.HIGH, TintPress.WIDE, density)
+        val editGrow = 302f * editSwell * TintPress.PEAK_HALF
+        val powerGrow = 52f * powerSwell * TintPress.PEAK_HALF
+        assertTrue("footer buttons overlap: $editGrow + $powerGrow", editGrow + powerGrow < 10f)
+    }
 }

@@ -202,10 +202,10 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
      * on it, gets larger, and there is no light.
      */
     fun <T : View> pressable(view: T, fill: Int, radiusDp: Float, button: Boolean, highDp: Float = TintPress.HIGH, grows: View = view,
-                             onClick: (() -> Unit)?): T {
+                             wideDp: Float = if (button) TintPress.WIDE else TintPress.ROW, onClick: (() -> Unit)?): T {
         val ground = TintPressDrawable(fill, Tint.PRESS, if (radiusDp < 0f) -1f else radiusDp * density, density, card = !button)
         view.background = ground
-        TintPress(view, ground, highDp, if (button) TintPress.WIDE else TintPress.ROW, grows)
+        TintPress(view, ground, highDp, wideDp, grows)
         view.isFocusable = true
         if (Build.VERSION.SDK_INT >= 26) view.defaultFocusHighlightEnabled = false
         if (onClick != null) view.setOnClickListener { onClick() }
@@ -225,7 +225,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
     }
 
     /** `.pill.lg` in the kit. */
-    fun button(action: TintAction): View {
+    fun button(action: TintAction, highDp: Float = TintPress.HIGH, wideDp: Float = TintPress.WIDE): View {
         val style = action.style
         val ink = if (style == TintAction.Style.DANGER) inked(Tint.DANGER_TEXT) else Tint.TEXT
         val fill = when (style) {
@@ -241,7 +241,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             setPadding(dp(20), dp(8), dp(20), dp(8))
             if (action.icon != 0) addView(icon(action.icon, 18, ink))
             addView(text(action.label, 16f, ink, bold).apply { gravity = Gravity.CENTER })
-        }, fill, -1f, true, onClick = action.onClick)
+        }, fill, -1f, true, highDp = highDp, wideDp = wideDp, onClick = action.onClick)
     }
 
     private val panelMargin get() = dp(if (compact) 12 else 24)

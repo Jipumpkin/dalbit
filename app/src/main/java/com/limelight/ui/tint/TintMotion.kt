@@ -308,8 +308,7 @@ internal class TintPress(
     }
 
     private fun press() {
-        swell = if (view.width == 0 || view.height == 0) 0f
-            else minOf(highDp * density / view.height, wideDp * density / view.width, MOST)
+        swell = swellFor(view.width, view.height, highDp, wideDp, density)
         if (swell > 0f && grows === view) letOut()
         motion.press()
     }
@@ -327,8 +326,8 @@ internal class TintPress(
 
     /** What it lies in would cut it off where it grows beyond that. A scroll and what is cut to a shape go on doing so. */
     private fun letOut() {
-        val x = view.width * swell * 0.6f
-        val y = view.height * swell * 0.6f
+        val x = view.width * swell * PEAK_HALF
+        val y = view.height * swell * PEAK_HALF
         val r = RectF(view.left - x, view.top - y, view.right + x, view.bottom + y)
         var inside = view.parent as? ViewGroup ?: return
         while (true) {
@@ -348,7 +347,16 @@ internal class TintPress(
         /** `PressFeel.Swell`, `Wide`, `Row` and `Most` */
         const val HIGH = 8f
         const val WIDE = 16f
-        const val ROW = 10f
+        /** Tighter horizontal swell for buttons inside cards or flush against panel edges. */
+        const val TIGHT = 8f
+        /** Row swell kept within a card's 6dp padding and 26dp squircle corners (peak 2.9dp/side). */
+        const val ROW = 5f
         private const val MOST = 0.15f
+        /** Peak half-overshoot of `spring(0.5f, 300f)`: `0.5 * (1 + exp(-pi*0.5/sqrt(0.75)))` ≈ 0.582. */
+        internal const val PEAK_HALF = 0.6f
+
+        internal fun swellFor(width: Int, height: Int, highDp: Float, wideDp: Float, density: Float): Float =
+            if (width == 0 || height == 0) 0f
+            else minOf(highDp * density / height, wideDp * density / width, MOST)
     }
 }
