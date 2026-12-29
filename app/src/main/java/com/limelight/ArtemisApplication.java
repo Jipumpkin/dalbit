@@ -21,6 +21,7 @@ public class ArtemisApplication extends Application {
         }
 
         com.limelight.ui.glass.GlassLook.start(this);
+        com.limelight.ui.glass.liquid.UISensorPrime.start(this);
 
         // Dalbit: on phones every screen is landscape (Game applies it in its own orientation logic)
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
