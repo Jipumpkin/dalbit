@@ -52,7 +52,7 @@ class HoldTileTest {
     @Test
     fun aTapShowsNoBar() {
         touch(MotionEvent.ACTION_DOWN)
-        repeat(25) {
+        repeat(13) {
             pass(10)
             assertEquals(0f, tile.seen, 0f)
         }
@@ -66,7 +66,7 @@ class HoldTileTest {
     @Test
     fun onlyTheWordsGrow() {
         touch(MotionEvent.ACTION_DOWN)
-        pass(400)
+        pass(300)
         assertTrue(words.scaleX > 1.04f)
         assertEquals(1f, tile.scaleX, 0f)
         val press = (tile.background as LayerDrawable).getDrawable(1) as TintPressDrawable
@@ -79,7 +79,7 @@ class HoldTileTest {
     @Test
     fun letGoHalfwayTheBarRunsOut() {
         touch(MotionEvent.ACTION_DOWN)
-        pass(480)
+        pass(360)
         assertEquals(0.5f, tile.level, 0.06f)
         assertEquals(1f, tile.seen, 0f)
         assertTrue(words.translationY < 0f)
@@ -94,14 +94,26 @@ class HoldTileTest {
     @Test
     fun heldToTheEndItOpens() {
         touch(MotionEvent.ACTION_DOWN)
-        pass(690)
+        pass(560)
         assertEquals(0, opened)
         assertTrue(tile.level > 0.9f)
-        pass(20)
+        pass(30)
         assertEquals(1, opened)
         touch(MotionEvent.ACTION_UP)
         pass(400)
         assertEquals(1, opened)
         assertEquals(0, switched)
+    }
+
+    @Test
+    fun accentDoesNotOverlapBar() {
+        tile.layout(0, 0, 140, 100)
+        assertTrue("tablet bar (${tile.barTopPx}) should be below accent (${tile.accentBottomPx})",
+            tile.barTopPx > tile.accentBottomPx)
+        val activity = Robolectric.buildActivity(Activity::class.java).get().apply { setTheme(R.style.StreamTheme) }
+        val compact = HoldTile(activity, 24f, DockTile("Control Deck", 0) {}.apply { holdOn = true }, true, View(activity), true)
+        compact.layout(0, 0, 84, 84)
+        assertTrue("compact bar (${compact.barTopPx}) should be below accent (${compact.accentBottomPx})",
+            compact.barTopPx > compact.accentBottomPx)
     }
 }

@@ -265,13 +265,20 @@ class YieldLine(context: Context) : LinearLayout(context) {
 class HoldTile(context: Context, private val radius: Float, private val tile: DockTile, bare: Boolean,
                private val words: View, compact: Boolean) : FrameLayout(context) {
     private val density = resources.displayMetrics.density
-    private val off = if (bare) Tint.ACCENT and 0xFFFFFF else Dock.FILL
-    private val ground = (if (bare) TintDrawable(off, radius, 0, 0) else TintDrawable(off, radius)).apply { setDensity(density) }
+    private val off = if (bare) 0 else Dock.FILL
+    private val ground = (if (bare) TintDrawable(0, radius, 0, 0) else TintDrawable(off, radius)).apply { setDensity(density) }
+    private val accentPath = Path()
     private val groove = Path()
     private val edge = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = density }
     private val side = (if (compact) 16 else 20) * density
-    private val under = (if (compact) 5 else 10) * density
+    private val accentInset = (if (compact) 8 else 10) * density
+    private val barThick = (if (compact) 5 else 6) * density
+    private val under = (if (compact) 1.5f else 2f) * density
+    internal var accentBottomPx = 0f
+        private set
+    internal var barTopPx = 0f
+        private set
 
     private var on = tile.holdOn == true
     private var colour = if (on) 1f else 0f
@@ -309,7 +316,7 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
     }
 
     private fun paintGround() {
-        ground.fillColor = ColorUtils.blendARGB(off, Tint.ACCENT, colour)
+        invalidate()
     }
 
     private fun switch() {
@@ -435,15 +442,23 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val top = h - under - THICK * density
-        squircle(groove, side, top, w - side, h - under, -1f)
+        accentBottomPx = h - accentInset
+        squircle(accentPath, accentInset, accentInset, w - accentInset, accentBottomPx,
+            (radius - accentInset).coerceAtLeast(0f))
+        barTopPx = h - under - barThick
+        squircle(groove, side, barTopPx, w - side, h - under, -1f)
         // The line lies around it
         val out = density / 2
-        squircle(edge, side - out, top - out, w - side + out, h - under + out, -1f)
+        squircle(edge, side - out, barTopPx - out, w - side + out, h - under + out, -1f)
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (colour > 0f && !accentPath.isEmpty) {
+            paint.style = Paint.Style.FILL
+            paint.color = ColorUtils.setAlphaComponent(Tint.ACCENT, ((Tint.ACCENT ushr 24) * colour).toInt())
+            canvas.drawPath(accentPath, paint)
+        }
         if (seen <= 0f) return
         paint.style = Paint.Style.FILL
         paint.color = faded(GROOVE)
@@ -467,13 +482,12 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
     private companion object {
         val CONFIRM = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE)
         /** Let go before this it is a tap; then the bar comes, and is full after [FILL_MS]. */
-        const val TAP_MS = 260L
+        const val TAP_MS = 140L
         const val FILL_MS = 440L
         const val COME_MS = 80f
         const val EMPTY_MS = 180f
         const val GO_MS = 120f
-        /** In dp: how thick the bar is, and how far the words go up for it. */
-        const val THICK = 8
+        /** In dp: how far the words go up while the bar shows. */
         const val LIFT = 5
         const val GROOVE = 0x73000000
         const val EDGE = 0x42FFFFFF
