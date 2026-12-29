@@ -229,6 +229,8 @@
     <string name="deck_in_middle">스틱 누름</string>
     <string name="deck_in_from_touch">누른 곳이 가운데</string>
     <string name="deck_in_from_touch_hint">손가락을 댄 곳부터 스틱이 움직입니다</string>
+    <string name="deck_in_edge_click">끝까지 밀면 스틱 누름</string>
+    <string name="deck_in_edge_click_hint">스틱을 끝까지 밀면(95%) L3/R3을 누르고, 되돌리면(85% 미만) 뗍니다</string>
     <string name="deck_in_touch_area">너비와 높이는 손가락을 받는 넓이이고, 반지름은 스틱이 움직이는 거리입니다</string>
     <string name="deck_in_shown">보여 줄 내용</string>
     <string name="deck_in_shown_text">글</string>

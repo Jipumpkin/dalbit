@@ -102,6 +102,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val CROWN_EXTRA_ICON = "iconId"
         const val CROWN_EXTRA_CONTENT_MODE = "contentMode"
         const val CROWN_EXTRA_ASPECT_LOCK = "aspectLock"
+        const val CROWN_EXTRA_EDGE_CLICK = "edgeClick"
         const val CROWN_EXTRA_REF_WIDTH = "refW"
         const val CROWN_EXTRA_REF_HEIGHT = "refH"
         const val CROWN_EXTRA_ANCHOR_X = "anchorX"

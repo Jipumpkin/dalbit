@@ -214,7 +214,10 @@ class AnalogStick(attributesMap: Map<String, Any>,
 
     private var listener: AnalogStickListener? = null
     private var timeLastClick: Long = 0
-    private var middleHeld = false
+    private var doubleTapHeld = false
+    private var middleSent = false
+    private var edgeClickEnabled: Boolean = crownExtraBoolean(CROWN_EXTRA_EDGE_CLICK) ?: false
+    private val edgeClick = StickEdgeClick()
     private var middlePulseStartedAt = 0L
 
     init {
@@ -271,19 +274,14 @@ class AnalogStick(attributesMap: Map<String, Any>,
             }
 
             override fun onDoubleClick() {
-                middleValueSendHandler!!.sendEvent(true)
-                elementController.buttonVibrator()
-                middleHeld = true
-                middlePulseStartedAt = SystemClock.uptimeMillis()
-                invalidate()
+                doubleTapHeld = true
+                syncMiddleHeld()
             }
 
             override fun onRevoke() {
-                middleValueSendHandler!!.sendEvent(false)
-                if (middleHeld) {
-                    middleHeld = false
-                    invalidate()
-                }
+                doubleTapHeld = false
+                edgeClick.release()
+                syncMiddleHeld()
             }
         }
     }
@@ -327,7 +325,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
         if (pulseT >= 0f) {
             surfaceRenderer.drawStickMiddlePulse(canvas, cx, cy, outerR, density, opacity, pulseT)
         }
-        if (middleHeld) {
+        if (middleSent) {
             surfaceRenderer.drawStickMiddleHeldRing(canvas, cx, cy, outerR, density, opacity)
         }
         val capRadius = maxOf(radius_analog_stick, outerR * 0.27f)
@@ -382,6 +380,35 @@ class AnalogStick(attributesMap: Map<String, Any>,
         if (stick_state === AnalogStick.STICK_STATE.MOVED_ACTIVE) {
             notifyOnMovement(-correlated_x / complete, correlated_y / complete)
         }
+        val ratio = if (complete > 0f) (movement_radius / complete).coerceIn(0.0, 1.0) else 0.0
+        if (edgeClick.update(edgeClickEnabled, ratio)) syncMiddleHeld()
+    }
+
+    private fun syncMiddleHeld() {
+        val want = doubleTapHeld || edgeClick.isActive
+        if (want == middleSent) return
+        middleSent = want
+        middleValueSendHandler?.sendEvent(want)
+        if (want) {
+            elementController.buttonVibrator()
+            middlePulseStartedAt = SystemClock.uptimeMillis()
+        }
+        invalidate()
+    }
+
+    override fun onModeChanged(newMode: ElementController.Mode) {
+        if (newMode != ElementController.Mode.Normal) {
+            doubleTapHeld = false
+            edgeClick.release()
+            syncMiddleHeld()
+        }
+        super.onModeChanged(newMode)
+    }
+
+    override fun releaseLatchedInput() {
+        doubleTapHeld = false
+        edgeClick.release()
+        syncMiddleHeld()
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
@@ -471,6 +498,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
             key(context.getString(R.string.deck_in_middle), { middleValue }) { value, _ -> setElementMiddleValue(value) }
             icon()
             switch(R.string.deck_in_from_touch, R.string.deck_in_from_touch_hint, { moveMode == 1 }) { moveMode = if (it) 1 else 0 }
+            switch(R.string.deck_in_edge_click, R.string.deck_in_edge_click_hint, { edgeClickEnabled }) { setEdgeClickEnabled(it) }
         }
         card(R.string.deck_size_title, beside = true) {
             number(R.string.deck_in_radius, { minOf(widthRange.first, heightRange.first) / 2 }, { reach(minOf(widthMax, heightMax) / 2, radius) },
@@ -500,8 +528,18 @@ class AnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
         contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
         contentValues.put(COLUMN_INT_ELEMENT_MODE, moveMode)
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK, if (edgeClickEnabled) true else null)
+        contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
         elementController.updateElement(elementId!!, contentValues)
     }
+
+    fun setEdgeClickEnabled(enabled: Boolean) {
+        edgeClickEnabled = enabled
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK, if (enabled) true else null)
+        if (!enabled && edgeClick.release()) syncMiddleHeld()
+    }
+
+    fun isEdgeClickEnabled(): Boolean = edgeClickEnabled
 
     fun setElementValue(value: String?) {
         this.value = value

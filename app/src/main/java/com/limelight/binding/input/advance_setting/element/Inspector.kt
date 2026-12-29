@@ -145,7 +145,8 @@ class Inspector(private val context: Context, private val editor: ElementControl
         field.clearFocus()
     }
 
-    private fun str(id: Int, vararg args: Any): String = context.getString(id, *args)
+    private fun str(id: Int, vararg args: Any): String =
+        if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
     private fun wide() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     private fun share() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
 
