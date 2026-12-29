@@ -19,6 +19,8 @@ private const val PerPixel = 48L
  */
 private const val Wanted = 100L
 
+private val RoomLock = Any()
+@Volatile
 private var made = 0L
 
 /**
@@ -27,7 +29,7 @@ private var made = 0L
  * make again, 2 to 10 ms for each large picture (TB390FU, 2026-12-29). It only ever goes by the size, so one frame to a surface that is
  * larger than the screen, and goes at once, is enough. What is not used any more HWUI still lets go of by itself.
  *
- * Call it when nothing moves: it takes the thread that draws for some milliseconds.
+ * Safe off the main thread, and still call it when nothing moves: it takes the RenderThread for some milliseconds.
  */
 internal fun roomForGlass(context: Context) {
     if (Build.VERSION.SDK_INT < 29 || !GlassSupport.blur) return
@@ -36,21 +38,24 @@ internal fun roomForGlass(context: Context) {
     val screen = context.resources.displayMetrics.let { it.widthPixels.toLong() * it.heightPixels }
     val room = minOf(screen * Wanted, memory.totalMem / 10)
     if (manager.isLowRamDevice || room <= made || room <= screen * PerPixel) return
-    made = room
-    val wide = 4096
-    val high = (room / PerPixel / wide).toInt()
-    val drawer = HardwareRenderer()
-    var reader: ImageReader? = null
-    try {
-        reader = ImageReader.newInstance(wide, high, PixelFormat.RGBA_8888, 1, HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
-        drawer.setContentRoot(RenderNode("room").apply { setPosition(0, 0, wide, high) })
-        drawer.setSurface(reader.surface)
-        drawer.createRenderRequest().setWaitForPresent(false).syncAndDraw()
-    } catch (e: RuntimeException) {
-        // The device has no such buffer: then the room stays as it is
-        LimeLog.warning("No room for the glass: $e")
-    } finally {
-        drawer.destroy()
-        reader?.close()
+    synchronized(RoomLock) {
+        if (room <= made) return
+        made = room
+        val wide = 4096
+        val high = (room / PerPixel / wide).toInt()
+        val drawer = HardwareRenderer()
+        var reader: ImageReader? = null
+        try {
+            reader = ImageReader.newInstance(wide, high, PixelFormat.RGBA_8888, 1, HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+            drawer.setContentRoot(RenderNode("room").apply { setPosition(0, 0, wide, high) })
+            drawer.setSurface(reader.surface)
+            drawer.createRenderRequest().setWaitForPresent(false).syncAndDraw()
+        } catch (e: RuntimeException) {
+            // The device has no such buffer: then the room stays as it is
+            LimeLog.warning("No room for the glass: $e")
+        } finally {
+            drawer.destroy()
+            reader?.close()
+        }
     }
 }

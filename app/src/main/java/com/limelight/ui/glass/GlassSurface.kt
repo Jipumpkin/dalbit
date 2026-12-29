@@ -162,6 +162,9 @@ val LocalGlassContentColor = staticCompositionLocalOf { Color.Unspecified }
 /** The screen's tilt sensor; the rim light of every glass surface follows it (catalog ControlCenter). */
 internal val LocalGlassLight = staticCompositionLocalOf<UISensor?> { null }
 
+/** Shared static wallpaper backdrop provided by [ScreenStack] when both screens use [NightWallpaper]. */
+internal val LocalSharedWallpaper = staticCompositionLocalOf<LayerBackdrop?> { null }
+
 /**
  * A screen whose [wallpaper] the glass surfaces in [content] sample. The wallpaper is recorded once
  * into a layer; every [glass] surface draws a blurred, refracted copy of the part behind it.
@@ -178,7 +181,8 @@ fun GlassScreen(
     wallpaper: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val backdrop = rememberLayerBackdrop()
+    val shared = LocalSharedWallpaper.current
+    val backdrop = shared ?: rememberLayerBackdrop()
     val overlay = remember { GlassOverlay() }
     val motion = rememberScreenMotion()
     // The picture there is of the content already: to record it once more only for this would draw all of it again
@@ -191,10 +195,17 @@ fun GlassScreen(
     if (keys) LeavesWithBack(motion, onBack)
     Box(
         // A new modifier would draw everything again, and this is composed anew whenever something comes to stand over it
-        remember(modifier, motion, overlay) {
+        remember(modifier, motion, overlay, shared) {
             with(motion) {
                 modifier.fillMaxSize().window()
-                    .drawBehind { if (alone) drawRect(GlassColors.Ground) }
+                    .drawBehind {
+                        if (shared == null) {
+                            if (alone) drawRect(GlassColors.Ground)
+                        } else if (asWindow) {
+                            // Fading in as a dialog-covered screen over the one below: paint the shared wallpaper so below does not bleed through
+                            with(shared) { drawBackdrop(this@drawBehind, null, null) }
+                        }
+                    }
                     .drawWithContent {
                         drawContent()
                         with(overlay) { draw() }
@@ -203,17 +214,19 @@ fun GlassScreen(
             }
         },
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer()
-                // The glass needs it also while it is not drawn
-                .drawWithContent { if (motion.alone) drawContent() else clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } }
-                // In the layer of the line before, that would record the wallpaper anew as well, and with it goes all glass over it
-                .graphicsLayer()
-                .layerBackdrop(backdrop),
-            content = wallpaper,
-        )
+        if (shared == null) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer()
+                    // The glass needs it also while it is not drawn
+                    .drawWithContent { if (motion.alone) drawContent() else clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } }
+                    // In the layer of the line before, that would record the wallpaper anew as well, and with it goes all glass over it
+                    .graphicsLayer()
+                    .layerBackdrop(backdrop),
+                content = wallpaper,
+            )
+        }
         CompositionLocalProvider(
             LocalGlassLight provides light, LocalOverscrollFactory provides ScrollBounceFactory,
             LocalGlassOverlay provides overlay, LocalScreenMotion provides motion,

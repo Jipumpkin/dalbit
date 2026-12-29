@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
+import com.limelight.ui.glass.liquid.GlassMoves
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -51,10 +52,10 @@ import kotlinx.coroutines.launch
  * @param haze for a word beside others that stay: it does not rise, but comes and goes this blurred, as the text of a menu does.
  */
 @Composable
-internal fun Modifier.melt(key: Any?, back: Boolean = false, spring: AnimationSpec<Float> = MeltSpring, haze: Dp = 0.dp): Modifier {
+internal fun Modifier.melt(key: Any?, back: Boolean = false, spring: AnimationSpec<Float> = MeltSpring, haze: Dp = 0.dp, bleed: Dp = Bleed): Modifier {
     val context = LocalGraphicsContext.current
     val scope = rememberCoroutineScope()
-    val melt = remember(context, scope, spring, haze) { Melt(context, scope, spring, haze, key) }
+    val melt = remember(context, scope, spring, haze, bleed) { Melt(context, scope, spring, haze, bleed, key) }
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     // After the new content is there and before it is drawn: the last picture is still the old one
@@ -103,10 +104,11 @@ internal fun <T : Any> Appear(value: T?, modifier: Modifier = Modifier, rise: Dp
     }
 }
 
-private fun ContentDrawScope.recordInto(picture: GraphicsLayer) {
-    val bleed = Bleed.roundToPx()
+private fun ContentDrawScope.recordInto(picture: GraphicsLayer, bleedDp: Dp = Bleed) {
+    val bleed = bleedDp.roundToPx()
     picture.record(IntSize(size.width.toInt() + bleed * 2, size.height.toInt() + bleed * 2)) {
-        translate(bleed.toFloat(), bleed.toFloat()) { this@recordInto.drawContent() }
+        if (bleed > 0) translate(bleed.toFloat(), bleed.toFloat()) { this@recordInto.drawContent() }
+        else this@recordInto.drawContent()
     }
     picture.topLeft = IntOffset(-bleed, -bleed)
 }
@@ -121,13 +123,14 @@ private val Bleed = 40.dp
 @Stable
 private class Melt(
     private val context: GraphicsContext, private val scope: CoroutineScope, private val spring: AnimationSpec<Float>,
-    private val haze: Dp, private var key: Any?,
+    private val haze: Dp, private val bleed: Dp, private var key: Any?,
 ) {
     private var now by mutableStateOf(context.createGraphicsLayer())
     private var before: GraphicsLayer? by mutableStateOf(null)
     private var p by mutableFloatStateOf(1f)
     private var back = false
     private var run: Job? = null
+    private var lease: (() -> Unit)? = null
 
     fun change(key: Any?, back: Boolean, density: Density, direction: LayoutDirection) {
         if (key == this.key) return
@@ -151,17 +154,27 @@ private class Melt(
         this.back = back
         p = 0f
         run?.cancel()
+        val held = GlassMoves.hold()
+        lease?.invoke()
+        lease = held
         run = scope.launch {
-            steadyFrames()
-            animate(0f, 1f, animationSpec = spring) { value, _ -> p = value }
-            p = 1f
-            before?.let(context::releaseGraphicsLayer)
-            before = null
+            try {
+                steadyFrames()
+                animate(0f, 1f, animationSpec = spring) { value, _ -> p = value }
+                p = 1f
+                before?.let(context::releaseGraphicsLayer)
+                before = null
+            } finally {
+                held()
+                if (lease === held) lease = null
+            }
         }
     }
 
     fun release() {
         run?.cancel()
+        lease?.invoke()
+        lease = null
         before?.let(context::releaseGraphicsLayer)
         context.releaseGraphicsLayer(now)
     }
@@ -208,7 +221,7 @@ private class Melt(
     }
 
     fun Modifier.content(): Modifier = drawWithContent {
-        recordInto(now)
+        recordInto(now, bleed)
         drawLayer(now)
     }
 }

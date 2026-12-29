@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -164,6 +165,10 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
         }
     }
 
+    val over = LocalScreenPlace.current?.takeIf { it.above }?.over
+    val stage = settingsStage(over, model.dialog != null)
+    val waits: () -> Boolean = remember(over) { { over?.waits == true } }
+
     GlassScreen(onBack = onClose, wallpaper = { NightWallpaper() }) {
         val keyboard = comingKeyboard(searching)
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -203,8 +208,11 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
                         ) {
                             scopeBar()
                             Box(Modifier.fillMaxWidth().weight(1f).melt(inGroup, back = !inGroup)) {
-                                if (inGroup) SettingList(model, actions, Modifier.fillMaxSize(), compact = true) { show(it) }
-                                else Categories(model, Modifier.fillMaxWidth(), marked = false) { inGroup = true }
+                                if (inGroup) {
+                                    if (stage >= 1) SettingList(model, actions, Modifier.fillMaxSize(), compact = true, waits = waits) { show(it) }
+                                } else {
+                                    if (stage >= 1) Categories(model, Modifier.fillMaxWidth(), marked = false) { inGroup = true }
+                                }
                             }
                         }
                     } else {
@@ -212,8 +220,10 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
                             Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 116.dp, bottom = 24.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            Categories(model, Modifier.width(236.dp).fillMaxHeight(), marked = true) {}
-                            SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false) { show(it) }
+                            if (stage >= 1) Categories(model, Modifier.width(236.dp).fillMaxHeight(), marked = true) {}
+                            else Spacer(Modifier.width(236.dp).fillMaxHeight())
+                            if (stage >= 2) SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false, waits = waits) { show(it) }
+                            else Spacer(Modifier.weight(1f).fillMaxHeight())
                         }
                     } }
                 }
@@ -233,9 +243,39 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
                     if (!compact) scopeBar()
                 }
             }
-            SettingsDialogs(model, actions, compact, show)
+            if (stage >= 3) SettingsDialogs(model, actions, compact, show)
         }
     }
+}
+
+/**
+ * Stages the hidden pre-warmed [SettingsScreen] shell across frames while [over.waits] so composing it never
+ * creates one long stall, pausing if [quietWhile] sees a touch or animation on the screen below. Never reads
+ * [over.open] or [over.waits] in composition so opening an already-warmed screen triggers zero recomposition.
+ */
+@Composable
+private fun settingsStage(over: OverScreen?, hasDialog: Boolean): Int {
+    val start = remember(over) { if (over == null || !over.waits || hasDialog) Int.MAX_VALUE else 0 }
+    var stage by remember(over) { mutableIntStateOf(start) }
+    if (hasDialog && stage < Int.MAX_VALUE) stage = Int.MAX_VALUE
+    if (over != null && stage < Int.MAX_VALUE) {
+        LaunchedEffect(over) {
+            for (next in 1..3) {
+                quietWhile { over.waits }
+                if (!over.waits) {
+                    stage = Int.MAX_VALUE
+                    over.staged = true
+                    return@LaunchedEffect
+                }
+                withFrameNanos { stage = next }
+            }
+            stage = Int.MAX_VALUE
+            over.staged = true
+        }
+    } else if (over != null && !over.staged) {
+        SideEffect { over.staged = true }
+    }
+    return stage
 }
 
 /** The keyboard's size of last time and the window it was in. */
@@ -337,13 +377,16 @@ private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean
 // ---- settings --------------------------------------------------------------------------------
 
 @Composable
-private fun SettingList(model: SettingsModel, actions: SettingActions, modifier: Modifier, compact: Boolean, openDialog: (SettingsDialog) -> Unit) {
+private fun SettingList(
+    model: SettingsModel, actions: SettingActions, modifier: Modifier, compact: Boolean,
+    waits: () -> Boolean = { false }, openDialog: (SettingsDialog) -> Unit,
+) {
     val group = model.shownGroup
     val rows = model.rows(group)
     // Another category or scope starts at the top
     val list = rememberSaveable(group, model.scope, saver = LazyListState.Saver) { LazyListState() }
     val shown = Triple(group, model.scope, if (model.scope == Scope.GLOBAL) null else model.pc?.uuid)
-    val ready = rowsReady(shown, rows.size, list, covered = model.dialog != null)
+    val ready = rowsReady(shown, rows.size, list, covered = model.dialog != null, waits = waits)
     GlassPanel(modifier) {
         // Not clipped to the panel's shape: the panel does that, and a clip of this size costs a mask on each frame
         Box(Modifier.fillMaxSize().melt(shown)) { key(shown) {
@@ -371,10 +414,13 @@ private const val RowsPerFrame = 2
  * is open already ([covered]) that glass would cost more than the one long frame.
  */
 @Composable
-private fun rowsReady(shown: Any, count: Int, list: LazyListState, covered: Boolean): Int {
+private fun rowsReady(shown: Any, count: Int, list: LazyListState, covered: Boolean, waits: () -> Boolean): Int {
     var ready by remember(shown) { mutableIntStateOf(if (list.firstVisibleItemIndex == 0 && !covered) 0 else Int.MAX_VALUE) }
     LaunchedEffect(shown) {
-        while (ready < count && !(ready > 0 && list.canScrollForward)) withFrameNanos { ready += RowsPerFrame }
+        while (ready < count && !(ready > 0 && list.canScrollForward)) {
+            if (waits()) quietWhile(waits)
+            withFrameNanos { ready += RowsPerFrame }
+        }
         ready = Int.MAX_VALUE
     }
     return ready

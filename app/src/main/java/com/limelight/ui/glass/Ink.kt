@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.limelight.ui.glass.liquid.GlassMoves
 import kotlin.math.hypot
 
 /**
@@ -47,20 +48,26 @@ internal class Ink(color: Color, private val origin: DrawScope.() -> Offset) {
     val front: Float get() = 0.12f * part(way.value, 0f, 0.2f) * (1f - part(way.value, 0.6f, 1f))
 
     suspend fun soak(color: Color) {
-        if (color != over) {
-            if (way.value < 1f && color == under) {
-                way.animateTo(0f, tween((Time * way.value).toInt(), easing = FastOutSlowInEasing))
+        if (color == over && way.value >= 1f) return
+        val release = GlassMoves.hold()
+        try {
+            if (color != over) {
+                if (way.value < 1f && color == under) {
+                    way.animateTo(0f, tween((Time * way.value).toInt(), easing = FastOutSlowInEasing))
+                    over = color
+                    way.snapTo(1f)
+                    return
+                }
+                under = lerp(under, over, way.value)
                 over = color
-                way.snapTo(1f)
-                return
+                way.snapTo(0f)
+                // The answer that changes it comes with the first frames of a screen, which are late
+                steadyFrames()
             }
-            under = lerp(under, over, way.value)
-            over = color
-            way.snapTo(0f)
-            // The answer that changes it comes with the first frames of a screen, which are late
-            steadyFrames()
+            way.animateTo(1f, tween(Time, easing = FastOutSlowInEasing))
+        } finally {
+            release()
         }
-        way.animateTo(1f, tween(Time, easing = FastOutSlowInEasing))
     }
 
     /** The colour at [r] parts of the way to the farthest corner. */

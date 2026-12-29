@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMapIndexed
 import androidx.compose.ui.util.fastRoundToInt
+import com.limelight.ui.glass.liquid.GlassMoves
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import com.limelight.ui.glass.liquid.liquidClickable
 import com.limelight.ui.glass.liquid.liquidPress
@@ -90,6 +93,11 @@ internal fun MorphPill(
     menu: PopupButton? = null,
     /** How wide the pill is whatever it says. It gets wider only for a text that does not fit. */
     width: Dp = Dp.Unspecified, sideFirst: Boolean = false,
+    /**
+     * Reserves the side button's room in this layout's own outer width and aligns the active pill to the end,
+     * so splitting or joining does not relayout sibling rows or redraw adjacent glass on every frame.
+     */
+    reserveSide: Boolean = false,
 ) {
     val press = rememberLiquidPress()
     val dropPress = rememberLiquidPress()
@@ -102,6 +110,12 @@ internal fun MorphPill(
     val morph = remember(press, dropPress, unit, sideFirst) { Morph(color, side, gap / unit.toDouble(), press, dropPress, sideFirst) }
     remember(morph, text, icon) { morph.say(text, icon, tone.text) }
     if (side != null) morph.side = side
+    // Hold the motion lease synchronously on state change, before LaunchedEffect/steadyFrames can yield to idle pre-warming
+    SideEffect {
+        if (side != null != morph.motion.out) morph.lock()
+        else if (!morph.isBusy) morph.unlock()
+    }
+    DisposableEffect(morph) { onDispose { morph.unlock() } }
     LaunchedEffect(morph, color) { morph.ink.soak(color) }
     LaunchedEffect(morph, text, icon, side != null) { morph.turn(side != null) }
     LaunchedEffect(morph) { morph.run() }
@@ -147,7 +161,7 @@ internal fun MorphPill(
         morph.look()
         val motion = morph.motion
         // Room for the drop is kept from the start, or a narrow pill would break its text only at the end
-        val room = if (limits.hasBoundedWidth) (limits.maxWidth - if (side != null) high + gap else 0).coerceAtLeast(high) else Constraints.Infinity
+        val room = if (limits.hasBoundedWidth) (limits.maxWidth - if (reserveSide || side != null) high + gap else 0).coerceAtLeast(high) else Constraints.Infinity
         val says = parts[1].maxIntrinsicWidth(Constraints.Infinity)
         val wants = (if (width.isSpecified) maxOf(says, width.roundToPx()) else says).coerceIn(high, room)
         morph.wants(wants, unit)
@@ -157,14 +171,18 @@ internal fun MorphPill(
         if (width.isSpecified) morph.scene.iconAt = ((wide - says) / 2f + (inset + IconSize / 2).toPx()) / unit
         val drop = parts.getOrNull(2)?.measure(Constraints.fixed(high, high))
         val all = limits.constrainWidth(((motion.width + motion.beside) * unit).fastRoundToInt())
-        spare?.intValue = (wants + gap + high - all).coerceAtLeast(0)
-        // As large as it gets on the way, so that its pictures stay the same size
+        val slot = if (reserveSide) limits.constrainWidth(maxOf(all, wants + gap + high)) else all
+        val shift = slot - all
+        spare?.intValue = if (reserveSide) 0 else (wants + gap + high - all).coerceAtLeast(0)
+        // As large as it gets on the way (with slack when side is reserved), so its backdrop texture is not reallocated on frame 1 of split
         val bleed = DropScene.Bleed.roundToPx()
-        val most = (morph.widest * unit).fastRoundToInt() + if (motion.out || motion.seen) high + gap else 0
+        val slack = if (reserveSide) 32.dp.roundToPx() else 0
+        val need = maxOf((morph.widest * unit).fastRoundToInt(), wants + slack) + if (reserveSide || motion.out || motion.seen) high + gap else 0
+        val most = morph.keepGlass(need)
         val glass = parts[0].measure(Constraints.fixed(most + bleed * 2, pill.height + bleed * 2))
-        layout(all, pill.height) {
-            // From the end that stays: the left one, or the right one when the drop is on the left
-            fun Placeable.at(x: Int, y: Int, z: Float = 0f) = place(if (sideFirst) all - x - this.width else x, y, z)
+        layout(slot, pill.height) {
+            // Right-aligned inside [slot], and from the end that stays within [all]
+            fun Placeable.at(x: Int, y: Int, z: Float = 0f) = place(shift + if (sideFirst) all - x - this.width else x, y, z)
             glass.at(-bleed, -bleed)
             // The pill over it, for the finger: the drop begins under its end
             drop?.at((motion.dropAt * unit - high / 2f).fastRoundToInt(), (pill.height - high) / 2)
@@ -193,7 +211,7 @@ private fun Said(word: Word, morph: Morph, inset: Dp, now: Boolean) {
 /** Blurred and faint at 0. Without blur only faint. */
 private fun GraphicsLayerScope.haze(sharp: Double) {
     alpha = (sharp / 0.7).coerceIn(0.0, 1.0).toFloat()
-    renderEffect = if (sharp > 0) blurOf(Haze.toPx() * (1 - sharp).toFloat()) else null
+    renderEffect = if (sharp > 0.0 && sharp < 0.995) blurOf(Haze.toPx() * (1 - sharp).toFloat()) else null
 }
 
 /**
@@ -241,11 +259,28 @@ private class Morph(color: Color, side: SideButton?, gap: Double, press: Interac
     /** The widest the pill gets on its way. */
     var widest = 0.0
         private set
+    private var glassWide = 0
+    private var lease: (() -> Unit)? = null
     /** Goes up with every step: the numbers of [motion] are not watched by themselves. */
     private var steps by mutableIntStateOf(0)
     private var wakes by mutableIntStateOf(0)
 
-    private val busy get() = motion.moving || words.size > 1 || words.last().sharp < 1
+    val isBusy get() = motion.moving || words.size > 1 || words.last().sharp < 1
+    private val busy get() = isBusy
+
+    fun keepGlass(need: Int): Int {
+        if (need > glassWide) glassWide = need
+        return glassWide
+    }
+
+    fun lock() {
+        if (lease == null) lease = GlassMoves.hold()
+    }
+
+    fun unlock() {
+        lease?.invoke()
+        lease = null
+    }
 
     /** What reads the motion after this is run again when it has gone on. */
     fun look() { steps }
@@ -257,6 +292,7 @@ private class Morph(color: Color, side: SideButton?, gap: Double, press: Interac
     }
 
     fun turn(out: Boolean) {
+        if (out != motion.out) lock()
         motion.turn(out)
         wakes++
     }
@@ -268,25 +304,37 @@ private class Morph(color: Color, side: SideButton?, gap: Double, press: Interac
         if (!before) widest = 0.0
         motion.wideTo = wide / unit.toDouble()
         widest = maxOf(widest, motion.width, motion.wideTo)
-        if (motion.moving && !before) Snapshot.withoutReadObservation { wakes++ }
+        if (motion.moving && !before) Snapshot.withoutReadObservation {
+            lock()
+            wakes++
+        }
     }
 
     suspend fun run() = snapshotFlow { wakes }.collect {
-        if (!busy) return@collect
-        // The answer that changes it comes with the first frames of a screen, which are late
-        if (pace() > 0f) steadyFrames()
-        var last = 0L
-        while (busy) {
-            val pace = pace()
-            // What is watched changes within the frame, too: after it, the effects of the glass would hear of it one frame late
-            withFrameNanos {
-                if (pace == 0f) settle()
-                else if (last != 0L) step(((it - last) / 1e9 / pace).coerceIn(0.0, 0.05))
-                last = it
-                steps++
-            }
+        if (!busy) {
+            unlock()
+            return@collect
         }
-        if (!motion.out) side = null
+        lock()
+        try {
+            // The answer that changes it comes with the first frames of a screen, which are late
+            if (pace() > 0f) steadyFrames()
+            var last = 0L
+            while (busy) {
+                val pace = pace()
+                // What is watched changes within the frame, too: after it, the effects of the glass would hear of it one frame late
+                withFrameNanos {
+                    GlassMoves.step()
+                    if (pace == 0f) settle()
+                    else if (last != 0L) step(((it - last) / 1e9 / pace).coerceIn(0.0, 0.05))
+                    last = it
+                    steps++
+                }
+            }
+            if (!motion.out) side = null
+        } finally {
+            unlock()
+        }
     }
 
     /** How many times slower the system wants things to move, 0 for not at all. */
@@ -317,8 +365,13 @@ internal fun rememberCalm(target: Float, response: Float = 0.6f): State<Float> {
     val value = remember { Animatable(target) }
     LaunchedEffect(target) {
         if (value.value != target) {
-            steadyFrames()
-            value.animateTo(target, calmSpring(response))
+            val release = GlassMoves.hold()
+            try {
+                steadyFrames()
+                value.animateTo(target, calmSpring(response))
+            } finally {
+                release()
+            }
         }
     }
     return value.asState()

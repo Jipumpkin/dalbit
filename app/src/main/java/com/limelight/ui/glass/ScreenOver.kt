@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -52,8 +53,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.limelight.ui.glass.liquid.GlassMoves
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** anim/screen_in and screen_out, for a screen that has no window of its own to fade. */
 private val ComesIn = tween<Float>(168, 55, CubicBezierEasing(0.3f, 0.1f, 0.3f, 1f))
@@ -69,14 +76,22 @@ private object Fingers {
     var last = 0L
 }
 
+/** Whether nothing moves and no finger is down right now. */
+internal fun isQuiet(soon: Boolean = false): Boolean =
+    !(Fingers.down || GlassMoves.now || !soon && (SystemClock.uptimeMillis() - Fingers.last < HandsOff || GlassMoves.rest < Rest))
+
 /**
  * Returns when nothing moves and no finger is there: only then is what may be asked for next made. That takes some frames, in which
  * a menu that is on its way would stand still for 40 ms (TB390FU, 2026-12-29).
  * @param soon something is up that leads to it: it is not to wait for what may still roll
  */
 internal suspend fun quiet(soon: Boolean = false) {
-    fun busy() = Fingers.down || GlassMoves.now || !soon && (SystemClock.uptimeMillis() - Fingers.last < HandsOff || GlassMoves.rest < Rest)
-    while (busy()) delay(20)
+    while (!isQuiet(soon)) delay(20)
+}
+
+/** Like [quiet], but stops waiting immediately if [active] turns false (e.g. a pre-warmed screen was just opened). */
+internal suspend fun quietWhile(active: () -> Boolean) {
+    while (active() && !isQuiet()) delay(16)
 }
 
 /**
@@ -90,6 +105,7 @@ internal suspend fun quiet(soon: Boolean = false) {
 internal class OverScreen(
     before: Int = 0,
     restored: Boolean = false,
+    private val stages: Boolean = false,
     private val onMake: () -> Unit = {},
 ) {
     /** It has the fingers and the keyboard. */
@@ -98,6 +114,8 @@ internal class OverScreen(
     /** It is in the composition, to be seen or not. */
     var made by mutableStateOf(false)
         private set
+    /** Multi-frame pre-warm staging has finished (or staging is not used). */
+    var staged by mutableStateOf(!stages)
     /** Counts them, on from what it was [before] the system ended the app: what a screen has saved is found by it. */
     var turn by mutableIntStateOf(before)
         private set
@@ -121,6 +139,7 @@ internal class OverScreen(
         turn++
         ready = false
         used = false
+        staged = !stages
         onMake()
         made = true
     }
@@ -130,6 +149,7 @@ internal class OverScreen(
         if (open || there.value > 0f) return
         if (!made) return
         made = false
+        staged = !stages
         own = null
     }
 
@@ -204,9 +224,17 @@ internal val LocalScreenFront = staticCompositionLocalOf<() -> Boolean> { { true
 
 /** [below], and [above] over it when [over] says so. */
 @Composable
-internal fun ScreenStack(over: OverScreen, above: @Composable () -> Unit, below: @Composable () -> Unit) {
+internal fun ScreenStack(
+    over: OverScreen,
+    sharedWallpaper: Boolean = false,
+    prepare: (suspend () -> Unit)? = null,
+    waitBeforeWarm: (suspend () -> Unit)? = null,
+    above: @Composable () -> Unit,
+    below: @Composable () -> Unit,
+) {
     val low = rememberGraphicsLayer()
     val high = rememberGraphicsLayer()
+    val shared = if (sharedWallpaper) rememberLayerBackdrop() else null
     val activity = LocalActivity.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val activityLifecycle = (activity as? LifecycleOwner)?.lifecycle ?: lifecycle
@@ -229,12 +257,18 @@ internal fun ScreenStack(over: OverScreen, above: @Composable () -> Unit, below:
             }
         },
     ) {
-        val under = remember(over) { ScreenPlace(over, above = false) }
-        Side(under, null, low, below)
-        if (over.made) key(over.turn) { Side(remember(over) { ScreenPlace(over, above = true) }, under, high, above) }
+        if (shared != null) Box(Modifier.fillMaxSize().graphicsLayer().layerBackdrop(shared)) { NightWallpaper() }
+        CompositionLocalProvider(LocalSharedWallpaper provides shared) {
+            val under = remember(over) { ScreenPlace(over, above = false) }
+            Side(under, null, low, below)
+            if (over.made) key(over.turn) { Side(remember(over) { ScreenPlace(over, above = true) }, under, high, above) }
+        }
     }
     LaunchedEffect(over.open) { over.move(activity == null || animationsOn(activity)) }
-    if (over.made) LaunchedEffect(over.turn) { over.settled() }
+    if (over.made) LaunchedEffect(over.turn) {
+        snapshotFlow { over.staged || over.open }.first { it }
+        over.settled()
+    }
     // The next one, when there is time for it
     var up by remember { mutableStateOf(false) }
     DisposableEffect(lifecycle, activityLifecycle) {
@@ -258,10 +292,16 @@ internal fun ScreenStack(over: OverScreen, above: @Composable () -> Unit, below:
         }
     }
     if (up && !over.made) LaunchedEffect(Unit) {
+        // Offload CPU/IPC prep (e.g. SettingsModel/SettingsRegistry) while the screen settles: zero UI/RenderThread cost
+        val prep = prepare?.let { launch(Dispatchers.IO) { it() } }
         delay(Rest)
         over.below?.arrived()
+        waitBeforeWarm?.invoke()
         quiet()
-        activity?.let(::roomForGlass)
+        prep?.join()
+        quiet()
+        activity?.let { act -> withContext(Dispatchers.IO) { roomForGlass(act) } }
+        quiet()
         over.make()
     }
 }

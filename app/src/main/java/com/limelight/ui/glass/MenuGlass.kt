@@ -806,6 +806,17 @@ half4 main(float2 coord) {
 /** What Android calls the radius of a blur, for one of [deviation] pixels: it blurs by 0.577 radii and half a pixel. */
 internal fun blurRadius(deviation: Float): Float = ((deviation - 0.5f) / 0.57735f).coerceAtLeast(0f)
 
-/** Null where nothing would be blurred. */
-internal fun blurOf(deviation: Float): BlurEffect? =
-    blurRadius(deviation).takeIf { GlassSupport.blur && it > 0f }?.let { BlurEffect(it, it, TileMode.Decal) }
+private val BlurCache = arrayOfNulls<BlurEffect>(128)
+
+/** Null where nothing would be blurred. Cached in 0.5px buckets so text/icon crossfades do not allocate per frame. */
+internal fun blurOf(deviation: Float): BlurEffect? {
+    if (!GlassSupport.blur) return null
+    val r = blurRadius(deviation)
+    if (r <= 0f) return null
+    val bucket = kotlin.math.round(r * 2f).toInt()
+    if (bucket <= 0) return null
+    if (bucket < BlurCache.size) {
+        return BlurCache[bucket] ?: BlurEffect(bucket * 0.5f, bucket * 0.5f, TileMode.Decal).also { BlurCache[bucket] = it }
+    }
+    return BlurEffect(r, r, TileMode.Decal)
+}

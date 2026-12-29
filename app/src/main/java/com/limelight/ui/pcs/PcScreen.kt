@@ -49,6 +49,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -129,7 +131,9 @@ import com.limelight.ui.settings.UnderSettings
 import com.limelight.ui.settings.WithSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /*
  * The PC list (prototype "PC 목록", "PC 검색 중·없음"): a full-width row per PC with its status,
@@ -142,7 +146,29 @@ fun showPcScreen(activity: ComponentActivity, model: PcListModel, actions: PcScr
     activity.enableEdgeToEdge()
     hideSystemStatusBar(activity)
     val settings = SettingsOver.on(activity).also { it.under = actions as? UnderSettings }
-    activity.setContent { WithSettings(activity, settings) { PcScreen(model, actions) } }
+    activity.setContent {
+        WithSettings(activity, settings, sharedWallpaper = true, waitBeforeWarm = { waitInitialPoll(model) }) {
+            PcScreen(model, actions)
+        }
+    }
+}
+
+/**
+ * Gives saved PCs a brief capped window on cold start to finish their first LAN poll before hidden pre-warming
+ * begins, so the Wake → Open/Sleep split animation can acquire its motion lease without being stalled. Capped so
+ * an offline PC (which stays UNKNOWN for ~8-9s) never starves pre-warming.
+ */
+private suspend fun waitInitialPoll(model: PcListModel) {
+    if (model.pcs.isEmpty()) {
+        withTimeoutOrNull(250L) { snapshotFlow { model.pcs.isNotEmpty() }.first { it } }
+    }
+    if (model.pcs.any { it.details.state == ComputerDetails.State.UNKNOWN }) {
+        val resolved = withTimeoutOrNull(750L) {
+            snapshotFlow { model.pcs.none { it.details.state == ComputerDetails.State.UNKNOWN } }.first { it }
+        }
+        // Let MorphPill / Ink / Melt commit their SideEffect motion leases before quiet() checks
+        if (resolved == true) repeat(2) { withFrameNanos {} }
+    }
 }
 
 private val RowShape = GlassShapes.Menu
@@ -267,15 +293,21 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             }
 
             AddPcPopup(model.adding, soon = model.addingSoon)
-            var menusReady by remember { mutableStateOf(false) }
-            ExpectAhead(model, actions, pcs.firstOrNull()) { menusReady = true }
+            var moreMenuReady by remember { mutableStateOf(false) }
+            var cardMenuReady by remember { mutableStateOf(false) }
+            ExpectAhead(
+                model, actions, pcs.firstOrNull(),
+                moreMenuReady = moreMenuReady, cardMenuReady = cardMenuReady,
+                onMoreMenuReady = { moreMenuReady = true },
+                onCardMenuReady = { cardMenuReady = true },
+            )
             // Nothing closes it: it goes when the PC has answered
             GlassPopup(model.pairing, {}) { PairingCard(it, actions) }
 
             val cancel = remember { FocusRequester() }
             val firstCard = pcs.firstOrNull()
-            val cardSoon = remember(menusReady, firstCard) {
-                firstCard?.takeIf { menusReady }?.let { CardPage(it, buttons.getOrPut(it.uuid, ::CardButtons).menu) }
+            val cardSoon = remember(cardMenuReady, firstCard) {
+                firstCard?.takeIf { cardMenuReady }?.let { CardPage(it, buttons.getOrPut(it.uuid, ::CardButtons).menu) }
             }
             GlassPopup(
                 page, { page = null }, { if (it.ask == null) PopupLook.Menu else PopupLook.Ask }, { it.button },
@@ -297,7 +329,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             DisposableEffect(Unit) { onDispose { actions.expectDetails(null) } }
             GlassPopup(
                 Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more },
-                soon = Unit.takeIf { menusReady },
+                soon = Unit.takeIf { moreMenuReady },
             ) {
                 MoreMenu(actions) { moreOpen = false }
             }
@@ -306,28 +338,46 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
     }
 }
 
-/** Pre-warms windows, menus, and text-field classes staggered during idle after the settings screen is ready. */
+/** Pre-warms windows, menus, and text-field classes sequentially in one idle queue after the settings screen finishes staging. */
 @Composable
-private fun ExpectAhead(model: PcListModel, actions: PcScreenActions, firstPc: PcCard?, onMenusReady: () -> Unit) {
+private fun ExpectAhead(
+    model: PcListModel,
+    actions: PcScreenActions,
+    firstPc: PcCard?,
+    moreMenuReady: Boolean,
+    cardMenuReady: Boolean,
+    onMoreMenuReady: () -> Unit,
+    onCardMenuReady: () -> Unit,
+) {
     val over = LocalScreenPlace.current?.over ?: return
     val context = LocalContext.current
-    val rests by remember(over) { derivedStateOf { over.made && over.waits } }
-    if (rests && model.adding == null && model.addingSoon == null) LaunchedEffect(Unit) {
-        delay(600)
-        quiet()
-        actions.expectAddPc()
+    val rests by remember(over) { derivedStateOf { over.made && over.waits && over.staged } }
+    if (rests) LaunchedEffect(over.turn) {
+        if (model.adding == null && model.addingSoon == null) {
+            delay(250)
+            quiet()
+            actions.expectAddPc()
+            repeat(5) { withFrameNanos {} }
+        }
+        if (!moreMenuReady) {
+            delay(200)
+            quiet()
+            withContext(Dispatchers.IO) { warmTextFieldClasses(context) }
+            quiet()
+            onMoreMenuReady()
+            repeat(5) { withFrameNanos {} }
+        }
+        if (!cardMenuReady) {
+            delay(200)
+            quiet()
+            onCardMenuReady()
+            repeat(5) { withFrameNanos {} }
+        }
     }
-    if (rests) LaunchedEffect(Unit) {
-        delay(850)
-        quiet()
-        withContext(Dispatchers.IO) { warmTextFieldClasses(context) }
-        quiet()
-        onMenusReady()
-    }
-    // Re-warms PC details whenever it was consumed by an open, once the screen settles again
-    val needsDetails = rests && firstPc != null && !hasExpectedPcDetails()
+    // Re-warms PC details whenever it was consumed by an open, once earlier warmup steps and the screen settle
+    val needsDetails = rests && cardMenuReady && firstPc != null && !hasExpectedPcDetails()
     if (needsDetails) LaunchedEffect(firstPc?.uuid) {
-        delay(1050)
+        delay(250)
         quiet()
         actions.expectDetails(firstPc)
     }
@@ -419,7 +469,7 @@ private fun PcRow(
                         PcSettingsButton(card, actions)
                         MenuButton(card, onMenu, buttons.menu)
                     }
-                    PowerButtons(card, actions, buttons, onPower, spare, PairWidth, sleepFirst = true)
+                    PowerButtons(card, actions, buttons, onPower, spare, PairWidth, sleepFirst = true, reserveSide = true)
                 }
             }
             PcLayout.Line -> Row(
@@ -432,7 +482,7 @@ private fun PcRow(
                 val spare = remember { mutableIntStateOf(0) }
                 SettingsAndLast(card, Modifier.weight(1f).leaving(spare), dim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PowerButtons(card, actions, buttons, onPower, spare)
+                    PowerButtons(card, actions, buttons, onPower, spare, reserveSide = true)
                     JoinedRow(gap = 8.dp) {
                         PcSettingsButton(card, actions)
                         MenuButton(card, onMenu, buttons.menu)
@@ -474,7 +524,7 @@ private fun NameAndStatus(card: PcCard, modifier: Modifier, dim: () -> Float) {
     val state = if (extra != null) "$stateText · $extra" else stateText
     Column(modifier.graphicsLayer { alpha = dim() }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GlassText(d.name, GlassType.H1.copy(fontSize = 24.sp), maxLines = 1)
-        Box(Modifier.fillMaxWidth().melt(state)) {
+        Box(Modifier.fillMaxWidth().melt(state, bleed = 0.dp)) {
             key(state) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatusDot(tone)
@@ -528,9 +578,10 @@ private fun SettingsAndLast(card: PcCard, modifier: Modifier, dim: () -> Float) 
 @Composable
 private fun PowerButtons(
     card: PcCard, actions: PcScreenActions, buttons: CardButtons, onPower: (PopupButton) -> Unit, spare: MutableIntState? = null,
-    width: Dp = Dp.Unspecified, sleepFirst: Boolean = false,
+    width: Dp = Dp.Unspecified, sleepFirst: Boolean = false, reserveSide: Boolean = false,
 ) {
     val mode = card.powerMode
+    val canHaveSide = !card.details.nvidiaServer && !actions.isDebug(card)
     MorphPill(
         text = stringResource(
             when {
@@ -550,6 +601,7 @@ private fun PowerButtons(
         side = if (mode != PowerMode.SLEEP || actions.isDebug(card)) null
         else SideButton(R.drawable.gl_ic_moon, stringResource(R.string.pcview_menu_sleep_pc), ButtonTone.Warn, buttons.side) { onPower(buttons.side) },
         spare = spare, menu = buttons.power, width = width, sideFirst = sleepFirst,
+        reserveSide = reserveSide && canHaveSide,
     )
 }
 

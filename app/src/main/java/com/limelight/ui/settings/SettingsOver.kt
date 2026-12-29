@@ -14,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.limelight.preferences.SettingsRegistry
 import com.limelight.ui.glass.OverScreen
 import com.limelight.ui.glass.ScreenStack
 import com.limelight.ui.glass.quiet
@@ -30,6 +31,9 @@ interface UnderSettings {
 
 /** The settings in the window of the activity that opens them. It keeps them when that is made anew. */
 internal class SettingsOver(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
+    /** Pre-built off the main thread so [OverScreen.make] does not stall on first SettingsModel/SettingsRegistry init. */
+    @Volatile
+    private var prepared: SettingsModel? = null
     /** Of the screen that is up or waits. There is none before the first is made: the start of the app has no time for it. */
     lateinit var model: SettingsModel
         private set
@@ -37,8 +41,16 @@ internal class SettingsOver(app: Application, private val saved: SavedStateHandl
     val screen = OverScreen(
         before = saved.get<Int>(TURN) ?: 0,
         restored = saved.get<Intent>(OPEN) != null,
-    ) { model = SettingsModel(app) }
+        stages = true,
+    ) { model = prepared?.also { prepared = null } ?: SettingsModel(app) }
     var under: UnderSettings? = null
+
+    /** Pre-builds [SettingsRegistry] and [SettingsModel] off the main thread before [OverScreen.make]. */
+    fun prepare() {
+        if (prepared != null) return
+        SettingsRegistry.all
+        prepared = SettingsModel(getApplication())
+    }
 
     init {
         // The system had ended the app: there is nothing to keep but what they were opened for. Not only that they were open, or they
@@ -106,13 +118,26 @@ internal class SettingsOver(app: Application, private val saved: SavedStateHandl
 
 /** [content] with the settings over it, when they are opened from [activity]. */
 @Composable
-internal fun WithSettings(activity: ComponentActivity, over: SettingsOver, content: @Composable () -> Unit) {
+internal fun WithSettings(
+    activity: ComponentActivity,
+    over: SettingsOver,
+    sharedWallpaper: Boolean = false,
+    waitBeforeWarm: (suspend () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     // A screen opened from here (Control Deck profiles) or a stream may have changed something
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (over.screen.made) over.model.refresh() }
-    ScreenStack(over.screen, above = {
-        val model = remember { over.model }
-        SettingsScreen(activity, model, remember { { over.screen.open } }, remember { over::close })
-    }, below = content)
+    ScreenStack(
+        over.screen,
+        sharedWallpaper = sharedWallpaper,
+        prepare = over::prepare,
+        waitBeforeWarm = waitBeforeWarm,
+        above = {
+            val model = remember { over.model }
+            SettingsScreen(activity, model, remember { { over.screen.open } }, remember { over::close })
+        },
+        below = content,
+    )
 }
 
 /** While [yes], a menu is open that leads to the presets. */
