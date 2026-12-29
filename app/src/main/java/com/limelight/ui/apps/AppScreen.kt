@@ -52,6 +52,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -126,6 +127,8 @@ import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.clipInScaled
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.hovers
+import com.limelight.ui.glass.liquid.LocalPressSwell
+import com.limelight.ui.glass.liquid.PressFeel
 import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.glass.pressable
 import com.limelight.ui.glass.rememberDalbitStatus
@@ -487,7 +490,8 @@ private fun AppCardView(
                 Placeholder(card.name)
             }
         }
-        ProvideGlassBackdrop(backdrop) {
+        // The card ends beside them
+        CompositionLocalProvider(LocalPressSwell provides PressFeel.beside(ButtonGap)) { ProvideGlassBackdrop(backdrop) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (isRunning) Chip(stringResource(R.string.applist_badge_running), dot = GlassColors.Ok)
                 if (!card.hidden && card.custom > 0) Chip(stringResource(R.string.applist_badge_custom, card.custom), icon = R.drawable.gl_ic_sliders)
@@ -505,7 +509,7 @@ private fun AppCardView(
                 Modifier.align(Alignment.BottomEnd).padding(ButtonGap), size = ButtonHeight, adaptive = true, menu = menu,
                 light = card.lightAt(size, size.width - ButtonHeight - ButtonGap * 2, ButtonHeight),
             )
-        }
+        } }
     }
 }
 

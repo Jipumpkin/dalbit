@@ -68,13 +68,19 @@ internal object MenuFeel {
  * the menu is, which is in the middle of the glass; [ink] how much of it is there, [haze] how blurred it is in pixels. [own] and
  * [ownHaze] are the same for the icon of the button. [body]: 0 is clear glass, 1 that of a menu. [tone]: how much of it is the glass of
  * the button. [glow]: how much white is over it. [gone] and [goneHaze]: the same as [ink] and [haze] for the text that was there before.
- * [ask]: 0 is as dark behind the text as for a menu, 1 as for a question. [there]: how much there is of all of it.
+ * [ask]: 0 is as dark behind the text as for a menu, 1 as for a question. [there]: how much there is of all of it. [wide] and [high]: how
+ * much a finger has stretched it, and its text with it.
  */
 internal class MenuShape(
     val box: Rect, val r: Float, val egg: Float, val drop: Rect?, val neck: Float, val size: Float, val ink: Float, val haze: Float,
     val body: Float, val tone: Float, val glow: Float, val own: Float, val ownHaze: Float, val gone: Float = 0f, val goneHaze: Float = 0f,
-    val ask: Float = 0f, val there: Float = 1f,
+    val ask: Float = 0f, val there: Float = 1f, val wide: Float = 1f, val high: Float = 1f,
 ) {
+    /** The same with the menu stretched to [box]. */
+    fun to(box: Rect) = if (box == this.box) this else MenuShape(
+        box, r, egg, drop, neck, size, ink, haze, body, tone, glow, own, ownHaze, gone, goneHaze, ask, there, box.width / this.box.width, box.height / this.box.height,
+    )
+
     /** All of the glass. Where the two stick together it swells by up to a sixth of [neck] (see MenuDroplet.kt), beyond the edges of both. */
     val all: Rect get() = drop?.let {
         Rect(minOf(box.left, it.left), minOf(box.top, it.top), maxOf(box.right, it.right), maxOf(box.bottom, it.bottom)).inflate(neck / 6)

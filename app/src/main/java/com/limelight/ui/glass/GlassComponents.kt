@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,7 +105,10 @@ fun Modifier.pressable(
     answers: Boolean = true,
 ): Modifier {
     val press = rememberCardPress(PressFeel.Row, alone = false)
+    // In a menu out of a button the finger may come from another row, or from the button
+    val hand = LocalMenuHand.current
     return this
+        .then(if (hand != null && enabled) hand.row(onClick) else Modifier)
         .then(if (answers) Modifier.graphicsLayer {
             press.layer(this)
             if (press.scale != 1f) compositingStrategy = ClipInScaled
@@ -213,6 +217,11 @@ internal fun ButtonTone.paint(): (() -> Color)? {
     return remember(this, glassOn) { { if (glassOn && glassTint != null) GlassLook.dye(glassTint, tintAlpha) else fill!! } }
 }
 
+/** What is only painted swells as what is on other glass does. */
+@Composable
+private fun rememberLiquidPress(tone: ButtonTone): InteractiveHighlight =
+    if (tone == ButtonTone.Glass || tone.glassTint != null) rememberLiquidPress() else rememberLiquidPress(PressFeel.Swell)
+
 @Composable
 private fun Modifier.buttonSurface(
     tone: ButtonTone,
@@ -222,7 +231,8 @@ private fun Modifier.buttonSurface(
 ): Modifier {
     val glassOn = LocalGlassBackdrop.current != null && GlassSupport.blur && !LocalOnGlass.current
     val block: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = press?.let { p -> { liquidPress(p) } }
-    return if (tone == ButtonTone.Glass) this.glass(shape, layerBlock = block, luminance = luminance)
+    val elsewhere = remember(press) { press?.let { { it.elsewhere() } } }
+    return if (tone == ButtonTone.Glass) this.glass(shape, layerBlock = block, luminance = luminance, elsewhere = elsewhere)
     else if (glassOn && tone.glassTint != null) this.glass(shape, layerBlock = block, tint = tone.glassTint, tintAlpha = tone.tintAlpha)
     else this.then(if (press != null) Modifier.graphicsLayer { liquidPress(press) } else Modifier)
         .clip(shape).background(tone.fill!!).then(
@@ -252,19 +262,22 @@ internal fun GlassIconButton(
     /** For a button that turns into a menu. */
     menu: PopupButton? = null,
 ) {
-    val press = rememberLiquidPress()
+    val press = rememberLiquidPress(tone)
     val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance(light) else null
     val tint = when {
         iconTint != Color.Unspecified -> iconTint
         luminance != null -> luminance.contentColor
         else -> tone.text
     }
+    val join = LocalGlassJoin.current?.takeIf { tone == ButtonTone.Glass && luminance == null }
     Box(
         modifier
+            .then(join?.place(press, menu) ?: Modifier)
             .then(menu?.place(press, luminance, tone.paint()) ?: Modifier)
             .size(size)
             .buttonSurface(tone, CircleShape, press, luminance)
             .liquidClickable(press, onClick, label = label)
+            .then(if (menu != null) Modifier.opensHeld(menu, press, onClick) else Modifier)
             .then(menu?.face() ?: Modifier),
         contentAlignment = Alignment.Center,
     ) { GlassIcon(icon, iconSize, tint) }
@@ -289,7 +302,7 @@ internal fun GlassPill(
     /** For a button that turns into a question. */
     menu: PopupButton? = null,
 ) {
-    val press = rememberLiquidPress()
+    val press = rememberLiquidPress(tone)
     val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance(light) else null
     val textColor = luminance?.contentColor ?: tone.text
     Row(
@@ -341,10 +354,12 @@ internal fun GlassCapsule(
     val press = rememberLiquidPress()
     Row(
         modifier
+            .then(LocalGlassJoin.current?.place(press, menu) ?: Modifier)
             .then(menu?.place(press, null) ?: Modifier)
             .height(52.dp)
             .buttonSurface(ButtonTone.Glass, GlassShapes.Pill, press)
             .liquidClickable(press, onClick, label = label)
+            .then(if (menu != null) Modifier.opensHeld(menu, press, onClick) else Modifier)
             .then(menu?.face() ?: Modifier)
             .padding(start = 18.dp, end = end),
         verticalAlignment = Alignment.CenterVertically,
@@ -586,7 +601,10 @@ fun GlassFieldBox(
 /** A popover menu (`.menu`): strong glass, 38dp squircle, 8dp padding. Scrolls when it is higher than the room it gets. */
 @Composable
 fun GlassMenu(modifier: Modifier = Modifier, tinted: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    val scroll = Modifier.verticalScroll(rememberScrollState())
+    val state = rememberScrollState()
+    val scroll = Modifier.verticalScroll(state)
+    val hand = LocalMenuHand.current
+    if (hand != null) SideEffect { hand.scrolls = { state.maxValue > 0 } }
     val sized = modifier.widthIn(min = 260.dp)
     val window = LocalWindowGrowth.current
     if (tinted || LocalOverButton.current) {

@@ -29,6 +29,9 @@ public class ArtemisApplication extends Application {
                     activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 }
                 com.limelight.ui.ThemeMode.onCreated(activity);
+                if (savedInstanceState == null && !(activity instanceof Game) && !isTranslucent(activity)) {
+                    com.limelight.ui.glass.ScreenMotionKt.screenComes();
+                }
             }
             @Override public void onActivityStarted(Activity activity) {}
             @Override public void onActivityResumed(Activity activity) {

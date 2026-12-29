@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
@@ -137,7 +138,13 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
     /** The text that was there before. */
     private var before: GraphicsLayer? = null
 
-    init { button.menu = this }
+    /** The finger on it. */
+    val hand get() = button.hand
+
+    init {
+        button.menu = this
+        hand.wake = { if (out) go() }
+    }
 
     /** Where the button is just now, or was last; [or] if it never was anywhere. */
     fun start(or: Rect): Rect {
@@ -164,6 +171,7 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
             }
             this.limits = limits
             this.place = place
+            hand.lies(place, unit)
         }
         return was?.around(place) ?: place
     }
@@ -186,6 +194,7 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
         forget()
         before = picture
         motion.swap()
+        hand.swap()
         fresh = true
         listens = Long.MAX_VALUE
         steps++
@@ -209,7 +218,23 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
             val half = Offset(at.width * move.scaleX, at.height * move.scaleY) / 2f
             Rect(middle - half, middle + half)
         }
-        motion.shape(pressed, GlassShapes.Menu.cornerRadius.toPx(), PressLight * (press?.pressProgress ?: 0f))
+        val shape = motion.shape(pressed, GlassShapes.Menu.cornerRadius.toPx(), PressLight * (press?.pressProgress ?: 0f))
+        if (motion.unseen) return shape
+        // It gives way to a finger, more the more it is a menu. The side its button is on stays
+        shape.to(hand.flex.of(shape.box, at.center.x > place.center.x, HandFeel.Flex * (1.0 - shape.egg), unit))
+    }
+
+    /** The row a finger is on, under the text. */
+    fun mark(scope: DrawScope) {
+        steps
+        if (out) hand.mark(scope)
+    }
+
+    /** The light of a finger. In the root, and not with the text: that is not as large as the glass until it has come to rest. */
+    fun glow(scope: DrawScope) {
+        if (!out) return
+        val now = now(scope)
+        hand.glow(scope, now.box, now.round(), (1f - now.egg) * now.there)
     }
 
     /** How much larger the button is drawn than it is laid out. */
@@ -221,6 +246,7 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
             if (!out) fresh = true
             if (!fresh) listen()
         }
+        hand.turn(open)
         motion.turn(open, melts = button.leaves)
         go()
         job?.join()
@@ -243,21 +269,27 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
     private suspend fun move() {
         val pace = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         var last = 0L
-        while (fresh || !motion.still) {
+        while (fresh || !motion.still || !hand.still) {
             if (fresh) {
                 fresh = false
                 // The first frames with it come late
                 if (pace != 0f) steadyFrames()
                 if (!fresh) listen()
                 last = 0L
-                if (motion.still) continue
+                if (motion.still && hand.still) continue
             }
             out = true
             moving = true
             // What is watched changes within the frame, too: after it, the effects of the glass would hear of it one frame late
             withFrameNanos {
-                if (pace == 0f) motion.settle()
-                else if (last != 0L) motion.step(((it - last) / 1e9 / pace).coerceIn(0.0, 0.05))
+                if (pace == 0f) {
+                    motion.settle()
+                    hand.settle()
+                } else if (last != 0L) {
+                    val time = (it - last) / 1e9
+                    motion.step((time / pace).coerceIn(0.0, 0.05))
+                    hand.step(time.coerceIn(0.0, 0.05))
+                }
                 last = it
                 steps++
             }
@@ -271,14 +303,25 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
         if (!motion.open) {
             out = false
             motion.again()
+            hand.rest()
         }
+    }
+
+    override fun hold() {
+        job?.cancel()
+        job = null
     }
 
     override fun leave() {
         over = true
         job?.cancel()
         forget()
-        if (button.menu === this) button.menu = null
+        if (button.menu === this) {
+            button.menu = null
+            hand.wake = {}
+            hand.turn(false)
+            hand.rest()
+        }
     }
 }
 
@@ -311,12 +354,16 @@ internal val LocalOverButton = staticCompositionLocalOf { false }
 internal fun OverButton(growth: MenuGrowth, item: Any, menu: @Composable () -> Unit) = Layout(
     {
         Box(Modifier.menuGlass(growth))
+        Box(Modifier.graphicsLayer().drawBehind(growth::glow))
         // A tap on it is not a tap beside it
-        Box(Modifier.deaf(growth).pointerInput(Unit) { detectTapGestures { } }.menuInk(growth)) {
+        Box(
+            Modifier.deaf(growth).pointerInput(Unit) { detectTapGestures { } }.chooses(growth.hand) { growth.place.topLeft }
+                .menuInk(growth).onPlaced { growth.hand.area = it }.drawBehind { growth.mark(this) },
+        ) {
             key(item) {
                 val page = remember(growth) { growth.page() }
                 DisposableEffect(page) { onDispose { growth.left(page) } }
-                Box(page.kept) { CompositionLocalProvider(LocalOverButton provides true, LocalOnGlass provides true, content = menu) }
+                Box(page.kept) { CompositionLocalProvider(LocalOverButton provides true, LocalOnGlass provides true, LocalMenuHand provides growth.hand, content = menu) }
             }
         }
         Box(Modifier.graphicsLayer().drawBehind {
@@ -325,7 +372,7 @@ internal fun OverButton(growth: MenuGrowth, item: Any, menu: @Composable () -> U
         })
     },
     Modifier.fillMaxSize(),
-) { (glass, ink, icon), limits ->
+) { (glass, glow, ink, icon), limits ->
     val margin = MenuFeel.Margin.dp.roundToPx()
     val inside = ink.measure(
         Constraints(maxWidth = (limits.maxWidth - margin * 2).coerceAtLeast(0), maxHeight = (limits.maxHeight - margin * 2).coerceAtLeast(0)),
@@ -345,6 +392,9 @@ internal fun OverButton(growth: MenuGrowth, item: Any, menu: @Composable () -> U
         val bottom = ceil(maxOf(button.bottom, way.bottom) + more)
         growth.hold(Offset(left, top) + here)
         glass.measure(Constraints.fixed((right - left).toInt(), (bottom - top).toInt())).place(left.toInt(), top.toInt())
+        // In an element of no size nothing would be left of its cuts
+        glow.measure(Constraints.fixed(limits.maxWidth + here.x.roundToInt().coerceAtLeast(0), limits.maxHeight + here.y.roundToInt().coerceAtLeast(0)))
+            .place(-here.x.roundToInt(), -here.y.roundToInt())
         inside.place(at.x.toInt(), at.y.toInt())
         icon.measure(Constraints.fixed(0, 0)).place(-here.x.roundToInt(), -here.y.roundToInt())
     }
@@ -388,8 +438,8 @@ private fun Modifier.menuInk(growth: MenuGrowth): Modifier = this
         val move = now.box.center - growth.place.center
         translationX = move.x
         translationY = move.y
-        scaleX = now.size
-        scaleY = now.size
+        scaleX = now.size * now.wide
+        scaleY = now.size * now.high
         alpha = now.ink * now.there
         renderEffect = if (now.ink <= 0f) null
         else if (GlassSupport.shader && !now.plain && Build.VERSION.SDK_INT >= 33) cut(now, growth.place.size, this)

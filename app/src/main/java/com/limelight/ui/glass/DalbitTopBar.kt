@@ -282,9 +282,7 @@ private fun RowScope.TitleRow(
                     style = style.copy(fontWeight = FontWeight.Medium, color = GlassColors.T2), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (actions != null) Row(
-                Modifier.aside(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = actions,
-            )
+            if (actions != null) JoinedRow(Modifier.aside(), off = { search?.button?.out == true }, content = actions)
         }
         if (search != null && (searching || search.button.out)) Box(
             Modifier
@@ -380,7 +378,10 @@ private fun GlowIcon(@DrawableRes icon: Int, color: Color, size: androidx.compos
 /** The dot of the Wi-Fi icon: a new colour spreads from it along the waves. */
 internal fun DrawScope.netOrigin() = Offset(size.width / 2, size.height * 0.8f)
 
-/** The bolt pops out when the charger comes, and once when a screen opens on one. The battery is drawn alone for it. */
+/**
+ * The bolt pops out when the charger comes, and once when a screen opens on one: after the screen is there, not on its way.
+ * The battery is drawn alone for it, but glass over it is made anew on each frame: under a window that came with the screen it is just there.
+ */
 @Composable
 private fun BatteryIcon(battery: Battery) {
     val activity = LocalActivity.current
@@ -388,10 +389,22 @@ private fun BatteryIcon(battery: Battery) {
     val time = remember(battery.charging) {
         Animatable(if (battery.charging && (activity == null || animationsOn(activity))) 0f else BatteryPicture.REST)
     }
+    val screen = LocalScreenMotion.current
+    val overlay = LocalGlassOverlay.current
+    val opening = remember { booleanArrayOf(true) }
     LaunchedEffect(time) {
+        val opens = opening[0]
+        opening[0] = false
         if (time.value == BatteryPicture.REST) return@LaunchedEffect
         // Not in the first frames of a screen, which come late
         steadyFrames()
+        if (opens) {
+            screen?.arrived()
+            if (overlay?.layers?.isNotEmpty() == true) {
+                time.snapTo(BatteryPicture.REST)
+                return@LaunchedEffect
+            }
+        }
         time.animateTo(BatteryPicture.REST, tween(BatteryPicture.REST.toInt(), easing = LinearEasing))
     }
     Canvas(Modifier.size(BatteryPicture.WIDTH.dp, BatteryPicture.HEIGHT.dp).graphicsLayer()) {

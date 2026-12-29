@@ -62,6 +62,9 @@ import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingSpec
 import com.limelight.preferences.SettingsRegistry
 import com.limelight.ui.glass.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 // ---- matching --------------------------------------------------------------------------------
 
@@ -168,10 +171,15 @@ internal class SearchResults(val here: List<SearchHit>, val onlyGlobal: Int)
 @Composable
 internal fun rememberSearchResults(model: SettingsModel, query: String): State<SearchResults> {
     val context = LocalContext.current
-    val entries = remember(LocalConfiguration.current, model.modes) { Snapshot.withoutReadObservation { searchEntries(context, model) } }
+    val entries = remember(LocalConfiguration.current, model.modes) { lazy { Snapshot.withoutReadObservation { searchEntries(context, model) } } }
+    // Half of what it takes to make the screen, for something that is seldom opened: not before the screen is there, and beside it
+    LaunchedEffect(entries) {
+        delay(800)
+        withContext(Dispatchers.Default) { entries.value }
+    }
     return remember(entries, query) {
         derivedStateOf {
-            val (here, elsewhere) = entries.mapNotNull { it.match(query) }.partition { model.settings.offers(it.spec) }
+            val (here, elsewhere) = entries.value.mapNotNull { it.match(query) }.partition { model.settings.offers(it.spec) }
             SearchResults(here, elsewhere.size)
         }
     }

@@ -10,7 +10,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
@@ -22,26 +24,25 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.LocalGlassBackdrop
+import com.limelight.ui.glass.LocalOnGlass
 import com.limelight.ui.glass.ProvideGlassBackdrop
 import com.limelight.ui.glass.focusRing
 import com.limelight.ui.glass.hovers
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
- * How strongly a button answers a press (user, 2026-12-24): it swells by twice the reference's 4dp. Its light is a little
- * stronger than the reference's .08, .15 and .25, and reaches much further.
+ * How strongly a button answers a press. Glass swells by [Button] and stretches no further than [StretchMost] and [LeanMost], however
+ * far it is dragged (user, 2026-12-28, ui-prototype/press). Its light is a little stronger than the reference's .08, .15 and .25, and
+ * reaches much further (user, 2026-12-24).
  */
 internal object PressFeel {
-    /** How much higher it gets. */
+    /** How much higher a button of glass gets: as on an iPhone. */
+    val Button = 19.dp
+    /** The same for a card, a row, and a button painted on other glass, which has less room around it. */
     val Swell = 8.dp
     /** How much wider at most, so that it does not reach what is beside it. */
     val Wide = 16.dp
@@ -49,8 +50,12 @@ internal object PressFeel {
     val Row = 10.dp
     /** What is small grows by no more than a round button does. */
     const val Most = 0.15f
-    /** How far it stretches along a drag: the reference's own. */
-    val Stretch = 4.dp
+    /** How much longer it gets along a drag and how far it goes along, at most. */
+    val StretchMost = 12.dp
+    val LeanMost = 8.dp
+    /** What it does of the first bit of a drag: the reference's own. */
+    const val Stretch = 4f / 52f
+    const val Lean = 0.05f
     /** White over all of it, and the light under the finger; [Flat] takes the place of both where there are no shaders. */
     const val Glow = 0.10f
     const val Finger = 0.20f
@@ -61,18 +66,26 @@ internal object PressFeel {
     const val CardGlow = 0.16f
     const val CardFinger = 0.14f
     const val CardFlat = 0.22f
+
+    /** [Button] where the next one is this near: as much is left between them as in the top bar. */
+    fun beside(gap: Dp): Dp = minOf(Button, (gap - 2.5.dp) * 2)
 }
+
+/** How much the buttons in here swell, where they are closer to each other or to an edge than [PressFeel.Button] needs. */
+internal val LocalPressSwell = staticCompositionLocalOf<Dp?> { null }
 
 /** The press state of one button: how far it is pressed and where the finger is. */
 @Composable
-fun rememberLiquidPress(): InteractiveHighlight {
+internal fun rememberLiquidPress(
+    swell: Dp = LocalPressSwell.current ?: if (LocalOnGlass.current) PressFeel.Swell else PressFeel.Button,
+): InteractiveHighlight {
     val scope = rememberCoroutineScope()
-    return remember(scope) { InteractiveHighlight(scope) }
+    return remember(scope, swell) { InteractiveHighlight(scope, swell = swell) }
 }
 
 /**
  * While pressed the button swells and leans a little towards the finger, stretching
- * along the drag, as the reference's LiquidButton does. Use as a graphics layer block.
+ * along the drag, as the reference's LiquidButton does, but only so far. Use as a graphics layer block.
  */
 fun GraphicsLayerScope.liquidPress(press: InteractiveHighlight) {
     val move = pressMove(press, size)
@@ -88,27 +101,30 @@ internal class PressMove(val x: Float, val y: Float, val scaleX: Float, val scal
 private val Still = PressMove(0f, 0f, 1f, 1f)
 
 /** [liquidPress] in numbers, for a button of [size] whose glass is not moved by a layer. */
-internal fun Density.pressMove(press: InteractiveHighlight, size: Size): PressMove {
+internal fun Density.pressMove(press: InteractiveHighlight, size: Size) = pressMove(press.swell, press.growth, press.offset, size)
+
+/** For a button that has grown by [progress] of its [swell] and is dragged by [offset]. */
+internal fun Density.pressMove(swell: Dp, progress: Float, offset: Offset, size: Size): PressMove {
     val width = size.width
     val height = size.height
     if (width <= 0f || height <= 0f) return Still
 
-    val progress = press.growth
     // A long one is as high as others but gets wider by the same factor: that is never less than the reference's
-    val swell = maxOf(4.dp.toPx() / height, minOf(PressFeel.Swell.toPx() / height, PressFeel.Wide.toPx() / width))
-    val scale = lerp(1f, 1f + swell, progress)
+    val larger = maxOf(4.dp.toPx() / height, minOf(swell.toPx() / height, maxOf(PressFeel.Wide, swell).toPx() / width))
+    val scale = lerp(1f, 1f + larger, progress)
 
-    val maxOffset = size.minDimension
-    val initialDerivative = 0.05f
-    val offset = press.offset
-
-    val maxDragScale = PressFeel.Stretch.toPx() / height
-    val offsetAngle = atan2(offset.y, offset.x)
+    val far = offset.getDistance()
+    if (far == 0f) return PressMove(0f, 0f, scale, scale)
+    val way = offset / far
+    // Both begin as fast as in the reference and come to an end
+    val most = PressFeel.StretchMost.toPx()
+    val longer = most * (1f - 1f / (far * PressFeel.Stretch / most + 1f))
+    val along = PressFeel.LeanMost.toPx().let { it * tanh(PressFeel.Lean * far / it) }
+    val flat = (height / width) * (height / width)
     return PressMove(
-        maxOffset * tanh(initialDerivative * offset.x / maxOffset),
-        maxOffset * tanh(initialDerivative * offset.y / maxOffset),
-        scale + maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) * (width / height).fastCoerceAtMost(1f),
-        scale + maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) * (height / width).fastCoerceAtMost(1f),
+        way.x * along, way.y * along,
+        scale + longer * way.x * way.x / width,
+        scale + longer * way.y * way.y * flat / height,
     )
 }
 

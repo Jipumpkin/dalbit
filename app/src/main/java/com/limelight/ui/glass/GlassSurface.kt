@@ -1,7 +1,9 @@
 package com.limelight.ui.glass
 
+import android.graphics.BlendMode as AndroidBlendMode
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.RenderEffect as AndroidRenderEffect
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -37,11 +39,16 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
@@ -65,8 +72,6 @@ import com.limelight.ui.glass.liquid.rememberGlassShadow
 import com.limelight.ui.glass.liquid.rememberUISensor
 import com.limelight.ui.glass.liquid.squircle
 import com.limelight.ui.glass.liquid.takeCorners
-import android.graphics.BlendMode as AndroidBlendMode
-import android.graphics.RenderEffect as AndroidRenderEffect
 
 /**
  * The glass fills of the kit. Values follow the Kyant catalog: buttons as LiquidButton (little
@@ -230,10 +235,27 @@ fun GlassScreen(
 @Composable
 internal fun withoutKeyboard(): WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
+/**
+ * While [on], nothing beside this element and under it is hit where it is. Not a pointerInput that comes and goes with that: a finger
+ * that is on something in here loses its press when a node around it is taken away, and the button only swells.
+ */
+private class Shields(private val on: () -> Boolean) : ModifierNodeElement<Shields.Node>() {
+    class Node(var on: () -> Boolean) : Modifier.Node(), PointerInputModifierNode {
+        override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {}
+        override fun onCancelPointerInput() {}
+        override fun sharePointerInputWithSiblings() = !on()
+    }
+
+    override fun create() = Node(on)
+    override fun update(node: Node) { node.on = on }
+    override fun equals(other: Any?) = other is Shields
+    override fun hashCode() = 0
+}
+
 /** What the content of a screen leaves to what is over it. */
 private fun Modifier.under(overlay: GlassOverlay): Modifier = this
     // What goes away is under the content for a finger, but must not be hit where the content has nothing to press
-    .then(if (overlay.leaving) Modifier.pointerInput(Unit) {} else Modifier)
+    .then(Shields { overlay.leaving })
     .then(if (overlay.top?.modal == true) Modifier.clearAndSetSemantics {} else Modifier)
     .focusProperties { onEnter = { if (overlay.top != null) cancelFocusChange() } }
     .focusGroup()
@@ -264,6 +286,8 @@ internal fun Modifier.glass(
     luminance: GlassLuminance? = null,
     sheen: Brush? = null,
     quiet: Boolean = false,
+    /** True while a larger glass draws this one ([JoinedRow]). Read while drawing. Give the same one every time. */
+    elsewhere: (() -> Boolean)? = null,
     shade: () -> Float = { 1f },
 ): Modifier {
     val backdrop = LocalGlassBackdrop.current
@@ -288,16 +312,19 @@ internal fun Modifier.glass(
     val shadow = rememberGlassShadow(shape, shade)
     // Made anew only when something in it changes: the library draws a surface again for every new modifier
     return this.then(
-        remember(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, shadow) {
-            glassOf(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, shadow)
+        remember(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, elsewhere, shadow) {
+            glassOf(backdrop, light, shape, kind, surface, layerBlock, tint, tintAlpha, exported, luminance, sheen, quiet, elsewhere, shadow)
         }
     )
 }
 
+private fun alone(elsewhere: (() -> Boolean)?, draw: ContentDrawScope.() -> Unit): Modifier =
+    if (elsewhere == null) Modifier.drawWithContent(draw) else Modifier.drawWithContent { if (elsewhere()) drawContent() else draw() }
+
 private fun glassOf(
     backdrop: Backdrop, light: UISensor?, shape: Shape, kind: GlassKind, surface: Color, layerBlock: (GraphicsLayerScope.() -> Unit)?,
     tint: Color?, tintAlpha: Float, exported: LayerBackdrop?, luminance: GlassLuminance?, sheen: Brush?, quiet: Boolean,
-    shadow: GlassShadow,
+    elsewhere: (() -> Boolean)?, shadow: GlassShadow,
 ): Modifier {
     val squircle = shape.squircle
     val cut = if (squircle != null) Uncut(if (squircle is RoundedRectangle) CornerSize(squircle.cornerRadius) else CornerSize(50)) else shape
@@ -310,8 +337,8 @@ private fun glassOf(
     val angle = { light?.gravityAngle ?: 45f }
     return Modifier
         .then(if (layerBlock != null) Modifier.graphicsLayer(layerBlock) else Modifier)
-        .drawWithContent(shadow::draw)
-        .drawWithContent(GlassRim(shape, strength, angle)::draw)
+        .then(alone(elsewhere, shadow::draw))
+        .then(alone(elsewhere, GlassRim(shape, strength, angle)::draw))
         .drawBackdrop(
             backdrop = if (layerBlock != null) Moved(backdrop, layerBlock) else backdrop,
             shape = { cut },
@@ -361,9 +388,10 @@ private fun glassOf(
                     luminance.changed()
                 }
             } else {
-                { drawBackdrop -> drawBackdrop() }
+                { drawBackdrop -> if (elsewhere?.invoke() != true) drawBackdrop() }
             },
-            onDrawSurface = {
+            onDrawSurface = surface@{
+                if (elsewhere?.invoke() == true) return@surface
                 if (tint != null) {
                     drawRect(tint, blendMode = BlendMode.Hue)
                     drawRect(GlassLook.dye(tint, tintAlpha))

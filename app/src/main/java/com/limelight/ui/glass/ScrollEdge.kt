@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -72,7 +73,8 @@ fun Modifier.scrollEdgeFade(state: ScrollState, edge: Dp = 72.dp): Modifier {
 }
 
 /**
- * How strongly each edge shows (0..1), eased in and out as scrolling reaches or leaves an end.
+ * How strongly each edge shows (0..1), eased in and out as scrolling reaches or leaves an end. When it comes on the screen it is as
+ * it will be at once: easing it in then made all glass anew on each frame of a screen that fades in.
  * Read only while drawing: scrolling never recomposes the screen.
  */
 @Composable
@@ -80,6 +82,10 @@ private fun edgeStrengths(state: ScrollState): Pair<State<Float>, State<Float>> 
     val top = remember { Animatable(0f) }
     val bottom = remember { Animatable(0f) }
     LaunchedEffect(state) {
+        // Before it is laid out it does not know its end
+        snapshotFlow { state.maxValue }.first { it != Int.MAX_VALUE }
+        top.snapTo(if (state.canScrollBackward) 1f else 0f)
+        bottom.snapTo(if (state.canScrollForward) 1f else 0f)
         coroutineScope {
             launch {
                 snapshotFlow { state.canScrollBackward }.collect { top.animateTo(if (it) 1f else 0f, tween(220)) }
@@ -180,8 +186,13 @@ private fun ListEdge(list: ScrollableState, look: EdgeLook, panel: Color, modifi
     val shown = remember { Animatable(0f) }
     LaunchedEffect(list) {
         // With the list while it scrolls. When a row comes or goes its end is somewhere else at once, and this follows
+        var seen = false
         snapshotFlow(strength).collectLatest {
-            if (list.isScrollInProgress && abs(it - shown.value) < 0.25f) shown.snapTo(it) else shown.animateTo(it, QuickSpring)
+            // The first time there is something, it is there at once, as in [edgeStrengths]
+            if (!seen) {
+                seen = it > 0f
+                shown.snapTo(it)
+            } else if (list.isScrollInProgress && abs(it - shown.value) < 0.25f) shown.snapTo(it) else shown.animateTo(it, QuickSpring)
         }
     }
     Box(

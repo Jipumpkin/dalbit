@@ -3,7 +3,8 @@
 // before the light is there shows it all the same, the light fades from its middle on and reaches further, it stays in the
 // round shape and not in its rectangle, it can lie over the content, a card can press it without the gesture (CardPress),
 // a glass of its own shape can draw it (DropGlass), the light has springs of its own and stays where the finger was
-// (docs/ui/글래스-규칙.md, "누를 때의 빛"), and it answers a mouse pointer (Hover.kt).
+// (docs/ui/글래스-규칙.md, "누를 때의 빛"), it answers a mouse pointer (Hover.kt), a button grows on a spring of its own
+// (ui-prototype/press), and the glass of a group can draw the light (JoinedGlass.kt).
 package com.limelight.ui.glass.liquid
 
 import androidx.compose.animation.core.Animatable
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
@@ -45,11 +47,14 @@ class InteractiveHighlight(
     val animationScope: CoroutineScope,
     /** On something as large as a card the light would be a spot with an edge, and too bright under text. */
     private val card: Boolean = false,
+    /** How much higher a button gets. */
+    internal val swell: Dp = PressFeel.Swell,
     val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset }
 ) {
 
+    // A button as on an iPhone: a response of a quarter of a second, and it swings once
     private val pressProgressAnimationSpec =
-        spring(0.5f, 300f, 0.001f)
+        if (card) spring(0.5f, 300f, 0.001f) else spring(0.63f, 631.7f, 0.001f)
     private val positionAnimationSpec =
         spring(0.5f, 300f, Offset.VisibilityThreshold)
 
@@ -75,6 +80,10 @@ class InteractiveHighlight(
     /** How far it has grown: under a finger by all of it, under a pointer by a part. */
     val growth: Float get() = pressProgress.let { it + HoverFeel.Grows * hover * (1f - it).fastCoerceIn(0f, 1f) }
     val offset: Offset get() = positionAnimation.value - startPosition
+    /** It looks different from one at rest, for a finger. */
+    internal val busy: Boolean get() = pressProgress != 0f || light != 0f || offset != Offset.Zero
+    /** Something larger draws its glass and its light just now. Read while drawing. */
+    internal var elsewhere: () -> Boolean = { false }
 
     // Made at the first press: a list has one for each row
     private val shader by lazy(LazyThreadSafetyMode.NONE) {
@@ -100,7 +109,7 @@ half4 main(float2 coord) {
     /** Between the surface and what is on it. */
     val modifier: Modifier =
         Modifier.drawWithContent {
-            drawLight(null, BlendMode.Plus)
+            if (!elsewhere()) drawLight(null, BlendMode.Plus)
             drawContent()
         }
 

@@ -80,7 +80,7 @@ internal fun DrawScope.dropletShadow(now: MenuShape, corner: Offset, shade: Floa
 internal fun cut(now: MenuShape, size: Size, density: Density): RenderEffect = with(density) {
     now.put(cutShader::setFloatUniform)
     cutShader.setFloatUniform("middle", size.width / 2f, size.height / 2f)
-    cutShader.setFloatUniform("bend", 26.dp.toPx(), minOf(22.dp.toPx(), now.haze * 4f), now.size)
+    cutShader.setFloatUniform("bend", 26.dp.toPx(), minOf(22.dp.toPx(), now.haze * 4f), now.size * now.wide, now.size * now.high)
     val cut = AndroidRenderEffect.createRuntimeShaderEffect(cutShader, "content")
     val blur = blurOf(now.haze)?.asAndroidRenderEffect()
     (if (blur == null) cut else AndroidRenderEffect.createChainEffect(cut, blur)).asComposeRenderEffect()
@@ -195,13 +195,13 @@ half4 main(float2 coord) {
 /** bend: how deep in from the edge, by how much, and how much larger the text is drawn than it is. */
 internal const val CutShader = DropletShape + """
 uniform shader content;
-uniform float3 bend;
+uniform float4 bend;
 
 half4 main(float2 coord) {
-    Glass g = glassAt((coord - middle) * bend.z);
+    Glass g = glassAt((coord - middle) * bend.zw);
     float cover = clamp(0.5 - g.outside, 0.0, 1.0);
     if (cover <= 0.0) return half4(0.0);
     float k = clamp(1.0 + g.inside / bend.x, 0.0, 1.0);
-    float2 at = coord - (1.0 - sqrt(max(1.0 - k * k, 0.0))) * bend.y * g.lens / bend.z;
+    float2 at = coord - (1.0 - sqrt(max(1.0 - k * k, 0.0))) * bend.y * g.lens / bend.zw;
     return content.eval(at) * half(cover);
 }"""

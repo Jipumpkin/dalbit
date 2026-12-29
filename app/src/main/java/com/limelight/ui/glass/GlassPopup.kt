@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -56,7 +57,10 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import java.util.WeakHashMap
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** One thing that stands over a screen: the status panel, or a [GlassPopup]. */
 @Stable
@@ -160,6 +164,9 @@ internal interface Growth {
     /** A back swipe has come this far, from 0 to 1. With 0 it goes back to where it was. */
     fun pull(by: Float)
 
+    /** Stays as it is, until the next [run]. */
+    fun hold()
+
     /** It is gone for good. */
     fun leave()
 }
@@ -186,6 +193,8 @@ internal class PopupButton {
 
     /** The menu it has turned into, also while that is on its way back. */
     var menu: MenuGrowth? by mutableStateOf(null)
+    /** The finger that holds it, and goes on in the menu. */
+    val hand = MenuHand()
     /** It will be gone with what it belongs to: what it has turned into goes where it is. Until the next time that one comes. */
     var leaves = false
     /** Its colour, where it is not plain glass. */
@@ -281,6 +290,9 @@ internal fun <T : Any> GlassPopup(
     val dim = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val graphics = LocalGraphicsContext.current
+    val screen = LocalScreenMotion.current
+    // Only for what is open when the screen is made
+    val whole = remember { booleanArrayOf(item != null && screen?.whole() == true) }
     val layer = remember(overlay) {
         lateinit var self: GlassLayer
         GlassLayer(modal = true) {
@@ -357,7 +369,7 @@ internal fun <T : Any> GlassPopup(
         val calm = if (shown.last().growth is MenuGrowth) MenuFeel.spring(item != null) else WindowFeel.dims(item != null)
         // What comes in the place of what goes is made in the next frame, and that one is late. By then the other pop-ups are here, too
         fun follows() = shown.size > 1 || item == null && overlay.top != null
-        coroutineScope {
+        suspend fun move() = coroutineScope {
             for (one in shown.toList()) launch {
                 if (!one.live && follows()) steadyFrames()
                 one.growth.run(one.live)
@@ -370,6 +382,24 @@ internal fun <T : Any> GlassPopup(
                 dim.animateTo(look?.dim ?: 0f, calm)
             }
         }
+        val growth = shown.lastOrNull()?.growth
+        if (whole[0] && item != null && growth is WindowGrowth) {
+            whole[0] = false
+            growth.appear()
+            dim.snapTo(looks(item).dim)
+            return@LaunchedEffect
+        }
+        whole[0] = false
+        when (if (item != null || screen == null) Leaving.Here else goesWith(screen, ::move) { for (one in shown) one.growth.hold() }) {
+            Leaving.Here -> move()
+            // Nobody sees it: when the screen is back there is nothing of it
+            Leaving.Covered -> {
+                for (one in shown) one.growth.leave()
+                shown.clear()
+                dim.snapTo(0f)
+            }
+            Leaving.Closed -> {}
+        }
         if (item == null) {
             overlay.layers -= layer
             gone()
@@ -380,6 +410,40 @@ internal fun <T : Any> GlassPopup(
             overlay.layers -= layer
             for (one in shown) one.growth.leave()
         }
+    }
+}
+
+/** How a pop-up goes: [Closed] it is gone already, [Covered] another screen came over it, [Here] it still has to go its way. */
+private enum class Leaving { Closed, Covered, Here }
+
+/**
+ * What was chosen in a menu may lead to another screen. That comes over all of this one, so the menu does not go back into its button
+ * meanwhile: it stays as it is, on a screen that does as well. To draw both moving under the new one took three frames for each.
+ * @param close the way back into the button, which goes on until the other screen is on its way
+ */
+private suspend fun goesWith(screen: ScreenMotion, close: suspend () -> Unit, hold: () -> Unit): Leaving {
+    var closed = false
+    coroutineScope {
+        val way = launch {
+            if (!screen.left) {
+                close()
+                closed = true
+            }
+        }
+        val leaves = launch { snapshotFlow { screen.left }.first { it } }
+        select { leaves.onJoin {}; way.onJoin {} }
+        way.cancel()
+        leaves.cancel()
+    }
+    if (closed) return Leaving.Closed
+    hold()
+    screen.holds = true
+    try {
+        // The other one may not cover it, or be gone again before it does
+        withTimeoutOrNull(2000) { snapshotFlow { screen.stopped || !screen.left }.first { it } }
+        return if (screen.stopped) Leaving.Covered else Leaving.Here
+    } finally {
+        screen.holds = false
     }
 }
 

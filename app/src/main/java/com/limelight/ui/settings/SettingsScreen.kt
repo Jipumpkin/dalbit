@@ -340,7 +340,7 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
     // Another category or scope starts at the top
     val list = rememberSaveable(group, model.scope, saver = LazyListState.Saver) { LazyListState() }
     val shown = Triple(group, model.scope, if (model.scope == Scope.GLOBAL) null else model.pc?.uuid)
-    val ready = rowsReady(shown, rows.size, atTop = list.firstVisibleItemIndex == 0)
+    val ready = rowsReady(shown, rows.size, list, covered = model.dialog != null)
     GlassPanel(modifier) {
         // Not clipped to the panel's shape: the panel does that, and a clip of this size costs a mask on each frame
         Box(Modifier.fillMaxSize().melt(shown)) { key(shown) {
@@ -362,16 +362,16 @@ private fun SettingList(model: SettingsModel, actions: SettingActions, modifier:
 private const val RowsPerFrame = 2
 
 /**
- * How many of the [count] rows the list has. After a change to other ones ([shown]) they come a few a frame, while [melt]
- * does not show them yet: all of them at once would be one long frame. A list that is not at its top needs them all to stay there.
+ * How many of the [count] rows the [list] has. After a change to other ones ([shown]), and when the screen opens, they come a few a
+ * frame, while [melt] or the window does not show them yet: all of them at once would be one long frame. Only until the list is full:
+ * each time all glass that shows it is made anew. A list that is not at its top needs them all to stay there, and under a window that
+ * is open already ([covered]) that glass would cost more than the one long frame.
  */
 @Composable
-private fun rowsReady(shown: Any, count: Int, atTop: Boolean): Int {
-    val opened = remember { booleanArrayOf(false) }
-    var ready by remember(shown) { mutableIntStateOf(if (opened[0] && atTop) 0 else Int.MAX_VALUE) }
+private fun rowsReady(shown: Any, count: Int, list: LazyListState, covered: Boolean): Int {
+    var ready by remember(shown) { mutableIntStateOf(if (list.firstVisibleItemIndex == 0 && !covered) 0 else Int.MAX_VALUE) }
     LaunchedEffect(shown) {
-        opened[0] = true
-        while (ready < count) withFrameNanos { ready += RowsPerFrame }
+        while (ready < count && !(ready > 0 && list.canScrollForward)) withFrameNanos { ready += RowsPerFrame }
         ready = Int.MAX_VALUE
     }
     return ready

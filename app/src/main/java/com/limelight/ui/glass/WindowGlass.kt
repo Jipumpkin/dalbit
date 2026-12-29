@@ -141,7 +141,7 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
         this.corner = corner
         val other = other
         this.other = false
-        if (!out || motion.unseen) {
+        if (!out || motion.unseen || was == IntSize.Zero) {
             motion.fits()
             room = IntSize.Zero
         } else if (now != was && !pushed) {
@@ -191,6 +191,15 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
         go()
     }
 
+    /** Is there at once, without its way. */
+    fun appear() {
+        motion.turn(true)
+        motion.settle()
+        out = true
+        deaf = SystemClock.uptimeMillis() + if (wary) MenuFeel.WaryDeaf else MenuFeel.Deaf
+        steps++
+    }
+
     override suspend fun run(open: Boolean) {
         if (open && !out) fresh = true
         motion.turn(open)
@@ -204,6 +213,11 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
         if (!out || motion.unseen) return
         motion.pull(by)
         go()
+    }
+
+    override fun hold() {
+        job?.cancel()
+        job = null
     }
 
     override fun leave() {

@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
@@ -93,6 +94,7 @@ import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassSpinner
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
+import com.limelight.ui.glass.JoinedRow
 import com.limelight.ui.glass.LimitTextScale
 import com.limelight.ui.glass.ListEdges
 import com.limelight.ui.glass.MorphPill
@@ -110,6 +112,8 @@ import com.limelight.ui.glass.question
 import com.limelight.ui.glass.rememberCalm
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.liquid.InCard
+import com.limelight.ui.glass.liquid.LocalPressSwell
+import com.limelight.ui.glass.liquid.PressFeel
 import com.limelight.ui.glass.liquid.cardClickable
 import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.glass.FocusScrollInsets
@@ -299,7 +303,8 @@ private fun PcRow(
         .fillMaxWidth()
         .glass(RowShape, GlassKind.Card, layerBlock = press.layer)
         .cardClickable(press, onTap, RowShape)
-    InCard(press) {
+    // They are 8dp apart in a card
+    CompositionLocalProvider(LocalPressSwell provides PressFeel.beside(8.dp)) { InCard(press) {
         when (layout) {
             PcLayout.Stack -> Column(shell.padding(RowInsetCompact), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -327,7 +332,7 @@ private fun PcRow(
                 }
                 // The large button is as wide as the two above it, and the sleep button parts from its other end: so both lines end together
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    JoinedRow(gap = 8.dp) {
                         PcSettingsButton(card, actions)
                         MenuButton(card, onMenu, buttons.menu)
                     }
@@ -345,12 +350,14 @@ private fun PcRow(
                 SettingsAndLast(card, Modifier.weight(1f).leaving(spare), dim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PowerButtons(card, actions, buttons, onPower, spare)
-                    PcSettingsButton(card, actions)
-                    MenuButton(card, onMenu, buttons.menu)
+                    JoinedRow(gap = 8.dp) {
+                        PcSettingsButton(card, actions)
+                        MenuButton(card, onMenu, buttons.menu)
+                    }
                 }
             }
         }
-    }
+    } }
 }
 
 @Composable

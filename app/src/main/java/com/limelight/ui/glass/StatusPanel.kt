@@ -54,6 +54,7 @@ import androidx.compose.ui.util.lerp
 import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
 import com.limelight.ui.glass.liquid.InteractiveHighlight
+import com.limelight.ui.glass.liquid.PressFeel
 import com.limelight.ui.glass.liquid.liquidClickable
 import com.limelight.ui.glass.liquid.liquidPress
 import com.limelight.ui.glass.liquid.rememberLiquidPress
@@ -228,7 +229,8 @@ private val UnknownOnWhite = Color(0xFF7C7C82)
 
 @Composable
 private fun TestPiece(onClick: () -> Unit, enabled: Boolean, s: Float, drop: Drop) {
-    val press = rememberLiquidPress()
+    // The pieces of the panel are close together and do not join
+    val press = rememberLiquidPress(PressFeel.Swell)
     Capsule(
         Modifier.glass(GlassShapes.Pill, GlassKind.Piece, sheen = PieceSheen, layerBlock = drop.piece(0, 1, 2, 1, press), shade = drop.shade).liquidClickable(press, onClick, enabled), s,
         icon = {
