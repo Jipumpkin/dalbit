@@ -34,6 +34,17 @@ public class TrackpadContext implements TouchContext {
     private final NvConnection conn;
     private final int actionIndex;
     private final Handler handler;
+    private CursorMoveListener cursorMoveListener;
+    private int cursorRefWidth = 1280;
+    private int cursorRefHeight = 720;
+
+    public void setCursorMoveListener(CursorMoveListener listener, int streamWidth, int streamHeight) {
+        this.cursorMoveListener = listener;
+        if (streamWidth > 0 && streamHeight > 0) {
+            this.cursorRefWidth = streamWidth;
+            this.cursorRefHeight = streamHeight;
+        }
+    }
 
     private boolean swapAxis = false;
     private float sensitivityX = 1;
@@ -95,6 +106,9 @@ public class TrackpadContext implements TouchContext {
 
             if (intDeltaX != 0 || intDeltaY != 0) {
                 conn.sendMouseMove(intDeltaX, intDeltaY);
+                if (cursorMoveListener != null) {
+                    cursorMoveListener.onCursorDelta(intDeltaX, intDeltaY, cursorRefWidth, cursorRefHeight);
+                }
                 pendingDeltaX -= intDeltaX;
                 pendingDeltaY -= intDeltaY;
             }
@@ -390,6 +404,9 @@ public class TrackpadContext implements TouchContext {
                 if (!isScrollTransitioning) {
                     if (sendDeltaX != 0 || sendDeltaY != 0) {
                         conn.sendMouseMove(sendDeltaX, sendDeltaY);
+                        if (cursorMoveListener != null) {
+                            cursorMoveListener.onCursorDelta(sendDeltaX, sendDeltaY, cursorRefWidth, cursorRefHeight);
+                        }
                     }
                 }
             } else {
@@ -397,6 +414,9 @@ public class TrackpadContext implements TouchContext {
                     if (confirmedDrag) {
                         if (sendDeltaX != 0 || sendDeltaY != 0) {
                             conn.sendMouseMove(sendDeltaX, sendDeltaY);
+                            if (cursorMoveListener != null) {
+                                cursorMoveListener.onCursorDelta(sendDeltaX, sendDeltaY, cursorRefWidth, cursorRefHeight);
+                            }
                         }
                     } else if (pointerCount == 2) {
                         checkForConfirmedScroll();

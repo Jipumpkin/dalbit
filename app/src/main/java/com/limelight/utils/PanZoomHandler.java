@@ -24,6 +24,10 @@ public class PanZoomHandler {
     private float childX, childY = 0;
     private float parentWidth, parentHeight = 0;
     private float childWidth, childHeight = 0;
+    private boolean cursorFollowMode = false;
+    private boolean isScaling = false;
+    private float cursorNormX = 0.5f;
+    private float cursorNormY = 0.5f;
 
     public PanZoomHandler(Context context, Game game, View streamView, View parent, PreferenceConfiguration prefConfig) {
         this.game = game;
@@ -39,9 +43,196 @@ public class PanZoomHandler {
         streamView.setPivotY(0);
     }
 
+    public static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(value, max));
+    }
+
+    /**
+     * Clamps a scaled child view's top-left offset inside its parent viewport.
+     */
+    public static float[] constrainOffset(
+            float childX,
+            float childY,
+            float childWidth,
+            float childHeight,
+            float parentWidth,
+            float parentHeight,
+            boolean isTopMode
+    ) {
+        float clampedX;
+        if (parentWidth >= childWidth) {
+            clampedX = (parentWidth - childWidth) / 2f;
+        } else {
+            float boundaryX = parentWidth - childWidth;
+            clampedX = clamp(childX, boundaryX, 0f);
+        }
+
+        float clampedY;
+        if (parentHeight >= childHeight) {
+            clampedY = isTopMode ? 0f : (parentHeight - childHeight) / 2f;
+        } else {
+            float boundaryY = parentHeight - childHeight;
+            clampedY = clamp(childY, boundaryY, 0f);
+        }
+
+        return new float[] { clampedX, clampedY };
+    }
+
+    /**
+     * Computes the constrained (childX, childY) that centers the zoomed viewport on
+     * the normalized cursor position (cursorNormX, cursorNormY) in [0..1].
+     */
+    public static float[] computeCursorFollowOffset(
+            float cursorNormX,
+            float cursorNormY,
+            float scaleFactor,
+            float baseWidth,
+            float baseHeight,
+            float parentWidth,
+            float parentHeight,
+            boolean isTopMode
+    ) {
+        float safeScale = clamp(scaleFactor, 1.0f, MAX_SCALE);
+        float normX = clamp(cursorNormX, 0f, 1f);
+        float normY = clamp(cursorNormY, 0f, 1f);
+        float scaledWidth = baseWidth * safeScale;
+        float scaledHeight = baseHeight * safeScale;
+        float desiredX = parentWidth / 2f - normX * scaledWidth;
+        float desiredY = parentHeight / 2f - normY * scaledHeight;
+        return constrainOffset(desiredX, desiredY, scaledWidth, scaledHeight, parentWidth, parentHeight, isTopMode);
+    }
+
+    /**
+     * Maps a point in parent (streamContainer) coordinates to unscaled stream coordinates.
+     */
+    public static float[] containerToStream(
+            float containerX,
+            float containerY,
+            float scaleFactor,
+            float childX,
+            float childY
+    ) {
+        float safeScale = scaleFactor > 0f ? scaleFactor : 1.0f;
+        return new float[] {
+                (containerX - childX) / safeScale,
+                (containerY - childY) / safeScale
+        };
+    }
+
+    /**
+     * Maps a dragging finger in absolute touch mode relative to its touch-down anchor,
+     * avoiding feedback loops while the zoomed viewport pans to follow the cursor.
+     */
+    public static float[] anchorDeltaToStream(
+            float anchorStreamX,
+            float anchorStreamY,
+            float anchorContainerX,
+            float anchorContainerY,
+            float containerX,
+            float containerY,
+            float scaleFactor,
+            float streamWidth,
+            float streamHeight
+    ) {
+        float safeScale = scaleFactor > 0f ? scaleFactor : 1.0f;
+        float streamX = anchorStreamX + (containerX - anchorContainerX) / safeScale;
+        float streamY = anchorStreamY + (containerY - anchorContainerY) / safeScale;
+        if (streamWidth > 0f) {
+            streamX = clamp(streamX, 0f, streamWidth);
+        }
+        if (streamHeight > 0f) {
+            streamY = clamp(streamY, 0f, streamHeight);
+        }
+        return new float[] { streamX, streamY };
+    }
+
+    /**
+     * Advances a normalized cursor position [0..1] by a relative mouse delta.
+     */
+    public static float[] advanceCursorNorm(
+            float cursorNormX,
+            float cursorNormY,
+            float deltaX,
+            float deltaY,
+            float refWidth,
+            float refHeight
+    ) {
+        float nextX = refWidth > 0f ? clamp(cursorNormX + deltaX / refWidth, 0f, 1f) : clamp(cursorNormX, 0f, 1f);
+        float nextY = refHeight > 0f ? clamp(cursorNormY + deltaY / refHeight, 0f, 1f) : clamp(cursorNormY, 0f, 1f);
+        return new float[] { nextX, nextY };
+    }
+
+    public void setCursorFollowMode(boolean enabled) {
+        this.cursorFollowMode = enabled;
+        // Disable single-finger double-tap quick-scale in cursor-follow mode so trackpad
+        // double-tap-to-drag and rapid taps are never hijacked as zoom gestures.
+        scaleGestureDetector.setQuickScaleEnabled(!enabled);
+        if (enabled && scaleFactor > 1.0f) {
+            applyCursorFollowOffset();
+        }
+    }
+
+    public boolean isCursorFollowMode() {
+        return cursorFollowMode;
+    }
+
+    public boolean isScaling() {
+        return isScaling || scaleGestureDetector.isInProgress();
+    }
+
     public void handleTouchEvent(MotionEvent motionEvent) {
         scaleGestureDetector.onTouchEvent(motionEvent);
         gestureDetector.onTouchEvent(motionEvent);
+    }
+
+    /**
+     * Handles pinch-to-zoom only (without single-finger drag panning), returning true while
+     * a pinch scale gesture is actively in progress.
+     */
+    public boolean handleScaleEvent(MotionEvent motionEvent) {
+        scaleGestureDetector.onTouchEvent(motionEvent);
+        return isScaling();
+    }
+
+    public void updateCursorPosition(float normX, float normY) {
+        cursorNormX = clamp(normX, 0f, 1f);
+        cursorNormY = clamp(normY, 0f, 1f);
+        if (cursorFollowMode && scaleFactor > 1.0f) {
+            applyCursorFollowOffset();
+        }
+    }
+
+    public void updateCursorDelta(float deltaX, float deltaY, float refWidth, float refHeight) {
+        float[] next = advanceCursorNorm(cursorNormX, cursorNormY, deltaX, deltaY, refWidth, refHeight);
+        cursorNormX = next[0];
+        cursorNormY = next[1];
+        if (cursorFollowMode && scaleFactor > 1.0f) {
+            applyCursorFollowOffset();
+        }
+    }
+
+    private void applyCursorFollowOffset() {
+        if (parent == null) {
+            return;
+        }
+        updateDimensions();
+        if (parentWidth <= 0f || parentHeight <= 0f || streamView.getWidth() <= 0 || streamView.getHeight() <= 0) {
+            return;
+        }
+        float[] offset = computeCursorFollowOffset(
+                cursorNormX,
+                cursorNormY,
+                scaleFactor,
+                streamView.getWidth(),
+                streamView.getHeight(),
+                parentWidth,
+                parentHeight,
+                isTopMode
+        );
+        childX = offset[0];
+        childY = offset[1];
+        streamView.setX(childX);
+        streamView.setY(childY);
     }
 
     private void updateDimensions() {
@@ -53,24 +244,9 @@ public class PanZoomHandler {
 
     private void constrainToBounds() {
         updateDimensions();
-
-        if (parentWidth >= childWidth) {
-            childX = (parentWidth - childWidth) / 2;
-        } else {
-            float boundaryX = parentWidth - childWidth;
-            childX = Math.max(boundaryX, Math.min(childX, 0));
-        }
-
-        if (parentHeight >= childHeight) {
-            if (isTopMode) {
-                childY = 0;
-            } else {
-                childY = (parentHeight - childHeight) / 2;
-            }
-        } else {
-            float boundaryY = parentHeight - childHeight;
-            childY = Math.max(boundaryY, Math.min(childY, 0));
-        }
+        float[] constrained = constrainOffset(childX, childY, childWidth, childHeight, parentWidth, parentHeight, isTopMode);
+        childX = constrained[0];
+        childY = constrained[1];
 
         streamView.setX(childX);
         streamView.setY(childY);
@@ -80,6 +256,11 @@ public class PanZoomHandler {
         if (childWidth == 0 || parent == null) {
             // Retrieve parent, should handle both built-in display and external display
             parent = (View)streamView.getParent();
+            return;
+        }
+
+        if (cursorFollowMode && scaleFactor > 1.0f) {
+            applyCursorFollowOffset();
             return;
         }
 
@@ -110,9 +291,27 @@ public class PanZoomHandler {
 
     private class ScaleListener extends ScaleGestureDetector.SimpleOnScaleGestureListener {
         @Override
+        public boolean onScaleBegin(ScaleGestureDetector detector) {
+            isScaling = true;
+            return true;
+        }
+
+        @Override
         public boolean onScale(ScaleGestureDetector detector) {
             float newScaleFactor = scaleFactor * detector.getScaleFactor();
             newScaleFactor = Math.max(1, Math.min(newScaleFactor, MAX_SCALE)); // Apply minimum scale
+
+            if (cursorFollowMode) {
+                scaleFactor = newScaleFactor;
+                streamView.setScaleX(scaleFactor);
+                streamView.setScaleY(scaleFactor);
+                if (scaleFactor > 1.0f) {
+                    applyCursorFollowOffset();
+                } else {
+                    constrainToBounds();
+                }
+                return true;
+            }
 
             // Calculate pivot point
             float focusX = detector.getFocusX();
@@ -138,6 +337,7 @@ public class PanZoomHandler {
 
         @Override
         public void onScaleEnd(ScaleGestureDetector detector) {
+            isScaling = false;
             game.updatePipAutoEnter();
         }
     }
@@ -157,7 +357,7 @@ public class PanZoomHandler {
     }
 
     public void setInitialZoomAndPan(float scale, float offsetX, float offsetY) {
-        this.scaleFactor = scale;
+        this.scaleFactor = clamp(scale, 1.0f, MAX_SCALE);
         // apply to view
         streamView.setScaleX(scaleFactor);
         streamView.setScaleY(scaleFactor);
@@ -165,9 +365,18 @@ public class PanZoomHandler {
         this.childY = offsetY;
         streamView.setX(childX);
         streamView.setY(childY);
+        if (parent != null) {
+            updateDimensions();
+            if (scaleFactor > 1.0f && childWidth > 0f && childHeight > 0f && parentWidth > 0f && parentHeight > 0f) {
+                cursorNormX = clamp((parentWidth / 2f - childX) / childWidth, 0f, 1f);
+                cursorNormY = clamp((parentHeight / 2f - childY) / childHeight, 0f, 1f);
+            }
+        }
     }
 
     public float getScaleFactor() { return scaleFactor; }
     public float getChildX() { return childX; }
     public float getChildY() { return childY; }
+    public float getCursorNormX() { return cursorNormX; }
+    public float getCursorNormY() { return cursorNormY; }
 }

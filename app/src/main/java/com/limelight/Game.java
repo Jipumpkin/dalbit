@@ -17,6 +17,7 @@ import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.binding.input.capture.InputCaptureManager;
 import com.limelight.binding.input.capture.InputCaptureProvider;
 import com.limelight.binding.input.touch.AbsoluteTouchContext;
+import com.limelight.binding.input.touch.CursorMoveListener;
 import com.limelight.binding.input.touch.RelativeTouchContext;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.binding.input.evdev.EvdevListener;
@@ -205,6 +206,25 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean grabbedInput = true;
     private boolean cursorVisible = false;
     private boolean isPanZoomMode = false;
+    private boolean zoomPinchActive = false;
+    private boolean absTouchAnchorActive = false;
+    private float absAnchorContainerX, absAnchorContainerY;
+    private float absAnchorStreamX, absAnchorStreamY;
+    private final CursorMoveListener zoomCursorMoveListener = new CursorMoveListener() {
+        @Override
+        public void onCursorPosition(float normX, float normY) {
+            if (panZoomHandler != null) {
+                panZoomHandler.updateCursorPosition(normX, normY);
+            }
+        }
+
+        @Override
+        public void onCursorDelta(float deltaX, float deltaY, float refWidth, float refHeight) {
+            if (panZoomHandler != null) {
+                panZoomHandler.updateCursorDelta(deltaX, deltaY, refWidth, refHeight);
+            }
+        }
+    };
     private boolean synthClickPending = false;
     private boolean pointerSwiping = false;
     private boolean waitingForAllModifiersUp = false;
@@ -886,8 +906,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         inputManager.registerInputDeviceListener(keyboardTranslator, null);
 
         // Initialize trackpad contexts
+        int cursorRefW = displayWidth > 0 ? displayWidth : REFERENCE_HORIZ_RES;
+        int cursorRefH = displayHeight > 0 ? displayHeight : REFERENCE_VERT_RES;
         for (int i = 0; i < trackpadContextMap.length; i++) {
-            trackpadContextMap[i] = new TrackpadContext(conn, i, prefConfig.trackpadSwapAxis, prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+            TrackpadContext tc = new TrackpadContext(conn, i, prefConfig.trackpadSwapAxis, prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+            tc.setCursorMoveListener(zoomCursorMoveListener, cursorRefW, cursorRefH);
+            trackpadContextMap[i] = tc;
         }
 
         if (Objects.equals(appUUID, NvApp.REMOTE_INPUT_UUID)) {
@@ -3192,9 +3216,30 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     return handleTouchInput(event, trackpadContextMap, false);
                 } else {
                     if (isPanZoomMode) {
-                        // panning the streamView
-                        panZoomHandler.handleTouchEvent(event);
-                        return true;
+                        if (!isCursorFollowZoomMode()) {
+                            // Multi-touch / disabled mode: existing pinch-zoom + drag-pan
+                            panZoomHandler.handleTouchEvent(event);
+                            return true;
+                        }
+                        // Trackpad / absolute touch mode: pinch adjusts zoom while single-finger
+                        // cursor movement and clicks pass through to the active touch context.
+                        int actionMasked = event.getActionMasked();
+                        if (actionMasked == MotionEvent.ACTION_DOWN) {
+                            zoomPinchActive = false;
+                        }
+                        if (panZoomHandler.handleScaleEvent(event)) {
+                            if (!zoomPinchActive) {
+                                zoomPinchActive = true;
+                                cancelActiveTouchContexts();
+                            }
+                            return true;
+                        }
+                        if (zoomPinchActive) {
+                            if (actionMasked == MotionEvent.ACTION_UP || actionMasked == MotionEvent.ACTION_CANCEL) {
+                                zoomPinchActive = false;
+                            }
+                            return true;
+                        }
                     }
 
                     // If touch is disabled or not initialized, we'll try panning the streamView
@@ -3267,6 +3312,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         int historicalY = (int)event.getHistoricalY(aActionIndex, i);
                         if (isTouchScreen) {
                             float[] normalizedCoords = getNormalizedCoordinates(streamContainer, historicalX, historicalY);
+                            if (isAbsoluteTouchMode() && aTouchContextMap.getActionIndex() == 0) {
+                                normalizedCoords = mapAbsoluteTouchToStream(normalizedCoords[0], normalizedCoords[1], false);
+                            }
                             historicalX = (int)normalizedCoords[0];
                             historicalY = (int)normalizedCoords[1];
                         }
@@ -3302,6 +3350,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     int currentY = (int)event.getY(aActionIndex);
                     if (isTouchScreen) {
                         float[] normalizedCoords = getNormalizedCoordinates(streamContainer, currentX, currentY);
+                        if (isAbsoluteTouchMode() && aTouchContextMap.getActionIndex() == 0) {
+                            normalizedCoords = mapAbsoluteTouchToStream(normalizedCoords[0], normalizedCoords[1], false);
+                        }
                         currentX = (int)normalizedCoords[0];
                         currentY = (int)normalizedCoords[1];
                     }
@@ -3331,6 +3382,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Handle view scaling
         if (isTouchScreen) {
             float[] normalizedCoords = getNormalizedCoordinates(streamContainer, eventX, eventY);
+            if (isAbsoluteTouchMode() && actualActionIndex == 0) {
+                boolean isDown = eventAction == MotionEvent.ACTION_DOWN;
+                normalizedCoords = mapAbsoluteTouchToStream(normalizedCoords[0], normalizedCoords[1], isDown);
+            }
             eventX = (int)normalizedCoords[0];
             eventY = (int)normalizedCoords[1];
         }
@@ -3338,6 +3393,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         switch (eventAction)
         {
             case MotionEvent.ACTION_POINTER_DOWN:
+                if (isAbsoluteTouchMode()) {
+                    absTouchAnchorActive = false;
+                }
+                // fall through
             case MotionEvent.ACTION_DOWN:
                 for (TouchContext touchContext : inputContextMap) {
                     touchContext.setPointerCount(pointerCount);
@@ -3346,6 +3405,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 break;
             case MotionEvent.ACTION_POINTER_UP:
             case MotionEvent.ACTION_UP:
+                if (isAbsoluteTouchMode() && (pointerCount <= 1 || actualActionIndex == 0)) {
+                    absTouchAnchorActive = false;
+                }
                 if (prefConfig.touchscreenTrackpad) {
                     if (pointerCount == 1 &&
                             (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || (event.getFlags() & MotionEvent.FLAG_CANCELED) == 0)) {
@@ -3392,6 +3454,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
+                absTouchAnchorActive = false;
                 for (TouchContext aTouchContext : inputContextMap) {
                     aTouchContext.cancelTouch();
                     aTouchContext.setPointerCount(0);
@@ -4504,6 +4567,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
     public void toggleZoomMode() {
         this.isPanZoomMode = !this.isPanZoomMode;
+        this.zoomPinchActive = false;
         if (this.isPanZoomMode) {
             Notice.show(this, R.string.pan_zoom_mode_enabled);
         } else {
@@ -4514,6 +4578,57 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (ExternalDisplayControlActivity.instance != null) {
             ExternalDisplayControlActivity.instance.toggleZoomMode(false);
         }
+    }
+
+    private boolean isCursorFollowZoomMode() {
+        return currentMouseMode == 1 || currentMouseMode == 2 || currentMouseMode == 3 || currentMouseMode == 5;
+    }
+
+    private boolean isAbsoluteTouchMode() {
+        return currentMouseMode == 1 || currentMouseMode == 5;
+    }
+
+    private void cancelActiveTouchContexts() {
+        absTouchAnchorActive = false;
+        for (TouchContext tc : touchContextMap) {
+            if (tc != null) {
+                tc.cancelTouch();
+                tc.setPointerCount(0);
+            }
+        }
+    }
+
+    private float[] mapAbsoluteTouchToStream(float containerX, float containerY, boolean isActionDown) {
+        if (panZoomHandler == null || panZoomHandler.getScaleFactor() <= 1.0f) {
+            absTouchAnchorActive = false;
+            return new float[] { containerX, containerY };
+        }
+        if (isActionDown || !absTouchAnchorActive) {
+            float[] stream = PanZoomHandler.containerToStream(
+                    containerX,
+                    containerY,
+                    panZoomHandler.getScaleFactor(),
+                    panZoomHandler.getChildX(),
+                    panZoomHandler.getChildY()
+            );
+            absAnchorContainerX = containerX;
+            absAnchorContainerY = containerY;
+            absAnchorStreamX = stream[0];
+            absAnchorStreamY = stream[1];
+            absTouchAnchorActive = true;
+            return stream;
+        }
+        return PanZoomHandler.anchorDeltaToStream(
+                absAnchorStreamX,
+                absAnchorStreamY,
+                absAnchorContainerX,
+                absAnchorContainerY,
+                containerX,
+                containerY,
+                panZoomHandler.getScaleFactor(),
+                streamContainer.getWidth(),
+                streamContainer.getHeight()
+        );
     }
 
     public void rotateScreen() {
@@ -4640,23 +4755,36 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         //Initialize touch contexts
+        int cursorRefW = displayWidth > 0 ? displayWidth : REFERENCE_HORIZ_RES;
+        int cursorRefH = displayHeight > 0 ? displayHeight : REFERENCE_VERT_RES;
         for (int i = 0; i < touchContextMap.length; i++) {
             if (touchContextMap[i] != null) touchContextMap[i].cancelTouch();
             if (mode == 4) {
                 // Touch mouse disabled
                 touchContextMap[i] = null;
             } else if (!prefConfig.touchscreenTrackpad) {
-                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamContainer, mode == 5);
+                AbsoluteTouchContext atc = new AbsoluteTouchContext(conn, i, streamContainer, mode == 5);
+                atc.setCursorMoveListener(zoomCursorMoveListener);
+                touchContextMap[i] = atc;
             } else if (mode == 3) {
-                touchContextMap[i] = new RelativeTouchContext(conn, i, REFERENCE_HORIZ_RES, REFERENCE_VERT_RES, streamContainer, prefConfig);
+                RelativeTouchContext rtc = new RelativeTouchContext(conn, i, REFERENCE_HORIZ_RES, REFERENCE_VERT_RES, streamContainer, prefConfig);
+                rtc.setCursorMoveListener(zoomCursorMoveListener, cursorRefW, cursorRefH);
+                touchContextMap[i] = rtc;
             } else {
                 // Natural trackpad: the cursor speed setting applies here too
-                touchContextMap[i] = new TrackpadContext(conn, i, prefConfig);
+                TrackpadContext tc = new TrackpadContext(conn, i, prefConfig);
+                tc.setCursorMoveListener(zoomCursorMoveListener, cursorRefW, cursorRefH);
+                touchContextMap[i] = tc;
             }
         }
 
         // Always exit zoom mode if mouse mode has changed
         isPanZoomMode = false;
+        zoomPinchActive = false;
+        absTouchAnchorActive = false;
+        if (panZoomHandler != null) {
+            panZoomHandler.setCursorFollowMode(isCursorFollowZoomMode());
+        }
         updateZoomButtonAppearance();
     }
 
@@ -5201,6 +5329,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void setisTouchOverrideEnabled(boolean enabled) {
         // Crown shows its own toast, so switch without toggleZoomMode()'s toast
         isPanZoomMode = enabled;
+        zoomPinchActive = false;
         updateZoomButtonAppearance();
     }
 

@@ -50,6 +50,11 @@ public class AbsoluteTouchContext implements TouchContext {
     private final int actionIndex;
     private final View targetView;
     private final Handler handler;
+    private CursorMoveListener cursorMoveListener;
+
+    public void setCursorMoveListener(CursorMoveListener listener) {
+        this.cursorMoveListener = listener;
+    }
 
     private final Runnable leftButtonUpRunnable = new Runnable() {
         @Override
@@ -123,10 +128,15 @@ public class AbsoluteTouchContext implements TouchContext {
         // Normalize these to the view size. We can't just drop them because we won't always get an event
         // right at the boundary of the view, so dropping them would result in our cursor never really
         // reaching the sides of the screen.
-        eventX = Math.min(Math.max(eventX, 0), targetView.getWidth());
-        eventY = Math.min(Math.max(eventY, 0), targetView.getHeight());
+        int width = targetView.getWidth();
+        int height = targetView.getHeight();
+        eventX = Math.min(Math.max(eventX, 0), width);
+        eventY = Math.min(Math.max(eventY, 0), height);
 
-        conn.sendMousePosition((short)eventX, (short)eventY, (short)targetView.getWidth(), (short)targetView.getHeight());
+        conn.sendMousePosition((short)eventX, (short)eventY, (short)width, (short)height);
+        if (cursorMoveListener != null && width > 0 && height > 0) {
+            cursorMoveListener.onCursorPosition(eventX / (float) width, eventY / (float) height);
+        }
     }
 
     @Override

@@ -34,6 +34,15 @@ public class RelativeTouchContext implements TouchContext {
     private final View targetView;
     private final PreferenceConfiguration prefConfig;
     private final Handler handler;
+    private CursorMoveListener cursorMoveListener;
+    private int cursorRefWidth;
+    private int cursorRefHeight;
+
+    public void setCursorMoveListener(CursorMoveListener listener, int streamWidth, int streamHeight) {
+        this.cursorMoveListener = listener;
+        this.cursorRefWidth = streamWidth > 0 ? streamWidth : referenceWidth;
+        this.cursorRefHeight = streamHeight > 0 ? streamHeight : referenceHeight;
+    }
 
     private final Runnable dragTimerRunnable = new Runnable() {
         @Override
@@ -280,11 +289,16 @@ public class RelativeTouchContext implements TouchContext {
                     }
                 } else {
                     if (prefConfig.absoluteMouseMode) {
+                        int w = targetView.getWidth();
+                        int h = targetView.getHeight();
                         conn.sendMouseMoveAsMousePosition(
                                 (short) deltaX,
                                 (short) deltaY,
-                                (short) targetView.getWidth(),
-                                (short) targetView.getHeight());
+                                (short) w,
+                                (short) h);
+                        if (cursorMoveListener != null && (deltaX != 0 || deltaY != 0) && w > 0 && h > 0) {
+                            cursorMoveListener.onCursorDelta(deltaX, deltaY, w, h);
+                        }
                     }
                     else {
                         // Keep what rounding leaves so slow drags still add up to motion
@@ -296,6 +310,11 @@ public class RelativeTouchContext implements TouchContext {
                         mouseRemainY -= sendY;
                         if (sendX != 0 || sendY != 0) {
                             conn.sendMouseMove((short) sendX, (short) sendY);
+                            if (cursorMoveListener != null) {
+                                int refW = cursorRefWidth > 0 ? cursorRefWidth : referenceWidth;
+                                int refH = cursorRefHeight > 0 ? cursorRefHeight : referenceHeight;
+                                cursorMoveListener.onCursorDelta(sendX, sendY, refW, refH);
+                            }
                         }
                         // The remainder holds the fraction, so the raw position moves on every event
                         lastTouchX = eventX;
