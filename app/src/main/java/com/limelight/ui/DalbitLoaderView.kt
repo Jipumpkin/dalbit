@@ -10,6 +10,7 @@ import android.graphics.PointF
 import android.graphics.RectF
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.PathInterpolator
@@ -280,7 +281,8 @@ class DalbitLoaderView @JvmOverloads constructor(
     }
 
     private fun animationsEnabled() =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.areAnimatorsEnabled()
+        else Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 
     /** A piece of a contour, sampled by u in 0..1. */
     private fun interface Seg {
