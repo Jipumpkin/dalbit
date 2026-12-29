@@ -19,8 +19,11 @@ import android.widget.TextView
 import androidx.core.view.doOnLayout
 import com.limelight.R
 import com.limelight.ui.UiDismissKeyHandler
+import com.limelight.ui.glass.WindowMotion.Calm
+import com.limelight.ui.tint.Ticker
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintBar
+import com.limelight.ui.tint.TintFeel
 import com.limelight.ui.tint.TintUi
 import kotlin.math.roundToInt
 
@@ -57,6 +60,7 @@ class CrownFloatingToolbarController(
 
         override fun onDetachedFromWindow() {
             viewTreeObserver.removeOnGlobalFocusChangeListener(popoverFocusListener)
+            stopAllSprings()
             super.onDetachedFromWindow()
         }
     }.apply {
@@ -205,9 +209,15 @@ class CrownFloatingToolbarController(
             fadeShow(topBar)
             refresh()
         } else if (mode == ElementController.Mode.Edit) {
-            overlayRoot.animate().cancel()
-            overlayRoot.alpha = 1f
+            val rootSpring = springOf(overlayRoot)
+            val returning = rootSpring.hiding && overlayRoot.visibility == View.VISIBLE
             overlayRoot.visibility = View.VISIBLE
+            if (returning) {
+                rootSpring.animateTo(0f, 0f, 1f, open = true)
+            } else {
+                rootSpring.cancel()
+                rootSpring.jumpTo(0f, 0f, 1f)
+            }
             isDraggingElement = false
             contextualOffsetX = 0f
             contextualOffsetY = 0f
@@ -228,12 +238,11 @@ class CrownFloatingToolbarController(
             dismissPopovers()
             // The menu can be anywhere on screen, so it fades out where it is
             if (overlayRoot.visibility == View.VISIBLE) {
-                overlayRoot.animate().cancel()
-                overlayRoot.animate().alpha(0f).setDuration(200).withEndAction {
+                springOf(overlayRoot).animateTo(targetAlpha = 0f, open = false, isHiding = true) {
                     overlayRoot.visibility = View.GONE
-                    overlayRoot.alpha = 1f
+                    springOf(overlayRoot).jumpTo(0f, 0f, 1f)
                     foldTopBar(false)
-                }.start()
+                }
             } else {
                 foldTopBar(false)
                 overlayRoot.visibility = View.GONE
@@ -241,46 +250,126 @@ class CrownFloatingToolbarController(
         }
     }
 
-    private val fadingOut = HashSet<View>()
+    // Spring physics shared across all editor bars and popovers so mid-flight reversals stay smooth.
+    private val springs = HashMap<View, ViewSpring>()
+
+    private class ViewSpring(private val view: View) {
+        private val tx = Calm(0.25)
+        private val ty = Calm(0.25)
+        private val a = Calm(0.004)
+        private var response = TintFeel.OpenResponse
+        private var onEnd: (() -> Unit)? = null
+        var hiding = false
+            private set
+
+        private val ticker = Ticker(view.context) { t ->
+            tx.step(t, response)
+            ty.step(t, response)
+            a.step(t, response)
+            view.translationX = tx.x.toFloat()
+            view.translationY = ty.x.toFloat()
+            view.alpha = a.x.toFloat().coerceIn(0f, 1f)
+            val done = tx.still && ty.still && a.still
+            if (done) {
+                val end = onEnd
+                onEnd = null
+                hiding = false
+                end?.invoke()
+            }
+            !done
+        }
+
+        fun syncFromView() {
+            tx.x = view.translationX.toDouble(); tx.to = tx.x; tx.settle()
+            ty.x = view.translationY.toDouble(); ty.to = ty.x; ty.settle()
+            a.x = view.alpha.toDouble(); a.to = a.x; a.settle()
+        }
+
+        fun jumpTo(translationX: Float = view.translationX, translationY: Float = view.translationY, alpha: Float = view.alpha) {
+            tx.to = translationX.toDouble(); tx.settle()
+            ty.to = translationY.toDouble(); ty.settle()
+            a.to = alpha.toDouble(); a.settle()
+            view.translationX = translationX
+            view.translationY = translationY
+            view.alpha = alpha.coerceIn(0f, 1f)
+        }
+
+        fun shiftBy(dx: Float, dy: Float) {
+            tx.x += dx
+            ty.x += dy
+            view.translationX = tx.x.toFloat()
+            view.translationY = ty.x.toFloat()
+        }
+
+        fun animateTo(
+            targetX: Float = tx.to.toFloat(),
+            targetY: Float = ty.to.toFloat(),
+            targetAlpha: Float = a.to.toFloat(),
+            open: Boolean = true,
+            isHiding: Boolean = false,
+            end: (() -> Unit)? = null
+        ) {
+            response = TintFeel.response(open)
+            tx.to = targetX.toDouble()
+            ty.to = targetY.toDouble()
+            a.to = targetAlpha.toDouble()
+            hiding = isHiding
+            onEnd = end
+            ticker.go()
+        }
+
+        fun cancel(resetEnd: Boolean = true) {
+            ticker.stop()
+            hiding = false
+            if (resetEnd) onEnd = null
+            tx.x = view.translationX.toDouble(); tx.to = tx.x; tx.settle()
+            ty.x = view.translationY.toDouble(); ty.to = ty.x; ty.settle()
+            a.x = view.alpha.toDouble(); a.to = a.x; a.settle()
+        }
+    }
+
+    private fun springOf(view: View): ViewSpring = springs.getOrPut(view) {
+        ViewSpring(view).also { it.syncFromView() }
+    }
+
+    private fun stopAllSprings() {
+        springs.values.forEach { it.cancel() }
+    }
+
     /** The button the contextual bar was last shown for. */
     private var barElement: Any? = null
 
-    /** Fades [view] in, unless it is already showing. */
+    /** Fades [view] in with a spring, reversing smoothly if it was fading out. */
     private fun fadeShow(view: View) {
-        if (view.visibility == View.VISIBLE && view !in fadingOut) return
-        view.animate().cancel()
-        fadingOut.remove(view)
+        val spring = springOf(view)
+        if (view.visibility == View.VISIBLE && !spring.hiding) return
         if (view.visibility != View.VISIBLE) {
-            view.alpha = 0f
+            spring.jumpTo(alpha = 0f)
             view.visibility = View.VISIBLE
         }
-        view.animate().alpha(1f).setDuration(160).start()
+        spring.animateTo(targetAlpha = 1f, open = true)
     }
 
-    /** Fades [view] out where it is, then hides it. */
+    /** Fades [view] out where it is with a spring, then hides it. */
     private fun fadeHide(view: View) {
-        if (view.visibility != View.VISIBLE || view in fadingOut) return
-        fadingOut.add(view)
-        view.animate().cancel()
-        view.animate().alpha(0f).setDuration(160).withEndAction {
-            if (fadingOut.remove(view)) {
-                view.visibility = View.GONE
-                view.alpha = 1f
-            }
-        }.start()
+        val spring = springOf(view)
+        if (view.visibility != View.VISIBLE || spring.hiding) return
+        spring.animateTo(targetAlpha = 0f, open = false, isHiding = true) {
+            view.visibility = View.GONE
+            spring.jumpTo(alpha = 1f)
+        }
     }
 
-    /** The toolbar drops in from above when the editor opens. */
+    /** The toolbar drops in from above with a spring when the editor opens. */
     private fun dropInTopBar() {
-        topBar.animate().cancel()
+        val spring = springOf(topBar)
+        spring.cancel()
         topBar.alpha = 0f
         topBarAt.setEmpty()
         overlayRoot.doOnLayout {
             placeTopBar(false)
-            topBar.alpha = 0f
-            topBar.translationY = -(topBarAt.bottom + ui.dp(16)).toFloat()
-            topBar.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(280)
-                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            spring.jumpTo(0f, -(topBarAt.bottom + ui.dp(16)).toFloat(), 0f)
+            spring.animateTo(0f, 0f, 1f, open = true)
         }
     }
 
@@ -303,17 +392,17 @@ class CrownFloatingToolbarController(
         return area
     }
 
-    /** A bar at the bottom slides up from below the screen, like the toolbar drops in from above. */
+    /** A bar at the bottom slides up from below the screen with a spring, reversing smoothly if interrupted. */
     private fun slideIn(bar: BottomBar) {
         val view = bar.view
-        view.animate().cancel()
-        fadingOut.remove(view)
+        val spring = springOf(view)
+        val wasVisible = view.visibility == View.VISIBLE
         placeBottom(bar)
-        view.alpha = 0f
-        view.visibility = View.VISIBLE
-        view.translationY = (overlayRoot.height - bar.at.top).toFloat()
-        view.animate().translationY(0f).alpha(1f).setDuration(280)
-            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        if (!wasVisible) {
+            view.visibility = View.VISIBLE
+            spring.jumpTo(0f, (overlayRoot.height - bar.at.top).toFloat(), 0f)
+        }
+        spring.animateTo(0f, 0f, 1f, open = true)
     }
 
     /** In the middle of the bottom edge, or where it was dragged from there; clear of the panel and the toolbar. */
@@ -350,13 +439,12 @@ class CrownFloatingToolbarController(
             }
             bar.hiddenForDrag -> {
                 bar.hiddenForDrag = false
-                view.animate().cancel()
-                view.translationY = 0f
-                view.visibility = View.GONE
+                if (view.visibility != View.VISIBLE) springOf(view).jumpTo(0f, 0f, 0f)
+                else springOf(view).jumpTo(0f, 0f, view.alpha)
                 placeBottom(bar)
                 fadeShow(view)
             }
-            view.visibility != View.VISIBLE || view in fadingOut ->
+            view.visibility != View.VISIBLE || springOf(view).hiding ->
                 if (overlayRoot.width > 0) slideIn(bar) else overlayRoot.doOnLayout { slideIn(bar) }
             else -> placeBottom(bar)
         }
@@ -366,8 +454,8 @@ class CrownFloatingToolbarController(
         if (isDraggingElement) return
         isDraggingElement = true
         dismissPopovers()
-        contextualBar.animate().cancel()
-        contextualBar.alpha = 1f
+        springOf(contextualBar).cancel()
+        springOf(contextualBar).jumpTo(alpha = 1f)
         contextualBar.visibility = View.GONE
         for (bar in listOf(multiBar, keyBar)) {
             if (bar.view.visibility == View.VISIBLE) bar.hiddenForDrag = true
@@ -377,13 +465,12 @@ class CrownFloatingToolbarController(
 
     private fun fadeOutForDrag(view: View) {
         if (view.visibility != View.VISIBLE) return
-        view.animate().cancel()
-        view.animate().alpha(0f).setDuration(120).withEndAction {
+        springOf(view).animateTo(targetAlpha = 0f, open = false, isHiding = true) {
             if (isDraggingElement) {
                 view.visibility = View.GONE
-                view.alpha = 1f
+                springOf(view).jumpTo(alpha = 1f)
             }
-        }.start()
+        }
     }
 
     fun onElementDragFinished() {
@@ -399,7 +486,10 @@ class CrownFloatingToolbarController(
         popoverItem?.on = false
         popoverItem = null
         window?.view?.let { view ->
-            view.animate().alpha(0f).setDuration(120).withEndAction { overlayRoot.removeView(view) }.start()
+            springOf(view).animateTo(targetAlpha = 0f, open = false, isHiding = true) {
+                springs.remove(view)
+                overlayRoot.removeView(view)
+            }
         }
         if (window != null) {
             refresh()
@@ -478,17 +568,17 @@ class CrownFloatingToolbarController(
 
         if (selected != null && !multi && !tapBind && !isDraggingElement && !inspectorOpen && popover == null) {
             // Another button picked while the bar shows: fade out here, fade in by the new one
-            val switching = contextualBar.visibility == View.VISIBLE && contextualBar !in fadingOut &&
+            val ctxSpring = springOf(contextualBar)
+            val switching = contextualBar.visibility == View.VISIBLE && !ctxSpring.hiding &&
                 barElement != null && barElement !== selected
             barElement = selected
             if (switching) {
-                contextualBar.animate().cancel()
-                contextualBar.animate().alpha(0f).setDuration(110).withEndAction {
-                    if (barElement !== selected || contextualBar.visibility != View.VISIBLE) return@withEndAction
+                ctxSpring.animateTo(targetAlpha = 0f, open = false, isHiding = true) {
+                    if (barElement !== selected || contextualBar.visibility != View.VISIBLE) return@animateTo
                     bindContextualActions(selected)
                     repositionContextualBar()
-                    contextualBar.animate().alpha(1f).setDuration(160).start()
-                }.start()
+                    ctxSpring.animateTo(targetAlpha = 1f, open = true)
+                }
             } else {
                 bindContextualActions(selected)
                 fadeShow(contextualBar)
@@ -500,9 +590,8 @@ class CrownFloatingToolbarController(
             barElement = null
             // Popovers and dragging replace the bar at once; otherwise it fades out
             if (popoverElement != null || isDraggingElement) {
-                contextualBar.animate().cancel()
-                fadingOut.remove(contextualBar)
-                contextualBar.alpha = 1f
+                springOf(contextualBar).cancel()
+                springOf(contextualBar).jumpTo(alpha = 1f)
                 contextualBar.visibility = View.GONE
             } else {
                 fadeHide(contextualBar)
@@ -603,8 +692,8 @@ class CrownFloatingToolbarController(
 
     private fun buildTopBar() {
         topGrip = topBar.grip(str(R.string.crown_collapse_toolbar), { foldTopBar(!topBarFolded) }) { dx, dy ->
-            topBar.animate().cancel()
-            topBar.alpha = 1f
+            springOf(topBar).cancel()
+            springOf(topBar).jumpTo(alpha = 1f)
             topBarPlace = PointF(topBarAt.exactCenterX() + dx, topBarAt.top + dy)
             placeTopBar(false)
             repositionContextualBar()
@@ -690,19 +779,16 @@ class CrownFloatingToolbarController(
         topBarAt.set(x, y, x + w, y + h)
         if (animate && same) return
         val lp = topBar.layoutParams as FrameLayout.LayoutParams
-        val fromX = lp.leftMargin + topBar.translationX - x
-        val fromY = lp.topMargin + topBar.translationY - y
+        val dx = lp.leftMargin - x
+        val dy = lp.topMargin - y
+        val spring = springOf(topBar)
         moveTo(topBar, x, y)
-        topBar.animate().cancel()
         if (animate && !first) {
-            topBar.translationX = fromX
-            topBar.translationY = fromY
-            topBar.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(280)
-                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            spring.shiftBy(dx.toFloat(), dy.toFloat())
+            spring.animateTo(0f, 0f, 1f, open = true)
         } else {
-            topBar.alpha = 1f
-            topBar.translationX = 0f
-            topBar.translationY = 0f
+            spring.cancel()
+            spring.jumpTo(0f, 0f, 1f)
         }
     }
 
@@ -763,7 +849,8 @@ class CrownFloatingToolbarController(
         overlayRoot.addView(view, FrameLayout.LayoutParams(ui.dp(window.widthDp), ViewGroup.LayoutParams.WRAP_CONTENT))
         if (element != null) contextualBar.visibility = View.GONE else fadeHide(contextualBar)
         placePopover()
-        view.animate().alpha(1f).setDuration(160).start()
+        springOf(view).jumpTo(alpha = 0f)
+        springOf(view).animateTo(targetAlpha = 1f, open = true)
         focusPopover(view as ViewGroup, opener)
         updateTopBarStates()
     }
