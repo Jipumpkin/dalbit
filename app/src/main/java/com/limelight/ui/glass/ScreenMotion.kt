@@ -91,8 +91,8 @@ internal class ScreenMotion(
 
     /** The one that may stand over it. */
     var under: OverScreen? = null
-    /** Nobody sees it yet, or while another one stands over it. */
-    val unseen: Boolean get() = over?.waits == true || under?.stands == true
+    /** Nobody sees it yet, or while another screen (in-window or another activity) completely covers it. */
+    val unseen: Boolean get() = over?.waits == true || under?.stands == true || stopped
     /** Another screen is fading over this one. */
     val covering: Boolean get() = covered.targetValue == 1f || left
     /** Where the keyboard or gamepad was in it. Set by [GlassScreen]. */

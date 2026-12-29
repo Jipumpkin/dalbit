@@ -209,7 +209,9 @@ half4 main(float2 coord) {
     }
 
     fun cancel() {
-        animationScope.launch {
+        pressJob?.cancel()
+        release?.cancel()
+        release = animationScope.launch {
             launch { lightAnimation.animateTo(0f, LightGoes) }
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
