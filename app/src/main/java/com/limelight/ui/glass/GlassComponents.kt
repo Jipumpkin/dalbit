@@ -74,6 +74,7 @@ import com.limelight.ui.glass.liquid.rememberLiquidPress
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -434,42 +435,92 @@ internal fun FlatToggle(
     }
 }
 
-/** Track with accent fill and a white 28dp knob; [value] is 0..1. */
+/** Track with accent fill and a white 37x24dp pill knob; [value] is 0..1. */
 @Composable
-internal fun FlatSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, stops: SliderStops, onStop: () -> Unit) {
+internal fun FlatSlider(
+    value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, stops: SliderStops, rest: Float? = null, onStop: () -> Unit,
+) {
     val change by rememberUpdatedState(onChange)
     val current by rememberUpdatedState(value)
     val stop by rememberUpdatedState(onStop)
     val pull = rememberSliderPull()
+    val detent = rememberSliderDetent()
+    val density = LocalDensity.current
+    val knobWidthPx = with(density) { SliderKnobWidth.toPx() }
+    val knobHalfPx = knobWidthPx / 2f
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(36.dp)
             .padding(horizontal = 14.dp)
-            .pointerInput(Unit) {
-                detectTapGestures { change((it.x / size.width).coerceIn(0f, 1f)) }
+            .pointerInput(detent, stops) {
+                detectTapGestures {
+                    val travel = (size.width - knobWidthPx).coerceAtLeast(1f)
+                    val target = detent.snapTap(it.x - knobHalfPx, travel)
+                    if (stops.reaches(target) || SliderCheckpoints.any { cp -> kotlin.math.abs(target - cp) < 0.0001f }) stop()
+                    change(target)
+                }
             }
-            .pointerInput(pull, stops) {
-                detectDragGestures(onDragStart = { stops.start(current) }, onDragEnd = pull::release, onDragCancel = pull::release) { finger, _ ->
-                    val to = pull.to(finger.position.x, size.width.toFloat())
-                    if (stops.reaches(to)) stop()
+            .pointerInput(pull, stops, detent) {
+                detectDragGestures(
+                    onDragStart = {
+                        val travel = (size.width - knobWidthPx).coerceAtLeast(1f)
+                        pull.grab(current, travel)
+                        detent.start(current, travel)
+                        stops.start(current)
+                    },
+                    onDragEnd = pull::release,
+                    onDragCancel = pull::release,
+                ) { finger, _ ->
+                    val travel = (size.width - knobWidthPx).coerceAtLeast(1f)
+                    pull.to(finger.position.x - knobHalfPx, travel)
+                    val prevLock = detent.lockedCheckpoint
+                    val to = detent.resolve(pull.fingerPx, travel)
+                    val snapped = detent.lockedCheckpoint != null && detent.lockedCheckpoint != prevLock
+                    if (snapped || stops.reaches(to)) stop()
                     change(to)
                 }
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        val w = maxWidth
-        Box(Modifier.graphicsLayer { with(pull) { track(size.width) } }) {
-            Box(Modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(alpha = 0.18f), GlassShapes.Pill))
-            Box(Modifier.width(w * value.coerceIn(0f, 1f)).height(6.dp).background(GlassColors.Accent, GlassShapes.Pill))
+        val trackWidth = constraints.maxWidth.toFloat()
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .graphicsLayer { with(pull) { track(size.width) } }
+                .drawBehind {
+                    val knobHalf = SliderKnobHalf.toPx()
+                    val dotTravel = (size.width - knobHalf * 2f).coerceAtLeast(0f)
+                    val dotY = size.height / 2f + 8.7.dp.toPx()
+                    val dotR = 1.5.dp.toPx()
+                    val dotColor = Color.White.copy(alpha = 0.22f)
+                    for (cp in SliderCheckpoints) {
+                        drawCircle(dotColor, dotR, Offset(knobHalf + cp * dotTravel, dotY))
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.fillMaxWidth().height(6.dp).background(Color(0xFF787880).copy(alpha = 0.24f), GlassShapes.Pill))
+            Box(
+                Modifier
+                    .height(6.dp)
+                    .background(GlassColors.Accent, GlassShapes.Pill)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val width = sliderFillWidth(value, constraints.maxWidth.toFloat(), knobWidthPx)
+                        layout(width, placeable.height) { placeable.place(0, 0) }
+                    }
+            )
         }
         Box(
             Modifier
-                .offset(x = w * value.coerceIn(0f, 1f) - 14.dp)
-                .graphicsLayer { translationX = pull.out }
-                .size(28.dp)
-                .shadow(4.dp, CircleShape)
-                .clip(CircleShape)
+                .graphicsLayer {
+                    translationX = value.coerceIn(0f, 1f) * (trackWidth - size.width).coerceAtLeast(0f) + pull.out
+                }
+                .size(SliderKnobWidth, 24.dp)
+                .shadow(4.dp, GlassShapes.Pill)
+                .clip(GlassShapes.Pill)
                 .background(Color.White)
         )
     }

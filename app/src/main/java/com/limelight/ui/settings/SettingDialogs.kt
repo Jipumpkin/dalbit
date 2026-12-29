@@ -45,6 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +71,7 @@ import com.limelight.preferences.SettingSpec
 import com.limelight.preferences.SliderRange
 import com.limelight.profiles.SettingsProfile
 import com.limelight.ui.glass.*
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal sealed interface SettingsDialog {
@@ -390,11 +393,28 @@ private fun SliderDialog(editor: Editor, range: SliderRange) {
                 focus.clearFocus()
                 typed = null
                 thumb = it
-                value = range.stepped(range.min + it * (range.max - range.min))
+                val tickIndex = SliderCheckpoints.indexOfFirst { cp -> abs(it - cp) < 0.0001f }
+                value = if (tickIndex >= 0) range.tick(tickIndex) else range.stepped(range.min + it * (range.max - range.min))
             }, rest = remember { (editor.settings.default(spec) as? Int)?.let { range.fraction(it) } })
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (i in 0..4) {
-                    GlassText(range.number(range.tick(i)), GlassType.Cap, maxLines = 1)
+            Layout(
+                content = {
+                    for (i in 0..4) {
+                        GlassText(range.number(range.tick(i)), GlassType.Cap, maxLines = 1)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            ) { measurables, constraints ->
+                val childConstraints = Constraints(maxWidth = constraints.maxWidth)
+                val placeables = measurables.map { it.measure(childConstraints) }
+                val knobHalfPx = SliderKnobHalf.toPx()
+                val travel = (constraints.maxWidth - knobHalfPx * 2f).coerceAtLeast(0f)
+                val height = placeables.maxOfOrNull { it.height } ?: 0
+                layout(constraints.maxWidth, height) {
+                    placeables.forEachIndexed { i, p ->
+                        val centerX = knobHalfPx + (i / 4f) * travel
+                        val x = (centerX - p.width / 2f).roundToInt().coerceIn(0, (constraints.maxWidth - p.width).coerceAtLeast(0))
+                        p.placeRelative(x, 0)
+                    }
                 }
             }
         }

@@ -213,7 +213,7 @@ private fun Preview(edgeStart: Int, bgStart: Int) {
                 GlassCard(Modifier.fillMaxWidth().padding(top = 4.dp), shape = rowShape) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GlassText("비트레이트 · ${(slider * 150).toInt()} Mbps", GlassType.H3)
-                        GlassSlider(slider, { slider = it })
+                        GlassSlider(slider, { slider = it }, rest = 0.5f)
                         listOf("스테레오", "5.1 서라운드", "7.1 서라운드").forEachIndexed { i, t ->
                             Row(
                                 Modifier.fillMaxWidth().height(52.dp).pressable({ radio = i }).padding(horizontal = 12.dp),

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.RuntimeShader
@@ -29,9 +30,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 
-/** The light on a [pillLens] that is held, and its shadows. [ambient]: the library's Highlight.Ambient, else its Default. */
+/** The light on a [pillLens] that is held, and its shadows. [ambient]: the library's Highlight.Ambient, else its Default. [knob]: iOS 26 knob look. */
 internal class PillLight(
     private val ambient: Boolean, private val wide: Dp, private val shadow: Dp, private val shade: Float, private val fades: Boolean, private val inner: Dp,
+    private val knob: Boolean = false,
 ) {
     private val paint = Paint()
 
@@ -46,8 +48,9 @@ internal class PillLight(
         shader.setFloatUniform("curve", curve.reachX, curve.reachY, curve.power)
         val radius = shadow.toPx()
         val down = radius / 6f
+        val alpha = if (knob) lerp(shade, 0.24f, held) else shade * if (fades) held else 1f
         // Android blurs by 0.577 radii and half a pixel
-        shader.setFloatUniform("part", SHADOW, down, radius * 0.577f + 0.5f, shade * if (fades) held else 1f)
+        shader.setFloatUniform("part", SHADOW, down, radius * 0.577f + 0.5f, alpha)
         paint.shader = shader.asComposeShader()
         paint.blendMode = BlendMode.SrcOver
         val canvas = drawContext.canvas
@@ -63,6 +66,18 @@ internal class PillLight(
         canvas.drawRect(w - end, 0f, w + out, h, paint)
         canvas.drawRect(end, 0f, w - end, edge, paint)
         canvas.drawRect(end, h - edge, w - end, h, paint)
+        if (knob && held > 0f) {
+            // Crisp dark outer hairline hugging the held glass knob perimeter
+            val lineOut = ceil(1.5.dp.toPx())
+            shader.setFloatUniform("part", OUTLINE, 0.22.dp.toPx(), 0.52.dp.toPx(), held)
+            paint.shader = shader.asComposeShader()
+            canvas.drawRect(-lineOut, -lineOut, w + lineOut, 0f, paint)
+            canvas.drawRect(-lineOut, h, w + lineOut, h + lineOut, paint)
+            canvas.drawRect(-lineOut, 0f, end, h, paint)
+            canvas.drawRect(w - end, 0f, w + lineOut, h, paint)
+            canvas.drawRect(end, 0f, w - end, edge, paint)
+            canvas.drawRect(end, h - edge, w - end, h, paint)
+        }
     }
 
     /** In the layer of the lens, over all that is in it: the light on its edge, the shadow inside, and nothing left outside its outline. */
@@ -86,14 +101,21 @@ internal class PillLight(
             if (below > 0f) canvas.drawRect(end, floor(h - below), w - end, h, paint)
         }
         if (held > 0f) {
-            // Android blurs by 0.577 radii and half a pixel
-            fun blur(radius: Float) = radius * 0.577f + 0.5f
-            val line = wide.toPx()
-            val soft = blur(line / 2f)
-            val deep = ceil(line) + 3f * soft
-            part(if (ambient) AMBIENT else LIGHT, ceil(line), soft, held, if (ambient) BlendMode.SrcOver else BlendMode.Plus, deep, deep)
-            val radius = (inner * held).toPx()
-            part(INNER, radius, blur(radius), held, BlendMode.SrcOver, radius + 3f * blur(radius), 0f)
+            if (knob) {
+                shader.setFloatUniform("part", KNOB_LIGHT, 0.30.dp.toPx(), 3.2.dp.toPx(), held)
+                paint.shader = shader.asComposeShader()
+                paint.blendMode = BlendMode.Plus
+                drawContext.canvas.drawRect(0f, 0f, size.width, size.height, paint)
+            } else {
+                // Android blurs by 0.577 radii and half a pixel
+                fun blur(radius: Float) = radius * 0.577f + 0.5f
+                val line = wide.toPx()
+                val soft = blur(line / 2f)
+                val deep = ceil(line) + 3f * soft
+                part(if (ambient) AMBIENT else LIGHT, ceil(line), soft, held, if (ambient) BlendMode.SrcOver else BlendMode.Plus, deep, deep)
+                val radius = (inner * held).toPx()
+                part(INNER, radius, blur(radius), held, BlendMode.SrcOver, radius + 3f * blur(radius), 0f)
+            }
         }
         part(CUT, 0f, 1f, 0f, BlendMode.DstOut, 0f, 0f)
     }
@@ -104,12 +126,14 @@ internal class PillLight(
         private const val AMBIENT = 2f
         private const val INNER = 3f
         internal const val SHADOW = 4f
+        internal const val OUTLINE = 5f
+        internal const val KNOB_LIGHT = 6f
 
         /** On a thing of a [com.limelight.ui.glass.CapsuleBar]: `Highlight.Default`, `Shadow()` and `InnerShadow(8.dp)`, all as far as it is held. */
         fun mark() = PillLight(ambient = false, wide = 0.5.dp, shadow = 24.dp, shade = 0.1f, fades = true, inner = 8.dp)
 
-        /** On the knob of a switch or a slider: a finer `Highlight.Ambient`, `Shadow(4.dp)` at all times, and `InnerShadow(4.dp)`. */
-        fun knob() = PillLight(ambient = true, wide = (0.5f / 1.5f).dp, shadow = 4.dp, shade = 0.05f, fades = false, inner = 4.dp)
+        /** On the knob of a switch or a slider: symmetric top/bottom specular rim, glass dome sheen, and dark outer hairline when held. */
+        fun knob() = PillLight(ambient = true, wide = (0.5f / 1.5f).dp, shadow = 3.5.dp, shade = 0.14f, fades = false, inner = 0.dp, knob = true)
     }
 }
 
@@ -177,6 +201,24 @@ float blurred(float2 p, float wide) {
 half4 main(float2 at) {
     float2 p = at - size * 0.5;
     float3 edge = edgeOfSquircle(abs(p) - size * 0.5, curve);
+    // OUTLINE: crisp dark hairline around held glass knob
+    if (part.x > 4.5 && part.x < 5.5) {
+        float ring = clamp(1.0 - abs(edge.z - part.y) / part.z, 0.0, 1.0) * smoothstep(-0.5, 0.5, edge.z);
+        return half4(0.0, 0.0, 0.0, ring * 0.52 * part.w);
+    }
+    // KNOB_LIGHT: symmetric top/bottom specular rim + subtle vertical glass dome sheen
+    if (part.x > 5.5) {
+        float inside = max(-edge.z, 0.0);
+        float ny = edge.y;
+        float wall = exp(-inside / max(part.z, 1.0));
+        float dome = (0.02 + 0.075 * wall * (0.15 + 0.85 * ny * ny)) * part.w;
+        float sigma = max(part.y * 1.15, 0.6);
+        float rimBand = exp(-pow((inside - part.y) / sigma, 2.0));
+        float rimDir = 0.08 + 0.92 * (ny * ny);
+        float rim = rimBand * rimDir * 0.30 * part.w;
+        float add = dome + rim;
+        return half4(half3(add), add);
+    }
     // Up to two pixels under the lens: nothing may shine through between the two
     if (part.x > 3.5) return half4(0.0, 0.0, 0.0, blurred(p - float2(0.0, part.y), part.z) * part.w * clamp(edge.z + 2.5, 0.0, 1.0));
     if (part.x < 0.5) return half4(0.0, 0.0, 0.0, clamp(edge.z + 0.5, 0.0, 1.0));

@@ -1,8 +1,11 @@
 // Toggle and slider after Kyant0/AndroidLiquidGlass (catalog LiquidToggle and LiquidSlider),
 // Apache License 2.0, https://github.com/Kyant0/AndroidLiquidGlass. Changes: Dalbit colours,
-// plain Boolean/Float parameters, the edge of the knobs (KnobLens), and the flat versions below Android 13 (no lens shader).
+// plain Boolean/Float parameters, iPhone iOS 26 Settings visuals & knob lens (2026-12-29),
+// magnetic slider checkpoints (SliderDetent), and flat versions below Android 13 (no lens shader).
 package com.limelight.ui.glass
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -27,7 +30,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -51,21 +53,20 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.effects.blur
 import com.limelight.ui.glass.liquid.DampedDragAnimation
-import com.limelight.ui.glass.liquid.KnobRim
 import kotlinx.coroutines.flow.collectLatest
 import com.limelight.ui.glass.liquid.PillLight
 import com.limelight.ui.glass.liquid.SharedPill
 import com.limelight.ui.glass.liquid.knobLens
 import com.limelight.ui.glass.liquid.pillLens
+import kotlin.math.abs
 
-private val TrackColor = Color(0xFF787880).copy(alpha = 0.36f)
-
-/** Of the knob, in the picture of what is behind it: that is larger, but begins at the corner of the knob. */
-private fun DrawScope.middle(held: Float): Offset = KnobRim.room(this, held).let { center - Offset(it.toFloat(), it.toFloat()) }
+private val ToggleTrackColor = Color(0xFF787880).copy(alpha = 0.40f)
+private val SliderTrackColor = Color(0xFF787880).copy(alpha = 0.24f)
+private val CheckpointDotColor = Color.White.copy(alpha = 0.22f)
 
 /**
  * On/off switch. The knob turns into a clear lens while held or dragged and squashes with its
- * speed; the track fades to green. Not [enabled] it shows its state and does not move; who uses it dims it.
+ * speed; the track smoothly flips green past halfway. Not [enabled] it shows its state and does not move; who uses it dims it.
  */
 @Composable
 fun GlassToggle(
@@ -81,10 +82,11 @@ fun GlassToggle(
     val backdrop = LocalGlassBackdrop.current ?: emptyBackdrop()
 
     val density = LocalDensity.current
-    val dragWidth = with(density) { 20.dp.toPx() }
+    val dragWidth = with(density) { 22.dp.toPx() }
     val animationScope = rememberCoroutineScope()
     var didDrag by remember { mutableStateOf(false) }
     var fraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
+    val trackFill = remember { Animatable(if (checked) 1f else 0f) }
     val drag = remember(animationScope) {
         DampedDragAnimation(
             animationScope = animationScope,
@@ -92,7 +94,7 @@ fun GlassToggle(
             valueRange = 0f..1f,
             visibilityThreshold = 0.001f,
             initialScale = 1f,
-            pressedScale = 1.5f,
+            pressedScale = 1.56f,
             onDragStarted = {},
             onDragStopped = {
                 if (didDrag) {
@@ -111,6 +113,10 @@ fun GlassToggle(
                 fraction = (fraction + dragAmount.x / dragWidth).fastCoerceIn(0f, 1f)
             },
         )
+    }
+    val trackOn = if (didDrag) fraction >= 0.5f else selected
+    LaunchedEffect(trackOn) {
+        trackFill.animateTo(if (trackOn) 1f else 0f, spring(dampingRatio = 1f, stiffness = 320f, visibilityThreshold = 0.002f))
     }
     LaunchedEffect(drag) {
         snapshotFlow { fraction }.collectLatest { drag.updateValue(it) }
@@ -138,8 +144,8 @@ fun GlassToggle(
         Box(
             Modifier
                 .layerBackdrop(trackBackdrop)
-                .drawBehind { drawOutline(SharedPill.createOutline(size, layoutDirection, this), lerp(TrackColor, GlassColors.Ok, drag.value)) }
-                .size(64.dp, 28.dp)
+                .drawBehind { drawOutline(SharedPill.createOutline(size, layoutDirection, this), lerp(ToggleTrackColor, GlassColors.Ok, trackFill.value)) }
+                .size(63.dp, 28.dp)
         )
         Box(
             Modifier
@@ -153,7 +159,7 @@ fun GlassToggle(
                         backdrop,
                         rememberBackdrop(trackBackdrop) { drawBackdrop ->
                             val progress = drag.pressProgress
-                            scale(lerp(2f / 3f, 0.75f, progress), lerp(0f, 0.75f, progress), middle(progress)) { drawBackdrop() }
+                            scale(lerp(2f / 3f, 0.75f, progress), lerp(0f, 0.75f, progress)) { drawBackdrop() }
                         },
                     ),
                     light = remember { PillLight.knob() },
@@ -161,18 +167,18 @@ fun GlassToggle(
                     effects = {
                         val progress = drag.pressProgress
                         blur(8.dp.toPx() * (1f - progress))
-                        knobLens(progress, deep = 5.dp, amount = 10.dp, rim = KnobRim.Switch)
+                        knobLens(progress, deep = 3.85.dp, amount = 7.7.dp)
                     },
                     move = {
                         scaleX = drag.scaleX
                         scaleY = drag.scaleY
-                        val velocity = drag.velocity / 50f
-                        scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                        scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                        val stretch = (abs(drag.velocity) / 50f * 0.45f).fastCoerceIn(0f, 0.14f)
+                        scaleX *= 1f + stretch
+                        scaleY /= 1f + stretch
                     },
                     surface = { drawRect(Color.White.copy(alpha = 1f - drag.pressProgress)) },
                 )
-                .size(40.dp, 24.dp)
+                .size(37.dp, 24.dp)
         )
     }
 }
@@ -183,13 +189,17 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
     val touch by rememberUpdatedState(rememberTouchBack())
     val stops = remember(rest) { SliderStops(rest) }
     if (!GlassSupport.shader) {
-        FlatSlider(value, onChange, modifier, stops) { touch.tick() }
+        FlatSlider(value, onChange, modifier, stops, rest) { touch.tick() }
         return
     }
     val current by rememberUpdatedState(value)
     val onValueChange by rememberUpdatedState(onChange)
     val backdrop = LocalGlassBackdrop.current ?: emptyBackdrop()
     val trackBackdrop = rememberLayerBackdrop()
+    val detent = rememberSliderDetent()
+    val density = LocalDensity.current
+    val knobWidthPx = with(density) { SliderKnobWidth.toPx() }
+    val knobHalfPx = knobWidthPx / 2f
     val range = 0f..1f
 
     BoxWithConstraints(
@@ -197,30 +207,39 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
         contentAlignment = Alignment.CenterStart,
     ) {
         val trackWidth = constraints.maxWidth
+        val travel by rememberUpdatedState((trackWidth - knobWidthPx).coerceAtLeast(1f))
         val animationScope = rememberCoroutineScope()
         val pull = rememberSliderPull()
         var didDrag by remember { mutableStateOf(false) }
-        val drag = remember(animationScope, pull, stops) {
+        val drag = remember(animationScope, pull, stops, detent) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = current,
                 valueRange = range,
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
-                pressedScale = 1.5f,
+                pressedScale = 1.56f,
                 onDragStarted = {
-                    pull.grab(targetValue, trackWidth.toFloat())
-                    stops.start(targetValue)
+                    didDrag = false
+                    pull.grab(current, travel)
+                    detent.start(current, travel)
+                    stops.start(current)
                 },
                 onDragStopped = {
                     pull.release()
-                    if (didDrag) onValueChange(targetValue)
+                    if (didDrag) {
+                        onValueChange(targetValue)
+                        didDrag = false
+                    }
                 },
                 onDrag = { _, dragAmount ->
                     if (!didDrag) didDrag = dragAmount.x != 0f
                     if (didDrag) {
-                        val to = pull.move(dragAmount.x, trackWidth.toFloat())
-                        if (stops.reaches(to)) touch.tick()
+                        pull.move(dragAmount.x, travel)
+                        val prevLock = detent.lockedCheckpoint
+                        val to = detent.resolve(pull.fingerPx, travel)
+                        val snapped = detent.lockedCheckpoint != null && detent.lockedCheckpoint != prevLock
+                        if (snapped || stops.reaches(to)) touch.tick()
                         onValueChange(to)
                     }
                 },
@@ -230,38 +249,61 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
             snapshotFlow { current }.collectLatest { if (drag.targetValue != it) drag.updateValue(it) }
         }
 
-        // The layer of the pull is inside, so the lens over the track sees it as well
-        Box(Modifier.layerBackdrop(trackBackdrop)) { Box(Modifier.graphicsLayer { with(pull) { track(size.width) } }) {
+        // The layer of the pull and checkpoint dots is inside, so the lens over the track sees them as well
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .layerBackdrop(trackBackdrop),
+            contentAlignment = Alignment.CenterStart,
+        ) {
             Box(
                 Modifier
-                    .background(TrackColor, GlassShapes.Pill)
-                    .pointerInput(animationScope) {
+                    .fillMaxWidth()
+                    .height(36.dp)
+                    .graphicsLayer { with(pull) { track(size.width) } }
+                    .pointerInput(animationScope, detent, stops) {
                         detectTapGestures { position ->
-                            val target = (position.x / trackWidth).coerceIn(range)
+                            val target = detent.snapTap(position.x - knobHalfPx, travel)
+                            if (stops.reaches(target) || SliderCheckpoints.any { abs(target - it) < 0.0001f }) touch.tick()
                             drag.animateToValue(target)
                             onValueChange(target)
                         }
                     }
-                    .height(6.dp)
-                    .fillMaxWidth()
-            )
-            Box(
-                Modifier
-                    .background(GlassColors.Accent, GlassShapes.Pill)
-                    .height(6.dp)
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        val width = (constraints.maxWidth * drag.progress).fastRoundToInt()
-                        layout(width, placeable.height) { placeable.place(0, 0) }
-                    }
-            )
-        } }
+                    .drawBehind {
+                        val knobHalf = SliderKnobHalf.toPx()
+                        val dotTravel = (size.width - knobHalf * 2f).coerceAtLeast(0f)
+                        val dotY = size.height / 2f + 8.7.dp.toPx()
+                        val dotR = 1.5.dp.toPx()
+                        for (cp in SliderCheckpoints) {
+                            drawCircle(CheckpointDotColor, dotR, Offset(knobHalf + cp * dotTravel, dotY))
+                        }
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Box(
+                    Modifier
+                        .background(SliderTrackColor, GlassShapes.Pill)
+                        .height(6.dp)
+                        .fillMaxWidth()
+                )
+                Box(
+                    Modifier
+                        .background(GlassColors.Accent, GlassShapes.Pill)
+                        .height(6.dp)
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            val width = sliderFillWidth(drag.progress, constraints.maxWidth.toFloat(), knobWidthPx)
+                            layout(width, placeable.height) { placeable.place(0, 0) }
+                        }
+                )
+            }
+        }
 
         Box(
             Modifier
                 .graphicsLayer {
-                    translationX = (-size.width / 2f + trackWidth * drag.progress)
-                        .fastCoerceIn(-size.width / 4f, trackWidth - size.width * 3f / 4f) + pull.out
+                    translationX = drag.progress.fastCoerceIn(0f, 1f) * (trackWidth - size.width).coerceAtLeast(0f) + pull.out
                 }
                 .then(drag.modifier)
                 .pillLens(
@@ -269,7 +311,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                         backdrop,
                         rememberBackdrop(trackBackdrop) { drawBackdrop ->
                             val progress = drag.pressProgress
-                            scale(lerp(2f / 3f, 1f, progress), lerp(0f, 1f, progress), middle(progress)) { drawBackdrop() }
+                            scale(lerp(2f / 3f, 1f, progress), lerp(0f, 1f, progress)) { drawBackdrop() }
                         },
                     ),
                     light = remember { PillLight.knob() },
@@ -277,18 +319,18 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Mo
                     effects = {
                         val progress = drag.pressProgress
                         blur(8.dp.toPx() * (1f - progress))
-                        knobLens(progress, deep = 10.dp, amount = 14.dp, rim = KnobRim.Slider)
+                        knobLens(progress, deep = 4.2.dp, amount = 7.1.dp)
                     },
                     move = {
                         scaleX = drag.scaleX
                         scaleY = drag.scaleY
-                        val velocity = drag.velocity / 10f
-                        scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                        scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                        val stretch = (abs(drag.velocity) / 10f * 0.35f).fastCoerceIn(0f, 0.12f)
+                        scaleX *= 1f + stretch
+                        scaleY /= 1f + stretch
                     },
                     surface = { drawRect(Color.White.copy(alpha = 1f - drag.pressProgress)) },
                 )
-                .size(40.dp, 24.dp)
+                .size(SliderKnobWidth, 24.dp)
         )
     }
 }
