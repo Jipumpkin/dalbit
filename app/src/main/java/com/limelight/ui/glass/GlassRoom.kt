@@ -19,7 +19,7 @@ private const val PerPixel = 48L
  */
 private const val Wanted = 100L
 
-private var made = false
+private var made = 0L
 
 /**
  * Makes room for the pictures of the glass on the GPU. HWUI lets an app have so many times the area of its largest surface, 368 MB on
@@ -30,13 +30,13 @@ private var made = false
  * Call it when nothing moves: it takes the thread that draws for some milliseconds.
  */
 internal fun roomForGlass(context: Context) {
-    if (made || Build.VERSION.SDK_INT < 29 || !GlassSupport.blur) return
-    made = true
+    if (Build.VERSION.SDK_INT < 29 || !GlassSupport.blur) return
     val manager = context.getSystemService(ActivityManager::class.java) ?: return
     val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
     val screen = context.resources.displayMetrics.let { it.widthPixels.toLong() * it.heightPixels }
     val room = minOf(screen * Wanted, memory.totalMem / 10)
-    if (manager.isLowRamDevice || room <= screen * PerPixel) return
+    if (manager.isLowRamDevice || room <= made || room <= screen * PerPixel) return
+    made = room
     val wide = 4096
     val high = (room / PerPixel / wide).toInt()
     val drawer = HardwareRenderer()

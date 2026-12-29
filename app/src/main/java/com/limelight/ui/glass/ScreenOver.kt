@@ -87,7 +87,11 @@ internal suspend fun quiet(soon: Boolean = false) {
  * Each time it is a new one, as an activity would be: when it has gone it is let go of, and the next one made.
  */
 @Stable
-internal class OverScreen(before: Int = 0, private val onMake: () -> Unit = {}) {
+internal class OverScreen(
+    before: Int = 0,
+    restored: Boolean = false,
+    private val onMake: () -> Unit = {},
+) {
     /** It has the fingers and the keyboard. */
     var open by mutableStateOf(false)
         private set
@@ -98,7 +102,7 @@ internal class OverScreen(before: Int = 0, private val onMake: () -> Unit = {}) 
     var turn by mutableIntStateOf(before)
         private set
     /** How much of it is there: what its window would do. */
-    val there = Animatable(0f)
+    val there = Animatable(if (restored) 1f else 0f)
     /** Nothing can be seen of the one below. */
     val stands: Boolean by derivedStateOf { there.value == 1f }
     /** Nobody sees it yet, or any more. */
@@ -124,6 +128,7 @@ internal class OverScreen(before: Int = 0, private val onMake: () -> Unit = {}) 
     /** Lets go of one that waits. */
     fun drop() {
         if (open || there.value > 0f) return
+        if (!made) return
         made = false
         own = null
     }
@@ -137,6 +142,16 @@ internal class OverScreen(before: Int = 0, private val onMake: () -> Unit = {}) 
         used = true
         if (set()) own?.whole() else own?.prepare()
         below?.left = true
+        open = true
+    }
+
+    /** Back after the system ended the app: it is there at once, without its way. */
+    fun restore(set: () -> Boolean = { false }) {
+        if (open) return
+        make()
+        used = true
+        set()
+        own?.whole()
         open = true
     }
 
@@ -184,6 +199,9 @@ internal class ScreenPlace(val over: OverScreen, val above: Boolean) {
 /** Null in an activity with one screen. */
 internal val LocalScreenPlace = staticCompositionLocalOf<ScreenPlace?> { null }
 
+/** Whether the screen this is in is the frontmost one in its window (lambda so toggling never recomposes the subtree). */
+internal val LocalScreenFront = staticCompositionLocalOf<() -> Boolean> { { true } }
+
 /** [below], and [above] over it when [over] says so. */
 @Composable
 internal fun ScreenStack(over: OverScreen, above: @Composable () -> Unit, below: @Composable () -> Unit) {
@@ -191,6 +209,7 @@ internal fun ScreenStack(over: OverScreen, above: @Composable () -> Unit, below:
     val high = rememberGraphicsLayer()
     val activity = LocalActivity.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val activityLifecycle = (activity as? LifecycleOwner)?.lifecycle ?: lifecycle
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) {
             awaitPointerEventScope {
@@ -218,18 +237,22 @@ internal fun ScreenStack(over: OverScreen, above: @Composable () -> Unit, below:
     if (over.made) LaunchedEffect(over.turn) { over.settled() }
     // The next one, when there is time for it
     var up by remember { mutableStateOf(false) }
-    DisposableEffect(lifecycle) {
+    DisposableEffect(lifecycle, activityLifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> up = true
                 Lifecycle.Event.ON_PAUSE -> up = false
-                Lifecycle.Event.ON_STOP -> over.drop()
                 else -> {}
             }
         }
+        val stopObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) over.drop()
+        }
         lifecycle.addObserver(observer)
+        activityLifecycle.addObserver(stopObserver)
         onDispose {
             lifecycle.removeObserver(observer)
+            activityLifecycle.removeObserver(stopObserver)
             // Nobody tells of a finger that is still there now
             Fingers.down = false
         }
@@ -251,12 +274,16 @@ private object Everywhere : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Rectangle(size.toRect())
 }
 
+private val NoSemantics = Modifier.clearAndSetSemantics {}
+
 /** @param under the other one, for the one above */
 @Composable
 private fun Side(place: ScreenPlace, under: ScreenPlace?, picture: GraphicsLayer, content: @Composable () -> Unit) {
     val over = place.over
     val above = place.above
-    val front = over.open == above
+    val parentFront = LocalScreenFront.current
+    val frontFn = remember(over, above, parentFront) { { parentFront() && over.open == above } }
+    val front by remember(frontFn) { derivedStateOf(frontFn) }
     val focus = LocalFocusManager.current
     val input = LocalInputModeManager.current
     val inside = place.enter
@@ -274,16 +301,19 @@ private fun Side(place: ScreenPlace, under: ScreenPlace?, picture: GraphicsLayer
     }
     CompositionLocalProvider(
         LocalScreenPlace provides place,
+        LocalScreenFront provides frontFn,
         LocalLifecycleOwner provides rememberSideLifecycle(if (front) Lifecycle.State.RESUMED else if (above || over.stands) Lifecycle.State.CREATED else Lifecycle.State.STARTED),
     ) {
         Box(
             Modifier.fillMaxSize()
                 // Beyond this no finger gets to it. Not by its place under the other one: all glass is drawn anew when it is placed
                 .then(if (above) Modifier.graphicsLayer { clip = true; shape = if (over.open) Everywhere else Nowhere } else Modifier)
-                .drawWithContent { picture.record { this@drawWithContent.drawContent() } }
+                .drawWithContent {
+                    if (above || !over.stands) picture.record { this@drawWithContent.drawContent() }
+                }
                 .graphicsLayer()
                 .then(if (above) Modifier.pointerInput(Unit) {} else Modifier)
-                .then(if (front) Modifier else Modifier.clearAndSetSemantics {})
+                .then(if (front) Modifier else NoSemantics)
                 .focusRequester(inside)
                 .onFocusChanged { place.focused = it.hasFocus }
                 .focusProperties {

@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -143,6 +142,7 @@ import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
 import com.limelight.ui.glass.melt
 import com.limelight.ui.glass.scrollEdgeFade
+import com.limelight.ui.glass.withoutKeyboard
 import com.limelight.ui.settings.SettingsOver
 import com.limelight.ui.settings.UnderSettings
 import com.limelight.ui.settings.WithSettings
@@ -264,7 +264,7 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val bars = WindowInsets.safeDrawing.asPaddingValues()
+            val bars = withoutKeyboard().asPaddingValues()
             val direction = LocalLayoutDirection.current
             val start = bars.calculateStartPadding(direction)
             val end = bars.calculateEndPadding(direction)
@@ -329,7 +329,7 @@ fun AppScreen(model: AppListModel, actions: AppScreenActions) {
                     EdgeLook.text(infoRoom - InfoFade, infoRoom + 14.dp).after(bars.calculateBottomPadding()),
                 )
             }
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(withoutKeyboard())) {
                 if (grid == null) FocusScrollInsets(RowStart, RowEnd) {
                     LazyRow(
                         modifier = Modifier

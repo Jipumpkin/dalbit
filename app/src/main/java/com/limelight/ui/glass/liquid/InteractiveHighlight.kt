@@ -71,6 +71,7 @@ class InteractiveHighlight(
     private var startPosition = Offset.Zero
     /** Where the light is. It does not spring back with the button: that would show, for it goes slowly. */
     private var spot by mutableStateOf(Offset.Zero)
+    private var pressJob: Job? = null
     private var release: Job? = null
     val pressProgress: Float get() = pressProgressAnimation.value
     /** How bright the light is, 0 to 1: it is there sooner than the button has grown, and goes more slowly. */
@@ -84,6 +85,8 @@ class InteractiveHighlight(
     internal val busy: Boolean get() = pressProgress != 0f || light != 0f || offset != Offset.Zero
     /** Something larger draws its glass and its light just now. Read while drawing. */
     internal var elsewhere: () -> Boolean = { false }
+    /** A menu has taken over this button: do not read animated press state while hidden. */
+    internal var hidden: () -> Boolean = { false }
 
     // Made at the first press: a list has one for each row
     private val shader by lazy(LazyThreadSafetyMode.NONE) {
@@ -109,7 +112,7 @@ half4 main(float2 coord) {
     /** Between the surface and what is on it. */
     val modifier: Modifier =
         Modifier.drawWithContent {
-            if (!elsewhere()) drawLight(null, BlendMode.Plus)
+            if (!elsewhere() && !hidden()) drawLight(null, BlendMode.Plus)
             drawContent()
         }
 
@@ -169,12 +172,26 @@ half4 main(float2 coord) {
 
     fun press(at: Offset) {
         release?.cancel()
+        pressJob?.cancel()
         startPosition = at
         spot = at
-        animationScope.launch {
+        pressJob = animationScope.launch {
             launch { lightAnimation.animateTo(1f, LightComes) }
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
             launch { positionAnimation.snapTo(startPosition) }
+        }
+    }
+
+    /** Stops the animations where they are (while another screen fades over this one), optionally snapping to rest once unseen. */
+    fun freeze(reset: Boolean = false) {
+        pressJob?.cancel()
+        release?.cancel()
+        if (reset && busy) {
+            animationScope.launch {
+                lightAnimation.snapTo(0f)
+                pressProgressAnimation.snapTo(0f)
+                positionAnimation.snapTo(startPosition)
+            }
         }
     }
 

@@ -311,11 +311,10 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
 
-        // Back from the settings, a stream or the details: the per-PC counts may have changed
-        if (model != null) model.refreshAll();
-
         // With the settings open it stays as under another activity
         inForeground = !com.limelight.ui.settings.SettingsOver.isOpen(this);
+        // Back from the settings, a stream or the details: the per-PC counts may have changed
+        if (inForeground && model != null) model.refreshAll();
         startComputerUpdates();
         syncDebugPc();
     }
@@ -693,7 +692,11 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
     @Override
     public Object getSystemService(String name) {
         if (!"autofill".equals(name)) return super.getSystemService(name);
-        if (noAutofill == null) noAutofill = getBaseContext().createConfigurationContext(getResources().getConfiguration());
+        if (noAutofill == null) {
+            Context base = getBaseContext();
+            if (base == null) return super.getSystemService(name);
+            noAutofill = base.createConfigurationContext(getResources().getConfiguration());
+        }
         return noAutofill.getSystemService(name);
     }
 
@@ -709,7 +712,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
     @Override
     public void onSettingsClosed() {
         inForeground = true;
-        model.refreshAll();
+        if (model != null) model.refreshAll();
         startComputerUpdates();
     }
 

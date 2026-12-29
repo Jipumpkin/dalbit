@@ -15,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -78,6 +79,8 @@ internal class GlassLayer(
     var live by mutableStateOf(true)
     /** It is made ahead: nothing of it has been seen yet, and it may never be. */
     var waits by mutableStateOf(false)
+    /** Its pre-warm pose has finished: freeze its waiting picture so other popups opening do not re-record it. */
+    var warmed = false
     /** What it looks like. The screen draws this, so what goes away can be under the screen for a finger and over it for the eye. */
     var picture: GraphicsLayer? by mutableStateOf(null)
 }
@@ -136,6 +139,8 @@ internal fun FocusWithPopup(field: FocusRequester) {
     }
 }
 
+private val NoLayerSemantics = Modifier.clearAndSetSemantics {}
+
 @Composable
 internal fun GlassLayers(overlay: GlassOverlay, screen: Backdrop) {
     var behind = screen
@@ -147,29 +152,37 @@ internal fun GlassLayers(overlay: GlassOverlay, screen: Backdrop) {
             val small = rememberGraphicsLayer()
             layer.picture = if (layer.waits) small else picture
             val self = rememberLayerBackdrop()
-            val covered = i < overlay.layers.lastIndex && !layer.waits
-            ProvideGlassBackdrop(behind) {
+            // Only record a backdrop for this layer when another LIVE (non-waiting) layer stands over it; waiting layers stay on [screen]
+            val covered = !layer.waits && (i + 1 until overlay.layers.size).any { !overlay.layers[it].waits }
+            val recordMod = remember(layer, picture, small) {
+                Modifier.drawWithContent {
+                    if (layer.waits && layer.warmed && small.size.width > 0) return@drawWithContent
+                    picture.record { this@drawWithContent.drawContent() }
+                    if (!layer.waits) return@drawWithContent
+                    small.alpha = Unseen
+                    small.compositingStrategy = CompositingStrategy.Offscreen
+                    small.record(size = IntSize(size.width.toInt() / 16 + 1, size.height.toInt() / 16 + 1)) {
+                        scale(1f / 16, pivot = Offset.Zero) { drawLayer(picture) }
+                    }
+                }
+            }
+            val focusMod = remember(overlay, layer) {
+                Modifier.focusProperties {
+                    onEnter = { if (overlay.top !== layer) with(overlay) { pass() } }
+                    onExit = { if (overlay.top === layer) cancelFocusChange() }
+                }
+            }
+            ProvideGlassBackdrop(if (layer.waits) screen else behind) {
                 Box(
                     Modifier
                         .fillMaxSize()
                         .zIndex(if (layer.live) 1f + i else -1f)
-                        .drawWithContent {
-                            picture.record { this@drawWithContent.drawContent() }
-                            if (!layer.waits) return@drawWithContent
-                            small.alpha = Unseen
-                            small.compositingStrategy = CompositingStrategy.Offscreen
-                            small.record(size = IntSize(size.width.toInt() / 16 + 1, size.height.toInt() / 16 + 1)) {
-                                scale(1f / 16, pivot = Offset.Zero) { drawLayer(picture) }
-                            }
-                        }
+                        .then(recordMod)
                         .then(if (covered && GlassSupport.blur) Modifier.layerBackdrop(self) else Modifier)
                         .graphicsLayer()
                         // TalkBack and the keyboard are only in the top one
-                        .then(if (overlay.top !== layer) Modifier.clearAndSetSemantics {} else Modifier)
-                        .focusProperties {
-                            onEnter = { if (overlay.top !== layer) with(overlay) { pass() } }
-                            onExit = { if (overlay.top === layer) cancelFocusChange() }
-                        }
+                        .then(if (overlay.top !== layer) NoLayerSemantics else Modifier)
+                        .then(focusMod)
                         .focusGroup(),
                     content = layer.content,
                 )
@@ -216,6 +229,9 @@ internal interface Growth {
 
     /** It is gone for good. */
     fun leave()
+
+    /** Pre-warms textures and shaders unseen before first open. */
+    suspend fun pose() {}
 }
 
 /** For what does not listen while [Growth.deaf]. */
@@ -259,7 +275,7 @@ internal class PopupButton {
         private set
 
     private val rest = here.graphicsLayer {
-        if (menu?.out == true) alpha = 0f
+        if (menu?.visible == true) alpha = 0f
     }
 
     /** On the outside of the glass: while the menu is out, there is nothing here. */
@@ -269,6 +285,10 @@ internal class PopupButton {
         this.glass = glass
         this.paint = paint
         behind = LocalGlassBackdrop.current
+        DisposableEffect(this, press) {
+            press.hidden = { menu?.visible == true }
+            onDispose { press.hidden = { false } }
+        }
         return rest
     }
 
@@ -287,7 +307,7 @@ internal class PopupButton {
             face = picture
             Modifier.drawWithContent {
                 picture.record { this@drawWithContent.drawContent() }
-                if (menu?.out == true) return@drawWithContent
+                if (menu?.visible == true) return@drawWithContent
                 picture.alpha = 1f
                 picture.renderEffect = null
                 drawLayer(picture)
@@ -341,8 +361,8 @@ internal fun <T : Any> GlassPopup(
     val scope = rememberCoroutineScope()
     val graphics = LocalGraphicsContext.current
     val screen = LocalScreenMotion.current
-    // Only for what is open when the screen is made
-    val whole = remember { booleanArrayOf(item != null && screen?.whole() == true) }
+    // Only for what is open when the screen is made (or restored from process death)
+    val whole = remember { booleanArrayOf(item != null && (screen?.whole() == true || screen?.over?.stands == true)) }
     val layer = remember(overlay) {
         lateinit var self: GlassLayer
         GlassLayer(modal = true) {
@@ -359,6 +379,7 @@ internal fun <T : Any> GlassPopup(
                     CompositionLocalProvider(LocalFocusReturn provides focus, LocalPopupOpen provides remember { { one.live } }) {
                         DialogFocus(
                             { dismiss() }, firsts(one.item), active = one.live && overlay.top === self, returns = focus, page = one.item,
+                            waits = self.waits,
                             content = content,
                         )
                     }
@@ -413,6 +434,7 @@ internal fun <T : Any> GlassPopup(
         layer.live = item != null
         if (item != null) {
             layer.waits = false
+            layer.warmed = false
             if (layer !in overlay.layers) overlay.layers += layer
             else if (overlay.layers.last() !== layer) { overlay.layers -= layer; overlay.layers += layer }
         } else {
@@ -436,8 +458,9 @@ internal fun <T : Any> GlassPopup(
             }
         }
         val growth = shown.lastOrNull()?.growth
-        // Nor does one that is opened while nobody sees the screen
-        if ((whole[0] || screen?.over?.waits == true) && item != null && growth is WindowGrowth) {
+        // Nor does one that is opened while nobody sees the screen (or on the first frame as it comes in)
+        val instant = whole[0] || screen?.over?.let { it.waits || it.open && it.there.value == 0f } == true
+        if (instant && item != null && growth is WindowGrowth) {
             whole[0] = false
             growth.appear()
             dim.snapTo(looks(item).dim)
@@ -468,15 +491,25 @@ internal fun <T : Any> GlassPopup(
             shown.clear()
         }
         if (soon == null) return@LaunchedEffect
-        // The last one may still be on its way out
+        // The last one may still be on its way out, or another window/screen may be opening
         snapshotFlow { shown.isEmpty() && layer !in overlay.layers }.first { it }
-        shown += Shown(soon, WindowGrowth(scope, graphics)).apply { live = false }
+        quiet()
+        val button = when (looks(soon)) {
+            PopupLook.Menu -> starts(soon) ?: PopupButton()
+            PopupLook.Ask -> starts(soon)
+            else -> null
+        }
+        val pre = Shown(soon, if (button != null) MenuGrowth(button, scope, graphics, attached = false) else WindowGrowth(scope, graphics)).apply { live = false }
+        shown += pre
         layer.live = false
         layer.waits = true
+        layer.warmed = false
         overlay.layers += layer
         // In the next frames, not in the one it is made in
         steadyFrames()
-        (shown.single().growth as WindowGrowth).pose()
+        pre.growth.pose()
+        withFrameNanos {}
+        layer.warmed = true
     }
     DisposableEffect(layer) {
         onDispose {
@@ -528,8 +561,8 @@ private val overlays = WeakHashMap<Activity, GlassOverlay>()
 internal fun GlassWindows(overlay: GlassOverlay) {
     val activity = LocalActivity.current ?: return
     // One of two screens in a window: the one in front. In the other nobody would see it, and the next back would leave the activity
-    val place = LocalScreenPlace.current
-    val front = place == null || place.over.open == place.above
+    val frontFn = LocalScreenFront.current
+    val front by remember(frontFn) { derivedStateOf(frontFn) }
     DisposableEffect(activity, overlay, front) {
         if (front) overlays[activity] = overlay
         onDispose { if (overlays[activity] === overlay) overlays -= activity }

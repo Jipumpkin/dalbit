@@ -565,7 +565,7 @@ public class AppView extends AppCompatActivity implements com.limelight.ui.setti
         // With the settings open it stays as under another activity
         inForeground = !com.limelight.ui.settings.SettingsOver.isOpen(this);
         startComputerUpdates();
-        refreshCards();
+        if (inForeground) refreshCards();
     }
 
     // As under another activity

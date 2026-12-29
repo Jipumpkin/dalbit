@@ -56,10 +56,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
+import com.limelight.ui.glass.liquid.EdgeLine
 import com.limelight.ui.glass.liquid.Shared
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import com.limelight.ui.glass.liquid.PressFeel
@@ -230,11 +233,11 @@ private fun Modifier.buttonSurface(
     luminance: GlassLuminance? = null,
 ): Modifier {
     val glassOn = LocalGlassBackdrop.current != null && GlassSupport.blur && !LocalOnGlass.current
-    val block: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = press?.let { p -> { liquidPress(p) } }
-    val elsewhere = remember(press) { press?.let { { it.elsewhere() } } }
+    val block: (GraphicsLayerScope.() -> Unit)? = remember(press) { press?.let { p -> { liquidPress(p) } } }
+    val elsewhere = remember(press) { press?.let { { it.elsewhere() || it.hidden() } } }
     return if (tone == ButtonTone.Glass) this.glass(shape, layerBlock = block, luminance = luminance, elsewhere = elsewhere)
-    else if (glassOn && tone.glassTint != null) this.glass(shape, layerBlock = block, tint = tone.glassTint, tintAlpha = tone.tintAlpha)
-    else this.then(if (press != null) Modifier.graphicsLayer { liquidPress(press) } else Modifier)
+    else if (glassOn && tone.glassTint != null) this.glass(shape, layerBlock = block, tint = tone.glassTint, tintAlpha = tone.tintAlpha, elsewhere = elsewhere)
+    else this.then(if (block != null) Modifier.graphicsLayer(block) else Modifier)
         .clip(shape).background(tone.fill!!).then(
         if (tone == ButtonTone.Accent || tone == ButtonTone.Ok || tone == ButtonTone.Warn) Modifier.topSheen(shape) else Modifier
     )
@@ -579,16 +582,19 @@ fun GlassFieldBox(
     wrong: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val line = remember { EdgeLine(GlassShapes.Field) }
+    val paint = remember { Paint() }
+    val isFocused by rememberUpdatedState(focused)
+    val isWrong by rememberUpdatedState(wrong)
     Row(
         modifier
             .heightIn(min = 52.dp)
-            .clip(GlassShapes.Field)
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(
-                if (focused || wrong) 2.dp else 1.dp,
-                if (wrong) GlassColors.DangerText else if (focused) GlassColors.Accent else Color.White.copy(alpha = 0.14f),
-                GlassShapes.Field,
-            )
+            .background(Color.White.copy(alpha = 0.08f), GlassShapes.Field)
+            .drawBehind {
+                paint.color = if (isWrong) GlassColors.DangerText else if (isFocused) GlassColors.Accent else Color.White.copy(alpha = 0.14f)
+                val wide = if (isFocused || isWrong) 2.dp.toPx() else 1.dp.toPx()
+                with(line) { draw(0f, wide, paint) }
+            }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

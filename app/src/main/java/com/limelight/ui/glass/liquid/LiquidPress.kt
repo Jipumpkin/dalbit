@@ -10,7 +10,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.limelight.ui.glass.LocalScreenMotion
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -80,7 +83,19 @@ internal fun rememberLiquidPress(
     swell: Dp = LocalPressSwell.current ?: if (LocalOnGlass.current) PressFeel.Swell else PressFeel.Button,
 ): InteractiveHighlight {
     val scope = rememberCoroutineScope()
-    return remember(scope, swell) { InteractiveHighlight(scope, swell = swell) }
+    val press = remember(scope, swell) { InteractiveHighlight(scope, swell = swell) }
+    val motion = LocalScreenMotion.current
+    if (motion != null) {
+        LaunchedEffect(press, motion) {
+            snapshotFlow { motion.unseen to motion.covering }
+                .distinctUntilChanged()
+                .collect { (unseen, covering) ->
+                    if (unseen) press.freeze(reset = true)
+                    else if (covering) press.freeze(reset = false)
+                }
+        }
+    }
+    return press
 }
 
 /**
@@ -88,6 +103,13 @@ internal fun rememberLiquidPress(
  * along the drag, as the reference's LiquidButton does, but only so far. Use as a graphics layer block.
  */
 fun GraphicsLayerScope.liquidPress(press: InteractiveHighlight) {
+    if (press.hidden()) {
+        translationX = 0f
+        translationY = 0f
+        scaleX = 1f
+        scaleY = 1f
+        return
+    }
     val move = pressMove(press, size)
     translationX = move.x
     translationY = move.y
@@ -189,6 +211,17 @@ internal fun rememberCardPress(wide: Dp = PressFeel.Wide, alone: Boolean = true)
     val scope = rememberCoroutineScope()
     val press = remember(scope, wide, alone) { CardPress(InteractiveHighlight(scope, card = true), wide, alone) }
     LaunchedEffect(press) { press.follow() }
+    val motion = LocalScreenMotion.current
+    if (motion != null) {
+        LaunchedEffect(press, motion) {
+            snapshotFlow { motion.unseen to motion.covering }
+                .distinctUntilChanged()
+                .collect { (unseen, covering) ->
+                    if (unseen) press.light.freeze(reset = true)
+                    else if (covering) press.light.freeze(reset = false)
+                }
+        }
+    }
     return press
 }
 

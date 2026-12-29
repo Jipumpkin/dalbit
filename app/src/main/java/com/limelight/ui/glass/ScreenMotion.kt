@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
@@ -91,7 +92,9 @@ internal class ScreenMotion(
     /** The one that may stand over it. */
     var under: OverScreen? = null
     /** Nobody sees it yet, or while another one stands over it. */
-    val unseen: Boolean get() = over?.waits ?: (under?.stands == true)
+    val unseen: Boolean get() = over?.waits == true || under?.stands == true
+    /** Another screen is fading over this one. */
+    val covering: Boolean get() = covered.targetValue == 1f || left
     /** Where the keyboard or gamepad was in it. Set by [GlassScreen]. */
     var focus: FocusReturn? = null
 
@@ -166,12 +169,22 @@ internal class ScreenMotion(
         drawContent()
         // The status line stands still while the content moves. It is always drawn here, from the picture [still] keeps: to put it back
         // into that of the content at the end of the way was to draw all of that once more
-        if (alone) drawLine()
+        if (alone) {
+            line.alpha = 1f
+            drawLine()
+        } else if (over?.waits == true) {
+            // Warm the status line's blur layers while waiting unseen, so flipping alone=true does not allocate mid-transition
+            line.alpha = Unseen
+            drawLine()
+        }
     }
 
     /** On the content. A layer of its own, or it would be drawn again with [around]; the wallpaper needs one too. */
     fun Modifier.content(): Modifier = graphicsLayer().onGloballyPositioned { content = it }.drawWithContent {
-        page.record { this@drawWithContent.drawContent() }
+        // Freeze the picture while another screen covers this one, so receding button press animations do not re-render 3504x2190
+        if (covered.targetValue == 0f || page.size == IntSize.Zero) {
+            page.record { this@drawWithContent.drawContent() }
+        }
         drawLayer(page)
     }
 
@@ -301,10 +314,12 @@ internal fun BackSwipe(enabled: Boolean, pull: (Float) -> Unit, onBack: () -> Un
 @Composable
 internal fun LeavesWithBack(motion: ScreenMotion, onBack: (() -> Unit)?) {
     val activity = LocalActivity.current ?: return
+    val frontFn = LocalScreenFront.current
+    val front by remember(frontFn) { derivedStateOf(frontFn) }
     // From the first screen Android goes home, and shows that itself
-    val enabled = motion.joined && (onBack != null || !activity.isTaskRoot)
+    val enabled = front && motion.joined && (onBack != null || !activity.isTaskRoot)
     BackSwipe(enabled, motion::pull) {
         if (onBack != null) onBack() else activity.finish()
-        if (!activity.isFinishing) motion.pull(0f)
+        if (!activity.isFinishing && motion.over?.open != false) motion.pull(0f)
     }
 }

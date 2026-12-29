@@ -34,13 +34,21 @@ internal class SettingsOver(app: Application, private val saved: SavedStateHandl
     lateinit var model: SettingsModel
         private set
     /** A new one for each time they are opened. */
-    val screen = OverScreen(saved.get<Int>(TURN) ?: 0) { model = SettingsModel(app) }
+    val screen = OverScreen(
+        before = saved.get<Int>(TURN) ?: 0,
+        restored = saved.get<Intent>(OPEN) != null,
+    ) { model = SettingsModel(app) }
     var under: UnderSettings? = null
 
     init {
         // The system had ended the app: there is nothing to keep but what they were opened for. Not only that they were open, or they
         // would silently become those for everything
-        saved.get<Intent>(OPEN)?.let { from -> screen.open { SettingsEntry.apply(from, model); false } }
+        saved.get<Intent>(OPEN)?.let { from ->
+            screen.restore {
+                SettingsEntry.apply(from, model)
+                model.dialog != null
+            }
+        }
     }
 
     /** @param from says the same for [SettingsEntry.apply] */

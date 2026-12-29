@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -182,7 +184,8 @@ private fun BoxScope.ListEdges(list: ScrollableState, top: EdgeLook, bottom: Edg
 @Composable
 private fun ListEdge(list: ScrollableState, look: EdgeLook, panel: Color, modifier: Modifier, up: Boolean, strength: () -> Float) {
     val behind = LocalGlassBackdrop.current?.takeIf { GlassSupport.blur || !LocalOnGlass.current }
-    var at by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
+    var at by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val lastPos = remember { arrayOf<Offset?>(null) }
     val shown = remember { Animatable(0f) }
     LaunchedEffect(list) {
         // With the list while it scrolls. When a row comes or goes its end is somewhere else at once, and this follows
@@ -200,11 +203,20 @@ private fun ListEdge(list: ScrollableState, look: EdgeLook, panel: Color, modifi
             .fillMaxWidth()
             .height(look.height)
             .graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
-                alpha = shown.value
+                val a = shown.value
+                compositingStrategy = if (a > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                alpha = a
             }
-            .onGloballyPositioned { at = it }
+            .onGloballyPositioned {
+                if (!it.isAttached) return@onGloballyPositioned
+                val pos = it.positionInRoot()
+                if (lastPos[0] != pos || at == null) {
+                    lastPos[0] = pos
+                    at = it
+                }
+            }
             .drawBehind {
+                if (shown.value <= 0f) return@drawBehind
                 val here = at?.takeIf { it.isAttached }
                 if (behind == null) drawRect(panel.copy(alpha = 1f))
                 else if (here != null) with(behind) { drawBackdrop(this@drawBehind, here) }

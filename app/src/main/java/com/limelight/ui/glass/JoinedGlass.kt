@@ -71,7 +71,7 @@ internal class Joined(val press: InteractiveHighlight, private val menu: PopupBu
     /** Where it is in the group, as it was laid out. */
     var at by mutableStateOf(Rect.Zero)
     /** The menu it has turned into draws it. */
-    val out: Boolean get() = menu?.menu?.out == true
+    val out: Boolean get() = menu?.menu?.visible == true
 }
 
 /** What one of them looks like just now. [finger]: where that is on it, from its corner. */
@@ -95,7 +95,7 @@ internal class GlassJoin {
     /** How far they may join. They do not at rest, however close they are. */
     val near: Float get() = ((all.maxOfOrNull { if (it.out) 0f else it.press.pressProgress } ?: 0f) * 3f).coerceIn(0f, 1f)
     /** This draws them all. Read while drawing. */
-    val on: Boolean get() = all.size in 2..Most && !off() && all.any { it.press.busy }
+    val on: Boolean get() = all.size in 2..Most && !off() && all.any { !it.out && it.press.busy }
 
     /** On the outside of a button. */
     @Composable

@@ -36,32 +36,40 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy as LayerStrategy
 import androidx.compose.ui.graphics.GraphicsContext
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.colorFilter
 import com.kyant.shapes.RoundedRectangle
@@ -131,8 +139,8 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
         return Rect(middle - half, middle + half)
     }
 
-    /** The radius of its corners. */
-    fun corner(now: WindowShape): Float = (corner + now.rounder) * now.size
+    /** The radius of its corners. [zoom]: 1 for its unscaled corner radius. */
+    fun corner(now: WindowShape, zoom: Float = now.size): Float = (corner + now.rounder) * zoom
 
     /** The text that was there before, from the top left corner of what is there now. It stays in the middle and hangs at the top. */
     fun last(): Pair<GraphicsLayer, Float>? = before?.takeIf { !it.isReleased }?.let { it to (size.width - it.size.width) / 2f }
@@ -201,6 +209,8 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
 
     /** Is there at once, without its way. */
     fun appear() {
+        unpose()
+        kept = false
         motion.turn(true)
         motion.settle()
         out = true
@@ -213,7 +223,7 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
      * glass, and the programs that draw them. They stay with the GPU for a while after it, and the way only takes them. The glass must
      * not stay longer: with what is behind it, all of it would be drawn again.
      */
-    suspend fun pose() {
+    override suspend fun pose() {
         if (out) return
         motion.turn(true)
         motion.settle()
@@ -316,10 +326,74 @@ internal val LocalWindowGrowth = staticCompositionLocalOf<WindowGrowth?> { null 
 
 private val LocalWindowPage = staticCompositionLocalOf<WindowPage?> { null }
 
+/**
+ * Backdrop for glass children of a [WindowCard]. Reads [layer] directly without a second offscreen copy, and is only recorded when the
+ * window is resting or first drawn — never while scaling in/out and never while waiting unseen.
+ */
+@Stable
+private class WindowBackdrop(val layer: GraphicsLayer, private val growth: WindowGrowth) : Backdrop {
+    override val isCoordinatesDependent get() = true
+    var coords: LayoutCoordinates? by mutableStateOf(null)
+    private val probe = object : GraphicsLayerScope {
+        override var size = Size.Unspecified
+        override var density = 1f
+        override var fontScale = 1f
+        override var scaleX = 1f
+        override var scaleY = 1f
+        override var alpha = 1f
+        override var translationX = 0f
+        override var translationY = 0f
+        override var shadowElevation = 0f
+        override var ambientShadowColor = androidx.compose.ui.graphics.DefaultShadowColor
+        override var spotShadowColor = androidx.compose.ui.graphics.DefaultShadowColor
+        override var rotationX = 0f
+        override var rotationY = 0f
+        override var rotationZ = 0f
+        override var cameraDistance = androidx.compose.ui.graphics.DefaultCameraDistance
+        override var transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
+        override var shape: Shape = RectangleShape
+        override var clip = false
+        override var renderEffect: RenderEffect? = null
+        override var blendMode = BlendMode.SrcOver
+        override var colorFilter: ColorFilter? = null
+        override var compositingStrategy = LayerStrategy.Auto
+    }
+
+    override fun DrawScope.drawBackdrop(
+        density: Density, coordinates: LayoutCoordinates?, layerBlock: (GraphicsLayerScope.() -> Unit)?,
+    ) {
+        if (!growth.out || layer.size.width <= 1) return
+        val at = coordinates ?: return
+        val here = coords ?: return
+        withTransform({
+            if (layerBlock != null) {
+                probe.size = size
+                probe.density = density.density
+                probe.fontScale = density.fontScale
+                probe.scaleX = 1f
+                probe.scaleY = 1f
+                probe.layerBlock()
+                if (probe.scaleX != 0f && probe.scaleY != 0f && (probe.scaleX != 1f || probe.scaleY != 1f)) {
+                    scale(1f / probe.scaleX, 1f / probe.scaleY, Offset.Zero)
+                }
+            }
+            val offset = try {
+                here.localPositionOf(at)
+            } catch (_: Exception) {
+                at.positionInWindow() - here.positionInWindow()
+            }
+            translate(-offset.x, -offset.y)
+        }) {
+            drawLayer(layer)
+        }
+    }
+}
+
 /** The content is as large as it will be at once, for fingers and TalkBack: only the glass goes after it, and shows as much of it as there is glass. */
 @Composable
 internal fun WindowCard(growth: WindowGrowth, modifier: Modifier, shape: RoundedRectangle, content: @Composable ColumnScope.() -> Unit) {
-    val panel = rememberLayerBackdrop()
+    val glassLayer = rememberGraphicsLayer()
+    val panel = remember(glassLayer, growth) { WindowBackdrop(glassLayer, growth) }
     val page = remember(growth) { growth.page() }
     DisposableEffect(page) { onDispose { growth.left(page) } }
     Layout(
@@ -412,7 +486,9 @@ private fun Modifier.windowInk(page: WindowPage): Modifier = this
     // The content in a layer of its own, or each step of the way would draw it again
     .graphicsLayer()
     .drawWithContent {
-        page.picture.record { this@drawWithContent.drawContent() }
+        if (!page.growth.kept || page.picture.size == IntSize.Zero) {
+            page.picture.record { this@drawWithContent.drawContent() }
+        }
         if (!page.growth.poses && !page.growth.kept) page.drawn = true
         drawLayer(page.picture)
     }
@@ -423,12 +499,14 @@ private fun Modifier.windowInk(page: WindowPage): Modifier = this
  */
 private fun veil(haze: Float): RenderEffect? {
     if (!GlassSupport.blur || Build.VERSION.SDK_INT < 31) return null
-    val blur = blurOf(haze)?.asAndroidRenderEffect()
-    return (if (blur != null) AndroidRenderEffect.createColorFilterEffect(Brighter, blur) else AndroidRenderEffect.createColorFilterEffect(Brighter))
-        .asComposeRenderEffect()
+    val blur = blurOf(haze)?.asAndroidRenderEffect() ?: return BrighterEffect
+    return AndroidRenderEffect.createColorFilterEffect(Brighter, blur).asComposeRenderEffect()
 }
 
 private val Brighter by lazy { ColorMatrixColorFilter(AndroidColorMatrix().apply { setScale(1f, 1f, 1f, 1.12f) }) }
+private val BrighterEffect by lazy {
+    if (Build.VERSION.SDK_INT >= 31) AndroidRenderEffect.createColorFilterEffect(Brighter).asComposeRenderEffect() else null
+}
 
 /** A shape of the kit anywhere in an element. */
 internal data class Placed(private val at: Rect, private val r: Float) : Shape {
@@ -442,7 +520,7 @@ internal data class Placed(private val at: Rect, private val r: Float) : Shape {
 
 /** At rest it looks as [GlassKind.Dialog] in [GlassShapes.Dialog] over a screen as dark as [PopupLook.glassDim]. */
 @Composable
-private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Modifier {
+private fun Modifier.windowGlass(growth: WindowGrowth, panel: WindowBackdrop): Modifier {
     val backdrop = LocalGlassBackdrop.current
     val light = LocalGlassLight.current
     val kind = GlassKind.Dialog
@@ -470,6 +548,7 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
         remember(backdrop, light, growth, panel, shadow) {
             var element = Size.Zero
             Modifier
+                .onGloballyPositioned { if (it.isAttached) panel.coords = it }
                 .graphicsLayer {
                     alpha = growth.now(this).there
                     // Not as one picture, which would cut the shadow off
@@ -481,10 +560,26 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
                 }
                 .drawBehind {
                     val now = growth.now(this)
-                    val at = growth.box(size, now)
-                    val r = growth.corner(now)
-                    inset(at.left, at.top, size.width - at.right, size.height - at.bottom) { shadow.under(this, r) }
-                    if (!GlassSupport.shader) line(at, r, -RimLook.DarkWide.toPx(), 0f, Color.Black.copy(alpha = RimLook.Dark))
+                    // Scale the cached full-size shadow instead of re-blurring and re-allocating its texture on every pop-in frame
+                    val full = growth.box(size, now, zoom = 1f)
+                    val fullR = growth.corner(now, zoom = 1f)
+                    scale(now.size, now.size, pivot = full.center) {
+                        inset(full.left, full.top, size.width - full.right, size.height - full.bottom) { shadow.under(this, fullR) }
+                    }
+                    if (!GlassSupport.shader) {
+                        val at = growth.box(size, now)
+                        line(at, growth.corner(now), -RimLook.DarkWide.toPx(), 0f, Color.Black.copy(alpha = RimLook.Dark))
+                    }
+                }
+                .drawWithContent {
+                    // Record once for child glass when resting or first drawn; avoid double-blur and keep children/windowInk cached while scaling
+                    val now = growth.now(this)
+                    if (!now.moves || panel.layer.size.width <= 1) {
+                        panel.layer.record { this@drawWithContent.drawContent() }
+                        drawLayer(panel.layer)
+                    } else {
+                        drawContent()
+                    }
                 }
                 .drawBackdrop(
                     backdrop = backdrop,
@@ -505,12 +600,15 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: LayerBackdrop): Mo
                     },
                     highlight = null,
                     shadow = null,
-                    exportedBackdrop = panel,
-                    // Only the part with glass on it is worked out: until the library has drawn what is behind, the clip stays
+                    exportedBackdrop = null,
+                    // Clip to the fixed full-size box (+overshoot) so Skia reuses one Vulkan blur texture size across every pop-in frame
                     onDrawBehind = {
-                        val at = growth.box(size, growth.now(this)).inflate(2f)
+                        val at = growth.box(size, growth.now(this), zoom = 1.04f).inflate(2f)
                         drawContext.canvas.save()
-                        drawContext.canvas.clipRect(at.left, at.top, at.right, at.bottom)
+                        drawContext.canvas.clipRect(
+                            at.left.coerceAtLeast(0f), at.top.coerceAtLeast(0f),
+                            at.right.coerceAtMost(size.width), at.bottom.coerceAtMost(size.height),
+                        )
                     },
                     onDrawSurface = {
                         drawContext.canvas.restore()

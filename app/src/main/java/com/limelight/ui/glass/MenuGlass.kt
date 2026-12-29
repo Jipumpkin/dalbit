@@ -101,7 +101,9 @@ private const val PressLight = 0.16f
 
 /** A menu on its way out of [button], or back into it. What it looks like is read while drawing. */
 @Stable
-internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineScope, private val context: GraphicsContext) : Growth {
+internal class MenuGrowth(
+    val button: PopupButton, private val scope: CoroutineScope, private val context: GraphicsContext, attached: Boolean = true,
+) : Growth {
     private val motion = MenuMotion()
     /** Goes up with every step: the numbers of [motion] are not watched by themselves. */
     private var steps by mutableIntStateOf(0)
@@ -113,6 +115,14 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
     /** The button is not there itself. */
     override var out by mutableStateOf(false)
         private set
+    /** It is drawn unseen to warm its shaders and text before the first open. */
+    var poses by mutableStateOf(false)
+        private set
+    /** It has been pre-warmed, and keeps its text layer until opened. */
+    var kept by mutableStateOf(false)
+        private set
+    /** Visible to the user (not pre-warming unseen). */
+    val visible: Boolean get() = out && !poses
     var moving by mutableStateOf(false)
         private set
     /** An item may be where the button was. Before it moves it is there too, but not seen. */
@@ -143,8 +153,10 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
     val hand get() = button.hand
 
     init {
-        button.menu = this
-        hand.wake = { if (out) go() }
+        if (attached) {
+            button.menu = this
+            hand.wake = { if (visible) go() }
+        }
     }
 
     /** Where the button is just now, or was last; [or] if it never was anywhere. */
@@ -161,7 +173,7 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
             unit = density.density
             motion.lay(start(place), place, unit)
             // In another window it is where it belongs at once
-            if (!out || motion.unseen || limits != this.limits || last == Rect.Zero) {
+            if (!visible || motion.unseen || limits != this.limits || last == Rect.Zero) {
                 motion.fits()
                 was = null
             } else if (place != last) {
@@ -241,12 +253,45 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
     /** How much larger the button is drawn than it is laid out. */
     fun zoom(density: Density): Float = button.zoom * (button.press?.let { density.pressMove(it, from.size).scaleX } ?: 1f)
 
+    override suspend fun pose() {
+        if (out) return
+        poses = true
+        out = true
+        // Frame 1: warm DropletShader, ShadowShader, CutShader
+        motion.turn(true)
+        motion.step(0.08)
+        steps++
+        try {
+            withFrameNanos {}
+            // Frames 2-3: warm BoxShader and resting menu text layer
+            motion.settle()
+            steps++
+            repeat(2) { withFrameNanos {} }
+        } finally {
+            unpose()
+        }
+    }
+
+    private fun unpose() {
+        if (!poses) return
+        motion.turn(false)
+        motion.settle()
+        poses = false
+        kept = true
+        out = false
+        steps++
+    }
+
     override suspend fun run(open: Boolean) {
+        unpose()
         if (open) {
+            button.menu = this
+            hand.wake = { if (visible) go() }
             button.leaves = false
             if (!out) fresh = true
             if (!fresh) listen()
         }
+        kept = false
         hand.turn(open)
         motion.turn(open, melts = button.leaves)
         go()
@@ -336,7 +381,7 @@ internal class MenuPage(private val growth: MenuGrowth, val picture: GraphicsLay
     /** Keeps a picture of the content, for when other content comes in its place. */
     val kept = Modifier.drawWithContent {
         picture.record { this@drawWithContent.drawContent() }
-        if (growth.out) drawn = true
+        if (growth.visible) drawn = true
         drawLayer(picture)
     }
 }
@@ -427,7 +472,8 @@ private fun MenuShape.blobs(by: Offset): Shape = Blobs(box.translate(by), round(
 private fun Modifier.menuInk(growth: MenuGrowth): Modifier = this
     .graphicsLayer {
         // In its full size before it comes, or the keyboard would find nothing in it to start on
-        if (!growth.out) { alpha = 0f; return@graphicsLayer }
+        if (!growth.out && !growth.kept) { alpha = 0f; return@graphicsLayer }
+        if (growth.kept) { alpha = 1f; clip = false; return@graphicsLayer }
         val now = growth.now(this)
         // On its way the shader cuts it. It has no bounds of its own: where nothing else sets them the system works it out for the whole
         // screen, in two pictures of 40 MB, which the first frame with text in it had to wait for (TB390FU, 2026-12-29)
@@ -436,7 +482,17 @@ private fun Modifier.menuInk(growth: MenuGrowth): Modifier = this
         clip = true
     }
     .graphicsLayer {
-        if (!growth.out) return@graphicsLayer
+        if (!growth.out && !growth.kept) return@graphicsLayer
+        if (growth.kept) {
+            translationX = 0f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+            alpha = 1f
+            renderEffect = null
+            compositingStrategy = CompositingStrategy.Offscreen
+            return@graphicsLayer
+        }
         val now = growth.now(this)
         val move = now.box.center - growth.place.center
         translationX = move.x
@@ -448,7 +504,7 @@ private fun Modifier.menuInk(growth: MenuGrowth): Modifier = this
         else if (GlassSupport.shader && !now.plain && Build.VERSION.SDK_INT >= 33) cut(now, growth.place.size, this)
         else blurOf(now.haze)
         // As a picture while it changes its size: every letter would be drawn anew otherwise
-        compositingStrategy = if (growth.moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        compositingStrategy = if (growth.moving || growth.poses) CompositingStrategy.Offscreen else CompositingStrategy.Auto
     }
 
 /** The text that was there before, where the new one is. In the root. */
@@ -543,7 +599,20 @@ private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
                     val now = now()
                     val at = now.here()
                     if (!now.plain && GlassSupport.shader && Build.VERSION.SDK_INT >= 33) dropletShadow(now, growth.corner, lined())
-                    else inset(at.left, at.top, size.width - at.right, size.height - at.bottom) { shadow.under(this, now.round()) }
+                    else {
+                        // Scale the cached resting shadow so sub-pixel settling never re-blurs or re-allocates its texture
+                        val rest = growth.place.translate(-growth.corner)
+                        val sx = if (rest.width > 0f) at.width / rest.width else 1f
+                        val sy = if (rest.height > 0f) at.height / rest.height else 1f
+                        withTransform({
+                            translate(at.center.x - rest.center.x, at.center.y - rest.center.y)
+                            scale(sx, sy, pivot = rest.center)
+                        }) {
+                            inset(rest.left, rest.top, size.width - rest.right, size.height - rest.bottom) {
+                                shadow.under(this, GlassShapes.Menu.cornerRadius.toPx())
+                            }
+                        }
+                    }
                     if (!GlassSupport.shader) line(at, now.round(), -RimLook.DarkWide.toPx(), 0f, Color.Black.copy(alpha = RimLook.Dark))
                 }
                 .drawBackdrop(
@@ -556,11 +625,19 @@ private fun Modifier.menuGlass(growth: MenuGrowth): Modifier {
                     },
                     highlight = null,
                     shadow = null,
-                    // Only the part with glass on it is worked out: until the library has drawn what is behind, the clip stays
+                    // Fixed clip per phase: avoids per-frame Skia Vulkan blur reallocations while keeping plain settling tight (-35% blur pixels)
                     onDrawBehind = {
-                        val at = now().all.translate(-growth.corner).inflate(2f)
+                        val s = now()
+                        val clip = when {
+                            !GlassSupport.shader -> s.all.translate(-growth.corner).inflate(2f)
+                            s.plain && growth.place != Rect.Zero -> growth.place.translate(-growth.corner).inflate(14.dp.toPx())
+                            else -> null
+                        }
                         drawContext.canvas.save()
-                        drawContext.canvas.clipRect(at.left, at.top, at.right, at.bottom)
+                        if (clip != null) drawContext.canvas.clipRect(
+                            clip.left.coerceAtLeast(0f), clip.top.coerceAtLeast(0f),
+                            clip.right.coerceAtMost(size.width), clip.bottom.coerceAtMost(size.height),
+                        )
                     },
                     onDrawSurface = {
                         drawContext.canvas.restore()

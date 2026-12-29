@@ -100,12 +100,16 @@ fun showPcDetails(
 
 /** They may be asked for next: the menu that leads to them is open. Null when it has gone. */
 internal fun expectPcDetails(activity: Activity, binder: ComputerManagerService.ComputerManagerBinder?, uuid: String?, fallback: ComputerDetails?) {
+    val computer = if (uuid != null) binder?.getComputer(uuid) ?: fallback else null
+    if (uuid != null && computer != null && waiting?.shows(activity, binder, uuid, computer) == true) return
     waiting?.forget()
     waiting = null
-    if (uuid != null && (binder?.getComputer(uuid) ?: fallback) != null) waiting = PcDetailsWindow(activity, binder, uuid, fallback).also { it.ahead() }
+    if (uuid != null && computer != null) waiting = PcDetailsWindow(activity, binder, uuid, fallback).also { it.ahead() }
 }
 
-private var waiting: PcDetailsWindow? = null
+private var waiting by mutableStateOf<PcDetailsWindow?>(null)
+
+internal fun hasExpectedPcDetails(): Boolean = waiting != null
 
 private class Edit(val slot: Int, val label: String, val editable: Boolean, val hasValue: Boolean)
 

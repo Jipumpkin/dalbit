@@ -67,6 +67,7 @@ class GlassLuminance internal constructor(internal val layer: GraphicsLayer, sta
             for (change in changes) {
                 // A scroll or an opening panel redraws every card's glass on each frame, with the same picture behind it
                 while (true) delay((changedAt + SETTLED - SystemClock.uptimeMillis()).takeIf { it > 0 } ?: break)
+                quiet()
                 changes.tryReceive()
                 if (layer.size == IntSize.Zero) continue
                 // Reading back holds the main thread until the render thread is done. All cards at once kept a panel

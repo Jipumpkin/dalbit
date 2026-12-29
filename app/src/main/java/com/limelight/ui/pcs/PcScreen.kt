@@ -123,11 +123,13 @@ import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.quiet
 import com.limelight.ui.glass.rememberDalbitStatus
 import com.limelight.ui.glass.withoutKeyboard
+import com.limelight.ui.settings.ExpectPresets
 import com.limelight.ui.settings.SettingsOver
 import com.limelight.ui.settings.UnderSettings
-import com.limelight.ui.settings.ExpectPresets
 import com.limelight.ui.settings.WithSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /*
  * The PC list (prototype "PC 목록", "PC 검색 중·없음"): a full-width row per PC with its status,
@@ -265,29 +267,38 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
             }
 
             AddPcPopup(model.adding, soon = model.addingSoon)
-            ExpectAddPc(model, actions)
+            var menusReady by remember { mutableStateOf(false) }
+            ExpectAhead(model, actions, pcs.firstOrNull()) { menusReady = true }
             // Nothing closes it: it goes when the PC has answered
             GlassPopup(model.pairing, {}) { PairingCard(it, actions) }
 
             val cancel = remember { FocusRequester() }
+            val firstCard = pcs.firstOrNull()
+            val cardSoon = remember(menusReady, firstCard) {
+                firstCard?.takeIf { menusReady }?.let { CardPage(it, buttons.getOrPut(it.uuid, ::CardButtons).menu) }
+            }
             GlassPopup(
                 page, { page = null }, { if (it.ask == null) PopupLook.Menu else PopupLook.Ask }, { it.button },
                 first = { cancel.takeIf { _ -> it.ask != null } },
+                soon = cardSoon,
             ) { shown ->
                 if (shown.ask == null) CardMenu(shown.card, actions, ask = { page = shown.copy(ask = it) }) { page = null }
                 else CardAsk(shown, cancel, { page = null }, actions)
             }
             val menu = page?.takeIf { it.ask == null }?.card
             LaunchedEffect(menu) {
-                // After the menu, whose way must not wait for this
+                // Only switch pre-warmed details if the user opened a different PC's menu
                 if (menu != null) {
                     delay(300)
                     quiet(soon = true)
+                    actions.expectDetails(menu)
                 }
-                actions.expectDetails(menu)
             }
             DisposableEffect(Unit) { onDispose { actions.expectDetails(null) } }
-            GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more }) {
+            GlassPopup(
+                Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more },
+                soon = Unit.takeIf { menusReady },
+            ) {
                 MoreMenu(actions) { moreOpen = false }
             }
             ExpectPresets(moreOpen)
@@ -295,16 +306,54 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
     }
 }
 
-/** Has the window to add a PC made, after the settings, which come first. On its own: the list must not be composed anew when those open. */
+/** Pre-warms windows, menus, and text-field classes staggered during idle after the settings screen is ready. */
 @Composable
-private fun ExpectAddPc(model: PcListModel, actions: PcScreenActions) {
+private fun ExpectAhead(model: PcListModel, actions: PcScreenActions, firstPc: PcCard?, onMenusReady: () -> Unit) {
     val over = LocalScreenPlace.current?.over ?: return
-    val rests by remember(over) { derivedStateOf { over.made && !over.open } }
+    val context = LocalContext.current
+    val rests by remember(over) { derivedStateOf { over.made && over.waits } }
     if (rests && model.adding == null && model.addingSoon == null) LaunchedEffect(Unit) {
-        delay(700)
+        delay(600)
         quiet()
         actions.expectAddPc()
     }
+    if (rests) LaunchedEffect(Unit) {
+        delay(850)
+        quiet()
+        withContext(Dispatchers.IO) { warmTextFieldClasses(context) }
+        quiet()
+        onMenusReady()
+    }
+    // Re-warms PC details whenever it was consumed by an open, once the screen settles again
+    val needsDetails = rests && firstPc != null && !hasExpectedPcDetails()
+    if (needsDetails) LaunchedEffect(firstPc?.uuid) {
+        delay(1050)
+        quiet()
+        actions.expectDetails(firstPc)
+    }
+}
+
+private var textClassesWarm = false
+
+/** Pre-loads BasicTextField focus/IME classes and InputMethodManager binder off the main thread so the first text-field focus does not stall a 120Hz frame. */
+private fun warmTextFieldClasses(context: android.content.Context) {
+    if (textClassesWarm) return
+    textClassesWarm = true
+    runCatching {
+        val imm = context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.isActive
+    }
+    val names = arrayOf(
+        "androidx.compose.foundation.text.input.internal.LegacyTextInputMethodRequest",
+        "androidx.compose.foundation.text.input.internal.RecordingInputConnection",
+        "androidx.compose.foundation.text.input.internal.AndroidLegacyPlatformTextInputServiceAdapter",
+        "androidx.compose.foundation.text.input.internal.LegacyCursorAnchorInfoController",
+        "androidx.compose.ui.text.input.NullableInputConnectionWrapperApi34",
+        "androidx.compose.foundation.relocation.BringIntoViewResponderNode",
+        "androidx.compose.ui.text.android.CharSequenceCharacterIterator",
+        "androidx.core.view.SoftwareKeyboardControllerCompat",
+    )
+    for (name in names) runCatching { Class.forName(name) }
 }
 
 @Composable
