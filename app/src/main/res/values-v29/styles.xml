@@ -40,7 +40,5 @@
         <item name="android:popupMenuStyle">@style/DeckPopupMenu</item>
     </style>
 
-    <style name="SettingsTheme" parent="AppTheme">
-        <item name="preferenceTheme">@style/AppPreferenceTheme</item>
-    </style>
+    <style name="SettingsTheme" parent="AppTheme" />
 </resources>

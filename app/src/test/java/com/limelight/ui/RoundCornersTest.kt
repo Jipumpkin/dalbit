@@ -67,9 +67,6 @@ class RoundCornersTest {
             Known("GlassComponents.kt", "drawRoundRect(", 1, "the same"),
             Known("pref_seekbar_track.xml", "@dimen/corner_radius_extra_small", 3, "4dp"),
             Known("keyboard_opacity_preset_bg.xml", "@dimen/keyboard_popover_item_radius", 2, "1dp"),
-            // The old list of apps, which no screen shows any more
-            Known("app_grid_item.xml", "app:cardCornerRadius", 1, "never on a screen"),
-            Known("app_grid_item_small.xml", "app:cardCornerRadius", 1, "never on a screen"),
         )
 
         val InCode = Regex(

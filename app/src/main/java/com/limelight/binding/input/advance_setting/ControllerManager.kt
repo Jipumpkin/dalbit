@@ -18,8 +18,6 @@ import com.limelight.binding.input.advance_setting.superpage.SuperPagesControlle
 class ControllerManager(layout: FrameLayout, context: Context) {
     private val advanceSettingView: FrameLayout?
     private val fatherLayout: FrameLayout?
-    private val virtualElementsLayer: FrameLayout?
-    private var virtualElementsVisibilityBeforeKeyboard: Int? = null
     var pageConfigController: PageConfigController? = null
         get() {
             if (field == null) {
@@ -71,40 +69,10 @@ class ControllerManager(layout: FrameLayout, context: Context) {
         }
         private set
     val deckPanel: DeckPanel
-    private var keyboardUIControllerInstance: KeyboardUIController? = null
-    var keyboardUIController: KeyboardUIController?
-        get() {
-            if (keyboardUIControllerInstance == null) {
-                val layoutKeyboard =
-                    advanceSettingView!!.findViewById<FrameLayout?>(R.id.layer_6_keyboard)
-                if (layoutKeyboard != null) {
-                    keyboardUIControllerInstance = KeyboardUIController(advanceSettingView, object : KeyboardUIController.OnKeyboardEventListener {
-                        override fun sendKeyEvent(down: Boolean, keyCode: Short) {
-                            elementController?.sendKeyEvent(down, keyCode)
-                        }
-
-                        override fun rumbleSingleVibrator(lowFreq: Short, highFreq: Short, duration: Int) {
-                            elementController?.rumbleSingleVibrator(lowFreq, highFreq, duration)
-                        }
-
-                        override fun onKeyboardVisibilityChanged(visible: Boolean) {
-                            setVirtualElementsSuppressedByKeyboard(visible)
-                        }
-                    }, context)
-                }
-            }
-            return keyboardUIControllerInstance
-        }
-        set(value) { keyboardUIControllerInstance = value }
-
-    fun resetKeyboardInputState() {
-        keyboardUIControllerInstance?.resetInputState()
-    }
     private val context: Context
 
     init {
         advanceSettingView = layout.findViewById<FrameLayout?>(R.id.advance_setting_view)
-        virtualElementsLayer = advanceSettingView?.findViewById(R.id.layer_2_element)
         this.fatherLayout = layout
         this.context = context
         deckPanel = DeckPanel(context, this)
@@ -134,18 +102,4 @@ class ControllerManager(layout: FrameLayout, context: Context) {
     }
 
     fun isVisible(): Boolean = advanceSettingView?.visibility == View.VISIBLE
-
-    fun setVirtualElementsSuppressedByKeyboard(suppressed: Boolean) {
-        val layer = virtualElementsLayer ?: return
-        if (suppressed) {
-            if (virtualElementsVisibilityBeforeKeyboard == null) {
-                virtualElementsVisibilityBeforeKeyboard = layer.visibility
-            }
-            layer.visibility = View.GONE
-        } else {
-            val previousVisibility = virtualElementsVisibilityBeforeKeyboard ?: return
-            virtualElementsVisibilityBeforeKeyboard = null
-            layer.visibility = previousVisibility
-        }
-    }
 }
