@@ -51,7 +51,9 @@ internal class GlassMark(
     /** Where each item starts and how long it is. */
     private val slots: Map<Int, Pair<Float, Float>>,
     initialScale: Float, pressedScale: Float,
-    private val current: () -> Int, private val onOpen: (Int) -> Unit,
+    private val current: () -> Int,
+    private val selectable: (Int) -> Boolean = { true },
+    private val onOpen: (Int) -> Unit,
 ) {
     /** Its value is the place among the items, with fractions between two. */
     val motion = DampedDragAnimation(
@@ -62,34 +64,57 @@ internal class GlassMark(
     /** A tap on the item that is open already. */
     private var again = false
     private var opening: Job? = null
+    /** True while a finger is holding or dragging this highlight. */
+    var active = false
+        private set
+
+    private fun activeSlots(): Map<Int, Pair<Float, Float>> = slots.filterKeys(selectable)
 
     fun down(at: Float) {
         opening?.cancel()
-        item = nearestSlot(at, slots).coerceAtLeast(0)
+        val target = nearestSlot(at, activeSlots())
+        if (target < 0) return
+        active = true
+        item = target
         again = item == current() && motion.targetValue == item.toFloat()
         motion.press()
         motion.updateValue(item.toFloat())
     }
 
     fun slide(at: Float) {
+        val visible = activeSlots()
+        val target = nearestSlot(at, visible)
+        if (target < 0) return
         again = false
-        item = nearestSlot(at, slots).coerceAtLeast(0)
-        motion.updateValue(markAt(at, slots))
+        item = target
+        motion.updateValue(markAt(at, visible))
     }
 
-    fun up() = if (again || item != current()) open(item) else motion.animateToValue(item.toFloat())
+    fun up() {
+        active = false
+        if (!selectable(item)) cancel()
+        else if (again || item != current()) open(item)
+        else motion.animateToValue(item.toFloat())
+    }
 
     /** Goes back to the item that is open. */
-    fun cancel() = motion.animateToValue(current().toFloat())
+    fun cancel() {
+        active = false
+        motion.animateToValue(current().coerceAtLeast(0).toFloat())
+    }
 
     /** Goes to [item] and opens it there. */
     fun open(item: Int) {
+        if (!selectable(item)) {
+            cancel()
+            return
+        }
         opening?.cancel()
         opening = scope.launch {
             motion.press()
             motion.updateValue(item.toFloat())
             snapshotFlow { motion.value }.first { abs(it - item) < Near }
-            onOpen(item)
+            if (selectable(item)) onOpen(item)
             steadyFrames()
             motion.release()
         }
@@ -97,7 +122,7 @@ internal class GlassMark(
 
     /** Another item was opened from elsewhere. */
     fun follow(marked: Int) {
-        if (motion.targetValue != marked.toFloat()) motion.animateToValue(marked.toFloat())
+        if (!active && marked >= 0 && motion.targetValue != marked.toFloat()) motion.animateToValue(marked.toFloat())
     }
 }
 
@@ -106,16 +131,31 @@ internal class GlassMark(
  * a click for the keyboard and TalkBack.
  * @param place where a position is along the items.
  * @param scrolls a finger that moves on from there scrolls the list, unless it rests first.
+ * @param enabled false while another control owns the gesture, so simultaneous touches do not fight.
+ * @param onActive called when a finger begins or ends holding this highlight.
  * @param onSlide where the finger is while it slides, and null when it is gone.
  */
 internal fun Modifier.marks(
-    mark: GlassMark, place: (Offset) -> Float, scrolls: (Offset) -> Boolean = { false }, onSlide: (Offset?) -> Unit,
+    mark: GlassMark, place: (Offset) -> Float, scrolls: (Offset) -> Boolean = { false },
+    enabled: () -> Boolean = { true }, onActive: (Boolean) -> Unit = {}, onSlide: (Offset?) -> Unit,
 ): Modifier = pointerInput(mark) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (!enabled()) {
+            down.consume()
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.fastFirstOrNull { it.id == down.id }
+                event.changes.fastForEach { it.consume() }
+                if (change == null || !change.pressed) break
+            }
+            return@awaitEachGesture
+        }
         if (scrolls(down.position)) {
             if (!rests(down)) return@awaitEachGesture
+            if (!enabled()) return@awaitEachGesture
         } else down.consume()
+        onActive(true)
         mark.down(place(down.position))
         var letGo = false
         var slides = false
@@ -138,6 +178,7 @@ internal fun Modifier.marks(
             }
         } finally {
             onSlide(null)
+            onActive(false)
             if (letGo) mark.up() else mark.cancel()
         }
     }

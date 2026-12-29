@@ -3,8 +3,8 @@
 // which scrolls, also along with a drag that reaches its edge.
 package com.limelight.ui.glass
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -67,15 +68,20 @@ private const val ScrollPerSecond = 8f
 private const val MarkFill = 0.18f
 private const val StripFill = 0.10f
 
+private val CategorySpring = calmSpring(0.3f)
+private val CategorySlide = 6.dp
+
 /**
  * A scrolling column of rows with one glass highlight on the row [marked], which works as the one of a [CapsuleBar]: on a
  * change it lifts off as a clear lens, slides to the new row and settles there. Under a finger it swells and is on the row
  * nearest to that one, all the way until it is let go ([GlassMark]). Put the column in a [GlassPanel], which
  * the highlight samples, with an [inset] that has room for the swelling. [marked] -1: there is no highlight.
+ * Rows whose [visible] returns false collapse and fade out smoothly with a spring while preserving the highlight's coordinates.
  */
 @Composable
 internal fun GlassMarkColumn(
     count: Int, marked: Int, shape: Shape, inset: Dp, onClick: (Int) -> Unit, modifier: Modifier = Modifier, spacing: Dp = 2.dp,
+    visible: (Int) -> Boolean = { true }, enabled: () -> Boolean = { true }, onActive: (Boolean) -> Unit = {},
     row: @Composable (index: Int) -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -88,8 +94,22 @@ internal fun GlassMarkColumn(
     val density = LocalDensity.current
     val current by rememberUpdatedState(marked)
     val click by rememberUpdatedState(onClick)
+    val isRowVisible by rememberUpdatedState(visible)
+    val canDrag by rememberUpdatedState(enabled)
+    val activeChanged by rememberUpdatedState(onActive)
+    val shown = remember(count) { List(count) { Animatable(if (visible(it)) 1f else 0f) } }
+    val fullHeights = remember(count) { FloatArray(count) }
+    for (i in 0 until count) {
+        val show = visible(i)
+        LaunchedEffect(show) { shown[i].animateTo(if (show) 1f else 0f, CategorySpring) }
+    }
     // The scales run from 0 to 1 here: how much of [Swell] there is
-    val held = remember(scope, count) { GlassMark(scope, count, marked, slots, initialScale = 0f, pressedScale = 1f, { current }) { click(it) } }
+    val held = remember(scope, count) {
+        GlassMark(
+            scope, count, marked.coerceAtLeast(0), slots, initialScale = 0f, pressedScale = 1f,
+            current = { current }, selectable = { isRowVisible(it) }, onOpen = { click(it) },
+        )
+    }
     val mark = held.motion
     LaunchedEffect(held, marked) { held.follow(marked) }
     val finger = remember(held) {
@@ -99,7 +119,13 @@ internal fun GlassMarkColumn(
         Modifier.marks(
             held, place,
             // The marked row is there to be moved. What is only a row too long scrolls well enough at the edges
-            scrolls = { at -> nearestSlot(place(at), slots).let { it != current && scroll.maxValue > (slots[it]?.second ?: 0f) } },
+            scrolls = { at ->
+                nearestSlot(place(at), slots.filterKeys { isRowVisible(it) }).let {
+                    it != current && scroll.maxValue > (slots[it]?.second ?: 0f)
+                }
+            },
+            enabled = { canDrag() },
+            onActive = { activeChanged(it) },
             onSlide = edges::at,
         )
     }
@@ -112,6 +138,49 @@ internal fun GlassMarkColumn(
         return lerp(a.first, b.first, f) to lerp(a.second, b.second, f)
     }
 
+    val gapPx = with(density) { spacing.roundToPx() }
+    val slidePx = with(density) { CategorySlide.toPx() }
+    fun Modifier.animatedRow(i: Int, show: Boolean, recordSlot: Boolean): Modifier {
+        val anim = shown[i]
+        val gap = if (i > 0) gapPx else 0
+        return this
+            .fillMaxWidth()
+            .then(
+                if (recordSlot) Modifier.onPlaced { coords ->
+                    if (show) {
+                        val p = anim.value
+                        val y = coords.positionInParent().y + (gap * p).fastRoundToInt()
+                        val h = fullHeights[i].takeIf { it > 0f } ?: (coords.size.height - gap).coerceAtLeast(0).toFloat()
+                        slots[i] = y to h
+                    }
+                } else Modifier
+            )
+            .layout { measurable, constraints ->
+                val p = anim.value
+                val placeable = measurable.measure(constraints)
+                if (recordSlot) fullHeights[i] = placeable.height.toFloat()
+                val fullH = placeable.height + gap
+                val h = (fullH * p).fastRoundToInt().coerceAtLeast(0)
+                layout(placeable.width, h) {
+                    if (h > 0) {
+                        val slide = ((1f - p) * -slidePx).fastRoundToInt()
+                        placeable.place(0, (gap * p).fastRoundToInt() + slide)
+                    }
+                }
+            }
+            .graphicsLayer {
+                val p = anim.value
+                clip = p < 1f
+                alpha = p
+                if (p < 1f) {
+                    val s = lerp(0.96f, 1f, p)
+                    scaleX = s
+                    scaleY = s
+                }
+            }
+            .then(if (!show) Modifier.clearAndSetSemantics {} else Modifier)
+    }
+
     val rows = rememberLayerBackdrop()
     Box(modifier.scrollEdgeFade(scroll).then(if (marked < 0) Modifier else finger).verticalScroll(scroll).padding(inset)) {
         // An invisible copy of the rows, recorded for the lens. It lies under them: they take the taps. Only the lens shows the
@@ -122,21 +191,33 @@ internal fun GlassMarkColumn(
                 drawOutline(strip, Color.White, alpha = StripFill)
                 drawOutline(strip, Color.White, alpha = 0.7f * mark.pressProgress, style = Stroke(1.dp.toPx()))
             },
-            verticalArrangement = Arrangement.spacedBy(spacing),
-        ) { repeat(count) { Box(Modifier.fillMaxWidth()) { row(it) } } }
-
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
+        ) {
             repeat(count) { i ->
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .onPlaced { slots[i] = it.positionInParent().y to it.size.height.toFloat() }
-                        .onFocusChanged { if (it.isFocused) focused = i else if (focused == i) focused = -1 }
-                        // With a highlight, that answers the finger
-                        .pressable({ if (marked < 0) onClick(i) else held.open(i) }, role = Role.Tab, shape = shape, answers = marked < 0)
-                        .then(if (marked < 0 || i == marked) Modifier else Modifier.hoverVeil(shape))
-                        .clip(shape),
-                ) { row(i) }
+                val show = visible(i)
+                val present by remember(i, show) { derivedStateOf { show || shown[i].value > 0f } }
+                if (present) {
+                    Box(Modifier.animatedRow(i, show, recordSlot = false)) { row(i) }
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth()) {
+            repeat(count) { i ->
+                val show = visible(i)
+                val present by remember(i, show) { derivedStateOf { show || shown[i].value > 0f } }
+                if (present) {
+                    Box(Modifier.animatedRow(i, show, recordSlot = true)) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { if (it.isFocused) focused = i else if (focused == i) focused = -1 }
+                                // With a highlight, that answers the finger
+                                .pressable({ if (marked < 0) onClick(i) else held.open(i) }, enabled = show, role = Role.Tab, shape = shape, answers = marked < 0)
+                                .then(if (marked < 0 || i == marked || !show) Modifier else Modifier.hoverVeil(shape))
+                                .clip(shape),
+                        ) { row(i) }
+                    }
+                }
             }
         }
 

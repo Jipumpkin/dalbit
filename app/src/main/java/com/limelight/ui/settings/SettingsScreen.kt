@@ -80,6 +80,7 @@ import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
 import com.limelight.preferences.SettingGroup
 import com.limelight.preferences.SettingSpec
+import com.limelight.preferences.SettingsRegistry
 import com.limelight.profiles.ProfilesManager
 import com.limelight.ui.glass.*
 import com.limelight.ui.glass.withoutKeyboard
@@ -171,9 +172,17 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
 
     GlassScreen(onBack = onClose, wallpaper = { NightWallpaper() }) {
         val keyboard = comingKeyboard(searching)
+        var categoryDragging by remember { mutableStateOf(false) }
+        var scopeDragging by remember { mutableStateOf(false) }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
-            val scopeBar: @Composable () -> Unit = { ScopeBar(model) { show(SettingsDialog.PickPc) } }
+            val scopeBar: @Composable () -> Unit = {
+                ScopeBar(
+                    model,
+                    enabled = { !categoryDragging },
+                    onActive = { scopeDragging = it },
+                ) { show(SettingsDialog.PickPc) }
+            }
             val results = rememberSearchResults(model, query)
             BackHandler(enabled = compact && inGroup) { inGroup = false }
             BackHandler(enabled = searching) { model.query = null }
@@ -220,7 +229,10 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
                             Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 116.dp, bottom = 24.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            if (stage >= 1) Categories(model, Modifier.width(236.dp).fillMaxHeight(), marked = true) {}
+                            if (stage >= 1) Categories(
+                                model, Modifier.width(236.dp).fillMaxHeight(), marked = true,
+                                enabled = { !scopeDragging }, onActive = { categoryDragging = it },
+                            ) {}
                             else Spacer(Modifier.width(236.dp).fillMaxHeight())
                             if (stage >= 2) SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false, waits = waits) { show(it) }
                             else Spacer(Modifier.weight(1f).fillMaxHeight())
@@ -306,11 +318,17 @@ private fun comingKeyboard(searching: Boolean): WindowInsets {
 
 /** Global and PC; the app joins them when the settings were opened from its menu. Which PC or app it is, the title says. */
 @Composable
-private fun ScopeBar(model: SettingsModel, onPickPc: () -> Unit) {
+private fun ScopeBar(
+    model: SettingsModel,
+    enabled: () -> Boolean = { true },
+    onActive: (Boolean) -> Unit = {},
+    onPickPc: () -> Unit,
+) {
     val label = stringResource(R.string.settings_scope)
     CapsuleBar(
         selected = model.scope.ordinal, modifier = Modifier.semantics { contentDescription = label },
         asking = model.dialog == SettingsDialog.PickPc,
+        enabled = enabled, onActive = onActive,
     ) {
         CapsuleItem(stringResource(R.string.settings_scope_global), 0, model.scope == Scope.GLOBAL, onClick = model::openGlobal)
         val pcs = stringResource(R.string.settings_scope_pc)
@@ -349,14 +367,19 @@ private val PresetTileShape = RoundedRectangle(8.dp)
 // ---- categories ------------------------------------------------------------------------------
 
 @Composable
-private fun Categories(model: SettingsModel, modifier: Modifier, marked: Boolean, onOpen: () -> Unit) {
+private fun Categories(
+    model: SettingsModel, modifier: Modifier, marked: Boolean,
+    enabled: () -> Boolean = { true }, onActive: (Boolean) -> Unit = {}, onOpen: () -> Unit,
+) {
     GlassPanel(modifier) {
-        val groups = model.groups
-        val shown = if (marked) groups.indexOf(model.shownGroup) else -1
+        val allGroups = remember(model) { SettingGroup.entries.filter { SettingsRegistry.inGroup(it).any(model::available) } }
+        val active = model.groups
+        val shown = if (marked) allGroups.indexOf(model.shownGroup) else -1
         GlassMarkColumn(
-            groups.size, shown, CategoryShape, CategoryInset, { model.group = groups[it]; onOpen() }, Modifier.fillMaxWidth(),
+            allGroups.size, shown, CategoryShape, CategoryInset, { model.group = allGroups[it]; onOpen() }, Modifier.fillMaxWidth(),
+            visible = { allGroups[it] in active }, enabled = enabled, onActive = onActive,
         ) { i ->
-            val group = groups[i]
+            val group = allGroups[i]
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,

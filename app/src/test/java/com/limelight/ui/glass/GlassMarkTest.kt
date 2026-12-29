@@ -41,4 +41,12 @@ class GlassMarkTest {
         assertTrue(markAt(52f, rows) < 1f)
         assertTrue(markAt(96f, rows) > 1f)
     }
+
+    @Test
+    fun `hidden slots are skipped when finding the nearest item`() {
+        val visible = rows.filterKeys { it != 2 }
+        assertEquals(1, nearestSlot(140f, visible))
+        assertEquals(1f, markAt(140f, visible).coerceAtMost(1.08f), 0.0801f)
+        assertTrue(markAt(140f, visible) <= 1.0801f)
+    }
 }

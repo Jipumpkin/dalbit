@@ -95,12 +95,16 @@ fun CapsuleBar(
     modifier: Modifier = Modifier,
     tinted: Boolean = false,
     asking: Boolean = false,
+    enabled: () -> Boolean = { true },
+    onActive: (Boolean) -> Unit = {},
     content: @Composable CapsuleBarScope.() -> Unit,
 ) {
     val slots = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val clicks = remember { mutableMapOf<Int, () -> Unit>() }
     val count by remember { derivedStateOf { slots.size } }
     val current by rememberUpdatedState(selected)
+    val canDrag by rememberUpdatedState(enabled)
+    val activeChanged by rememberUpdatedState(onActive)
     val backdrop = LocalGlassBackdrop.current
     val glassOn = backdrop != null && !tinted && GlassSupport.shader
 
@@ -114,7 +118,12 @@ fun CapsuleBar(
     val inset = with(LocalDensity.current) { GlassShapes.CapsuleInset.toPx() }
     val finger = remember(mark) {
         var last = Float.NaN
-        Modifier.marks(mark, place = { it.x - inset }) { at ->
+        Modifier.marks(
+            mark,
+            place = { it.x - inset },
+            enabled = { canDrag() },
+            onActive = { activeChanged(it) },
+        ) { at ->
             val by = if (at == null || last.isNaN()) 0f else at.x - last
             last = at?.x ?: Float.NaN
             animationScope.launch {
