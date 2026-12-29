@@ -137,7 +137,7 @@ private const val LANGUAGE = "list_languages"
 internal fun storedLanguage(context: Context): String = PreferenceConfiguration.readPreferences(context).language
 
 /** Closes the settings. The screens behind keep their old language, so a new one restarts the app's first screen. */
-internal fun leaveSettings(activity: ComponentActivity, model: SettingsModel) {
+internal fun leaveSettings(activity: ComponentActivity, model: SettingsModel, close: () -> Unit) {
     val language = storedLanguage(activity)
     if (language != model.languageAtStart) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -150,7 +150,7 @@ internal fun leaveSettings(activity: ComponentActivity, model: SettingsModel) {
             exitProcess(0)
         }
     }
-    activity.finish()
+    close()
 }
 
 @Composable

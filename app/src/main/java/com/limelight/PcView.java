@@ -76,7 +76,7 @@ import org.xmlpull.v1.XmlPullParserException;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-public class PcView extends AppCompatActivity implements PcScreenActions {
+public class PcView extends AppCompatActivity implements PcScreenActions, com.limelight.ui.settings.UnderSettings {
     private PcListModel model;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
@@ -314,7 +314,8 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
         // Back from the settings, a stream or the details: the per-PC counts may have changed
         if (model != null) model.refreshAll();
 
-        inForeground = true;
+        // With the settings open it stays as under another activity
+        inForeground = !com.limelight.ui.settings.SettingsOver.isOpen(this);
         startComputerUpdates();
         syncDebugPc();
     }
@@ -687,6 +688,31 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
         if (model != null) model.upsert(details);
     }
 
+    // To give a text field the focus waited for the system's autofill, 6 to 18 ms in the middle of its window's way. Nothing that is
+    // typed here is anything it could know: addresses, names and codes for one time. That of a context without an activity does nothing.
+    @Override
+    public Object getSystemService(String name) {
+        if (!"autofill".equals(name)) return super.getSystemService(name);
+        if (noAutofill == null) noAutofill = getBaseContext().createConfigurationContext(getResources().getConfiguration());
+        return noAutofill.getSystemService(name);
+    }
+
+    private android.content.Context noAutofill;
+
+    // As under another activity
+    @Override
+    public void onSettingsOpen() {
+        inForeground = false;
+        stopComputerUpdates(false);
+    }
+
+    @Override
+    public void onSettingsClosed() {
+        inForeground = true;
+        model.refreshAll();
+        startComputerUpdates();
+    }
+
     // ---- PcScreenActions: what the Compose list asks for ----
 
     @Override
@@ -706,11 +732,26 @@ public class PcView extends AppCompatActivity implements PcScreenActions {
     }
 
     @Override
+    public void expectAddPc() {
+        if (model.getAddingSoon() == null) {
+            model.setAddingSoon(new PcAdder(this, new AddPcModel(), () -> model.setAdding(null)));
+        }
+    }
+
+    @Override
+    public void expectDetails(PcCard card) {
+        com.limelight.ui.pcs.PcDetailsScreenKt.expectPcDetails(this, managerBinder,
+                card == null ? null : card.getUuid(), card == null ? null : card.getDetails());
+    }
+
+    @Override
     public void addPc() {
         if (model.getAdding() != null) {
             return;
         }
-        PcAdder adder = new PcAdder(this, new AddPcModel(), () -> model.setAdding(null));
+        expectAddPc();
+        PcAdder adder = model.getAddingSoon();
+        model.setAddingSoon(null);
         model.setAdding(adder);
         if (managerBinder != null) {
             adder.start(managerBinder);

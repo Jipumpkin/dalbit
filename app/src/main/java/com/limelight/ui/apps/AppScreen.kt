@@ -143,6 +143,9 @@ import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
 import com.limelight.ui.glass.melt
 import com.limelight.ui.glass.scrollEdgeFade
+import com.limelight.ui.settings.SettingsOver
+import com.limelight.ui.settings.UnderSettings
+import com.limelight.ui.settings.WithSettings
 
 /*
  * The app list (prototype "앱 목록", "숨긴 앱 보기", "앱 세부정보"): the selected app's cover art as
@@ -154,7 +157,8 @@ import com.limelight.ui.glass.scrollEdgeFade
 fun showAppScreen(activity: ComponentActivity, model: AppListModel, actions: AppScreenActions) {
     activity.enableEdgeToEdge()
     hideSystemStatusBar(activity)
-    activity.setContent { AppScreen(model, actions) }
+    val settings = SettingsOver.on(activity).also { it.under = activity as? UnderSettings }
+    activity.setContent { WithSettings(activity, settings) { AppScreen(model, actions) } }
 }
 
 private val CardShape = RoundedRectangle(32.dp)

@@ -77,6 +77,7 @@ import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.colorFilter
 import com.kyant.backdrop.effects.runtimeShaderEffect
+import com.limelight.ui.glass.liquid.GlassMoves
 import com.limelight.ui.glass.liquid.RimLook
 import com.limelight.ui.glass.liquid.UISensor
 import com.limelight.ui.glass.liquid.pressMove
@@ -292,6 +293,7 @@ internal class MenuGrowth(val button: PopupButton, private val scope: CoroutineS
                 }
                 last = it
                 steps++
+                GlassMoves.step()
             }
         }
         moving = false
@@ -427,9 +429,10 @@ private fun Modifier.menuInk(growth: MenuGrowth): Modifier = this
         // In its full size before it comes, or the keyboard would find nothing in it to start on
         if (!growth.out) { alpha = 0f; return@graphicsLayer }
         val now = growth.now(this)
-        // On its way the shader cuts it
-        if (GlassSupport.shader && !now.plain) return@graphicsLayer
-        shape = if (now.plain) Blob(now.box.translate(-growth.place.topLeft), now.r) else now.blobs(-growth.place.topLeft)
+        // On its way the shader cuts it. It has no bounds of its own: where nothing else sets them the system works it out for the whole
+        // screen, in two pictures of 40 MB, which the first frame with text in it had to wait for (TB390FU, 2026-12-29)
+        shape = if (GlassSupport.shader && !now.plain) Blob(now.all.translate(-growth.place.topLeft).inflate(2f), 0f)
+        else if (now.plain) Blob(now.box.translate(-growth.place.topLeft), now.r) else now.blobs(-growth.place.topLeft)
         clip = true
     }
     .graphicsLayer {

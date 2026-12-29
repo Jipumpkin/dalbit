@@ -42,6 +42,7 @@ import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.limelight.ui.glass.liquid.GlassMoves
 import kotlin.math.PI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,12 @@ internal fun part(p: Float, from: Float, to: Float): Float = ((p - from) / (to -
 
 private val ScreenSpring = calmSpring(0.36f)
 
+/**
+ * For a picture that is to be there already when it is first seen. Of one with an alpha of 0 the system lets go, and makes and draws it
+ * anew then. This is less than half a step of a color.
+ */
+internal const val Unseen = 0.0015f
+
 /** False when the system's animations are off: then screens and panels are simply there. */
 internal fun animationsOn(activity: Activity): Boolean =
     if (Build.VERSION.SDK_INT >= 26) ValueAnimator.areAnimatorsEnabled()
@@ -68,7 +75,11 @@ internal fun animationsOn(activity: Activity): Boolean =
  * old content fades and shrinks a hair, the new one rises. All of it runs from where it is, so it can turn round midway.
  */
 @Stable
-internal class ScreenMotion(private val scope: CoroutineScope, private val page: GraphicsLayer, private val line: GraphicsLayer) {
+internal class ScreenMotion(
+    private val scope: CoroutineScope, private val page: GraphicsLayer, private val line: GraphicsLayer,
+    /** What it is, if it is not the screen of an activity but one over that. */
+    val over: OverScreen? = null,
+) {
     /** 0 while it is still to come, 1 when it is here. */
     private var here by mutableStateOf(Animatable(1f))
     /** 1 when the next screen is here. */
@@ -76,6 +87,27 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
     /** How far a back swipe has come. It stays there when the screen goes. */
     private val pulled = Animatable(0f)
     private val moving by derivedStateOf { here.value < 1f || covered.value > 0f || pulled.value > 0f }
+
+    /** The one that may stand over it. */
+    var under: OverScreen? = null
+    /** Nobody sees it yet, or while another one stands over it. */
+    val unseen: Boolean get() = over?.waits ?: (under?.stands == true)
+    /** Where the keyboard or gamepad was in it. Set by [GlassScreen]. */
+    var focus: FocusReturn? = null
+
+    /** What stands over its content comes with it: then all of it fades as the window of an activity would. Set by [GlassScreen]. */
+    var covers: () -> Boolean = { false }
+    /** How much there is of an [OverScreen] on its way. The one below has the same wallpaper and status line, which it leaves to that. */
+    private val share: Float get() = over?.there?.value ?: 1f
+    // Derived: what asks this while it draws would be drawn anew on each frame of the way, and with the wallpaper all glass over it
+    val asWindow by derivedStateOf { share < 1f && covers() }
+    val alone by derivedStateOf { share == 1f || covers() }
+    fun Modifier.window(): Modifier = if (over == null) this else graphicsLayer {
+        if (asWindow) {
+            alpha = share.coerceAtLeast(Unseen)
+            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+        }
+    }
 
     /** Waits until it stands still. */
     suspend fun arrived() { snapshotFlow { moving }.first { !it } }
@@ -91,7 +123,7 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
     var holds = false
 
     private var content: LayoutCoordinates? = null
-    private var lineAt = Offset.Zero
+    private var lineAt by mutableStateOf(Offset.Zero)
 
     /** For a screen that comes after another: call it before the first frame. */
     fun prepare() { here = Animatable(0f); comes = true }
@@ -102,13 +134,15 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
      * something that moves is made anew on each frame. False when the screen has been there before.
      */
     fun whole(): Boolean {
-        if (comes) here = Animatable(1f)
+        if (comes && here.value != 1f) here = Animatable(1f)
         return comes
     }
 
     fun rise() { comes = false; scope.launch { here.animateTo(1f, ScreenSpring) } }
     fun sink() { scope.launch { here.animateTo(0f, ScreenSpring) } }
     fun cover() { if (!holds) scope.launch { covered.animateTo(1f, ScreenSpring) } }
+    /** What came over it is all there: nobody would see the rest of its way. */
+    suspend fun covered() { if (covered.targetValue == 1f) covered.snapTo(1f) }
     fun pull(by: Float) { scope.launch { if (by > 0f) pulled.snapTo(by) else pulled.animateTo(0f, ScreenSpring) } }
     fun uncover() {
         if (covered.targetValue != 0f) scope.launch { steadyFrames(); covered.animateTo(0f, ScreenSpring) }
@@ -120,16 +154,19 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
      * Moving them with a graphicsLayer lost every other frame (bench on the emulator, 2026-12-24).
      */
     fun Modifier.around(): Modifier = drawWithContent {
+        if (moving) GlassMoves.step()
         val c = covered.value
         val back = pulled.value
-        page.alpha = (1f - part(c, 0f, 0.45f)) * lerp(1f, 0.8f, back)
+        page.alpha = (1f - part(c, 0f, 0.45f)) * lerp(1f, 0.8f, back) * if (alone) 1f else share.coerceAtLeast(Unseen)
         page.scaleX = lerp(1f, 0.985f, c) * lerp(1f, 0.94f, back)
         page.scaleY = page.scaleX
         page.translationY = 18.dp.toPx() * (1f - here.value)
-        page.compositingStrategy = if (moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        // Always, not only on the way: to make that picture took the first frame of the way three times as long as it has
+        page.compositingStrategy = CompositingStrategy.Offscreen
         drawContent()
-        // The status line stands still while the content moves: then it is drawn here, from the picture [still] keeps
-        if (moving) translate(lineAt.x, lineAt.y) { drawLayer(line) }
+        // The status line stands still while the content moves. It is always drawn here, from the picture [still] keeps: to put it back
+        // into that of the content at the end of the way was to draw all of that once more
+        if (alone) drawLine()
     }
 
     /** On the content. A layer of its own, or it would be drawn again with [around]; the wallpaper needs one too. */
@@ -138,15 +175,14 @@ internal class ScreenMotion(private val scope: CoroutineScope, private val page:
         drawLayer(page)
     }
 
+    private fun DrawScope.drawLine() = translate(lineAt.x, lineAt.y) { drawLayer(line) }
+
     /** The content as it is just now, for glass over it. */
-    fun DrawScope.picture() = drawLayer(page)
+    fun DrawScope.picture() { drawLayer(page); drawLine() }
 
     fun Modifier.still(): Modifier = onGloballyPositioned { at ->
         content?.takeIf { it.isAttached }?.let { lineAt = it.localPositionOf(at, Offset.Zero) }
-    }.drawWithContent {
-        line.record { this@drawWithContent.drawContent() }
-        if (!moving) drawLayer(line)
-    }
+    }.drawWithContent { line.record { this@drawWithContent.drawContent() } }
 }
 
 internal val LocalScreenMotion = staticCompositionLocalOf<ScreenMotion?> { null }
@@ -156,7 +192,8 @@ internal fun rememberScreenMotion(): ScreenMotion {
     val scope = rememberCoroutineScope()
     val page = rememberGraphicsLayer()
     val line = rememberGraphicsLayer()
-    return remember(scope, page, line) { ScreenMotion(scope, page, line) }
+    val over = LocalScreenPlace.current?.takeIf { it.above }?.over
+    return remember(scope, page, line, over) { ScreenMotion(scope, page, line, over) }
 }
 
 /** The screens that are up, the front one last. Main thread only. */
@@ -186,7 +223,16 @@ internal fun JoinScreens() {
     val activity = LocalActivity.current ?: return
     // Not again when the system makes the activity anew
     var entered by rememberSaveable { mutableStateOf(false) }
+    val over = motion.over
+    val place = LocalScreenPlace.current
     val from = remember(motion) {
+        if (over != null) {
+            over.own = motion
+            if (!over.stands) motion.prepare()
+            return@remember null
+        }
+        place?.over?.below = motion
+        motion.under = place?.over
         screens.lastOrNull()?.takeIf { !entered && animationsOn(activity) }?.also { motion.prepare() }
     }
     LaunchedEffect(motion) {
@@ -201,11 +247,17 @@ internal fun JoinScreens() {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(motion, lifecycle) {
         motion.joined = true
-        screens += motion
+        if (over == null) screens += motion
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> { motion.left = false; motion.stopped = false }
                 Lifecycle.Event.ON_STOP -> motion.stopped = true
+                else -> {}
+            }
+            // Over another one it only counts while it is open
+            if (over != null) when (event) {
+                Lifecycle.Event.ON_START -> screens += motion
+                Lifecycle.Event.ON_STOP -> screens -= motion
                 else -> {}
             }
             when (event) {

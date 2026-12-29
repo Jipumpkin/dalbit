@@ -1,6 +1,7 @@
 // 참고: docs/ui/디자인-결정.md 4절 (PC 카드의 슬라이더 버튼, 앱 메뉴의 "이 앱의 스트리밍 설정").
 package com.limelight.ui.settings
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import com.limelight.nvstream.http.ComputerDetails
@@ -37,7 +38,9 @@ object SettingsEntry {
                 .putExtra(PC_PORTS, pc.addresses.map { it.port }.toIntArray())
                 .putExtra(APP_KEY, app?.key).putExtra(APP_NAME, app?.name)
         }
-        context.startActivity(intent)
+        // In the window of the activity where that has room for them, which is all that open them now
+        val over = (context as? Activity)?.let(SettingsOver::of)
+        if (over != null) over.open(pc, app, presets, intent) else context.startActivity(intent)
     }
 
     /** Moves the model to the scope the intent names; stays global when it names none. */

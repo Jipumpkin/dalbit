@@ -91,8 +91,21 @@ fun showPcDetails(
     uuid: String,
     fallback: ComputerDetails?,
 ) {
-    if ((binder?.getComputer(uuid) ?: fallback) != null) PcDetailsWindow(activity, binder, uuid, fallback).open()
+    val computer = binder?.getComputer(uuid) ?: fallback ?: return
+    val ready = waiting?.takeIf { it.shows(activity, binder, uuid, computer) }
+    if (ready == null) waiting?.forget()
+    waiting = null
+    (ready ?: PcDetailsWindow(activity, binder, uuid, fallback)).open()
 }
+
+/** They may be asked for next: the menu that leads to them is open. Null when it has gone. */
+internal fun expectPcDetails(activity: Activity, binder: ComputerManagerService.ComputerManagerBinder?, uuid: String?, fallback: ComputerDetails?) {
+    waiting?.forget()
+    waiting = null
+    if (uuid != null && (binder?.getComputer(uuid) ?: fallback) != null) waiting = PcDetailsWindow(activity, binder, uuid, fallback).also { it.ahead() }
+}
+
+private var waiting: PcDetailsWindow? = null
 
 private class Edit(val slot: Int, val label: String, val editable: Boolean, val hasValue: Boolean)
 
@@ -106,7 +119,17 @@ private class PcDetailsWindow(
     private var edit by mutableStateOf<Edit?>(null)
     private var version by mutableIntStateOf(0)
 
+    /** What it was made of: the PC is asked all the time, and answers may have changed it since. */
+    private val made = (binder?.getComputer(uuid) ?: fallback).toString()
+
     fun open() { show() }
+
+    fun ahead() { expect() }
+
+    fun forget() { if (!open) drop() }
+
+    fun shows(activity: Activity, binder: ComputerManagerService.ComputerManagerBinder?, uuid: String, computer: ComputerDetails) =
+        expected && activity === this.activity && binder === this.binder && uuid == this.uuid && computer.toString() == made
 
     override val step: Any? get() = edit
 

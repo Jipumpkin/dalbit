@@ -58,7 +58,7 @@ import org.xmlpull.v1.XmlPullParserException;
  * The apps of one PC. The screen is Compose ({@link com.limelight.ui.apps.AppScreenKt}); this
  * activity keeps the data: polling the PC, starting and quitting apps, hiding, shortcuts.
  */
-public class AppView extends AppCompatActivity {
+public class AppView extends AppCompatActivity implements com.limelight.ui.settings.UnderSettings {
     private String uuidString;
     private ShortcutHelper shortcutHelper;
 
@@ -562,10 +562,28 @@ public class AppView extends AppCompatActivity {
         // Display a decoder crash notification if we've returned after a crash
         UiHelper.showDecoderCrashDialog(this);
 
+        // With the settings open it stays as under another activity
+        inForeground = !com.limelight.ui.settings.SettingsOver.isOpen(this);
+        startComputerUpdates();
+        refreshCards();
+    }
+
+    // As under another activity
+    @Override
+    public void onSettingsOpen() {
+        inForeground = false;
+        stopComputerUpdates();
+    }
+
+    @Override
+    public void onSettingsClosed() {
         inForeground = true;
         startComputerUpdates();
+        refreshCards();
+    }
 
-        // Back from a stream or the settings: no start in progress, settings may have changed
+    /** Back from a stream or the settings: no start in progress, settings may have changed. */
+    private void refreshCards() {
         model.setLaunchingId(-1);
         model.setEpoch(model.getEpoch() + 1);
         for (AppCard card : model.getApps()) {

@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,11 +63,14 @@ import androidx.compose.ui.unit.sp
 /** Turns while it is shown: take it out of the composition when the wait is over, or the screen never rests. */
 @Composable
 fun GlassSpinner(size: Dp = 16.dp, width: Dp = 2.dp) {
-    val turn by rememberInfiniteTransition(label = "spin").animateFloat(
+    val place = LocalScreenPlace.current
+    // Under another screen it is still there, but nobody sees it
+    val turn = if (place != null && !place.above && place.over.stands) remember { mutableFloatStateOf(0f) }
+    else rememberInfiniteTransition(label = "spin").animateFloat(
         0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "turn",
     )
     // Only the layer turns: what it is in is not drawn again
-    Canvas(Modifier.size(size).graphicsLayer { rotationZ = turn }) {
+    Canvas(Modifier.size(size).graphicsLayer { rotationZ = turn.value }) {
         val w = width.toPx()
         // Inside the box, unlike a stroke on its edge
         val arc = this.size.minDimension - w

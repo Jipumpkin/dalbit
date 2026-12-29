@@ -39,8 +39,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -102,6 +104,7 @@ import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.SideButton
+import com.limelight.ui.glass.LocalScreenPlace
 import com.limelight.ui.glass.StatusDot
 import com.limelight.ui.glass.glass
 import com.limelight.ui.glass.inner
@@ -117,8 +120,14 @@ import com.limelight.ui.glass.liquid.PressFeel
 import com.limelight.ui.glass.liquid.cardClickable
 import com.limelight.ui.glass.liquid.rememberCardPress
 import com.limelight.ui.glass.FocusScrollInsets
+import com.limelight.ui.glass.quiet
 import com.limelight.ui.glass.rememberDalbitStatus
 import com.limelight.ui.glass.withoutKeyboard
+import com.limelight.ui.settings.SettingsOver
+import com.limelight.ui.settings.UnderSettings
+import com.limelight.ui.settings.ExpectPresets
+import com.limelight.ui.settings.WithSettings
+import kotlinx.coroutines.delay
 
 /*
  * The PC list (prototype "PC 목록", "PC 검색 중·없음"): a full-width row per PC with its status,
@@ -130,7 +139,8 @@ import com.limelight.ui.glass.withoutKeyboard
 fun showPcScreen(activity: ComponentActivity, model: PcListModel, actions: PcScreenActions) {
     activity.enableEdgeToEdge()
     hideSystemStatusBar(activity)
-    activity.setContent { PcScreen(model, actions) }
+    val settings = SettingsOver.on(activity).also { it.under = actions as? UnderSettings }
+    activity.setContent { WithSettings(activity, settings) { PcScreen(model, actions) } }
 }
 
 private val RowShape = GlassShapes.Menu
@@ -254,7 +264,8 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                 )
             }
 
-            AddPcPopup(model.adding)
+            AddPcPopup(model.adding, soon = model.addingSoon)
+            ExpectAddPc(model, actions)
             // Nothing closes it: it goes when the PC has answered
             GlassPopup(model.pairing, {}) { PairingCard(it, actions) }
 
@@ -266,10 +277,33 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                 if (shown.ask == null) CardMenu(shown.card, actions, ask = { page = shown.copy(ask = it) }) { page = null }
                 else CardAsk(shown, cancel, { page = null }, actions)
             }
+            val menu = page?.takeIf { it.ask == null }?.card
+            LaunchedEffect(menu) {
+                // After the menu, whose way must not wait for this
+                if (menu != null) {
+                    delay(300)
+                    quiet(soon = true)
+                }
+                actions.expectDetails(menu)
+            }
+            DisposableEffect(Unit) { onDispose { actions.expectDetails(null) } }
             GlassPopup(Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more }) {
                 MoreMenu(actions) { moreOpen = false }
             }
+            ExpectPresets(moreOpen)
         }
+    }
+}
+
+/** Has the window to add a PC made, after the settings, which come first. On its own: the list must not be composed anew when those open. */
+@Composable
+private fun ExpectAddPc(model: PcListModel, actions: PcScreenActions) {
+    val over = LocalScreenPlace.current?.over ?: return
+    val rests by remember(over) { derivedStateOf { over.made && !over.open } }
+    if (rests && model.adding == null && model.addingSoon == null) LaunchedEffect(Unit) {
+        delay(700)
+        quiet()
+        actions.expectAddPc()
     }
 }
 

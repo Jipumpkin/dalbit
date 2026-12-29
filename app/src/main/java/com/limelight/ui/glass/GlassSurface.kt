@@ -28,9 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
@@ -40,6 +43,7 @@ import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -179,7 +183,9 @@ fun GlassScreen(
     val motion = rememberScreenMotion()
     // The picture there is of the content already: to record it once more only for this would draw all of it again
     val front = rememberLayerBackdrop(onDraw = remember(motion) { { with(motion) { picture() } } })
-    val light = if (tilt) rememberUISensor() else null
+    val light = if (tilt) rememberUISensor(remember(motion) { { motion.unseen } }) else null
+    motion.covers = { overlay.layers.any { !it.waits } }
+    motion.focus = overlay.focus
     StatusBarStaysHidden()
     GlassLook.Follow()
     if (keys) LeavesWithBack(motion, onBack)
@@ -187,7 +193,8 @@ fun GlassScreen(
         // A new modifier would draw everything again, and this is composed anew whenever something comes to stand over it
         remember(modifier, motion, overlay) {
             with(motion) {
-                modifier.fillMaxSize().background(GlassColors.Ground)
+                modifier.fillMaxSize().window()
+                    .drawBehind { if (alone) drawRect(GlassColors.Ground) }
                     .drawWithContent {
                         drawContent()
                         with(overlay) { draw() }
@@ -199,6 +206,10 @@ fun GlassScreen(
         Box(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer()
+                // The glass needs it also while it is not drawn
+                .drawWithContent { if (motion.alone) drawContent() else clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } }
+                // In the layer of the line before, that would record the wallpaper anew as well, and with it goes all glass over it
                 .graphicsLayer()
                 .layerBackdrop(backdrop),
             content = wallpaper,
@@ -257,6 +268,8 @@ private fun Modifier.under(overlay: GlassOverlay): Modifier = this
     // What goes away is under the content for a finger, but must not be hit where the content has nothing to press
     .then(Shields { overlay.leaving })
     .then(if (overlay.top?.modal == true) Modifier.clearAndSetSemantics {} else Modifier)
+    .focusRequester(overlay.content)
+    .onFocusChanged { overlay.inContent = it.hasFocus }
     .focusProperties { onEnter = { if (overlay.top != null) cancelFocusChange() } }
     .focusGroup()
 

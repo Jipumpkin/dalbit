@@ -84,6 +84,7 @@ import com.limelight.ui.glass.*
 import com.limelight.ui.glass.withoutKeyboard
 import com.limelight.utils.NetworkPresetPicker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -100,7 +101,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun showSettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     activity.enableEdgeToEdge()
     hideSystemStatusBar(activity)
-    activity.setContent { SettingsScreen(activity, model) }
+    activity.setContent { SettingsScreen(activity, model, { true }) { activity.finish() } }
 }
 
 @get:DrawableRes
@@ -117,11 +118,12 @@ internal val SettingGroup.icon: Int
         SettingGroup.ADVANCED -> R.drawable.gl_ic_layers
     }
 
+/** @param open not to be read while composing: the bar at the top would be drawn anew, and with it all glass over it, as they open */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
+internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, open: () -> Boolean, close: () -> Unit) {
     val actions = rememberSettingActions(activity, model)
-    val onClose = { leaveSettings(activity, model) }
+    val onClose = { leaveSettings(activity, model, close) }
     val input = LocalInputModeManager.current
     val show = { next: SettingsDialog? -> model.dialog = next }
     // Narrow windows show the categories first, then the settings of the one tapped
@@ -143,7 +145,8 @@ private fun SettingsScreen(activity: ComponentActivity, model: SettingsModel) {
     val status = rememberDalbitStatus()
 
     val pc = model.pc
-    LaunchedEffect(Unit) { model.showPcs(withContext(Dispatchers.IO) { model.readPcs() }) }
+    // Again when they are opened: a PC may have come since they were made
+    LaunchedEffect(model) { snapshotFlow(open).collectLatest { model.showPcs(withContext(Dispatchers.IO) { model.readPcs() }) } }
     // Again on another screen, such as the inner one of a foldable
     val pixels = remember(LocalConfiguration.current) { displayPixels(activity) }
     LaunchedEffect(pixels) {

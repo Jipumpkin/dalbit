@@ -5,7 +5,6 @@ package com.limelight.ui.glass
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -29,14 +28,19 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusEnterExitScope
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.InputMode
@@ -49,6 +53,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -71,6 +76,8 @@ internal class GlassLayer(
 ) {
     /** False while it goes away: fingers and keys are for what is behind it by then. */
     var live by mutableStateOf(true)
+    /** It is made ahead: nothing of it has been seen yet, and it may never be. */
+    var waits by mutableStateOf(false)
     /** What it looks like. The screen draws this, so what goes away can be under the screen for a finger and over it for the eye. */
     var picture: GraphicsLayer? by mutableStateOf(null)
 }
@@ -83,6 +90,9 @@ internal class GlassOverlay {
     val windows = mutableStateListOf<GlassWindow>()
     /** Where the keyboard was on the screen, for when nothing is over it any more. */
     val focus = FocusReturn()
+    /** The content that all this is over, and whether the keyboard is in it. */
+    val content = FocusRequester()
+    var inContent = false
     /** What the screen is busy with, at the top of its notices. */
     var busy: String? by mutableStateOf(null)
     /** What [NoticeLayer] looks like: over all layers for the eye, and beside its button not there for a finger. */
@@ -92,6 +102,14 @@ internal class GlassOverlay {
     val top: GlassLayer? get() = layers.lastOrNull { it.live }
     val leaving: Boolean get() = layers.any { !it.live }
 
+    /**
+     * For what is there and not to be seen: a key that looks for a first place may well come upon that before it does upon the content.
+     * From the content there is no way in.
+     */
+    fun FocusEnterExitScope.pass() {
+        if (top != null || inContent || !content.requestFocus(requestedFocusDirection)) cancelFocusChange()
+    }
+
     fun DrawScope.draw() {
         for (layer in layers) layer.picture?.let { drawLayer(it) }
         notice?.let { drawLayer(it) }
@@ -100,27 +118,56 @@ internal class GlassOverlay {
 
 internal val LocalGlassOverlay = staticCompositionLocalOf<GlassOverlay?> { null }
 
+/** Whether the pop-up this is in is open: it is made before that. For what may only be done then, and once. */
+internal val LocalPopupOpen = staticCompositionLocalOf { { true } }
+
+/**
+ * Puts the focus on [field] when the pop-up opens, by touch too: the on-screen keyboard comes up with it. That takes the main thread
+ * longer than a frame lasts, most of it to wait for the system's autofill. After the first frames of the window, which are the only
+ * ones that have no room for it: the first time that is as soon as when the window was made only then, and 25 ms later after that.
+ */
+@Composable
+internal fun FocusWithPopup(field: FocusRequester) {
+    val open = LocalPopupOpen.current()
+    LaunchedEffect(open) {
+        if (!open) return@LaunchedEffect
+        repeat(5) { withFrameNanos {} }
+        field.requestFocus()
+    }
+}
+
 @Composable
 internal fun GlassLayers(overlay: GlassOverlay, screen: Backdrop) {
     var behind = screen
+    // One that waits is no more there for what is over it than for the eye. It stands over the others itself: it will, when it comes
     overlay.layers.forEachIndexed { i, layer ->
         key(layer) {
             val picture = rememberGraphicsLayer()
-            remember(picture) { layer.picture = picture }
+            // What waits is drawn small, into a picture with nothing to be seen of it: what it is made of is as large as ever
+            val small = rememberGraphicsLayer()
+            layer.picture = if (layer.waits) small else picture
             val self = rememberLayerBackdrop()
-            val covered = i < overlay.layers.lastIndex
+            val covered = i < overlay.layers.lastIndex && !layer.waits
             ProvideGlassBackdrop(behind) {
                 Box(
                     Modifier
                         .fillMaxSize()
                         .zIndex(if (layer.live) 1f + i else -1f)
-                        .drawWithContent { picture.record { this@drawWithContent.drawContent() } }
+                        .drawWithContent {
+                            picture.record { this@drawWithContent.drawContent() }
+                            if (!layer.waits) return@drawWithContent
+                            small.alpha = Unseen
+                            small.compositingStrategy = CompositingStrategy.Offscreen
+                            small.record(size = IntSize(size.width.toInt() / 16 + 1, size.height.toInt() / 16 + 1)) {
+                                scale(1f / 16, pivot = Offset.Zero) { drawLayer(picture) }
+                            }
+                        }
                         .then(if (covered && GlassSupport.blur) Modifier.layerBackdrop(self) else Modifier)
                         .graphicsLayer()
                         // TalkBack and the keyboard are only in the top one
                         .then(if (overlay.top !== layer) Modifier.clearAndSetSemantics {} else Modifier)
                         .focusProperties {
-                            onEnter = { if (overlay.top !== layer) cancelFocusChange() }
+                            onEnter = { if (overlay.top !== layer) with(overlay) { pass() } }
                             onExit = { if (overlay.top === layer) cancelFocusChange() }
                         }
                         .focusGroup(),
@@ -266,6 +313,8 @@ private class Shown<T>(item: T, val growth: Growth) {
  * @param from the button that turns into it, for [PopupLook.Menu] and [PopupLook.Ask]
  * @param wary it has a button that deletes or ends something: no finger gets to it for longer. An [PopupLook.Ask] always is
  * @param first where the keyboard starts; without it, on the first item
+ * @param soon what [item] may be next, a window: it is made now, while there is time, and not seen. To make it only when it is asked for
+ *   took the first frame of its way 10 to 45 ms (TB390FU, 2026-12-29)
  */
 @Composable
 internal fun <T : Any> GlassPopup(
@@ -275,6 +324,7 @@ internal fun <T : Any> GlassPopup(
     first: (T) -> FocusRequester? = { null },
     wary: (T) -> Boolean = { false },
     onGone: () -> Unit = {},
+    soon: T? = null,
     content: @Composable (T) -> Unit,
 ) {
     val overlay = checkNotNull(LocalGlassOverlay.current) { "A pop-up needs a GlassScreen around it" }
@@ -296,7 +346,8 @@ internal fun <T : Any> GlassPopup(
     val layer = remember(overlay) {
         lateinit var self: GlassLayer
         GlassLayer(modal = true) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Color.Black))
+            // Not black in a layer with an alpha: that is a picture as large as the screen, 31 MB to make while the first frames come
+            Box(Modifier.fillMaxSize().graphicsLayer().drawBehind { drawRect(Color.Black, alpha = dim.value) })
             for (one in shown) key(one) {
                 // Takes the taps beside this one, and all that would reach one that is going away under it
                 // A menu covers its button. A window does not, nor does a question all of the menu it was in: the second tap of a
@@ -305,7 +356,7 @@ internal fun <T : Any> GlassPopup(
                 if (one.live) Box(Modifier.fillMaxSize().then(beside).pointerInput(Unit) { detectTapGestures { dismiss() } })
                 val held = @Composable { content: @Composable () -> Unit ->
                     val focus = remember { FocusReturn() }
-                    CompositionLocalProvider(LocalFocusReturn provides focus) {
+                    CompositionLocalProvider(LocalFocusReturn provides focus, LocalPopupOpen provides remember { { one.live } }) {
                         DialogFocus(
                             { dismiss() }, firsts(one.item), active = one.live && overlay.top === self, returns = focus, page = one.item,
                             content = content,
@@ -314,7 +365,7 @@ internal fun <T : Any> GlassPopup(
                 }
                 Box(
                     Modifier.fillMaxSize()
-                        .focusProperties { onEnter = { if (!one.live) cancelFocusChange() } }
+                        .focusProperties { onEnter = { if (!one.live) with(overlay) { pass() } } }
                         .focusGroup(),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -361,9 +412,11 @@ internal fun <T : Any> GlassPopup(
         for (one in shown) one.live = one.item == item
         layer.live = item != null
         if (item != null) {
+            layer.waits = false
             if (layer !in overlay.layers) overlay.layers += layer
+            else if (overlay.layers.last() !== layer) { overlay.layers -= layer; overlay.layers += layer }
         } else {
-            if (layer !in overlay.layers) return@LaunchedEffect
+            if (layer !in overlay.layers || layer.waits) return@LaunchedEffect
             if (overlay.top == null && input.inputMode == InputMode.Keyboard) overlay.focus.back()
         }
         val calm = if (shown.last().growth is MenuGrowth) MenuFeel.spring(item != null) else WindowFeel.dims(item != null)
@@ -383,7 +436,8 @@ internal fun <T : Any> GlassPopup(
             }
         }
         val growth = shown.lastOrNull()?.growth
-        if (whole[0] && item != null && growth is WindowGrowth) {
+        // Nor does one that is opened while nobody sees the screen
+        if ((whole[0] || screen?.over?.waits == true) && item != null && growth is WindowGrowth) {
             whole[0] = false
             growth.appear()
             dim.snapTo(looks(item).dim)
@@ -404,6 +458,25 @@ internal fun <T : Any> GlassPopup(
             overlay.layers -= layer
             gone()
         }
+    }
+    LaunchedEffect(soon, item == null) {
+        if (item != null || layer.waits && shown.singleOrNull()?.item == soon) return@LaunchedEffect
+        if (layer.waits) {
+            layer.waits = false
+            overlay.layers -= layer
+            for (one in shown) one.growth.leave()
+            shown.clear()
+        }
+        if (soon == null) return@LaunchedEffect
+        // The last one may still be on its way out
+        snapshotFlow { shown.isEmpty() && layer !in overlay.layers }.first { it }
+        shown += Shown(soon, WindowGrowth(scope, graphics)).apply { live = false }
+        layer.live = false
+        layer.waits = true
+        overlay.layers += layer
+        // In the next frames, not in the one it is made in
+        steadyFrames()
+        (shown.single().growth as WindowGrowth).pose()
     }
     DisposableEffect(layer) {
         onDispose {
@@ -454,14 +527,18 @@ private val overlays = WeakHashMap<Activity, GlassOverlay>()
 @Composable
 internal fun GlassWindows(overlay: GlassOverlay) {
     val activity = LocalActivity.current ?: return
-    DisposableEffect(activity, overlay) {
-        overlays[activity] = overlay
+    // One of two screens in a window: the one in front. In the other nobody would see it, and the next back would leave the activity
+    val place = LocalScreenPlace.current
+    val front = place == null || place.over.open == place.above
+    DisposableEffect(activity, overlay, front) {
+        if (front) overlays[activity] = overlay
         onDispose { if (overlays[activity] === overlay) overlays -= activity }
     }
     for (window in overlay.windows) key(window) {
         GlassPopup(
             if (window.open) Page(window, window.step) else null, window::dismiss,
             first = { window.first(it.step) }, wary = { window.wary }, onGone = { overlay.windows -= window },
+            soon = if (window.expected && !window.open) Page(window, window.step) else null,
         ) { window.Content(it.step) }
     }
 }
@@ -474,6 +551,9 @@ abstract class GlassWindow(protected val activity: Activity) {
     internal var open by mutableStateOf(false)
         private set
     private var over: GlassOverlay? = null
+    /** It is made and waits for [show]. */
+    internal var expected by mutableStateOf(false)
+        private set
 
     /** Which of its cards it shows. Another one takes the place of the last. */
     internal open val step: Any? get() = null
@@ -495,10 +575,23 @@ abstract class GlassWindow(protected val activity: Activity) {
     protected fun show(): Boolean {
         if (activity.isFinishing || activity.isDestroyed) return false
         val overlay = overlays[activity] ?: return false
-        over = overlay
-        overlay.windows += this
+        if (!expected || overlay !== over) {
+            drop()
+            over = overlay
+            overlay.windows += this
+        }
+        expected = false
         open = true
         return true
+    }
+
+    /** It may be asked for next. [drop] takes that back. */
+    protected fun expect() {
+        val overlay = overlays[activity] ?: return
+        if (open || expected) return
+        over = overlay
+        overlay.windows += this
+        expected = true
     }
 
     /** Goes the way it came. */
@@ -509,6 +602,7 @@ abstract class GlassWindow(protected val activity: Activity) {
     /** Is gone at once, for when nobody can see it. */
     protected fun drop() {
         open = false
+        expected = false
         over?.windows?.remove(this)
     }
 

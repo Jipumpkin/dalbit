@@ -65,6 +65,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.colorFilter
 import com.kyant.shapes.RoundedRectangle
+import com.limelight.ui.glass.liquid.GlassMoves
 import com.limelight.ui.glass.liquid.RimLook
 import com.limelight.ui.glass.liquid.rememberGlassShadow
 import kotlin.coroutines.coroutineContext
@@ -99,6 +100,13 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
     override var deaf = Long.MAX_VALUE
         private set
     override var wary = false
+    /** It is drawn as it will be, where nobody sees it. */
+    var poses by mutableStateOf(false)
+        private set
+    /** It has been drawn like that, and only its text still is: the system lets go of the picture of what is not drawn. */
+    var kept by mutableStateOf(false)
+        private set
+    private val unseen: Boolean get() = !out || poses || motion.unseen
 
     /** Of the content, and what it was measured with. */
     private var size = IntSize.Zero
@@ -141,7 +149,7 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
         this.corner = corner
         val other = other
         this.other = false
-        if (!out || motion.unseen || was == IntSize.Zero) {
+        if (unseen || was == IntSize.Zero) {
             motion.fits()
             room = IntSize.Zero
         } else if (now != was && !pushed) {
@@ -166,7 +174,7 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
 
     /** What has this [slide] is lower than it was by [by], and goes there from where it was. */
     fun slid(slide: WindowMotion.Calm, by: Float) {
-        if (!out || motion.unseen) return
+        if (unseen) return
         slide.x -= by
         steps++
         go()
@@ -200,10 +208,41 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
         steps++
     }
 
+    /**
+     * Makes what the first frames of the way are made of, for a window that is not asked for yet: the pictures of its text and of its
+     * glass, and the programs that draw them. They stay with the GPU for a while after it, and the way only takes them. The glass must
+     * not stay longer: with what is behind it, all of it would be drawn again.
+     */
+    suspend fun pose() {
+        if (out) return
+        motion.turn(true)
+        motion.settle()
+        poses = true
+        out = true
+        steps++
+        try {
+            repeat(3) { withFrameNanos {} }
+        } finally {
+            unpose()
+        }
+    }
+
+    private fun unpose() {
+        if (!poses) return
+        motion.turn(false)
+        motion.settle()
+        poses = false
+        kept = true
+        out = false
+        steps++
+    }
+
     override suspend fun run(open: Boolean) {
+        unpose()
         if (open && !out) fresh = true
         motion.turn(open)
         out = true
+        kept = false
         go()
         job?.join()
     }
@@ -253,6 +292,7 @@ internal class WindowGrowth(private val scope: CoroutineScope, private val conte
                 else if (last != 0L) motion.step(((it - last) / 1e9 / pace).coerceIn(0.0, 0.05))
                 last = it
                 steps++
+                GlassMoves.step()
             }
         }
         forget()
@@ -349,13 +389,13 @@ internal fun Modifier.comesLater(): Modifier {
 private fun Modifier.windowInk(page: WindowPage): Modifier = this
     .drawWithContent {
         val growth = page.growth
-        if (!growth.out) return@drawWithContent
+        if (!growth.out && !growth.kept) return@drawWithContent
         val now = growth.now(this)
-        val alone = now.moves || now.haze > 0f
-        page.picture.alpha = now.ink * now.there
+        val alone = now.moves || now.haze > 0f || growth.poses
+        page.picture.alpha = if (growth.kept) 1f else now.ink * now.there
         page.picture.renderEffect = if (alone) veil(now.haze) else null
         // As a picture while it changes its size: every letter would be drawn anew otherwise
-        page.picture.compositingStrategy = if (now.moves) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        page.picture.compositingStrategy = if (now.moves || growth.poses || growth.kept) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         val top = (-now.more.height / 2f).roundToInt().toFloat()
         fun draw() {
             if (now.gone > 0f) growth.last()?.let { (last, left) ->
@@ -373,7 +413,7 @@ private fun Modifier.windowInk(page: WindowPage): Modifier = this
     .graphicsLayer()
     .drawWithContent {
         page.picture.record { this@drawWithContent.drawContent() }
-        page.drawn = true
+        if (!page.growth.poses && !page.growth.kept) page.drawn = true
         drawLayer(page.picture)
     }
 

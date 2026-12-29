@@ -105,6 +105,10 @@ interface PcScreenActions {
     fun openPresets()
     fun openPcSettings(card: PcCard)
     fun addPc()
+    /** Nothing goes on: its window can be made. */
+    fun expectAddPc()
+    /** The menu of [card] is open, from which its details may be asked for. Null when it is not any more. */
+    fun expectDetails(card: PcCard?)
     fun updateCheck()
     fun help()
     fun hasHelp(): Boolean
@@ -136,6 +140,8 @@ class PcListModel(private val context: Context) {
 
     /** Set while the window to add a PC by its address is open. */
     var adding by mutableStateOf<PcAdder?>(null)
+    /** The next one, whose window is made already. */
+    var addingSoon by mutableStateOf<PcAdder?>(null)
 
     fun find(uuid: String): PcCard? = pcs.firstOrNull { it.uuid == uuid }
 

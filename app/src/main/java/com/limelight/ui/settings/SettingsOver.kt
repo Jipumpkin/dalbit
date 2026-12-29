@@ -1,0 +1,124 @@
+// 참고: SettingsActivity.kt (화면 준비 순서), ui/glass/ScreenOver.kt (한 창 안의 다음 화면).
+package com.limelight.ui.settings
+
+import android.app.Activity
+import android.app.Application
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.limelight.ui.glass.OverScreen
+import com.limelight.ui.glass.ScreenStack
+import com.limelight.ui.glass.quiet
+import java.lang.ref.WeakReference
+import java.util.WeakHashMap
+import kotlinx.coroutines.delay
+
+/** What an activity stops while the settings are over it, as it would under another activity. */
+interface UnderSettings {
+    fun onSettingsOpen()
+    /** Something may have been changed in them. */
+    fun onSettingsClosed()
+}
+
+/** The settings in the window of the activity that opens them. It keeps them when that is made anew. */
+internal class SettingsOver(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
+    /** Of the screen that is up or waits. There is none before the first is made: the start of the app has no time for it. */
+    lateinit var model: SettingsModel
+        private set
+    /** A new one for each time they are opened. */
+    val screen = OverScreen(saved.get<Int>(TURN) ?: 0) { model = SettingsModel(app) }
+    var under: UnderSettings? = null
+
+    init {
+        // The system had ended the app: there is nothing to keep but what they were opened for. Not only that they were open, or they
+        // would silently become those for everything
+        saved.get<Intent>(OPEN)?.let { from -> screen.open { SettingsEntry.apply(from, model); false } }
+    }
+
+    /** @param from says the same for [SettingsEntry.apply] */
+    fun open(pc: PcChoice?, app: AppChoice?, presets: Boolean, from: Intent) {
+        if (screen.open) return
+        // Made for the presets, which were not chosen
+        if (screen.made && model.dialog != null && !presets) screen.drop()
+        screen.open {
+            pc?.let(model::openPc)
+            // After the PC: the book is that of the scope
+            if (presets && (model.dialog == null || pc != null)) model.dialog = SettingsDialog.Presets(model.presetBook())
+            if (pc != null) app?.let(model::openApp)
+            presets
+        }
+        saved[OPEN] = from
+        saved[TURN] = screen.turn - 1
+        under?.onSettingsOpen()
+    }
+
+    fun close() {
+        if (!screen.open) return
+        screen.close()
+        saved.remove<Intent>(OPEN)
+        saved.remove<Int>(TURN)
+        under?.onSettingsClosed()
+    }
+
+    /** They may be opened with the presets next: makes that window ahead, too. */
+    fun expectPresets(yes: Boolean) {
+        if (!screen.waits || !screen.made) return
+        if (yes && model.dialog == null) {
+            model.dialog = SettingsDialog.Presets(model.presetBook())
+            screen.own?.whole()
+        } else if (!yes && model.dialog != null) {
+            model.dialog = null
+            screen.own?.prepare()
+        }
+    }
+
+    companion object {
+        const val OPEN = "settings"
+        const val TURN = "settings turn"
+        // Weak on both sides: each knows the activity it is of, which would never go
+        private val overs = WeakHashMap<Activity, WeakReference<SettingsOver>>()
+
+        fun of(activity: Activity): SettingsOver? = overs[activity]?.get()
+
+        @JvmStatic
+        fun isOpen(activity: Activity): Boolean = of(activity)?.screen?.open == true
+
+        fun on(activity: ComponentActivity): SettingsOver =
+            ViewModelProvider(activity)[SettingsOver::class.java].also { overs[activity] = WeakReference(it) }
+    }
+}
+
+/** [content] with the settings over it, when they are opened from [activity]. */
+@Composable
+internal fun WithSettings(activity: ComponentActivity, over: SettingsOver, content: @Composable () -> Unit) {
+    // A screen opened from here (Control Deck profiles) or a stream may have changed something
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (over.screen.made) over.model.refresh() }
+    ScreenStack(over.screen, above = {
+        val model = remember { over.model }
+        SettingsScreen(activity, model, remember { { over.screen.open } }, remember { over::close })
+    }, below = content)
+}
+
+/** While [yes], a menu is open that leads to the presets. */
+@Composable
+internal fun ExpectPresets(yes: Boolean) {
+    val over = LocalActivity.current?.let(SettingsOver::of) ?: return
+    LaunchedEffect(yes) {
+        // After the menu, whose way must not wait for this
+        if (yes) {
+            delay(MenuTime)
+            quiet(soon = true)
+        }
+        over.expectPresets(yes)
+    }
+}
+
+private const val MenuTime = 300L

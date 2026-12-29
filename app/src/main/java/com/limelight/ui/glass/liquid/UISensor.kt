@@ -7,7 +7,10 @@
 // - the light stands still on sensor noise while the tablet is still ([SteadyAngle]), so glass is
 //   not redrawn; a new screen begins with the light of the last one, or all of its glass is drawn again
 //   and again while it comes in. Half a degree alone was not enough: lying at a low angle a tablet's ordinary noise
-//   (0.03 m/s²) drew two or three frames a second (bench on the emulator, 2026-12-24).
+//   (0.03 m/s²) drew two or three frames a second (bench on the emulator, 2026-12-24);
+// - it stands still as well while something is on its way ([GlassMoves]), and in a screen that nobody sees yet it goes to the next place
+//   only once the tablet is still: all glass of a screen drawn again takes several frames;
+// - the rotation is asked for when it changes: some tablets ask their system server each time (TB390FU, 0.7 ms for each reading).
 package com.limelight.ui.glass.liquid
 
 import android.content.Context
@@ -15,6 +18,10 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import android.view.View
 import androidx.compose.runtime.Composable
@@ -37,11 +44,21 @@ interface UISensor {
     val gravityAngle: Float
 }
 
+/** Something that glass is on or behind is on its way, for some more milliseconds. Main thread only. */
+internal object GlassMoves {
+    private var until = 0L
+    val now: Boolean get() = SystemClock.uptimeMillis() < until
+    fun step() { until = SystemClock.uptimeMillis() + 60 }
+    /** For how long nothing has been on its way. */
+    val rest: Long get() = SystemClock.uptimeMillis() - until
+}
+
+/** @param waits it is for a screen that is made and not seen yet */
 @Composable
-fun rememberUISensor(): UISensor {
+fun rememberUISensor(waits: () -> Boolean = { false }): UISensor {
     val context = LocalContext.current
     val view = LocalView.current
-    val sensor = remember { UISensorImpl(context, view) }
+    val sensor = remember { UISensorImpl(context, view, waits) }
     DisposableEffect(Unit) {
         sensor.start()
         onDispose { sensor.stop() }
@@ -67,7 +84,8 @@ internal class SteadyAngle(start: Float) {
     private var mean = start
     private var around = start
     private var since = 0L
-    private var still = true
+    var still = true
+        private set
 
     /** Takes the reading [angle] of the time [now] in nanoseconds. True when [value] changed. */
     fun follow(angle: Float, now: Long): Boolean {
@@ -91,7 +109,7 @@ internal class SteadyAngle(start: Float) {
     }
 }
 
-private class UISensorImpl(context: Context, private val view: View) : UISensor {
+private class UISensorImpl(context: Context, private val view: View, private val waits: () -> Boolean) : UISensor {
 
     override var gravityAngle: Float by mutableFloatStateOf(last)
         private set
@@ -102,13 +120,22 @@ private class UISensorImpl(context: Context, private val view: View) : UISensor 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
+    private val displays = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+    private var rotation = -1
+    private val turns = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) { rotation = -1 }
+        override fun onDisplayRemoved(id: Int) { rotation = -1 }
+        override fun onDisplayChanged(id: Int) { rotation = -1 }
+    }
+
     private val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent?) {
             if (event == null || event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
             // Device axes to screen axes for the current rotation.
             val dx = event.values[0]
             val dy = event.values[1]
-            val (x, y) = when (view.display?.rotation ?: Surface.ROTATION_0) {
+            if (rotation < 0) rotation = view.display?.rotation ?: -1
+            val (x, y) = when (rotation) {
                 Surface.ROTATION_90 -> -dy to dx
                 Surface.ROTATION_180 -> -dx to -dy
                 Surface.ROTATION_270 -> dy to -dx
@@ -122,21 +149,23 @@ private class UISensorImpl(context: Context, private val view: View) : UISensor 
 
             val alpha = 0.5f
             smoothed += shortest(smoothed, target) * alpha
-            if (steady.follow(smoothed, event.timestamp)) {
-                gravityAngle = steady.value
-                last = steady.value
-            }
+            steady.follow(smoothed, event.timestamp)
+            if (GlassMoves.now || waits() && !steady.still) return
+            gravityAngle = steady.value
+            last = steady.value
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     }
 
     fun start() {
+        displays.registerDisplayListener(turns, Handler(Looper.getMainLooper()))
         if (accelerometer != null) sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)
     }
 
     fun stop() {
         sensorManager.unregisterListener(listener)
+        displays.unregisterDisplayListener(turns)
     }
 
     private companion object {

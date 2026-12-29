@@ -59,6 +59,7 @@ import com.limelight.ui.glass.GlassFieldBox
 import com.limelight.ui.glass.GlassIcon
 import com.limelight.ui.glass.GlassIconButton
 import com.limelight.ui.glass.GlassPill
+import com.limelight.ui.glass.FocusWithPopup
 import com.limelight.ui.glass.GlassPopup
 import com.limelight.ui.glass.GlassScreen
 import com.limelight.ui.glass.GlassShapes
@@ -111,11 +112,12 @@ fun showAddPcScreen(activity: ComponentActivity, adder: PcAdder) {
 private data class AddPage(val adder: PcAdder, val asks: String?)
 
 @Composable
-internal fun AddPcPopup(adder: PcAdder?, onGone: () -> Unit = {}) {
+internal fun AddPcPopup(adder: PcAdder?, onGone: () -> Unit = {}, soon: PcAdder? = null) {
     val focus = remember { FocusRequester() }
     val cancel = remember { FocusRequester() }
     GlassPopup(
         adder?.let { AddPage(it, it.model.asks) }, { adder?.cancel() }, first = { if (it.asks != null) cancel else focus }, onGone = onGone,
+        soon = soon?.let { AddPage(it, it.model.asks) },
     ) { (adder, asks) ->
         if (asks == null) AddPcCard(adder.model, adder, focus) else GlassAsk(
             question(stringResource(R.string.pair_pc_confirm_message, TextUtils.htmlEncode(asks)), stringResource(R.string.pair_pc_confirm_title)),
@@ -126,8 +128,7 @@ internal fun AddPcPopup(adder: PcAdder?, onGone: () -> Unit = {}) {
 
 @Composable
 private fun AddPcCard(model: AddPcModel, actions: AddPcActions, focus: FocusRequester) {
-    // By touch too: the on-screen keyboard comes up with the window
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    FocusWithPopup(focus)
     EntryCard(R.drawable.gl_ic_plus, stringResource(R.string.pcs_add), stringResource(R.string.addpc_body), stringResource(R.string.addpc_port_hint), {
         GlassPill(stringResource(R.string.cancel), actions::cancel, tone = ButtonTone.Ghost)
         GlassPill(
