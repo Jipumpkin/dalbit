@@ -901,6 +901,8 @@
     <string name="trackpad_speed_label">커서 속도</string>
     <string name="mouse_local_cursor">로컬 마우스 커서</string>
     <string name="mouse_local_cursor_note">이 기기에 연결한 마우스의 커서를 화면에 표시</string>
+    <string name="mouse_pc_cursor_toggle">PC 커서 숨기기/보이기</string>
+    <string name="mouse_pc_cursor_toggle_note">Ctrl+Alt+Shift+N(Vibepollo)을 보내 영상 속 커서를 전환합니다. 다시 누르거나 Vibepollo를 재시작할 때까지 유지되며, 숨긴 채 트랙패드 모드를 쓰면 커서가 보이지 않습니다.</string>
     <string name="server_cmd_ask_first">확인 후 실행</string>
     <string name="server_cmd_ask_title">이 명령을 실행할까요?</string>
     <string name="server_cmd_run">실행</string>
@@ -927,6 +929,7 @@
     <string name="perf_ai">AI 3D</string>
     <string name="deck_back_off_hint">끄면 빠른 메뉴가 열립니다</string>
     <string name="deck_turn_off">Control Deck 끄기</string>
+    <string name="deck_turn_on">Control Deck 켜기</string>
     <string name="deck_parameter_hint">켜면 이 프로필에서 아래 값을 씁니다</string>
     <string name="deck_less">%1$s 줄이기</string>
     <string name="deck_more">%1$s 늘리기</string>

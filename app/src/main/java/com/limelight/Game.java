@@ -4231,7 +4231,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (prefConfig.enableRumble) {
             LimeLog.info(String.format((Locale)null, "Rumble on gamepad %d: %04x %04x", controllerNumber, lowFreqMotor, highFreqMotor));
             controllerHandler.handleRumble(controllerNumber, lowFreqMotor, highFreqMotor);
-            if (controllerManager != null && controllerManager.getElementController() != null) {
+            if (prefConfig.enableCrownFeatures && controllerManager != null && controllerManager.getElementController() != null) {
                 controllerManager.getElementController().gameVibrator(lowFreqMotor, highFreqMotor);
             }
         }
@@ -4419,7 +4419,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public boolean wantsPerfStats() {
-        return controllerManager != null && !crownPerformanceInfoDisplays.isEmpty();
+        return prefConfig.enableCrownFeatures && controllerManager != null && !crownPerformanceInfoDisplays.isEmpty();
     }
 
     @Override
@@ -5034,10 +5034,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    /** Opens the Control Deck panel, turning Control Deck on first if it is off. */
+    /** Opens the Control Deck panel without changing whether Control Deck is enabled. */
     public void openDeckPanel() {
-        if (controllerManager == null || !prefConfig.enableCrownFeatures) {
-            setCrownFeatureEnabled(true);
+        if (controllerManager == null) {
+            try {
+                initializeControllerManager();
+            } catch (RuntimeException e) {
+                LimeLog.severe("Crown failed to start: " + android.util.Log.getStackTraceString(e));
+                controllerManager = null;
+                Notice.failed(this, "Crown failed to start: " + e);
+                return;
+            }
         }
         runOnUiThread(() -> {
             if (controllerManager == null || controllerManager.getSuperPagesController() == null) {
@@ -5220,7 +5227,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public boolean shouldApplyCrownInputProfile(long profileId) {
-        return true;
+        return prefConfig.enableCrownFeatures;
     }
 
     /**

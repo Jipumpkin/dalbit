@@ -506,12 +506,19 @@ class GameMenu @JvmOverloads constructor(
             }
         }), matchWidth())
         // For a mouse connected to this device, whichever the touch mode
-        if (onStream) body.addView(ui.card(listOf(TintRow(str(R.string.mouse_local_cursor)).apply {
-            icon = R.drawable.gl_ic_cursor
-            caption = str(R.string.mouse_local_cursor_note)
-            switchOn = game.isLocalCursorShown
-            onSwitch = { if (it != game.isLocalCursorShown) game.toggleLocalCursor() }
-        })), matchWidth())
+        if (onStream) body.addView(ui.card(listOf(
+            TintRow(str(R.string.mouse_local_cursor)).apply {
+                icon = R.drawable.gl_ic_cursor
+                caption = str(R.string.mouse_local_cursor_note)
+                switchOn = game.isLocalCursorShown
+                onSwitch = { if (it != game.isLocalCursorShown) game.toggleLocalCursor() }
+            },
+            TintRow(str(R.string.mouse_pc_cursor_toggle)).apply {
+                icon = R.drawable.gl_ic_eye_off
+                caption = str(R.string.mouse_pc_cursor_toggle_note)
+                onClick = { send(KeyboardTranslator.VK_LCONTROL, KeyboardTranslator.VK_LMENU, KeyboardTranslator.VK_LSHIFT, VK_N) }
+            },
+        )), matchWidth())
         body
     }
 
@@ -684,6 +691,7 @@ class GameMenu @JvmOverloads constructor(
         const val PREF_NAME = "specialPrefs"
         const val KEY_NAME = "special_key"
         private const val COMMAND_PREFS = "server_commands_ask_first"
+        private const val VK_N = 0x4E
 
         private val KEYS = listOf(
             Key("Esc", 0, KeyboardTranslator.VK_ESCAPE),

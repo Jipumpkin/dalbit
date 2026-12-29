@@ -180,11 +180,15 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                 })
                 addView(ui.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
                 addView(ui.line(10).apply {
+                    val enabled = game!!.isCrownFeatureEnabled
                     addView(ui.button(TintAction(str(R.string.crown_menu_edit_layout), TintAction.Style.ACCENT, R.drawable.gl_ic_edit) {
                         window().close(::edit)
                     }), weighted())
-                    addView(ui.roundButton(R.drawable.gl_ic_power, str(R.string.deck_turn_off), 0x24FFFFFF, 52) {
-                        window().close { game!!.setCrownFeatureEnabled(false) }
+                    addView(ui.roundButton(R.drawable.gl_ic_power,
+                        str(if (enabled) R.string.deck_turn_off else R.string.deck_turn_on),
+                        if (enabled) 0x24FFFFFF else 0x5230D158, 52) {
+                        if (enabled) window().close { game.setCrownFeatureEnabled(false) }
+                        else { game.setCrownFeatureEnabled(true); main() }
                     })
                 })
             }
@@ -217,6 +221,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
     }
 
     private fun edit() {
+        if (game?.isCrownFeatureEnabled == false) game.setCrownFeatureEnabled(true)
         manager.elementController?.enterEditMode()
         handler.post { if (pages.pageNow === pages.pageNull) pages.returnOperation() }
     }

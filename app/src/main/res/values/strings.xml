@@ -950,6 +950,8 @@
     <string name="trackpad_speed_label">Cursor speed</string>
     <string name="mouse_local_cursor">Local mouse cursor</string>
     <string name="mouse_local_cursor_note">Shows this device\'s own cursor for a connected mouse</string>
+    <string name="mouse_pc_cursor_toggle">Hide/show PC cursor</string>
+    <string name="mouse_pc_cursor_toggle_note">Sends Ctrl+Alt+Shift+N (Vibepollo) to toggle the cursor in the stream. Stays until toggled again or Vibepollo restarts; in trackpad mode the cursor will be invisible while hidden.</string>
     <string name="server_cmd_ask_first">Asks first</string>
     <string name="server_cmd_ask_title">Run this command?</string>
     <string name="server_cmd_run">Run</string>
@@ -976,6 +978,7 @@
     <string name="perf_ai">AI 3D</string>
     <string name="deck_back_off_hint">When off, Back opens the quick menu</string>
     <string name="deck_turn_off">Turn Control Deck off</string>
+    <string name="deck_turn_on">Turn Control Deck on</string>
     <string name="deck_parameter_hint">On: this profile brings its own value</string>
     <string name="deck_less">%1$s, less</string>
     <string name="deck_more">%1$s, more</string>
