@@ -50,6 +50,8 @@ object GlassLook {
 
     /** How far it is on the way to being painted. */
     private val painted: Float get() = (-clear).coerceIn(0f, 1f)
+    /** Steeper curve on the 0% side so reducing clarity feels noticeably heavier and more opaque. */
+    private val weight: Float get() = painted.pow(0.75f)
 
     /** Kept: the settings hold it weakly. */
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key -> if (key == null || key == PREF) read(prefs) }
@@ -96,27 +98,27 @@ object GlassLook {
         return when {
             clear == 0f -> fill
             clear > 0f -> fill.copy(alpha = fill.alpha * (1f - thinner * clear))
-            else -> mixed(fill, bold(solid), painted)
+            else -> mixed(fill, bold(solid), weight)
         }
     }
 
     /** The colour of a coloured button. A faint one stays faint: its text has the same colour. */
     fun dye(tint: Color, alpha: Float): Color {
         val fill = tint.copy(alpha = alpha)
-        if (clear >= 0f) return paint(fill, fill, thinner = 0.2f)
+        if (clear >= 0f) return paint(fill, fill, thinner = 0.35f)
         val solid = if (alpha >= 0.5f) lerp(tint, Color.Black, 0.25f * bold) else fill.compositeOver(bold(GlassKind.Plain.solid))
-        return mixed(fill, solid, painted)
+        return mixed(fill, solid, weight)
     }
 
     /** Where there is no blur. Glass that is not opaque there has a plain wallpaper behind it, and [thins] if nothing else can be there. */
     fun flat(fallback: Color, solid: Color, thins: Boolean): Color = when {
         clear < 0f -> paint(fallback, solid)
-        thins -> paint(fallback, fallback, thinner = 0.22f)
+        thins -> paint(fallback, fallback, thinner = 0.38f)
         else -> fallback
     }
 
     /** A blur of [dp], of which [thinner] goes at the clearest. What is painted over needs none. */
-    fun haze(dp: Float, thinner: Float = 0.6f): Float {
+    fun haze(dp: Float, thinner: Float = 0.78f): Float {
         val clear = clear
         return if (clear <= -1f) 0f else if (clear < 0f) dp * (1f - clear) else dp * (1f - thinner * clear)
     }
@@ -144,12 +146,12 @@ object GlassLook {
         val a = (fill ushr 24) / 255f
         val clear = clear
         if (clear == 0f && bold == 0f) return fill
-        val alpha = if (clear > 0f) a.pow(1f + 0.45f * clear) else lerp(a, 1f, painted)
+        val alpha = if (clear > 0f) a.pow(1f + 0.48f * clear) else lerp(a, 1f, weight)
         return (alpha * 255).roundToInt() shl 24 or (fill and 0xFFFFFF)
     }
 
     /** How much there is of a gradient along an edge of the stream, which has text on it. */
-    fun shade(alpha: Float): Float = (alpha * if (clear > 0f) 1f - 0.2f * clear else 1f + 0.15f * painted).coerceAtMost(1f)
+    fun shade(alpha: Float): Float = (alpha * if (clear > 0f) 1f - 0.35f * clear else 1f + 0.25f * painted).coerceAtMost(1f)
 
     /** The line around something without blur, and its width in dp. */
     fun line(color: Color): Color = lerp(color, Color.White.copy(alpha = 0.85f), bold)

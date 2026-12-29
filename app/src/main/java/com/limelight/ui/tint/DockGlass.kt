@@ -40,11 +40,11 @@ import kotlin.math.roundToInt
  * [clearDim] the same at the clearest ([GlassLook.dim]). [flat] is the tint that stands in for it while there is no picture.
  */
 internal enum class DockLook(private val fill: Color, private val dim: Float, private val clearDim: Float, private val thinner: Float, private val flat: Int) {
-    PLAIN(Color(20, 20, 23, 138), 0.30f, 0.45f, 0.5f, Dock.FILL),
+    PLAIN(Color(20, 20, 23, 138), 0.30f, 0.50f, 0.72f, Dock.FILL),
     DANGER(Color(214, 52, 44, 158), 0.60f, 0.60f, 0.2f, 0xCC781C18.toInt()),
     WARN(Color(190, 112, 8, 158), 0.60f, 0.60f, 0.2f, 0xCC6E4208.toInt()),
     /** A panel or a notice: fainter words can be read on it too, and on a card on it. */
-    PANEL(Color(20, 20, 23, 138), 0.47f, 0.61f, 0.5f, TintDrawable.DEFAULT_FILL);
+    PANEL(Color(20, 20, 23, 138), 0.47f, 0.64f, 0.65f, TintDrawable.DEFAULT_FILL);
 
     /** Over the picture, of which there is [shown]. */
     fun paint(shown: Float): Color {

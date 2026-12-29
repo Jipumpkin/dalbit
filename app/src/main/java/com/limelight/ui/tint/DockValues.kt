@@ -70,10 +70,10 @@ internal object DockValues {
      */
     class Tone(clear: Float, deep: Boolean = false) {
         private val up = clear.coerceIn(0f, 1f)
-        val slope = if (deep) 0.44f + (0.47f - 0.44f) * up else 0.50f + (0.54f - 0.50f) * up
-        val top = if (deep) 0.29f + (0.31f - 0.29f) * up else 0.38f + (0.43f - 0.38f) * up
-        val floor = 0.026f + (0.008f - 0.026f) * up
-        val painted = (-clear).coerceIn(0f, 1f)
+        val slope = if (deep) 0.44f + (0.47f - 0.44f) * up else 0.50f
+        val top = if (deep) 0.29f + (0.31f - 0.29f) * up else 0.38f + (0.45f - 0.38f) * up
+        val floor = 0.026f + (0.004f - 0.026f) * up
+        val painted = (-clear).coerceIn(0f, 1f).pow(0.75f)
 
         /** What the shader makes of a colour. */
         @VisibleForTesting

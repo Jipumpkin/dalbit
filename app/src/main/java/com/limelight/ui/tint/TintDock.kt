@@ -45,7 +45,7 @@ object Dock {
     const val DANGER = 0xB8781C18.toInt()
     const val WARN = 0xB86E4208.toInt()
     /** [Tint.TEXT2] on glass: the clearer that is, the lighter are the words, so that they can be read without a shade (DockGlassTest). */
-    val soft: Int get() = (0xC0 + 0x37 * GlassLook.clear.coerceAtLeast(0f)).toInt() shl 24 or 0xFFFFFF
+    val soft: Int get() = (0xC0 + 0x3F * GlassLook.clear.coerceAtLeast(0f)).toInt() shl 24 or 0xFFFFFF
 
     /**
      * The dock for [ui]'s window: one line of tiles where it is wide, a grid of three where it is tall. Of glass it is one pane with

@@ -104,9 +104,9 @@ class GlassLookTest {
                 val ground = kind.paint.compositeOver(Color(behind, behind, behind))
                 assertTrue("$kind at $i: ${contrast(Color.White, ground)}", contrast(Color.White, ground) >= 4.5f)
             }
-            // The moon is behind a panel: it was never as good there, but does not get worse than this
-            val panel = contrast(Color.White, GlassKind.Panel.paint.compositeOver(Color.White))
-            assertTrue("panel at $i: $panel", panel >= 1.9f)
+            // The lit edge of the wallpaper's moon (107) is the brightest behind a panel: white text stays well above 4.5:1
+            val panel = contrast(Color.White, GlassKind.Panel.paint.compositeOver(Color(107, 107, 107)))
+            assertTrue("panel at $i: $panel", panel >= 4.5f)
             val dock = Color(GlassLook.tint(Dock.FILL)).compositeOver(Color.White)
             assertTrue("dock at $i: ${contrast(Color.White, dock)}", contrast(Color.White, dock) >= 4.5f)
         }

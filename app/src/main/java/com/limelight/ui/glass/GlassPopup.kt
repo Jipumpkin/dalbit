@@ -200,11 +200,11 @@ internal enum class PopupLook(val dim: Float, val glassDim: Float, val clearDim:
     /** Comes out of its button, which turns into it ([MenuGrowth]). */
     Menu(0.18f, 0.45f, 0.50f),
     /** A question ([GlassAsk]) in the same way, or in the glass of the menu that led to it. Without a button it is a [Window]. */
-    Ask(0.28f, 0.56f, 0.52f),
+    Ask(0.28f, 0.56f, 0.51f),
     /** In the middle of the screen, where it pops up ([WindowGrowth]). */
-    Window(0.45f, 0.56f, 0.52f),
+    Window(0.45f, 0.56f, 0.51f),
     /** The same for what explains something that should stay in sight. */
-    Note(0.30f, 0.56f, 0.52f),
+    Note(0.30f, 0.56f, 0.51f),
 }
 
 /** The glass of a pop-up, on its way or there. */
