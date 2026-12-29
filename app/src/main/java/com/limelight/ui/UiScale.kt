@@ -86,9 +86,9 @@ object UiScale {
     }
 
     private fun physicalDiagonalInches(base: Context, xdpi: Float, ydpi: Float): Float? {
-        val dm = base.getSystemService(DisplayManager::class.java) ?: return null
+        val dm = (base.applicationContext ?: base).getSystemService(DisplayManager::class.java) ?: return null
         val display = (if (Build.VERSION.SDK_INT >= 30) runCatching { base.display }.getOrNull() else null)
-            ?: dm.getDisplay(Display.DEFAULT_DISPLAY)
+            ?: runCatching { dm.getDisplay(Display.DEFAULT_DISPLAY) }.getOrNull()
             ?: return null
         val mode = display.mode ?: return null
         val wIn = mode.physicalWidth / xdpi
