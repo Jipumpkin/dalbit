@@ -1052,7 +1052,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     fun getMaxWidthLimit(): Int = widthMax
 
     /** A finger still hits this. A button that is smaller already, as some of the templates' are, stays so until its size is changed. */
-    private val leastSide get() = (36f * resources.displayMetrics.density).roundToInt()
+    // On the real screen: a phone drawn smaller (UiScale) still keeps its game buttons this big
+    private val leastSide get() = (36f * com.limelight.ui.UiScale.realDensity(context)).roundToInt()
 
     /** What the corners, the sliders and a number typed in can make of it. */
     val widthRange: IntRange get() = maxOf(widthMin, leastSide).coerceAtMost(widthMax)..widthMax

@@ -54,6 +54,10 @@ import com.limelight.ui.external.ExternalDisplayScreenKt;
  * What it shows is in ui/external/ExternalDisplayScreen.kt; it hosts the GameMenu for in-game options.
  */
 public class ExternalDisplayControlActivity extends AppCompatActivity implements View.OnKeyListener, KeyBoardLayoutController.ViewCallbacks {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(com.limelight.ui.UiScale.wrap(this, newBase));
+    }
 
     public static String EXTRA_LAUNCH_INTENT = "launchIntent";
 

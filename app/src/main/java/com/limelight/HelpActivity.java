@@ -13,6 +13,10 @@ import com.limelight.ui.settings.HelpScreenKt;
 import com.limelight.utils.UiHelper;
 
 public class HelpActivity extends AppCompatActivity {
+    @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.limelight.ui.UiScale.wrap(this, newBase));
+    }
 
     private final HelpModel model = new HelpModel();
     private WebView webView;

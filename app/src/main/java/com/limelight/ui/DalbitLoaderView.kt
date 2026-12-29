@@ -137,7 +137,7 @@ class DalbitLoaderView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val screenHeightDp = resources.configuration.screenHeightDp.toFloat()
+        val screenHeightDp = com.limelight.ui.UiScale.heightDp(context).toFloat()
         val h = (screenHeightDp * MARK_HEIGHT_RATIO * density).roundToInt().coerceIn(
             resources.getDimensionPixelSize(R.dimen.loading_mark_min),
             resources.getDimensionPixelSize(R.dimen.loading_mark_max))

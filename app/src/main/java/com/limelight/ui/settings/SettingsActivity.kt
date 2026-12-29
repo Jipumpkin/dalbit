@@ -11,6 +11,10 @@ import com.limelight.utils.UiHelper
 
 /** The settings, for everything, one PC or one app of it. Opened through [SettingsEntry]. */
 class SettingsActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.limelight.ui.UiScale.wrap(this, newBase))
+    }
+
     /** Keeps the scope and category when the window is recreated. */
     class Holder(app: Application) : AndroidViewModel(app) {
         val model = SettingsModel(app)

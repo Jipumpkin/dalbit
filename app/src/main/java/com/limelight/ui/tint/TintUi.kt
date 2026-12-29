@@ -145,9 +145,8 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
         const val FIELD_RADIUS = 16f
 
         /** For what is not in a [TintWindow] but lies on the screen itself. */
-        fun over(screen: Context): TintUi = screen.resources.configuration.let {
-            TintUi(screen, null, it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat())
-        }
+        fun over(screen: Context): TintUi =
+            TintUi(screen, null, com.limelight.ui.UiScale.widthDp(screen).toFloat(), com.limelight.ui.UiScale.heightDp(screen).toFloat())
     }
 
     fun dp(v: Float) = (v * density).roundToInt()

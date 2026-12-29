@@ -59,6 +59,11 @@ import org.xmlpull.v1.XmlPullParserException;
  * activity keeps the data: polling the PC, starting and quitting apps, hiding, shortcuts.
  */
 public class AppView extends AppCompatActivity implements com.limelight.ui.settings.UnderSettings {
+    @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.limelight.ui.UiScale.wrap(this, newBase));
+    }
+
     private String uuidString;
     private ShortcutHelper shortcutHelper;
 

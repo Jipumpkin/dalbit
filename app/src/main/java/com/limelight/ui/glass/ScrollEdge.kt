@@ -176,7 +176,7 @@ internal fun BoxScope.ListEdges(grid: LazyGridState, top: EdgeLook, bottom: Edge
 @Composable
 private fun BoxScope.ListEdges(list: ScrollableState, top: EdgeLook, bottom: EdgeLook, panel: Color, before: () -> Float, after: () -> Float) {
     val range = with(LocalDensity.current) { EdgeRange.toPx() }
-    val low = LocalConfiguration.current.screenHeightDp < LowWindow
+    val low = com.limelight.ui.UiScale.uiDp(androidx.compose.ui.platform.LocalContext.current, LocalConfiguration.current.screenHeightDp) < LowWindow
     ListEdge(list, if (low) top.short() else top, panel, Modifier.align(Alignment.TopCenter), up = true) { smooth(0f, range, before()) }
     ListEdge(list, if (low) bottom.short() else bottom, panel, Modifier.align(Alignment.BottomCenter), up = false) { smooth(0f, range, after()) }
 }

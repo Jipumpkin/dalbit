@@ -141,6 +141,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         OnSystemUiVisibilityChangeListener, GameGestures, StreamContainer.InputCallbacks,
         ExternalControllerView.InputCallbacks,
         PerfOverlayListener, UsbDriverService.UsbDriverStateListener, View.OnKeyListener {
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(com.limelight.ui.UiScale.wrap(this, newBase));
+    }
+
     public static Game instance;
 
     private int lastButtonState = 0;

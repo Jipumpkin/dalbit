@@ -158,9 +158,9 @@ class PerfOverlayView @JvmOverloads constructor(context: Context, attrs: Attribu
     }
 
     private fun panel(): View {
-        val screenW = resources.configuration.screenWidthDp
+        val screenW = com.limelight.ui.UiScale.widthDp(context)
         // Low screens, or much larger text: the charts go side by side
-        val low = resources.configuration.screenHeightDp < 600 * resources.configuration.fontScale.coerceIn(1f, 1.5f)
+        val low = com.limelight.ui.UiScale.heightDp(context) < 600 * resources.configuration.fontScale.coerceIn(1f, 1.5f)
         val width = minOf(if (low && expanded) 640 else 420, screenW - 2 * MARGIN)
         val content = column(12)
         content.background = TintDrawable.create(context, if (low) 28f else 36f, 0xC7161616.toInt())

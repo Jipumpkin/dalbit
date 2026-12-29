@@ -20,6 +20,9 @@ import com.limelight.utils.UiHelper
  * editor so a saved profile can be rearranged without connecting to a host.
  */
 class ControlDeckEditorActivity : Activity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.limelight.ui.UiScale.wrap(this, newBase))
+    }
 
     companion object {
         const val EXTRA_CONFIG_ID = "crown_editor_config_id"

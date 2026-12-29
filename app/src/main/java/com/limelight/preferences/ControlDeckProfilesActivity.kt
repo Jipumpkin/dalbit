@@ -31,6 +31,9 @@ import java.io.File
  * The screen itself is ui/deck/DeckProfilesScreen.kt.
  */
 class ControlDeckProfilesActivity : AppCompatActivity(), DeckProfilesActions {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.limelight.ui.UiScale.wrap(this, newBase))
+    }
 
     private val model = DeckProfilesModel()
     private lateinit var database: SuperConfigDatabaseHelper

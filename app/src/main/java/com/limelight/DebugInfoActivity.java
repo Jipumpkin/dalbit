@@ -28,6 +28,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DebugInfoActivity extends AppCompatActivity implements DebugInfoActions {
+    @Override
+    protected void attachBaseContext(android.content.Context newBase) {
+        super.attachBaseContext(com.limelight.ui.UiScale.wrap(this, newBase));
+    }
 
     private final DebugInfoModel model = new DebugInfoModel();
     private Vibrator vibrator;

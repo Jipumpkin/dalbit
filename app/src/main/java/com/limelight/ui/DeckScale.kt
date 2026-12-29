@@ -12,6 +12,9 @@ import java.util.WeakHashMap
  * Control Deck panels on phones: inflated through a context whose density is scaled down, so a
  * whole panel (its dp and sp sizes alike) comes out [PHONE_SCALE] of the tablet size without
  * per-file phone dimens. Tablets get the context unchanged.
+ *
+ * The sizes are of the real screen: where [UiScale] already draws the activity smaller, only what is left is taken off, so
+ * a panel is not made smaller twice.
  */
 object DeckScale {
     const val PHONE_SCALE = 0.72f
@@ -21,11 +24,11 @@ object DeckScale {
     private val cache = WeakHashMap<Context, Context>()
 
     fun factor(context: Context): Float =
-        if (ArtemisApplication.isPhone(context)) PHONE_SCALE else 1f
+        if (ArtemisApplication.isPhone(context)) PHONE_SCALE / UiScale.factor(context) else 1f
 
     fun context(base: Context): Context {
         val f = factor(base)
-        if (f == 1f || base is DeckContext) return base
+        if (!ArtemisApplication.isPhone(base) || base is DeckContext) return base
         return cache.getOrPut(base) {
             DeckContext(base, themeOf(base)).apply { applyOverrideConfiguration(scaled(base, f)) }
         }
@@ -35,7 +38,7 @@ object DeckScale {
     @JvmStatic
     fun activityBase(base: Context): Context {
         val f = factor(base)
-        if (f == 1f) return base
+        if (!ArtemisApplication.isPhone(base)) return base
         return base.createConfigurationContext(scaled(base, f))
     }
 
@@ -51,7 +54,8 @@ object DeckScale {
     private fun scaled(base: Context, f: Float): Configuration {
         val config = Configuration(base.resources.configuration)
         config.densityDpi = (config.densityDpi * f).toInt()
-        config.fontScale = config.fontScale * PHONE_TEXT_SCALE / f
+        // Of the real screen too: the activity's own text is already as much smaller as the activity
+        config.fontScale = config.fontScale * PHONE_TEXT_SCALE / (f * UiScale.factor(base))
         return config
     }
 
