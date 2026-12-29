@@ -9,6 +9,7 @@ import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvHTTP;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -68,8 +69,12 @@ public class LegacyDatabaseReader2 {
     }
 
     public static List<ComputerDetails> migrateAllComputers(Context c) {
+        File dbFile = c.getDatabasePath(COMPUTER_DB_NAME);
+        if (!dbFile.exists()) {
+            return new LinkedList<ComputerDetails>();
+        }
         try (final SQLiteDatabase computerDb = SQLiteDatabase.openDatabase(
-                c.getDatabasePath(COMPUTER_DB_NAME).getPath(),
+                dbFile.getPath(),
                 null, SQLiteDatabase.OPEN_READONLY)
         ) {
             // Open the existing database

@@ -9,6 +9,7 @@ import com.limelight.LimeLog;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvHTTP;
 
+import java.io.File;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.LinkedList;
@@ -87,8 +88,12 @@ public class LegacyDatabaseReader {
     }
 
     public static List<ComputerDetails> migrateAllComputers(Context c) {
+        File dbFile = c.getDatabasePath(COMPUTER_DB_NAME);
+        if (!dbFile.exists()) {
+            return new LinkedList<ComputerDetails>();
+        }
         try (final SQLiteDatabase computerDb = SQLiteDatabase.openDatabase(
-                c.getDatabasePath(COMPUTER_DB_NAME).getPath(),
+                dbFile.getPath(),
                 null, SQLiteDatabase.OPEN_READONLY)
         ) {
             // Open the existing database
