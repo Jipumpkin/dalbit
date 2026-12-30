@@ -137,11 +137,26 @@ class DalbitLoaderView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Optional explicit height in pixels set by [StreamLoadingOverlay] for live layout/rotation. */
+    var targetHeightPx: Int = 0
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val screenHeightDp = com.limelight.ui.UiScale.heightDp(context).toFloat()
-        val h = (screenHeightDp * MARK_HEIGHT_RATIO * density).roundToInt().coerceIn(
-            resources.getDimensionPixelSize(R.dimen.loading_mark_min),
-            resources.getDimensionPixelSize(R.dimen.loading_mark_max))
+        val h = if (targetHeightPx > 0) {
+            targetHeightPx
+        } else {
+            val shortSideDp = min(
+                com.limelight.ui.UiScale.widthDp(context),
+                com.limelight.ui.UiScale.heightDp(context),
+            ).toFloat()
+            (shortSideDp * MARK_HEIGHT_RATIO * density).roundToInt().coerceIn(
+                resources.getDimensionPixelSize(R.dimen.loading_mark_min),
+                resources.getDimensionPixelSize(R.dimen.loading_mark_max))
+        }
         val w = (h * CONTENT_W / CONTENT_H).roundToInt()
         setMeasuredDimension(resolveSize(w, widthMeasureSpec), resolveSize(h, heightMeasureSpec))
     }
@@ -280,9 +295,7 @@ class DalbitLoaderView @JvmOverloads constructor(
         if (isShown) startTicker() else stopTicker()
     }
 
-    private fun animationsEnabled() =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.areAnimatorsEnabled()
-        else Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+    private fun animationsEnabled() = animationsEnabled(context)
 
     /** A piece of a contour, sampled by u in 0..1. */
     private fun interface Seg {
@@ -290,6 +303,11 @@ class DalbitLoaderView @JvmOverloads constructor(
     }
 
     companion object {
+        @JvmStatic
+        fun animationsEnabled(context: Context): Boolean =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.areAnimatorsEnabled()
+            else Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+
         private const val NOT_LIT = Long.MIN_VALUE
         private const val HIDDEN = Long.MAX_VALUE
         private const val APPEAR_MS = 260L
@@ -309,8 +327,8 @@ class DalbitLoaderView @JvmOverloads constructor(
         private const val CONTENT_W = BIT_X + CELL - D_X
         private const val CONTENT_H = D_Y + 4f * STEP + CELL - BIT_Y
 
-        // Mark height: a share of the screen height, clamped
-        private const val MARK_HEIGHT_RATIO = 0.14f
+        // Mark height: a share of the screen short side, clamped
+        internal const val MARK_HEIGHT_RATIO = 0.14f
 
         private const val LIGHT_MS = 220L
         private const val STAGGER_MS = 50L
