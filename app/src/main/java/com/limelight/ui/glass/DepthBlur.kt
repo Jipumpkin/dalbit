@@ -40,10 +40,11 @@ internal object DepthBlurValues {
     /** Smoothstep exponent controlling how long the edge stays sharper before reaching full blur (preset C: 1.8). */
     const val CURVE = 1.8f
 
-    /** Targets enabled for depth blur. Small buttons ([GlassKind.Plain]) and stream controls are excluded. */
+    /** Targets enabled for depth blur. Small buttons ([GlassKind.Plain]), dialogs (2-pass GPU cost), and stream controls are excluded. */
     const val APPLY_TO_CARD = true
     const val APPLY_TO_MENU = true
-    const val APPLY_TO_DIALOG = true
+    /** Excluded after X4/X7 tablet bench: 2-pass blur+SDF on large dialogs exceeded 20% in windows.py and 세부 open.py. */
+    const val APPLY_TO_DIALOG = false
 
     fun appliesTo(
         kind: GlassKind,

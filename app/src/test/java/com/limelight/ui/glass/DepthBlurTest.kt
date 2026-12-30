@@ -49,25 +49,25 @@ class DepthBlurTest {
     }
 
     @Test
-    fun targetsIncludeCardMenuDialogAndExcludePlainAndOthers() {
+    fun targetsIncludeCardMenuAndExcludeDialogPlainAndOthers() {
         assertTrue(DepthBlurValues.appliesTo(GlassKind.Card))
         assertTrue(DepthBlurValues.appliesTo(GlassKind.Menu))
-        assertTrue(DepthBlurValues.appliesTo(GlassKind.Dialog))
+        assertFalse(DepthBlurValues.appliesTo(GlassKind.Dialog))
         assertFalse(DepthBlurValues.appliesTo(GlassKind.Plain))
         assertFalse(DepthBlurValues.appliesTo(GlassKind.Panel))
         assertFalse(DepthBlurValues.appliesTo(GlassKind.Strong))
         assertFalse(DepthBlurValues.appliesTo(GlassKind.Piece))
-        // Method 3 override: card off, menu & dialog still on.
+        // Explicit overrides remain configurable.
         assertFalse(DepthBlurValues.appliesTo(GlassKind.Card, card = false))
         assertTrue(DepthBlurValues.appliesTo(GlassKind.Menu, card = false))
-        assertTrue(DepthBlurValues.appliesTo(GlassKind.Dialog, card = false))
+        assertTrue(DepthBlurValues.appliesTo(GlassKind.Dialog, dialog = true))
     }
 
     @Test
     fun apiAndShaderSupportGateDepthBlur() {
         assertTrue(DepthBlurValues.canUseDepthBlur(GlassKind.Card, 12f, sdkInt = 33, shaderSupported = true))
         assertTrue(DepthBlurValues.canUseDepthBlur(GlassKind.Menu, 24f, sdkInt = 34, shaderSupported = true))
-        assertTrue(DepthBlurValues.canUseDepthBlur(GlassKind.Dialog, 24f, sdkInt = 35, shaderSupported = true))
+        assertFalse(DepthBlurValues.canUseDepthBlur(GlassKind.Dialog, 24f, sdkInt = 35, shaderSupported = true))
         // Android 12 and below fall back.
         assertFalse(DepthBlurValues.canUseDepthBlur(GlassKind.Card, 12f, sdkInt = 32, shaderSupported = true))
         assertFalse(DepthBlurValues.canUseDepthBlur(GlassKind.Menu, 24f, sdkInt = 31, shaderSupported = true))
@@ -77,8 +77,8 @@ class DepthBlurTest {
         // Small buttons stay excluded even on API 35.
         assertFalse(DepthBlurValues.canUseDepthBlur(GlassKind.Plain, 12f, sdkInt = 35, shaderSupported = true))
         // Zero / painted blur skips depth blur.
-        assertFalse(DepthBlurValues.canUseDepthBlur(GlassKind.Dialog, 0f, sdkInt = 35, shaderSupported = true))
-        assertFalse(DepthBlurValues.canUseDepthBlur(GlassKind.Dialog, 0.5f, sdkInt = 35, shaderSupported = true))
+        assertFalse(DepthBlurValues.canUseDepthBlur(GlassKind.Menu, 0f, sdkInt = 35, shaderSupported = true))
+        assertFalse(DepthBlurValues.canUseDepthBlur(GlassKind.Menu, 0.5f, sdkInt = 35, shaderSupported = true))
     }
 
     @Test
