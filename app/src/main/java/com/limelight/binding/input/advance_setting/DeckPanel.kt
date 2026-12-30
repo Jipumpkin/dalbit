@@ -65,6 +65,8 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
     /** A profile just deleted, and the list as it was, so its row can go away visibly. */
     private var leaving: Long? = null
     private var listBefore: List<CrownConfigChoice>? = null
+    /** Keeps preview buttons visible across closing the panel and entering the layout editor. */
+    private var enteringEdit = false
 
     val isOpen: Boolean get() = window?.isOpen == true
 
@@ -86,6 +88,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
 
     /** At once, for when the stream goes away. */
     fun dismiss() {
+        enteringEdit = false
         prompts.dismiss()
         window?.dismiss()
     }
@@ -116,9 +119,14 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
     }
 
     private fun onOpen(open: Boolean) {
+        val previewing = open || manager.elementController?.isEditing() == true || enteringEdit
+        // Preview the buttons while the panel or editor is open even when Control Deck is off
+        if (game != null && !game.isCrownFeatureEnabled) {
+            if (previewing) manager.show() else manager.hide()
+        }
         manager.elementController?.updateDeckVeil()
         // The layout editor may have begun while this was closing; it keeps them away
-        game?.hideStreamButtons(open || manager.elementController?.isEditing() == true)
+        game?.hideStreamButtons(previewing)
     }
 
     /** Two fingers swept sideways: the panel goes to that side of the screen. */
@@ -183,6 +191,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                 addView(ui.line(10).apply {
                     val enabled = game!!.isCrownFeatureEnabled
                     addView(ui.button(TintAction(str(R.string.crown_menu_edit_layout), TintAction.Style.ACCENT, R.drawable.gl_ic_edit) {
+                        enteringEdit = true
                         window().close(::edit)
                     }, wideDp = TintPress.TIGHT), weighted())
                     addView(ui.roundButton(R.drawable.gl_ic_power,
@@ -222,7 +231,8 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
     }
 
     private fun edit() {
-        if (game?.isCrownFeatureEnabled == false) game.setCrownFeatureEnabled(true)
+        enteringEdit = false
+        if (game != null && !game.isCrownFeatureEnabled) manager.show()
         manager.elementController?.enterEditMode()
         handler.post { if (pages.pageNow === pages.pageNull) pages.returnOperation() }
     }
@@ -436,6 +446,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                 Notice.failed(context, str(R.string.config_save_failed))
                 return
             }
+            enteringEdit = true
             window?.close {
                 edit()
                 sets.getOrNull(start - 2)?.let { manager.elementController?.beginWithBundle(it) }

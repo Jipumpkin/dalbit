@@ -1332,7 +1332,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
 
                 if (controllerManager != null) {
-                    crownShownBeforePip = controllerManager.isVisible();
+                    crownShownBeforePip = prefConfig.enableCrownFeatures && controllerManager.isVisible();
                     controllerManager.hide();
                 }
 
@@ -5133,12 +5133,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     /** Back key while Crown owns it: close the open Crown page instead of the game menu. */
     private boolean handleCrownBackKeyMenu() {
-        if (controllerManager == null || !prefConfig.enableCrownFeatures) {
+        if (controllerManager == null) {
             return false;
         }
         if (editingLayout) {
             controllerManager.getElementController().editBack();
             return true;
+        }
+        if (!prefConfig.enableCrownFeatures) {
+            return false;
         }
         switch (crownBackKeyMenuMode) {
             case CROWN_MODE:

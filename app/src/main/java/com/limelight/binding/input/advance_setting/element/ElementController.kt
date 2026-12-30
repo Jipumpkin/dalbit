@@ -591,6 +591,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 returnToGameMenu?.invoke()
                 return
             }
+            if (!activeGame.isCrownFeatureEnabled) {
+                controllerManager.hide()
+            }
             // open() above left the panel closed; just restore the Back key
             activeGame.setcurrentBackKeyMenu(
                 if (returnToGameMenu != null || activeGame.getCurrentBackKeyMenuMode() === Game.BackKeyMenuMode.NO_MENU)
