@@ -180,4 +180,17 @@
     <string name="title_wallpaper_motion">배경 움직임</string>
     <string name="summary_wallpaper_motion">동적 배경을 은은하게 움직입니다. 절전 모드, 시스템 애니메이션 끔, 스트리밍 중, 장시간 미조작 시에는 자동으로 멈춥니다</string>
     <string name="detail_wallpaper_motion" formatted="false">월식 빛 흐름, 밤하늘 오로라, 달빛 안개 배경을 천천히 움직입니다.\n\n• 끄면 정지 배경으로 표시되어 배터리를 덜 씁니다.\n• 보이는 배경은 초당 약 15회, 유리 뒤 흐림용 배경은 더 느리게 따로 갱신해 부담을 줄입니다.\n• 절전 모드, 시스템 애니메이션 끔, 앱 백그라운드, 스트리밍 중이거나 약 84초 동안 조작이 없으면 자동으로 멈춥니다.</string>
+    <!-- Intro opening & onboarding (Y6) -->
+    <string name="intro_replay">사용 안내 다시 보기</string>
+    <string name="intro_step_indicator">안내 %1$d / %2$d</string>
+    <string name="intro_skip">건너뛰기</string>
+    <string name="intro_prev">이전</string>
+    <string name="intro_next">다음</string>
+    <string name="intro_start">시작하기</string>
+    <string name="intro_step_pc_title">PC 연결하기</string>
+    <string name="intro_step_pc_body">같은 와이파이에 있는 PC가 목록에 자동으로 나타납니다. 안 보이면 오른쪽 아래 + 버튼으로 주소를 직접 입력해 추가하세요.</string>
+    <string name="intro_step_deck_title">화면 위 게임 버튼</string>
+    <string name="intro_step_deck_body">유리 컨트롤러를 원하는 자리에 놓아 보세요. 따라오는 조이스틱과 세로 화면 배치도 각각 따로 기억됩니다.</string>
+    <string name="intro_step_menu_title">빠른 메뉴 열기</string>
+    <string name="intro_step_menu_body">게임 중 화면 아래 가운데를 위로 쓸어 올리거나 떠 있는 버튼을 누르면 빠른 메뉴가 열립니다. 더보기(⋯)나 도움말에서 이 안내를 다시 볼 수 있습니다.</string>
 </resources>

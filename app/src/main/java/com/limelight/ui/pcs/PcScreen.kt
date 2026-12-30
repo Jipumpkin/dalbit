@@ -49,6 +49,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -126,13 +127,22 @@ import com.limelight.ui.glass.FocusScrollInsets
 import com.limelight.ui.glass.quiet
 import com.limelight.ui.glass.rememberDalbitStatus
 import com.limelight.ui.glass.withoutKeyboard
+import com.limelight.ui.intro.IntroOnboardingPopup
+import com.limelight.ui.intro.IntroOpeningOverlay
+import com.limelight.ui.intro.IntroPrefs
+import com.limelight.ui.intro.IntroStage
+import com.limelight.ui.intro.decideIntro
+import com.limelight.ui.intro.isExistingPairedPc
+import com.limelight.ui.glass.animationsOn
 import com.limelight.ui.settings.ExpectPresets
 import com.limelight.ui.settings.SettingsOver
 import com.limelight.ui.settings.UnderSettings
 import com.limelight.ui.settings.WithSettings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -143,13 +153,19 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 
 /** Shows the PC list as the activity's content, drawn under the system bars. */
-fun showPcScreen(activity: ComponentActivity, model: PcListModel, actions: PcScreenActions) {
+fun showPcScreen(
+    activity: ComponentActivity,
+    model: PcListModel,
+    actions: PcScreenActions,
+    freshLaunch: Boolean = true,
+    skipAutoOnboarding: Boolean = false,
+) {
     activity.enableEdgeToEdge()
     hideSystemStatusBar(activity)
     val settings = SettingsOver.on(activity).also { it.under = actions as? UnderSettings }
     activity.setContent {
         WithSettings(activity, settings, sharedWallpaper = true, waitBeforeWarm = { waitInitialPoll(model) }) {
-            PcScreen(model, actions)
+            PcScreen(model, actions, freshLaunch, skipAutoOnboarding)
         }
     }
 }
@@ -211,7 +227,51 @@ private class CardButtons {
 }
 
 @Composable
-fun PcScreen(model: PcListModel, actions: PcScreenActions) {
+fun PcScreen(
+    model: PcListModel,
+    actions: PcScreenActions,
+    freshLaunch: Boolean = true,
+    skipAutoOnboarding: Boolean = false,
+) {
+    val activity = LocalActivity.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val initialOpening = remember {
+        val animOn = activity?.let(::animationsOn) ?: true
+        val show = decideIntro(
+            animationsEnabled = animOn,
+            onboardingDone = true,
+            hasPairedPc = false,
+            alreadyShownThisProcess = IntroPrefs.hasPlayedOpeningThisProcess(),
+            isFreshLaunch = freshLaunch,
+            skipAutoOnboarding = skipAutoOnboarding,
+        ).showOpening
+        if (freshLaunch) IntroPrefs.markOpeningPlayedThisProcess()
+        show
+    }
+    val openingCheck = remember { CompletableDeferred<Boolean>() }
+    var introStage by remember { mutableStateOf(if (initialOpening) IntroStage.OPENING else IntroStage.NONE) }
+    LaunchedEffect(Unit) {
+        val done = IntroPrefs.isOnboardingDone(context)
+        val dbPaired = if (!done && freshLaunch && !skipAutoOnboarding) {
+            withContext(Dispatchers.IO) { IntroPrefs.hasPairedPc(context) }
+        } else {
+            done
+        }
+        if (!done && dbPaired) {
+            IntroPrefs.markOnboardingDone(context)
+        }
+        openingCheck.complete(dbPaired)
+        if (!initialOpening && !done && freshLaunch && !skipAutoOnboarding && !dbPaired) {
+            val memoryPaired = model.pcs.any { isExistingPairedPc(it.details, actions.isDebug(it)) }
+            if (memoryPaired) {
+                IntroPrefs.markOnboardingDone(context)
+            } else if (introStage == IntroStage.NONE) {
+                introStage = IntroStage.ONBOARDING
+            }
+        }
+    }
+
     var page by remember { mutableStateOf<CardPage?>(null) }
     var moreOpen by remember { mutableStateOf(false) }
     val more = remember { PopupButton() }
@@ -332,9 +392,39 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                 Unit.takeIf { moreOpen }, { moreOpen = false }, { PopupLook.Menu }, { more },
                 soon = Unit.takeIf { moreMenuReady },
             ) {
-                MoreMenu(actions) { moreOpen = false }
+                MoreMenu(actions, onReplayIntro = { introStage = IntroStage.ONBOARDING }) { moreOpen = false }
             }
             ExpectPresets(moreOpen)
+
+            IntroOnboardingPopup(
+                open = introStage == IntroStage.ONBOARDING,
+                onDismiss = {
+                    IntroPrefs.markOnboardingDone(context)
+                    introStage = IntroStage.NONE
+                },
+            )
+            if (introStage == IntroStage.OPENING) {
+                IntroOpeningOverlay {
+                    scope.launch {
+                        val done = IntroPrefs.isOnboardingDone(context)
+                        val dbPaired = openingCheck.await()
+                        val memoryPaired = model.pcs.any { isExistingPairedPc(it.details, actions.isDebug(it)) }
+                        val hasPaired = dbPaired || memoryPaired
+                        if (!done && hasPaired) {
+                            IntroPrefs.markOnboardingDone(context)
+                        }
+                        val next = decideIntro(
+                            animationsEnabled = false,
+                            onboardingDone = done,
+                            hasPairedPc = hasPaired,
+                            alreadyShownThisProcess = true,
+                            isFreshLaunch = freshLaunch,
+                            skipAutoOnboarding = skipAutoOnboarding,
+                        )
+                        introStage = if (next.showOnboarding) IntroStage.ONBOARDING else IntroStage.NONE
+                    }
+                }
+            }
         }
     }
 }
@@ -716,13 +806,14 @@ private fun CardAsk(page: CardPage, cancel: FocusRequester, close: () -> Unit, a
 }
 
 @Composable
-private fun MoreMenu(actions: PcScreenActions, close: () -> Unit) {
+private fun MoreMenu(actions: PcScreenActions, onReplayIntro: () -> Unit, close: () -> Unit) {
     GlassMenu(Modifier.width(300.dp)) {
         GlassMenuItem(stringResource(R.string.topbar_preset), { close(); actions.openPresets() }, R.drawable.gl_ic_sliders)
         GlassMenuItem(stringResource(R.string.update_check), { close(); actions.updateCheck() }, R.drawable.gl_ic_refresh)
         if (actions.hasHelp()) {
             GlassMenuItem(stringResource(R.string.help), { close(); actions.help() }, R.drawable.gl_ic_help)
         }
+        GlassMenuItem(stringResource(R.string.intro_replay), { close(); onReplayIntro() }, R.drawable.gl_ic_info)
         GlassMenuSeparator()
         GlassMenuItem(stringResource(R.string.report_bug), { close(); actions.reportBug() }, R.drawable.gl_ic_bug)
     }

@@ -86,6 +86,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
+    private boolean freshLaunch, skipAutoOnboarding;
     private ComputerDetails.AddressTuple pendingPairingAddress;
     private String pendingPairingPin, pendingPairingPassphrase;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
@@ -133,13 +134,28 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
             setShouldDockBigOverlays(false);
         }
 
-        PcScreenKt.showPcScreen(this, model, this);
+        PcScreenKt.showPcScreen(this, model, this, freshLaunch, skipAutoOnboarding);
         UiHelper.notifyNewComposeRoot(this);
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        freshLaunch = savedInstanceState == null;
+        Intent intent = getIntent();
+        String hostname = intent.getStringExtra("hostname");
+        int port = intent.getIntExtra("port", NvHTTP.DEFAULT_HTTP_PORT);
+        pendingPairingPin = intent.getStringExtra("pin");
+        pendingPairingPassphrase = intent.getStringExtra("passphrase");
+        if (hostname != null && pendingPairingPin != null && pendingPairingPassphrase != null) {
+            pendingPairingAddress = new ComputerDetails.AddressTuple(hostname, port);
+            skipAutoOnboarding = true;
+        } else {
+            pendingPairingPin = null;
+            pendingPairingPassphrase = null;
+            skipAutoOnboarding = false;
+        }
 
         // Assume we're in the foreground when created to avoid a race
         // between binding to CMS and onResume()
@@ -181,20 +197,6 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
         else {
             LimeLog.info("Cached GL Renderer: " + glPrefs.glRenderer);
             completeOnCreate();
-        }
-
-        Intent intent = getIntent();
-
-        String hostname = intent.getStringExtra("hostname");
-        int port = intent.getIntExtra("port", NvHTTP.DEFAULT_HTTP_PORT);
-        pendingPairingPin = intent.getStringExtra("pin");
-        pendingPairingPassphrase = intent.getStringExtra("passphrase");
-
-        if (hostname != null && pendingPairingPin != null && pendingPairingPassphrase != null) {
-            pendingPairingAddress = new ComputerDetails.AddressTuple(hostname, port);
-        } else {
-            pendingPairingPin = null;
-            pendingPairingPassphrase = null;
         }
     }
 

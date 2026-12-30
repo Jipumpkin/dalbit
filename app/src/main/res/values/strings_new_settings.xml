@@ -192,4 +192,17 @@
     <string name="title_wallpaper_motion">Wallpaper motion</string>
     <string name="summary_wallpaper_motion">Gently animates dynamic wallpapers. Pauses in battery saver, when system animations are off, during streaming, or after idle</string>
     <string name="detail_wallpaper_motion" formatted="false">Smoothly animates Eclipse flow, Night aurora and Moonlight mist.\n\n• Turn this off to show a still wallpaper and save battery.\n• The wallpaper itself updates around 15 times per second while the glass behind-layer updates slower for low power use.\n• Automatically pauses in battery saver, when system animations are off, in the background, during streaming, or after about 84 seconds without input.</string>
+    <!-- Intro opening & onboarding (Y6) -->
+    <string name="intro_replay">Replay intro guide</string>
+    <string name="intro_step_indicator">Guide %1$d of %2$d</string>
+    <string name="intro_skip">Skip</string>
+    <string name="intro_prev">Back</string>
+    <string name="intro_next">Next</string>
+    <string name="intro_start">Get started</string>
+    <string name="intro_step_pc_title">Connect your PC</string>
+    <string name="intro_step_pc_body">PCs on the same Wi-Fi appear here automatically. If yours does not show up, tap the + button at the bottom right to add its address.</string>
+    <string name="intro_step_deck_title">On-screen game buttons</string>
+    <string name="intro_step_deck_body">Place glass controls wherever you like. Dynamic joystick options and portrait layouts are saved separately.</string>
+    <string name="intro_step_menu_title">Open the quick menu</string>
+    <string name="intro_step_menu_body">While streaming, swipe up from the bottom center or tap the floating button to open the quick menu. You can replay this guide anytime from More (⋯) or Help.</string>
 </resources>

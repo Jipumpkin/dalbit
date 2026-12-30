@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.limelight.R
 import com.limelight.ui.glass.*
+import com.limelight.ui.intro.IntroOnboardingPopup
 
 /*
  * The help pages, for devices without a browser (utils/HelpLauncher): the web page in a panel under the top bar,
@@ -52,6 +54,7 @@ fun showHelpScreen(activity: ComponentActivity, page: WebView, model: HelpModel,
 @Composable
 private fun HelpScreen(page: WebView, model: HelpModel, back: () -> Unit) {
     val status = rememberDalbitStatus()
+    var showIntro by remember { mutableStateOf(false) }
     LaunchedEffect(model.loading) { if (model.shown && !model.loading) page.requestFocus() }
 
     GlassScreen(wallpaper = { NightWallpaper() }) {
@@ -59,6 +62,8 @@ private fun HelpScreen(page: WebView, model: HelpModel, back: () -> Unit) {
         BackHandler(enabled = model.canGoBack) { back() }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
+            val iconOnly = maxWidth < 480.dp
+            val replayLabel = stringResource(R.string.intro_replay)
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 AndroidView(
                     { page },
@@ -76,6 +81,16 @@ private fun HelpScreen(page: WebView, model: HelpModel, back: () -> Unit) {
                 DalbitTopBar(
                     status = status, title = stringResource(R.string.help),
                     onBack = back, backLabel = stringResource(R.string.applist_back),
+                    actions = {
+                        if (iconOnly) {
+                            GlassIconButton(R.drawable.gl_ic_info, replayLabel, { showIntro = true })
+                        } else {
+                            GlassCapsule({ showIntro = true }, replayLabel) {
+                                GlassIcon(R.drawable.gl_ic_info, 18.dp)
+                                GlassText(replayLabel, GlassType.Label, maxLines = 1)
+                            }
+                        }
+                    },
                 )
             }
             // Nothing closes it: it goes when the page is there
@@ -85,6 +100,7 @@ private fun HelpScreen(page: WebView, model: HelpModel, back: () -> Unit) {
                     width = 460.dp, end = { GlassSpinner(22.dp, 2.5.dp) },
                 )
             }
+            IntroOnboardingPopup(open = showIntro, onDismiss = { showIntro = false })
         }
     }
 }
