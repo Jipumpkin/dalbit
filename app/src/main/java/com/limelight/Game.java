@@ -2980,10 +2980,20 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         if (prefConfig.absoluteMouseMode) {
                             // NB: view may be null, but we can unconditionally use streamView because we don't need to adjust
                             // relative axis deltas for the position of the streamView within the parent's coordinate system.
-                            conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short) streamContainer.getWidth(), (short) streamContainer.getHeight());
+                            int w = streamContainer.getWidth();
+                            int h = streamContainer.getHeight();
+                            conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short) w, (short) h);
+                            if (panZoomHandler != null && w > 0 && h > 0) {
+                                panZoomHandler.updatePhysicalMouseDelta(deltaX, deltaY, w, h);
+                            }
                         }
                         else {
                             conn.sendMouseMove(deltaX, deltaY);
+                            if (panZoomHandler != null) {
+                                int refW = displayWidth > 0 ? displayWidth : REFERENCE_HORIZ_RES;
+                                int refH = displayHeight > 0 ? displayHeight : REFERENCE_VERT_RES;
+                                panZoomHandler.updatePhysicalMouseDelta(deltaX, deltaY, refW, refH);
+                            }
                         }
                     }
                 }
@@ -3009,6 +3019,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                             if (xMax <= Short.MAX_VALUE && yMax <= Short.MAX_VALUE) {
                                 conn.sendMousePosition((short)event.getX(), (short)event.getY(),
                                         (short)xMax, (short)yMax);
+                                if (panZoomHandler != null && xMax > 0 && yMax > 0) {
+                                    panZoomHandler.updatePhysicalMousePosition(event.getX() / (float) xMax, event.getY() / (float) yMax);
+                                }
                             }
                         }
                     }
@@ -3578,10 +3591,22 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Normalize these to the view size. We can't just drop them because we won't always get an event
         // right at the boundary of the view, so dropping them would result in our cursor never really
         // reaching the sides of the screen.
-        eventX = Math.min(Math.max(eventX, 0), streamContainer.getWidth());
-        eventY = Math.min(Math.max(eventY, 0), streamContainer.getHeight());
+        int w = streamContainer.getWidth();
+        int h = streamContainer.getHeight();
+        eventX = Math.min(Math.max(eventX, 0), w);
+        eventY = Math.min(Math.max(eventY, 0), h);
 
-        conn.sendMousePosition((short)eventX, (short)eventY, (short) streamContainer.getWidth(), (short) streamContainer.getHeight());
+        conn.sendMousePosition((short)eventX, (short)eventY, (short) w, (short) h);
+        if (panZoomHandler != null && w > 0 && h > 0) {
+            int toolType = event.getPointerCount() > 0 ? event.getToolType(0) : MotionEvent.TOOL_TYPE_UNKNOWN;
+            int src = event.getSource();
+            boolean isPhysicalMouse = toolType == MotionEvent.TOOL_TYPE_MOUSE
+                    || src == InputDevice.SOURCE_MOUSE
+                    || src == 12290;
+            if (isPhysicalMouse) {
+                panZoomHandler.updatePhysicalMousePosition(eventX / (float) w, eventY / (float) h);
+            }
+        }
     }
 
     @Override
@@ -4395,6 +4420,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     @Override
     public void mouseMove(int deltaX, int deltaY) {
         conn.sendMouseMove((short) deltaX, (short) deltaY);
+        if (panZoomHandler != null && (deltaX != 0 || deltaY != 0) && streamContainer != null) {
+            final int refW = displayWidth > 0 ? displayWidth : REFERENCE_HORIZ_RES;
+            final int refH = displayHeight > 0 ? displayHeight : REFERENCE_VERT_RES;
+            streamContainer.post(() -> {
+                if (panZoomHandler != null) {
+                    panZoomHandler.updatePhysicalMouseDelta(deltaX, deltaY, refW, refH);
+                }
+            });
+        }
     }
 
     @Override

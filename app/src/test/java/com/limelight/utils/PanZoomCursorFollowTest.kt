@@ -134,4 +134,52 @@ class PanZoomCursorFollowTest {
         assertEquals(0.3f, zeroRef[0], 0.0001f)
         assertEquals(0.7f, zeroRef[1], 0.0001f)
     }
+
+    @Test
+    fun physicalMouseRelativeAccumulationAndClamping() {
+        val streamW = 2560f
+        val streamH = 1600f
+        var cursor = floatArrayOf(0.5f, 0.5f)
+
+        // Multiple relative mouse packets accumulate smoothly
+        for (i in 0 until 5) {
+            cursor = PanZoomHandler.advanceCursorNorm(cursor[0], cursor[1], 128f, -80f, streamW, streamH)
+        }
+        assertEquals(0.75f, cursor[0], 0.0001f)
+        assertEquals(0.25f, cursor[1], 0.0001f)
+
+        // Viewport centers on accumulated position at 2x zoom within bounds
+        val off = PanZoomHandler.computeCursorFollowOffset(
+            cursor[0], cursor[1], 2.0f, 1000f, 600f, 1000f, 600f, false
+        )
+        assertEquals(-1000f, off[0], 0.01f)
+        assertEquals(0f, off[1], 0.01f)
+
+        // Large overshoot clamps to stream edges [0, 1] and viewport stays inside bounds
+        cursor = PanZoomHandler.advanceCursorNorm(cursor[0], cursor[1], 4000f, 3000f, streamW, streamH)
+        assertEquals(1.0f, cursor[0], 0.0001f)
+        assertEquals(1.0f, cursor[1], 0.0001f)
+        val clampedOff = PanZoomHandler.computeCursorFollowOffset(
+            cursor[0], cursor[1], 2.0f, 1000f, 600f, 1000f, 600f, false
+        )
+        assertEquals(-1000f, clampedOff[0], 0.01f)
+        assertEquals(-600f, clampedOff[1], 0.01f)
+    }
+
+    @Test
+    fun physicalMouseAbsoluteHoverSyncAndScaleReset() {
+        val w = 1000f
+        val h = 600f
+        // Hover/absolute mouse event at (300, 420) -> norm (0.3, 0.7)
+        val normX = PanZoomHandler.clamp(300f / w, 0f, 1f)
+        val normY = PanZoomHandler.clamp(420f / h, 0f, 1f)
+        val zoomed = PanZoomHandler.computeCursorFollowOffset(normX, normY, 2.5f, w, h, w, h, false)
+        assertEquals(w / 2f, zoomed[0] + normX * (w * 2.5f), 0.01f)
+        assertEquals(h / 2f, zoomed[1] + normY * (h * 2.5f), 0.01f)
+
+        // Returning to 1.0x resets offset to exact (0, 0)
+        val reset = PanZoomHandler.computeCursorFollowOffset(normX, normY, 1.0f, w, h, w, h, false)
+        assertEquals(0f, reset[0], 0.01f)
+        assertEquals(0f, reset[1], 0.01f)
+    }
 }

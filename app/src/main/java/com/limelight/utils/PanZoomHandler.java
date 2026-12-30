@@ -211,6 +211,31 @@ public class PanZoomHandler {
         }
     }
 
+    /**
+     * Updates normalized cursor position from a physical mouse absolute/hover event and
+     * centers the zoomed viewport whenever scaleFactor > 1f (regardless of touch mode).
+     */
+    public void updatePhysicalMousePosition(float normX, float normY) {
+        cursorNormX = clamp(normX, 0f, 1f);
+        cursorNormY = clamp(normY, 0f, 1f);
+        if (scaleFactor > 1.0f) {
+            applyCursorFollowOffset();
+        }
+    }
+
+    /**
+     * Advances normalized cursor position from a physical mouse relative delta event and
+     * centers the zoomed viewport whenever scaleFactor > 1f (regardless of touch mode).
+     */
+    public void updatePhysicalMouseDelta(float deltaX, float deltaY, float refWidth, float refHeight) {
+        float[] next = advanceCursorNorm(cursorNormX, cursorNormY, deltaX, deltaY, refWidth, refHeight);
+        cursorNormX = next[0];
+        cursorNormY = next[1];
+        if (scaleFactor > 1.0f) {
+            applyCursorFollowOffset();
+        }
+    }
+
     private void applyCursorFollowOffset() {
         if (parent == null) {
             return;
