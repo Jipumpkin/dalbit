@@ -189,6 +189,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private var invisibleAnalogStick: InvisibleAnalogStick? = null
 
     private var middleValueSendHandler: ElementController.SendEventHandler? = null
+    private var edgeClickSendHandler: ElementController.SendEventHandler? = null
     private var valueSendHandler: ElementController.SendEventHandler? = null
     private var middleValue: String? = null
     private var value: String? = null
@@ -211,7 +212,11 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private var timeLastClick: Long = 0
     private var doubleTapHeld = false
     private var middleSent = false
+    private var edgeSent = false
     private var edgeClickEnabled: Boolean = crownExtraBoolean(CROWN_EXTRA_EDGE_CLICK) ?: false
+    private var edgeClickValue: String? = crownExtraString(CROWN_EXTRA_EDGE_CLICK_VALUE)
+    private var edgeClickInPercent: Int = StickEdgeClick.DEFAULT_IN_PERCENT
+    private var edgeClickOutPercent: Int = StickEdgeClick.DEFAULT_OUT_PERCENT
     private val edgeClick = StickEdgeClick()
 
     init {
@@ -245,8 +250,15 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
         value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String?
         middleValue = attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as String?
+        val (inPct, outPct) = StickEdgeClick.normalizeThresholds(
+            crownExtraInt(CROWN_EXTRA_EDGE_CLICK_IN, StickEdgeClick.DEFAULT_IN_PERCENT),
+            crownExtraInt(CROWN_EXTRA_EDGE_CLICK_OUT, StickEdgeClick.DEFAULT_OUT_PERCENT)
+        )
+        edgeClickInPercent = inPct
+        edgeClickOutPercent = outPct
         valueSendHandler = controller.getSendEventHandler(value)
         middleValueSendHandler = controller.getSendEventHandler(middleValue)
+        edgeClickSendHandler = controller.getSendEventHandler(effectiveEdgeClickKey())
 
         listener = object : InvisibleAnalogStickListener {
             override fun onMovement(x: Float, y: Float) {
@@ -259,13 +271,13 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
 
             override fun onDoubleClick() {
                 doubleTapHeld = true
-                syncMiddleHeld()
+                syncHeldKeys()
             }
 
             override fun onRevoke() {
                 doubleTapHeld = false
                 edgeClick.release()
-                syncMiddleHeld()
+                syncHeldKeys()
             }
         }
 
@@ -300,6 +312,14 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
                 { if (value == "RS") 1 else 0 }) { setElementValue(if (it == 1) "RS" else "LS") }
             key(context.getString(R.string.deck_in_middle), { middleValue }) { value, _ -> setElementMiddleValue(value) }
             switch(R.string.deck_in_edge_click, R.string.deck_in_edge_click_hint, { edgeClickEnabled }) { setEdgeClickEnabled(it) }
+            whenever({ edgeClickEnabled }) {
+                key(context.getString(R.string.deck_in_edge_click_key), { effectiveEdgeClickKey() },
+                    onRemove = { once { setEdgeClickValue(null) } }) { value, _ -> setEdgeClickValue(value) }
+                number(R.string.deck_in_edge_click_in, StickEdgeClick.MIN_IN_PERCENT..StickEdgeClick.MAX_PERCENT,
+                    { edgeClickInPercent }, { "$it%" }) { setEdgeClickInPercent(it) }
+                number(R.string.deck_in_edge_click_out, { StickEdgeClick.MIN_OUT_PERCENT }, { edgeClickInPercent },
+                    { edgeClickOutPercent }, say = { "$it%" }) { setEdgeClickOutPercent(it) }
+            }
         }
         card(R.string.deck_size_title, beside = true) {
             note { context.getString(R.string.deck_in_touch_area) }
@@ -332,6 +352,9 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK, if (edgeClickEnabled) true else null)
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK_VALUE, edgeClickValue)
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK_IN, edgeClickInPercent.takeIf { it != StickEdgeClick.DEFAULT_IN_PERCENT })
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK_OUT, edgeClickOutPercent.takeIf { it != StickEdgeClick.DEFAULT_OUT_PERCENT })
         contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
         elementController.updateElement(elementId!!, contentValues)
     }
@@ -339,10 +362,43 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     fun setEdgeClickEnabled(enabled: Boolean) {
         edgeClickEnabled = enabled
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK, if (enabled) true else null)
-        if (!enabled && edgeClick.release()) syncMiddleHeld()
+        if (!enabled && edgeClick.release()) syncHeldKeys()
+        updatePage()
     }
 
     fun isEdgeClickEnabled(): Boolean = edgeClickEnabled
+
+    fun setEdgeClickValue(customKey: String?) {
+        edgeClick.release()
+        syncHeldKeys()
+        val normalized = StickEdgeClick.readCustomKey(customKey)
+        edgeClickValue = if (normalized == StickEdgeClick.defaultKey(value)) null else normalized
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK_VALUE, edgeClickValue)
+        edgeClickSendHandler = elementController.getSendEventHandler(effectiveEdgeClickKey())
+        updatePage()
+    }
+
+    fun getEdgeClickValue(): String = effectiveEdgeClickKey()
+
+    fun setEdgeClickInPercent(percent: Int) {
+        val (safeIn, safeOut) = StickEdgeClick.normalizeThresholds(percent, edgeClickOutPercent)
+        edgeClickInPercent = safeIn
+        edgeClickOutPercent = safeOut
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK_IN, safeIn.takeIf { it != StickEdgeClick.DEFAULT_IN_PERCENT })
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK_OUT, safeOut.takeIf { it != StickEdgeClick.DEFAULT_OUT_PERCENT })
+        updatePage()
+    }
+
+    fun getEdgeClickInPercent(): Int = edgeClickInPercent
+
+    fun setEdgeClickOutPercent(percent: Int) {
+        val (_, safeOut) = StickEdgeClick.normalizeThresholds(edgeClickInPercent, percent)
+        edgeClickOutPercent = safeOut
+        setCrownExtra(CROWN_EXTRA_EDGE_CLICK_OUT, safeOut.takeIf { it != StickEdgeClick.DEFAULT_OUT_PERCENT })
+        updatePage()
+    }
+
+    fun getEdgeClickOutPercent(): Int = edgeClickOutPercent
 
     override fun onElementDraw(canvas: Canvas) {
         val density = resources.displayMetrics.density
@@ -407,22 +463,32 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             notifyOnMovement(-correlated_x / complete, correlated_y / complete)
         }
         val ratio = if (complete > 0f) (movement_radius / complete).coerceIn(0.0, 1.0) else 0.0
-        if (edgeClick.update(edgeClickEnabled, ratio)) syncMiddleHeld()
+        if (edgeClick.update(edgeClickEnabled, ratio, edgeClickInPercent, edgeClickOutPercent)) syncHeldKeys()
     }
 
-    private fun syncMiddleHeld() {
-        val want = doubleTapHeld || edgeClick.isActive
-        if (want == middleSent) return
-        middleSent = want
-        middleValueSendHandler?.sendEvent(want)
-        if (want) elementController.buttonVibrator()
+    private fun effectiveEdgeClickKey(): String = StickEdgeClick.resolveKey(edgeClickValue, value)
+
+    private fun syncHeldKeys() {
+        val sameKey = effectiveEdgeClickKey() == middleValue
+        val wantMiddle = if (sameKey) doubleTapHeld || edgeClick.isActive else doubleTapHeld
+        val wantEdge = if (sameKey) false else edgeClick.isActive
+        if (wantMiddle != middleSent) {
+            middleSent = wantMiddle
+            middleValueSendHandler?.sendEvent(wantMiddle)
+            if (wantMiddle) elementController.buttonVibrator()
+        }
+        if (wantEdge != edgeSent) {
+            edgeSent = wantEdge
+            edgeClickSendHandler?.sendEvent(wantEdge)
+            if (wantEdge) elementController.buttonVibrator()
+        }
     }
 
     override fun onModeChanged(newMode: ElementController.Mode) {
         if (newMode != ElementController.Mode.Normal) {
             doubleTapHeld = false
             edgeClick.release()
-            syncMiddleHeld()
+            syncHeldKeys()
         }
         super.onModeChanged(newMode)
     }
@@ -430,7 +496,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     override fun releaseLatchedInput() {
         doubleTapHeld = false
         edgeClick.release()
-        syncMiddleHeld()
+        syncHeldKeys()
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
@@ -505,6 +571,10 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     fun setElementValue(value: String?) {
         this.value = value
         valueSendHandler = elementController.getSendEventHandler(value)
+        if (edgeClickValue == null) {
+            edgeClickSendHandler = elementController.getSendEventHandler(effectiveEdgeClickKey())
+            updatePage()
+        }
     }
 
     fun setElementMiddleValue(middleValue: String?) {

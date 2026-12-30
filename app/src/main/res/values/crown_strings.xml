@@ -145,7 +145,10 @@
     <string name="deck_in_from_touch">Center where touched</string>
     <string name="deck_in_from_touch_hint">The stick moves from where your finger lands</string>
     <string name="deck_in_edge_click">Press on full tilt</string>
-    <string name="deck_in_edge_click_hint">Hold stick click (L3/R3) at the outer edge (95% on, 85% off)</string>
+    <string name="deck_in_edge_click_hint">Hold the chosen key at the outer edge and release when pulled back</string>
+    <string name="deck_in_edge_click_key">Edge key</string>
+    <string name="deck_in_edge_click_in">Enter</string>
+    <string name="deck_in_edge_click_out">Release</string>
     <string name="deck_in_touch_area">Width and height are the area that takes touches; the radius is how far the stick goes</string>
     <string name="deck_in_shown">What it shows</string>
     <string name="deck_in_shown_text">Text</string>

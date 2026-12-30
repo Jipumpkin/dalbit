@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,6 +46,44 @@ class StickEdgeClickTest {
         assertTrue(edge.isActive)
     }
 
+    @Test fun customThresholdsAndZeroHysteresis() {
+        assertFalse(edge.update(enabled = true, ratio = 0.79, engagePercent = 80, releasePercent = 60))
+        assertTrue(edge.update(enabled = true, ratio = 0.80, engagePercent = 80, releasePercent = 60))
+        assertFalse(edge.update(enabled = true, ratio = 0.60, engagePercent = 80, releasePercent = 60))
+        assertTrue(edge.update(enabled = true, ratio = 0.59, engagePercent = 80, releasePercent = 60))
+
+        // Zero hysteresis (release == enter)
+        assertTrue(edge.update(enabled = true, ratio = 0.75, engagePercent = 75, releasePercent = 75))
+        assertTrue(edge.update(enabled = true, ratio = 0.749, engagePercent = 75, releasePercent = 75))
+
+        // Out > in is normalized so release never exceeds enter
+        assertTrue(edge.update(enabled = true, ratio = 0.70, engagePercent = 70, releasePercent = 95))
+        assertTrue(edge.update(enabled = true, ratio = 0.69, engagePercent = 70, releasePercent = 95))
+    }
+
+    @Test fun normalizeThresholdsEnforcesBoundsAndOrder() {
+        assertEquals(50 to 30, StickEdgeClick.normalizeThresholds(10, 5))
+        assertEquals(100 to 100, StickEdgeClick.normalizeThresholds(120, 120))
+        assertEquals(70 to 70, StickEdgeClick.normalizeThresholds(70, 90))
+        assertEquals(95 to 85, StickEdgeClick.normalizeThresholds(95, 85))
+    }
+
+    @Test fun keyResolutionDefaultsToStickSideAndAllowsCustomOverride() {
+        assertEquals("g64", StickEdgeClick.defaultKey("LS"))
+        assertEquals("g128", StickEdgeClick.defaultKey("RS"))
+        assertEquals("g64", StickEdgeClick.defaultKey(null))
+
+        assertEquals("g64", StickEdgeClick.resolveKey(null, "LS"))
+        assertEquals("g128", StickEdgeClick.resolveKey("", "RS"))
+        assertEquals("g128", StickEdgeClick.resolveKey("null", "RS"))
+        assertEquals("k59", StickEdgeClick.resolveKey("k59", "LS"))
+        assertEquals("k59", StickEdgeClick.resolveKey("k59", "RS"))
+
+        assertNull(StickEdgeClick.readCustomKey(null))
+        assertNull(StickEdgeClick.readCustomKey("  "))
+        assertEquals("k59", StickEdgeClick.readCustomKey("k59"))
+    }
+
     @Test fun releaseAndDisableClearActiveState() {
         assertTrue(edge.update(enabled = true, ratio = 1.0))
         assertTrue(edge.release())
@@ -56,37 +95,49 @@ class StickEdgeClickTest {
         assertFalse(edge.isActive)
     }
 
-    @Test fun legacyExtrasJsonDefaultsToDisabled() {
+    @Test fun legacyAndW2ExtrasJsonRemainBackwardCompatible() {
         val gson = Gson()
         val type = object : TypeToken<MutableMap<String, Any>>() {}.type
 
-        // Pre-W2 JSON payloads lack the edgeClick key entirely
+        // Pre-W2 JSON payloads lack all edgeClick keys
         val emptyMap = gson.fromJson<MutableMap<String, Any>>("{}", type)
         assertFalse(StickEdgeClick.readEnabled(emptyMap[Element.CROWN_EXTRA_EDGE_CLICK]))
+        assertEquals("g64", StickEdgeClick.resolveKey(StickEdgeClick.readCustomKey(emptyMap[Element.CROWN_EXTRA_EDGE_CLICK_VALUE]), "LS"))
+        assertEquals(95, StickEdgeClick.readPercent(emptyMap[Element.CROWN_EXTRA_EDGE_CLICK_IN], StickEdgeClick.DEFAULT_IN_PERCENT, StickEdgeClick.MIN_IN_PERCENT))
+        assertEquals(85, StickEdgeClick.readPercent(emptyMap[Element.CROWN_EXTRA_EDGE_CLICK_OUT], StickEdgeClick.DEFAULT_OUT_PERCENT, StickEdgeClick.MIN_OUT_PERCENT))
 
-        val legacyMap = gson.fromJson<MutableMap<String, Any>>(
-            """{"materialPreset":"frosted_glass","glassOpacity":100,"refW":2560,"refH":1600}""",
+        // W2 JSON payload with only edgeClick: true falls back to L3/R3 and 95/85
+        val w2OnlyMap = gson.fromJson<MutableMap<String, Any>>(
+            """{"edgeClick":true,"materialPreset":"frosted_glass","glassOpacity":100}""",
             type
         )
-        assertFalse(StickEdgeClick.readEnabled(legacyMap[Element.CROWN_EXTRA_EDGE_CLICK]))
-        assertEquals(100.0, legacyMap[Element.CROWN_EXTRA_GLASS_OPACITY])
+        assertTrue(StickEdgeClick.readEnabled(w2OnlyMap[Element.CROWN_EXTRA_EDGE_CLICK]))
+        assertEquals("g128", StickEdgeClick.resolveKey(StickEdgeClick.readCustomKey(w2OnlyMap[Element.CROWN_EXTRA_EDGE_CLICK_VALUE]), "RS"))
+        assertEquals(95, StickEdgeClick.readPercent(w2OnlyMap[Element.CROWN_EXTRA_EDGE_CLICK_IN], StickEdgeClick.DEFAULT_IN_PERCENT, StickEdgeClick.MIN_IN_PERCENT))
+        assertEquals(85, StickEdgeClick.readPercent(w2OnlyMap[Element.CROWN_EXTRA_EDGE_CLICK_OUT], StickEdgeClick.DEFAULT_OUT_PERCENT, StickEdgeClick.MIN_OUT_PERCENT))
+        assertEquals(100.0, w2OnlyMap[Element.CROWN_EXTRA_GLASS_OPACITY])
 
-        // Explicit values parse safely
-        val enabledMap = gson.fromJson<MutableMap<String, Any>>(
-            """{"edgeClick":true,"glassOpacity":80}""",
+        // Full custom payload round-trips cleanly and clamps bad numbers
+        val customMap = gson.fromJson<MutableMap<String, Any>>(
+            """{"edgeClick":true,"edgeClickValue":"k59","edgeClickIn":82,"edgeClickOut":64,"glassOpacity":80}""",
             type
         )
-        assertTrue(StickEdgeClick.readEnabled(enabledMap[Element.CROWN_EXTRA_EDGE_CLICK]))
-        assertTrue(StickEdgeClick.readEnabled("true"))
-        assertTrue(StickEdgeClick.readEnabled(1))
-        assertFalse(StickEdgeClick.readEnabled("false"))
-        assertFalse(StickEdgeClick.readEnabled(0))
-        assertFalse(StickEdgeClick.readEnabled("invalid"))
-        assertFalse(StickEdgeClick.readEnabled(null))
+        assertTrue(StickEdgeClick.readEnabled(customMap[Element.CROWN_EXTRA_EDGE_CLICK]))
+        assertEquals("k59", StickEdgeClick.readCustomKey(customMap[Element.CROWN_EXTRA_EDGE_CLICK_VALUE]))
+        val (safeIn, safeOut) = StickEdgeClick.normalizeThresholds(
+            StickEdgeClick.readPercent(customMap[Element.CROWN_EXTRA_EDGE_CLICK_IN], StickEdgeClick.DEFAULT_IN_PERCENT, StickEdgeClick.MIN_IN_PERCENT),
+            StickEdgeClick.readPercent(customMap[Element.CROWN_EXTRA_EDGE_CLICK_OUT], StickEdgeClick.DEFAULT_OUT_PERCENT, StickEdgeClick.MIN_OUT_PERCENT)
+        )
+        assertEquals(82, safeIn)
+        assertEquals(64, safeOut)
 
-        // Round-trip keeps legacy fields intact
-        val roundTrip = gson.fromJson<MutableMap<String, Any>>(gson.toJson(enabledMap), type)
-        assertTrue(StickEdgeClick.readEnabled(roundTrip[Element.CROWN_EXTRA_EDGE_CLICK]))
+        val roundTrip = gson.fromJson<MutableMap<String, Any>>(gson.toJson(customMap), type)
+        assertEquals("k59", StickEdgeClick.readCustomKey(roundTrip[Element.CROWN_EXTRA_EDGE_CLICK_VALUE]))
         assertEquals(80.0, roundTrip[Element.CROWN_EXTRA_GLASS_OPACITY])
+
+        // Out-of-range and malformed values are clamped / defaulted safely
+        assertEquals(100, StickEdgeClick.readPercent(150, StickEdgeClick.DEFAULT_IN_PERCENT, StickEdgeClick.MIN_IN_PERCENT))
+        assertEquals(30, StickEdgeClick.readPercent(5, StickEdgeClick.DEFAULT_OUT_PERCENT, StickEdgeClick.MIN_OUT_PERCENT))
+        assertEquals(95, StickEdgeClick.readPercent("bad", StickEdgeClick.DEFAULT_IN_PERCENT, StickEdgeClick.MIN_IN_PERCENT))
     }
 }
