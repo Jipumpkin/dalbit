@@ -106,14 +106,14 @@ class HoldTileTest {
     }
 
     @Test
-    fun accentDoesNotOverlapBar() {
+    fun barFitsInsideAccent() {
         tile.layout(0, 0, 140, 100)
-        assertTrue("tablet bar (${tile.barTopPx}) should be below accent (${tile.accentBottomPx})",
-            tile.barTopPx > tile.accentBottomPx)
+        assertTrue("tablet bar (${tile.barTopPx}..${tile.barBottomPx}) should fit inside accent (${tile.accentTopPx}..${tile.accentBottomPx})",
+            tile.barTopPx > tile.accentTopPx && tile.barBottomPx < tile.accentBottomPx)
         val activity = Robolectric.buildActivity(Activity::class.java).get().apply { setTheme(R.style.StreamTheme) }
         val compact = HoldTile(activity, 24f, DockTile("Control Deck", 0) {}.apply { holdOn = true }, true, View(activity), true)
         compact.layout(0, 0, 84, 84)
-        assertTrue("compact bar (${compact.barTopPx}) should be below accent (${compact.accentBottomPx})",
-            compact.barTopPx > compact.accentBottomPx)
+        assertTrue("compact bar (${compact.barTopPx}..${compact.barBottomPx}) should fit inside accent (${compact.accentTopPx}..${compact.accentBottomPx})",
+            compact.barTopPx > compact.accentTopPx && compact.barBottomPx < compact.accentBottomPx)
     }
 }

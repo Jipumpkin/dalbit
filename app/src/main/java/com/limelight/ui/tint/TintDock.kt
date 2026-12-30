@@ -271,13 +271,18 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
     private val groove = Path()
     private val edge = Path()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = density }
-    private val side = (if (compact) 16 else 20) * density
-    private val accentInset = (if (compact) 8 else 10) * density
+    private val side = (if (compact) 18 else 20) * density
+    private val accentInset = (if (compact) 4 else 6) * density
     private val barThick = (if (compact) 5 else 6) * density
-    private val under = (if (compact) 1.5f else 2f) * density
+    private val barPad = (if (compact) 3 else 4) * density
+    private val under = accentInset + barPad
+    internal var accentTopPx = 0f
+        private set
     internal var accentBottomPx = 0f
         private set
     internal var barTopPx = 0f
+        private set
+    internal var barBottomPx = 0f
         private set
 
     private var on = tile.holdOn == true
@@ -442,14 +447,16 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        accentTopPx = accentInset
         accentBottomPx = h - accentInset
-        squircle(accentPath, accentInset, accentInset, w - accentInset, accentBottomPx,
+        squircle(accentPath, accentInset, accentTopPx, w - accentInset, accentBottomPx,
             (radius - accentInset).coerceAtLeast(0f))
-        barTopPx = h - under - barThick
-        squircle(groove, side, barTopPx, w - side, h - under, -1f)
+        barBottomPx = h - under
+        barTopPx = barBottomPx - barThick
+        squircle(groove, side, barTopPx, w - side, barBottomPx, -1f)
         // The line lies around it
         val out = density / 2
-        squircle(edge, side - out, barTopPx - out, w - side + out, h - under + out, -1f)
+        squircle(edge, side - out, barTopPx - out, w - side + out, barBottomPx + out, -1f)
     }
 
     override fun onDraw(canvas: Canvas) {
