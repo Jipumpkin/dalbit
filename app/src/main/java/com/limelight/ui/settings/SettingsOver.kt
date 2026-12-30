@@ -4,11 +4,15 @@ package com.limelight.ui.settings
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.SavedStateHandle
@@ -18,6 +22,8 @@ import com.limelight.preferences.SettingsRegistry
 import com.limelight.ui.glass.OverScreen
 import com.limelight.ui.glass.ScreenStack
 import com.limelight.ui.glass.quiet
+import com.limelight.ui.intro.LaunchSplashOverlay
+import com.limelight.ui.intro.LaunchSplashState
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlinx.coroutines.delay
@@ -37,10 +43,13 @@ internal class SettingsOver(app: Application, private val saved: SavedStateHandl
     /** Of the screen that is up or waits. There is none before the first is made: the start of the app has no time for it. */
     lateinit var model: SettingsModel
         private set
+    /** True when this ViewModel was restored from saved state after process death. */
+    val restored: Boolean = saved.get<Intent>(OPEN) != null
+
     /** A new one for each time they are opened. */
     val screen = OverScreen(
         before = saved.get<Int>(TURN) ?: 0,
-        restored = saved.get<Intent>(OPEN) != null,
+        restored = restored,
         stages = true,
     ) { model = prepared?.also { prepared = null } ?: SettingsModel(app) }
     var under: UnderSettings? = null
@@ -129,6 +138,9 @@ internal class SettingsOver(app: Application, private val saved: SavedStateHandl
         @JvmStatic
         fun isOpen(activity: Activity): Boolean = of(activity)?.screen?.open == true
 
+        @JvmStatic
+        fun isRestoring(activity: ComponentActivity): Boolean = on(activity).restored
+
         fun on(activity: ComponentActivity): SettingsOver =
             ViewModelProvider(activity)[SettingsOver::class.java].also { overs[activity] = WeakReference(it) }
     }
@@ -141,21 +153,37 @@ internal fun WithSettings(
     over: SettingsOver,
     sharedWallpaper: Boolean = false,
     waitBeforeWarm: (suspend () -> Unit)? = null,
+    launchSplash: LaunchSplashState? = null,
+    showComposeSplash: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
     content: @Composable () -> Unit,
 ) {
     // A screen opened from here (Control Deck profiles) or a stream may have changed something
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (over.screen.made) over.model.refresh() }
-    ScreenStack(
-        over.screen,
-        sharedWallpaper = sharedWallpaper,
-        prepare = over::prepare,
-        waitBeforeWarm = waitBeforeWarm,
-        above = {
-            val model = remember { over.model }
-            SettingsScreen(activity, model, remember { { over.screen.open } }, remember { over::close })
-        },
-        below = content,
-    )
+    val eagerWarmup: () -> Boolean = remember(launchSplash) {
+        { launchSplash != null && launchSplash.active && !launchSplash.ready }
+    }
+    val stack: @Composable () -> Unit = {
+        ScreenStack(
+            over.screen,
+            sharedWallpaper = sharedWallpaper,
+            prepare = over::prepare,
+            waitBeforeWarm = waitBeforeWarm,
+            eagerWarmup = eagerWarmup,
+            above = {
+                val model = remember { over.model }
+                SettingsScreen(activity, model, remember { { over.screen.open } }, remember { over::close })
+            },
+            below = content,
+        )
+    }
+    if (showComposeSplash && launchSplash != null) {
+        Box(Modifier.fillMaxSize()) {
+            stack()
+            LaunchSplashOverlay(launchSplash)
+        }
+    } else {
+        stack()
+    }
 }
 
 /** While [yes], a menu is open that leads to the presets. */

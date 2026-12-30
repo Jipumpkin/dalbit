@@ -118,6 +118,9 @@ internal class OverScreen(
         private set
     /** Multi-frame pre-warm staging has finished (or staging is not used). */
     var staged by mutableStateOf(!stages)
+    /** True once [settled] has completed after staging (ready to dismiss a launch splash). */
+    var warmed by mutableStateOf(false)
+        private set
     /** Counts them, on from what it was [before] the system ended the app: what a screen has saved is found by it. */
     var turn by mutableIntStateOf(before)
         private set
@@ -140,6 +143,7 @@ internal class OverScreen(
         if (made) return
         turn++
         ready = false
+        warmed = false
         used = false
         staged = !stages
         onMake()
@@ -152,6 +156,7 @@ internal class OverScreen(
         if (!made) return
         made = false
         staged = !stages
+        warmed = false
         own = null
     }
 
@@ -182,6 +187,7 @@ internal class OverScreen(
     suspend fun settled() {
         steadyFrames()
         ready = true
+        warmed = true
     }
 
     suspend fun move(moves: Boolean) {
@@ -224,6 +230,9 @@ internal val LocalScreenPlace = staticCompositionLocalOf<ScreenPlace?> { null }
 /** Whether the screen this is in is the frontmost one in its window (lambda so toggling never recomposes the subtree). */
 internal val LocalScreenFront = staticCompositionLocalOf<() -> Boolean> { { true } }
 
+/** True while a launch splash is held and pre-warming should run immediately without idle waits. */
+internal val LocalEagerWarmup = staticCompositionLocalOf<() -> Boolean> { { false } }
+
 /** [below], and [above] over it when [over] says so. */
 @Composable
 internal fun ScreenStack(
@@ -231,6 +240,7 @@ internal fun ScreenStack(
     sharedWallpaper: Boolean = false,
     prepare: (suspend () -> Unit)? = null,
     waitBeforeWarm: (suspend () -> Unit)? = null,
+    eagerWarmup: () -> Boolean = { false },
     above: @Composable () -> Unit,
     below: @Composable () -> Unit,
 ) {
@@ -286,7 +296,10 @@ internal fun ScreenStack(
                 ) { NightWallpaper() }
             }
         }
-        CompositionLocalProvider(LocalSharedWallpaper provides shared) {
+        CompositionLocalProvider(
+            LocalSharedWallpaper provides shared,
+            LocalEagerWarmup provides eagerWarmup,
+        ) {
             val under = remember(over) { ScreenPlace(over, above = false) }
             Side(under, null, low, below)
             if (over.made) key(over.turn) { Side(remember(over) { ScreenPlace(over, above = true) }, under, high, above) }
@@ -320,17 +333,26 @@ internal fun ScreenStack(
         }
     }
     if (up && !over.made) LaunchedEffect(Unit) {
-        // Offload CPU/IPC prep (e.g. SettingsModel/SettingsRegistry) while the screen settles: zero UI/RenderThread cost
-        val prep = prepare?.let { launch(Dispatchers.IO) { it() } }
-        delay(Rest)
-        over.below?.arrived()
-        waitBeforeWarm?.invoke()
-        quiet()
-        prep?.join()
-        quiet()
-        activity?.let { act -> withContext(Dispatchers.IO) { roomForGlass(act) } }
-        quiet()
-        over.make()
+        if (eagerWarmup()) {
+            // During the launch splash, run CPU/GPU pre-warming immediately in parallel without artificial idle waits.
+            val prep = prepare?.let { launch(Dispatchers.IO) { it() } }
+            val room = activity?.let { act -> launch(Dispatchers.IO) { roomForGlass(act) } }
+            prep?.join()
+            room?.join()
+            over.make()
+        } else {
+            // Offload CPU/IPC prep (e.g. SettingsModel/SettingsRegistry) while the screen settles: zero UI/RenderThread cost
+            val prep = prepare?.let { launch(Dispatchers.IO) { it() } }
+            delay(Rest)
+            over.below?.arrived()
+            waitBeforeWarm?.invoke()
+            quiet()
+            prep?.join()
+            quiet()
+            activity?.let { act -> withContext(Dispatchers.IO) { roomForGlass(act) } }
+            quiet()
+            over.make()
+        }
     }
 }
 

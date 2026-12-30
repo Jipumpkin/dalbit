@@ -1,4 +1,4 @@
-// 참고 없음: 시안 ui-prototype/y1/y1-5-intro.html 안 C. 픽셀 D 좌표는 ui/DalbitLoaderView.kt, 창과 유리는 GlassPopup/GlassDialogCard 재사용.
+// 참고 없음: 심플 스플래시(#111112 + ic_splash_dalbit) 및 첫 실행 3장 온보딩(GlassPopup/GlassDialogCard 재사용).
 package com.limelight.ui.intro
 
 import androidx.activity.compose.LocalActivity
@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,22 +39,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.shapes.RoundedRectangle
 import com.limelight.R
 import com.limelight.ui.glass.ButtonTone
 import com.limelight.ui.glass.GlassColors
@@ -68,121 +68,54 @@ import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.animationsOn
 import com.limelight.ui.glass.atWindowEnd
-import com.limelight.ui.glass.liquid.GlassMoves
+import kotlinx.coroutines.flow.first
 
-/** Matches DalbitLoaderView's exact 12-pixel D stroke + 1 floating bit geometry. */
-private val DalbitPixels: List<Pair<Float, Float>> = listOf(
-    0f to 0f, 0f to 1f, 0f to 2f, 0f to 3f, 0f to 4f,
-    1f to 4f, 2f to 4f, 3f to 3f, 3f to 2f, 3f to 1f, 2f to 0f, 1f to 0f,
-    4.4f to -0.5f,
-)
-private val PixelShape = RoundedRectangle(2.8.dp)
+private val SplashGround = Color(0xFF111112)
 private val IconBadgeShape = GlassShapes.Row
 private val DotInactiveColor = Color.White.copy(alpha = 0.28f)
 
 /**
- * 0.6s parallel brand opening drawn over the screen's live [NightWallpaper].
- * Holds [GlassMoves.hold] only while animating so idle pre-warming and tilt light updates never
- * stutter the fade-out, and releases immediately on completion or cancellation.
- * Reads animation progress solely in draw/layer phases to avoid recomposition.
+ * Single solid dark splash (`#111112`) with the flat white pixel D icon used on Android 7–11
+ * (API 24–30) where platform `SplashScreenView` is absent, or as a fallback if needed.
+ * Blocks touch input while active and fades out in 180ms (0ms when system animations are off).
  */
 @Composable
-internal fun IntroOpeningOverlay(onFinished: () -> Unit) {
+internal fun LaunchSplashOverlay(state: LaunchSplashState) {
+    if (!state.active) return
     val activity = LocalActivity.current
-    val progress = remember { Animatable(0f) }
+    val alpha = remember { Animatable(1f) }
 
-    LaunchedEffect(Unit) {
-        if (activity != null && !animationsOn(activity)) {
-            onFinished()
-            return@LaunchedEffect
-        }
-        val release = GlassMoves.hold()
-        try {
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = IntroOpeningTiming.TOTAL_MS.toInt(),
-                    easing = LinearEasing,
-                ),
+    LaunchedEffect(state) {
+        snapshotFlow { state.ready }.first { it }
+        val fadeMs = LaunchSplashState.exitFadeMs(activity?.let(::animationsOn) ?: true)
+        if (fadeMs > 0L) {
+            alpha.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = fadeMs.toInt(), easing = LinearEasing),
             )
-        } finally {
-            release()
         }
-        onFinished()
+        state.markDismissed()
     }
 
-    val unitDp = 1.75.dp
-    val cellDp = unitDp * 7.5f
-    val stepDp = unitDp * 9f
-    val boxW = unitDp * 47.1f
-    val boxH = unitDp * 48f
-    val topShift = unitDp * 4.5f
-
     Box(
-        Modifier
+        modifier = Modifier
             .fillMaxSize()
-            .drawBehind {
-                drawRect(GlassColors.Ground, alpha = IntroOpeningTiming.veilAlpha(progress.value))
+            .graphicsLayer { this.alpha = alpha.value }
+            .background(SplashGround)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier.graphicsLayer {
-                val p = progress.value
-                val scale = IntroOpeningTiming.contentScale(p)
-                alpha = IntroOpeningTiming.markAlpha(p)
-                scaleX = scale
-                scaleY = scale
-            },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(Modifier.size(width = boxW, height = boxH)) {
-                DalbitPixels.forEachIndexed { index, (col, row) ->
-                    val isBit = index == DalbitPixels.lastIndex
-                    val x = stepDp * col
-                    val y = stepDp * row + topShift
-                    Box(
-                        Modifier
-                            .offset(x = x, y = y)
-                            .size(cellDp)
-                            .graphicsLayer {
-                                val enter = IntroOpeningTiming.pixelProgress(progress.value, index, DalbitPixels.size)
-                                val s = 0.45f + 0.55f * enter
-                                alpha = enter
-                                scaleX = s
-                                scaleY = s
-                            }
-                            .then(
-                                if (isBit) {
-                                    Modifier.drawBehind {
-                                        drawCircle(
-                                            brush = Brush.radialGradient(
-                                                colors = listOf(Color.White.copy(alpha = 0.42f), Color.Transparent),
-                                                center = center,
-                                                radius = size.maxDimension * 1.45f,
-                                            ),
-                                            radius = size.maxDimension * 1.45f,
-                                            center = center,
-                                        )
-                                    }
-                                } else Modifier
-                            )
-                            .background(if (isBit) Color.White else Color(0xFFEBEBF0), PixelShape),
-                    )
-                }
-            }
-            GlassText(
-                text = stringResource(R.string.pcs_title),
-                style = GlassType.H1.copy(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-                modifier = Modifier.graphicsLayer {
-                    val enter = IntroOpeningTiming.wordmarkProgress(progress.value)
-                    alpha = enter
-                    translationY = (1f - enter) * 10.dp.toPx()
-                },
-                maxLines = 1,
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_splash_dalbit),
+            contentDescription = null,
+            modifier = Modifier.size(288.dp),
+        )
     }
 }
 

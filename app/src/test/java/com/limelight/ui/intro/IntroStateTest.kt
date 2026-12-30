@@ -36,122 +36,183 @@ class IntroStateTest {
         IntroPrefs.resetOpeningForTests()
     }
 
-    // ---- decideIntro branches ----------------------------------------------------------------
+    // ---- LaunchSplashState -------------------------------------------------------------------
 
     @Test
-    fun `first run with animations plays opening then onboarding`() {
-        val decision = decideIntro(
-            animationsEnabled = true,
-            onboardingDone = false,
-            hasPairedPc = false,
-            alreadyShownThisProcess = false,
-            isFreshLaunch = true,
-        )
-        assertTrue(decision.showOpening)
-        assertTrue(decision.showOnboarding)
-        assertEquals(IntroStage.OPENING, decision.initialStage)
+    fun `fresh cold start holds splash until eager warmup finishes`() {
+        var readyCalls = 0
+        val state = LaunchSplashState(activeInitially = true)
+        state.setOnReadyListener { readyCalls++ }
+
+        assertTrue(state.active)
+        assertFalse(state.ready)
+        assertFalse(state.timedOut)
+
+        state.markReady()
+        assertTrue(state.ready)
+        assertFalse(state.timedOut)
+        assertTrue(state.active)
+        assertEquals(1, readyCalls)
+
+        // Idempotent second ready call
+        state.markReady()
+        assertEquals(1, readyCalls)
+
+        state.markDismissed()
+        assertFalse(state.active)
+        assertTrue(state.ready)
     }
 
     @Test
-    fun `first run with animations off skips opening and goes straight to onboarding`() {
+    fun `timeout releases splash cleanly when warmup stalls`() {
+        var readyCalls = 0
+        val state = LaunchSplashState(activeInitially = true)
+        state.setOnReadyListener { readyCalls++ }
+
+        state.markTimeout()
+        assertTrue(state.ready)
+        assertTrue(state.timedOut)
+        assertEquals(1, readyCalls)
+
+        // Late completion after timeout is ignored
+        state.markReady()
+        assertEquals(1, readyCalls)
+        assertTrue(state.timedOut)
+
+        state.markDismissed()
+        assertFalse(state.active)
+    }
+
+    @Test
+    fun `listener attached after markReady fires immediately while active`() {
+        val state = LaunchSplashState(activeInitially = true)
+        state.markReady()
+
+        var fired = false
+        state.setOnReadyListener { fired = true }
+        assertTrue(fired)
+    }
+
+    @Test
+    fun `shouldHold skips rotation recreation same-process relaunch and settings restore`() {
+        assertTrue(LaunchSplashState.shouldHold(isFreshLaunch = true, alreadyShownThisProcess = false, restoringSettings = false))
+        assertFalse(LaunchSplashState.shouldHold(isFreshLaunch = false, alreadyShownThisProcess = false, restoringSettings = false))
+        assertFalse(LaunchSplashState.shouldHold(isFreshLaunch = true, alreadyShownThisProcess = true, restoringSettings = false))
+        assertFalse(LaunchSplashState.shouldHold(isFreshLaunch = true, alreadyShownThisProcess = false, restoringSettings = true))
+
+        val inactive = LaunchSplashState(activeInitially = false)
+        assertFalse(inactive.active)
+        assertTrue(inactive.ready)
+    }
+
+    @Test
+    fun `exit fade respects system animations setting and hold cap is 2200ms`() {
+        assertEquals(2200L, LaunchSplashState.MAX_HOLD_MS)
+        assertEquals(180L, LaunchSplashState.exitFadeMs(animationsEnabled = true))
+        assertEquals(0L, LaunchSplashState.exitFadeMs(animationsEnabled = false))
+    }
+
+    // ---- decideIntro branches ----------------------------------------------------------------
+
+    @Test
+    fun `first run holds splash and shows onboarding`() {
         val decision = decideIntro(
-            animationsEnabled = false,
+            isFreshLaunch = true,
+            alreadyShownThisProcess = false,
+            restoringSettings = false,
             onboardingDone = false,
             hasPairedPc = false,
-            alreadyShownThisProcess = false,
-            isFreshLaunch = true,
         )
-        assertFalse(decision.showOpening)
+        assertTrue(decision.holdSplash)
         assertTrue(decision.showOnboarding)
         assertEquals(IntroStage.ONBOARDING, decision.initialStage)
     }
 
     @Test
-    fun `repeat launch skips onboarding but plays opening when animations are on`() {
+    fun `repeat launch holds splash and skips onboarding`() {
         val decision = decideIntro(
-            animationsEnabled = true,
+            isFreshLaunch = true,
+            alreadyShownThisProcess = false,
+            restoringSettings = false,
             onboardingDone = true,
             hasPairedPc = false,
-            alreadyShownThisProcess = false,
-            isFreshLaunch = true,
         )
-        assertTrue(decision.showOpening)
-        assertFalse(decision.showOnboarding)
-        assertEquals(IntroStage.OPENING, decision.initialStage)
-    }
-
-    @Test
-    fun `repeat launch with animations off skips everything`() {
-        val decision = decideIntro(
-            animationsEnabled = false,
-            onboardingDone = true,
-            hasPairedPc = false,
-            alreadyShownThisProcess = false,
-            isFreshLaunch = true,
-        )
-        assertFalse(decision.showOpening)
+        assertTrue(decision.holdSplash)
         assertFalse(decision.showOnboarding)
         assertEquals(IntroStage.NONE, decision.initialStage)
     }
 
     @Test
     fun `existing user upgrade with paired pc skips onboarding automatically`() {
-        val withAnim = decideIntro(
-            animationsEnabled = true,
+        val decision = decideIntro(
+            isFreshLaunch = true,
+            alreadyShownThisProcess = false,
+            restoringSettings = false,
             onboardingDone = false,
             hasPairedPc = true,
-            alreadyShownThisProcess = false,
-            isFreshLaunch = true,
         )
-        assertTrue(withAnim.showOpening)
-        assertFalse(withAnim.showOnboarding)
-
-        val noAnim = decideIntro(
-            animationsEnabled = false,
-            onboardingDone = false,
-            hasPairedPc = true,
-            alreadyShownThisProcess = false,
-            isFreshLaunch = true,
-        )
-        assertFalse(noAnim.showOpening)
-        assertFalse(noAnim.showOnboarding)
-        assertEquals(IntroStage.NONE, noAnim.initialStage)
+        assertTrue(decision.holdSplash)
+        assertFalse(decision.showOnboarding)
+        assertEquals(IntroStage.NONE, decision.initialStage)
     }
 
     @Test
-    fun `relaunch in same process or restored instance skips opening`() {
-        val sameProcess = decideIntro(
-            animationsEnabled = true,
-            onboardingDone = true,
-            hasPairedPc = false,
-            alreadyShownThisProcess = true,
-            isFreshLaunch = true,
-        )
-        assertFalse(sameProcess.showOpening)
-        assertFalse(sameProcess.showOnboarding)
-
-        val restored = decideIntro(
-            animationsEnabled = true,
+    fun `recreation or settings restore skips both splash and onboarding`() {
+        val recreated = decideIntro(
+            isFreshLaunch = false,
+            alreadyShownThisProcess = false,
+            restoringSettings = false,
             onboardingDone = false,
             hasPairedPc = false,
-            alreadyShownThisProcess = false,
-            isFreshLaunch = false,
         )
-        assertFalse(restored.showOpening)
+        assertFalse(recreated.holdSplash)
+        assertFalse(recreated.showOnboarding)
+
+        val restored = decideIntro(
+            isFreshLaunch = true,
+            alreadyShownThisProcess = false,
+            restoringSettings = true,
+            onboardingDone = false,
+            hasPairedPc = false,
+        )
+        assertFalse(restored.holdSplash)
         assertFalse(restored.showOnboarding)
+    }
+
+    @Test
+    fun `same process relaunch skips splash while preserving new-user onboarding`() {
+        val newUser = decideIntro(
+            isFreshLaunch = true,
+            alreadyShownThisProcess = true,
+            restoringSettings = false,
+            onboardingDone = false,
+            hasPairedPc = false,
+        )
+        assertFalse(newUser.holdSplash)
+        assertTrue(newUser.showOnboarding)
+
+        val existingUser = decideIntro(
+            isFreshLaunch = true,
+            alreadyShownThisProcess = true,
+            restoringSettings = false,
+            onboardingDone = true,
+            hasPairedPc = false,
+        )
+        assertFalse(existingUser.holdSplash)
+        assertFalse(existingUser.showOnboarding)
     }
 
     @Test
     fun `direct pairing link skips auto onboarding`() {
         val decision = decideIntro(
-            animationsEnabled = true,
+            isFreshLaunch = true,
+            alreadyShownThisProcess = false,
+            restoringSettings = false,
             onboardingDone = false,
             hasPairedPc = false,
-            alreadyShownThisProcess = false,
-            isFreshLaunch = true,
             skipAutoOnboarding = true,
         )
-        assertTrue(decision.showOpening)
+        assertTrue(decision.holdSplash)
         assertFalse(decision.showOnboarding)
     }
 
@@ -164,25 +225,6 @@ class IntroStateTest {
         assertTrue(isExistingPairedPc(pairedReal, isDebugPc = false))
         assertFalse(isExistingPairedPc(unpairedReal, isDebugPc = false))
         assertFalse(isExistingPairedPc(pairedDebug, isDebugPc = true))
-    }
-
-    // ---- IntroOpeningTiming ------------------------------------------------------------------
-
-    @Test
-    fun `opening timing lasts 600ms and settles cleanly`() {
-        assertEquals(600L, IntroOpeningTiming.TOTAL_MS)
-        assertEquals(0f, IntroOpeningTiming.pixelProgress(0f, 12, 13), 0.001f)
-        assertEquals(0f, IntroOpeningTiming.wordmarkProgress(0f), 0.001f)
-        assertEquals(1f, IntroOpeningTiming.markAlpha(0.5f), 0.001f)
-        assertTrue(IntroOpeningTiming.veilAlpha(0f) > 0.7f)
-
-        assertEquals(1f, IntroOpeningTiming.pixelProgress(0.6f, 0, 13), 0.001f)
-        assertEquals(1f, IntroOpeningTiming.pixelProgress(0.6f, 12, 13), 0.001f)
-        assertEquals(1f, IntroOpeningTiming.wordmarkProgress(0.6f), 0.001f)
-
-        assertEquals(0f, IntroOpeningTiming.markAlpha(1f), 0.001f)
-        assertEquals(0f, IntroOpeningTiming.veilAlpha(1f), 0.001f)
-        assertEquals(1.03f, IntroOpeningTiming.contentScale(1f), 0.001f)
     }
 
     // ---- IntroPrefs & read-only SQLite check -------------------------------------------------

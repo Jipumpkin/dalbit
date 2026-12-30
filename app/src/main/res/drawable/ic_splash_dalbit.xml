@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dalbit launch splash icon: flat white pixel "D" + floating bit from ic_launcher_dalbit_monochrome.xml,
+     centered at (144, 144) in a 288dp viewport (~104dp visual height) inside the Android 12+ circular safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:translateX="30.85"
+        android:translateY="32.05"
+        android:scaleX="2.065"
+        android:scaleY="2.065">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M32.29,37.62A4.23,4.23 0 0 1 36.52,33.39L55.66,33.39A4.23,4.23 0 0 1 59.89,37.62L59.89,38.91A3.68,3.68 0 0 0 63.57,42.59L64.86,42.59A4.23,4.23 0 0 1 69.09,46.82L69.09,65.96A4.23,4.23 0 0 1 64.86,70.19L63.57,70.19A3.68,3.68 0 0 0 59.89,73.87L59.89,75.16A4.23,4.23 0 0 1 55.66,79.39L36.52,79.39A4.23,4.23 0 0 1 32.29,75.16ZM41.49,66.88A3.31,3.31 0 0 0 44.8,70.19L56.58,70.19A3.31,3.31 0 0 0 59.89,66.88L59.89,45.9A3.31,3.31 0 0 0 56.58,42.59L44.8,42.59A3.31,3.31 0 0 0 41.49,45.9Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M70.7,29.04H74.1C76.22,29.04 77.3,30.12 77.3,32.24V35.64C77.3,37.77 76.22,38.84 74.1,38.84H70.7C68.58,38.84 67.5,37.77 67.5,35.64V32.24C67.5,30.12 68.58,29.04 70.7,29.04Z" />
+    </group>
+</vector>

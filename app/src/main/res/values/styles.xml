@@ -61,6 +61,13 @@
         <item name="android:windowAnimationStyle">@style/ScreenAnimation</item>
     </style>
 
+    <!-- Launch splash for PcView (API 24-30; API 31+ overrides in values-v31/styles.xml) -->
+    <style name="AppTheme.Launch" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/bg_launch_splash</item>
+        <item name="android:statusBarColor">@color/splash_ground</item>
+        <item name="android:navigationBarColor">@color/splash_ground</item>
+    </style>
+
     <!-- From one screen to the next: ui/glass/ScreenMotion.kt has the rest -->
     <style name="ScreenAnimation" parent="@android:style/Animation.Activity">
         <item name="android:activityOpenEnterAnimation">@anim/screen_in</item>

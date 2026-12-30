@@ -49,7 +49,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -108,6 +107,7 @@ import com.limelight.ui.glass.NightWallpaper
 import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.SideButton
+import com.limelight.ui.glass.LocalEagerWarmup
 import com.limelight.ui.glass.LocalScreenPlace
 import com.limelight.ui.glass.StatusDot
 import com.limelight.ui.glass.glass
@@ -128,12 +128,11 @@ import com.limelight.ui.glass.quiet
 import com.limelight.ui.glass.rememberDalbitStatus
 import com.limelight.ui.glass.withoutKeyboard
 import com.limelight.ui.intro.IntroOnboardingPopup
-import com.limelight.ui.intro.IntroOpeningOverlay
 import com.limelight.ui.intro.IntroPrefs
 import com.limelight.ui.intro.IntroStage
+import com.limelight.ui.intro.LaunchSplashState
 import com.limelight.ui.intro.decideIntro
 import com.limelight.ui.intro.isExistingPairedPc
-import com.limelight.ui.glass.animationsOn
 import com.limelight.ui.settings.ExpectPresets
 import com.limelight.ui.settings.SettingsOver
 import com.limelight.ui.settings.UnderSettings
@@ -159,13 +158,20 @@ fun showPcScreen(
     actions: PcScreenActions,
     freshLaunch: Boolean = true,
     skipAutoOnboarding: Boolean = false,
+    launchSplash: LaunchSplashState? = null,
 ) {
     activity.enableEdgeToEdge()
     hideSystemStatusBar(activity)
     val settings = SettingsOver.on(activity).also { it.under = actions as? UnderSettings }
     activity.setContent {
-        WithSettings(activity, settings, sharedWallpaper = true, waitBeforeWarm = { waitInitialPoll(model) }) {
-            PcScreen(model, actions, freshLaunch, skipAutoOnboarding)
+        WithSettings(
+            activity,
+            settings,
+            sharedWallpaper = true,
+            waitBeforeWarm = { waitInitialPoll(model) },
+            launchSplash = launchSplash,
+        ) {
+            PcScreen(model, actions, freshLaunch, skipAutoOnboarding, launchSplash)
         }
     }
 }
@@ -232,25 +238,12 @@ fun PcScreen(
     actions: PcScreenActions,
     freshLaunch: Boolean = true,
     skipAutoOnboarding: Boolean = false,
+    launchSplash: LaunchSplashState? = null,
 ) {
-    val activity = LocalActivity.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val initialOpening = remember {
-        val animOn = activity?.let(::animationsOn) ?: true
-        val show = decideIntro(
-            animationsEnabled = animOn,
-            onboardingDone = true,
-            hasPairedPc = false,
-            alreadyShownThisProcess = IntroPrefs.hasPlayedOpeningThisProcess(),
-            isFreshLaunch = freshLaunch,
-            skipAutoOnboarding = skipAutoOnboarding,
-        ).showOpening
-        if (freshLaunch) IntroPrefs.markOpeningPlayedThisProcess()
-        show
-    }
-    val openingCheck = remember { CompletableDeferred<Boolean>() }
-    var introStage by remember { mutableStateOf(if (initialOpening) IntroStage.OPENING else IntroStage.NONE) }
+    val settingsOver = LocalActivity.current?.let(SettingsOver::of)
+    val pairedCheck = remember { CompletableDeferred<Boolean>() }
+    var introStage by remember { mutableStateOf(IntroStage.NONE) }
     LaunchedEffect(Unit) {
         val done = IntroPrefs.isOnboardingDone(context)
         val dbPaired = if (!done && freshLaunch && !skipAutoOnboarding) {
@@ -261,14 +254,25 @@ fun PcScreen(
         if (!done && dbPaired) {
             IntroPrefs.markOnboardingDone(context)
         }
-        openingCheck.complete(dbPaired)
-        if (!initialOpening && !done && freshLaunch && !skipAutoOnboarding && !dbPaired) {
-            val memoryPaired = model.pcs.any { isExistingPairedPc(it.details, actions.isDebug(it)) }
-            if (memoryPaired) {
-                IntroPrefs.markOnboardingDone(context)
-            } else if (introStage == IntroStage.NONE) {
-                introStage = IntroStage.ONBOARDING
-            }
+        pairedCheck.complete(dbPaired)
+        if (launchSplash != null) {
+            snapshotFlow { !launchSplash.active }.first { it }
+        }
+        val memoryPaired = model.pcs.any { isExistingPairedPc(it.details, actions.isDebug(it)) }
+        val hasPaired = dbPaired || memoryPaired
+        if (!done && !dbPaired && memoryPaired) {
+            IntroPrefs.markOnboardingDone(context)
+        }
+        val next = decideIntro(
+            isFreshLaunch = freshLaunch,
+            alreadyShownThisProcess = true,
+            restoringSettings = settingsOver?.restored == true,
+            onboardingDone = done,
+            hasPairedPc = hasPaired,
+            skipAutoOnboarding = skipAutoOnboarding,
+        )
+        if (next.showOnboarding && introStage == IntroStage.NONE) {
+            introStage = IntroStage.ONBOARDING
         }
     }
 
@@ -361,6 +365,8 @@ fun PcScreen(
                 moreMenuReady = moreMenuReady, cardMenuReady = cardMenuReady,
                 onMoreMenuReady = { moreMenuReady = true },
                 onCardMenuReady = { cardMenuReady = true },
+                pairedCheck = pairedCheck,
+                onEagerWarmupDone = { launchSplash?.markReady() },
             )
             // Nothing closes it: it goes when the PC has answered
             GlassPopup(model.pairing, {}) { PairingCard(it, actions) }
@@ -403,28 +409,6 @@ fun PcScreen(
                     introStage = IntroStage.NONE
                 },
             )
-            if (introStage == IntroStage.OPENING) {
-                IntroOpeningOverlay {
-                    scope.launch {
-                        val done = IntroPrefs.isOnboardingDone(context)
-                        val dbPaired = openingCheck.await()
-                        val memoryPaired = model.pcs.any { isExistingPairedPc(it.details, actions.isDebug(it)) }
-                        val hasPaired = dbPaired || memoryPaired
-                        if (!done && hasPaired) {
-                            IntroPrefs.markOnboardingDone(context)
-                        }
-                        val next = decideIntro(
-                            animationsEnabled = false,
-                            onboardingDone = done,
-                            hasPairedPc = hasPaired,
-                            alreadyShownThisProcess = true,
-                            isFreshLaunch = freshLaunch,
-                            skipAutoOnboarding = skipAutoOnboarding,
-                        )
-                        introStage = if (next.showOnboarding) IntroStage.ONBOARDING else IntroStage.NONE
-                    }
-                }
-            }
         }
     }
 }
@@ -435,7 +419,13 @@ private fun AddPcHost(model: PcListModel) {
     AddPcPopup(model.adding, soon = model.addingSoon)
 }
 
-/** Pre-warms windows, menus, and text-field classes sequentially in one idle queue after the settings screen finishes staging. */
+/**
+ * Pre-warms windows, menus, and text-field classes.
+ * - While [LocalEagerWarmup] is true (launch splash held), runs IO warmup in parallel and chains
+ *   AddPc -> MoreMenu -> CardMenu -> PcDetails -> Presets with short frame spacing (no idle delays),
+ *   then invokes [onEagerWarmupDone] once all layers and [OverScreen.warmed] are ready.
+ * - Once the splash finishes, falls back to the original idle re-warm queue with delays and `quiet()`.
+ */
 @Composable
 private fun ExpectAhead(
     model: PcListModel,
@@ -445,12 +435,63 @@ private fun ExpectAhead(
     cardMenuReady: Boolean,
     onMoreMenuReady: () -> Unit,
     onCardMenuReady: () -> Unit,
+    pairedCheck: CompletableDeferred<Boolean>,
+    onEagerWarmupDone: () -> Unit,
 ) {
     val over = LocalScreenPlace.current?.over ?: return
     val context = LocalContext.current
     val settingsOver = LocalActivity.current?.let(SettingsOver::of)
+    val eagerFn = LocalEagerWarmup.current
+    val eagerActive by remember(eagerFn) { derivedStateOf { eagerFn() } }
     val rests by remember(over) { derivedStateOf { over.made && over.waits && over.staged } }
-    if (rests) LaunchedEffect(over.turn) {
+    LaunchedEffect(over, eagerActive) {
+        if (!eagerActive) return@LaunchedEffect
+        val textWarmJob = launch(Dispatchers.IO) { warmTextFieldClasses(context) }
+        val pcWaitJob = launch {
+            if (model.pcs.isEmpty()) {
+                withTimeoutOrNull(250L) { snapshotFlow { model.pcs.isNotEmpty() }.first { it } }
+            }
+        }
+        snapshotFlow { (over.made && over.waits && over.staged) || over.open || !eagerFn() }.first { it }
+        if (over.open) {
+            onEagerWarmupDone()
+            return@LaunchedEffect
+        }
+        if (!eagerFn()) return@LaunchedEffect
+        textWarmJob.join()
+        pairedCheck.await()
+        pcWaitJob.join()
+        if (over.open) {
+            onEagerWarmupDone()
+            return@LaunchedEffect
+        }
+        if (!eagerFn()) return@LaunchedEffect
+        if (model.adding == null && model.addingSoon == null) {
+            actions.expectAddPc()
+            repeat(2) { withFrameNanos {} }
+        }
+        if (!moreMenuReady) {
+            onMoreMenuReady()
+            repeat(2) { withFrameNanos {} }
+        }
+        if (!cardMenuReady) {
+            onCardMenuReady()
+            repeat(2) { withFrameNanos {} }
+        }
+        val pc = model.pcs.firstOrNull()
+        if (pc != null && !hasExpectedPcDetails()) {
+            actions.expectDetails(pc)
+            repeat(2) { withFrameNanos {} }
+        }
+        if (settingsOver?.needsSoonPresets() == true) {
+            settingsOver.expectPresetsAhead()
+            repeat(2) { withFrameNanos {} }
+        }
+        snapshotFlow { over.warmed || over.open || !eagerFn() }.first { it }
+        repeat(2) { withFrameNanos {} }
+        if (eagerFn()) onEagerWarmupDone()
+    }
+    if (rests && !eagerActive) LaunchedEffect(over.turn) {
         if (model.adding == null && model.addingSoon == null) {
             delay(250)
             quiet()
@@ -473,14 +514,14 @@ private fun ExpectAhead(
         }
     }
     // Re-warm Add PC whenever it was consumed by an open, keeping every subsequent open pre-warmed too.
-    val needsAddPc = rests && cardMenuReady && model.adding == null && model.addingSoon == null
+    val needsAddPc = rests && !eagerActive && cardMenuReady && model.adding == null && model.addingSoon == null
     if (needsAddPc) LaunchedEffect(Unit) {
         delay(250)
         quiet()
         actions.expectAddPc()
     }
     // Re-warms PC details whenever it was consumed by an open, once earlier warmup steps and the screen settle
-    val needsDetails = rests && cardMenuReady && firstPc != null && !hasExpectedPcDetails()
+    val needsDetails = rests && !eagerActive && cardMenuReady && firstPc != null && !hasExpectedPcDetails()
     if (needsDetails) LaunchedEffect(firstPc?.uuid) {
         delay(250)
         quiet()
@@ -489,7 +530,7 @@ private fun ExpectAhead(
     // Pre-warm the shared Presets dialog as a waiting GlassPopup layer after Add PC and PC details are ready.
     val detailsReady = firstPc == null || hasExpectedPcDetails()
     val addReady = model.adding != null || model.addingSoon != null
-    val needsPresets = rests && cardMenuReady && addReady && detailsReady && settingsOver?.needsSoonPresets() == true
+    val needsPresets = rests && !eagerActive && cardMenuReady && addReady && detailsReady && settingsOver?.needsSoonPresets() == true
     if (needsPresets) LaunchedEffect(over.turn) {
         delay(300)
         quiet()

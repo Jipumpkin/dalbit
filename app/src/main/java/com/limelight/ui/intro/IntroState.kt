@@ -1,16 +1,18 @@
-// 참고 없음: 시안 ui-prototype/y1/y1-5-intro.html 안 C(0.6초 병렬 오프닝 + 첫 실행 3장 온보딩 + 기존 사용자 자동 건너뛰기).
+// 참고 없음: 네이티브 심플 스플래시(#111112 + 흰색 픽셀 D) + 시작 시 프리워밍 통합(Y6-Fix) 및 첫 실행 3장 온보딩(Y6).
 package com.limelight.ui.intro
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
-import kotlin.math.pow
 
-/** Current stage of the app intro overlay (Option C). */
+/** Current stage of the app intro modal overlay. */
 enum class IntroStage {
     NONE,
-    OPENING,
     ONBOARDING,
 }
 
@@ -21,88 +23,105 @@ enum class IntroStep {
     QUICK_MENU,
 }
 
-/** Cold-start intro decision separating the parallel brand opening from first-run onboarding. */
+/** Launch decision separating the eager-warmup splash hold from first-run onboarding. */
 data class IntroDecision(
-    val showOpening: Boolean,
+    val holdSplash: Boolean,
     val showOnboarding: Boolean,
 ) {
     val initialStage: IntroStage
-        get() = when {
-            showOpening -> IntroStage.OPENING
-            showOnboarding -> IntroStage.ONBOARDING
-            else -> IntroStage.NONE
-        }
+        get() = if (showOnboarding) IntroStage.ONBOARDING else IntroStage.NONE
 }
 
 /**
- * Pure decision rule for Option C:
- * - Opening plays once per process on a fresh launch when system animations are enabled.
- * - Onboarding shows only on a fresh launch when it has never been completed, no paired PC exists,
- *   and the launch is not a direct deep-link pairing flow.
+ * Pure launch rule:
+ * - Splash hold runs once per process on a fresh cold start (skipped on rotation, recreation, or settings restore).
+ * - Onboarding shows only on a fresh launch when never completed, no paired PC exists, not restoring settings,
+ *   and not a direct deep-link pairing flow.
  */
 fun decideIntro(
-    animationsEnabled: Boolean,
+    isFreshLaunch: Boolean,
+    alreadyShownThisProcess: Boolean,
+    restoringSettings: Boolean,
     onboardingDone: Boolean,
     hasPairedPc: Boolean,
-    alreadyShownThisProcess: Boolean,
-    isFreshLaunch: Boolean,
     skipAutoOnboarding: Boolean = false,
 ): IntroDecision {
-    val showOpening = isFreshLaunch && !alreadyShownThisProcess && animationsEnabled
-    val showOnboarding = isFreshLaunch && !onboardingDone && !hasPairedPc && !skipAutoOnboarding
-    return IntroDecision(showOpening = showOpening, showOnboarding = showOnboarding)
+    val holdSplash = LaunchSplashState.shouldHold(
+        isFreshLaunch = isFreshLaunch,
+        alreadyShownThisProcess = alreadyShownThisProcess,
+        restoringSettings = restoringSettings,
+    )
+    val showOnboarding = isFreshLaunch && !restoringSettings && !onboardingDone && !hasPairedPc && !skipAutoOnboarding
+    return IntroDecision(holdSplash = holdSplash, showOnboarding = showOnboarding)
 }
 
 /** Returns true when a real (non-debug) PC is already paired, meaning this is an existing user. */
 fun isExistingPairedPc(details: ComputerDetails, isDebugPc: Boolean): Boolean =
     !isDebugPc && details.pairState == PairState.PAIRED
 
-/** Timing curves for the 0.6s parallel brand opening (single linear 0..1 clock, zero recomposition). */
-internal object IntroOpeningTiming {
-    const val TOTAL_MS = 600L
+/**
+ * Shared state coordinating the launch splash (native `SplashScreenView` on API 31+ or Compose
+ * fallback on API 24–30) with eager background pre-warming.
+ */
+@Stable
+class LaunchSplashState(activeInitially: Boolean) {
+    var active by mutableStateOf(activeInitially)
+        private set
 
-    private const val PIXEL_STAGGER_END = 0.28f
-    private const val PIXEL_RISE_SPAN = 0.24f
-    private const val WORDMARK_START = 0.16f
-    private const val WORDMARK_SPAN = 0.34f
-    private const val FADE_OUT_START = 0.68f
-    private const val MAX_VEIL_ALPHA = 0.84f
+    var ready by mutableStateOf(!activeInitially)
+        private set
 
-    private fun easeOutCubic(x: Float): Float {
-        val c = x.coerceIn(0f, 1f)
-        return 1f - (1f - c).pow(3)
+    var timedOut by mutableStateOf(false)
+        private set
+
+    private var onReady: (() -> Unit)? = null
+
+    fun setOnReadyListener(listener: (() -> Unit)?) {
+        onReady = listener
+        if (active && ready && listener != null) {
+            listener.invoke()
+        }
     }
 
-    /** 0..1 entrance progress for pixel [index] out of [total] (last index is the floating bit). */
-    fun pixelProgress(progress: Float, index: Int, total: Int): Float {
-        val denom = (total - 1).coerceAtLeast(1)
-        val start = (index.toFloat() / denom) * PIXEL_STAGGER_END
-        return easeOutCubic((progress - start) / PIXEL_RISE_SPAN)
+    /** Marks eager pre-warming complete so the splash fades out immediately. */
+    fun markReady() {
+        if (ready) return
+        ready = true
+        onReady?.invoke()
     }
 
-    /** 0..1 entrance progress for the "Dalbit" wordmark. */
-    fun wordmarkProgress(progress: Float): Float =
-        easeOutCubic((progress - WORDMARK_START) / WORDMARK_SPAN)
-
-    /** 0..1 opacity multiplier for the opening mark during the final fade-out. */
-    fun markAlpha(progress: Float): Float {
-        if (progress <= FADE_OUT_START) return 1f
-        val t = ((progress - FADE_OUT_START) / (1f - FADE_OUT_START)).coerceIn(0f, 1f)
-        return 1f - easeOutCubic(t)
+    /** Called by the safety timer so the splash can never hang on slow or unusual devices. */
+    fun markTimeout() {
+        if (ready) return
+        timedOut = true
+        markReady()
     }
 
-    /** Background dark veil opacity letting the chosen Y4 wallpaper glow subtly beneath the logo. */
-    fun veilAlpha(progress: Float): Float = MAX_VEIL_ALPHA * markAlpha(progress)
+    /** Called once the splash fade-out finishes (or immediately when animations are off). */
+    fun markDismissed() {
+        ready = true
+        active = false
+        onReady = null
+    }
 
-    /** Subtle lift scale as the opening dissolves into the PC list. */
-    fun contentScale(progress: Float): Float {
-        if (progress <= FADE_OUT_START) return 1f
-        val t = ((progress - FADE_OUT_START) / (1f - FADE_OUT_START)).coerceIn(0f, 1f)
-        return 1f + 0.03f * easeOutCubic(t)
+    companion object {
+        const val MAX_HOLD_MS = 2200L
+        const val EXIT_FADE_MS = 180L
+
+        @JvmStatic
+        fun shouldHold(
+            isFreshLaunch: Boolean,
+            alreadyShownThisProcess: Boolean,
+            restoringSettings: Boolean,
+        ): Boolean = isFreshLaunch && !alreadyShownThisProcess && !restoringSettings
+
+        @JvmStatic
+        fun exitFadeMs(animationsEnabled: Boolean): Long =
+            if (animationsEnabled) EXIT_FADE_MS else 0L
     }
 }
 
-/** Isolated preference storage for onboarding completion and in-process opening tracking. */
+/** Isolated preference storage for onboarding completion and in-process splash tracking. */
 object IntroPrefs {
     internal const val PREF_FILE = "dalbit_intro"
     internal const val KEY_ONBOARDING_DONE = "onboarding_done"
@@ -111,8 +130,10 @@ object IntroPrefs {
     @Volatile
     private var openingPlayedInProcess = false
 
+    @JvmStatic
     fun hasPlayedOpeningThisProcess(): Boolean = openingPlayedInProcess
 
+    @JvmStatic
     fun markOpeningPlayedThisProcess() {
         openingPlayedInProcess = true
     }

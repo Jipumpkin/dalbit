@@ -268,13 +268,14 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
  */
 @Composable
 private fun settingsStage(over: OverScreen?, hasDialog: () -> Boolean): Int {
+    val eagerWarmup = LocalEagerWarmup.current
     val start = remember(over) { if (over == null || !over.waits || hasDialog()) Int.MAX_VALUE else 0 }
     var stage by remember(over) { mutableIntStateOf(start) }
     if (stage < Int.MAX_VALUE && hasDialog()) stage = Int.MAX_VALUE
     if (over != null && stage < Int.MAX_VALUE) {
         LaunchedEffect(over) {
             for (next in 1..3) {
-                quietWhile { over.waits }
+                if (!eagerWarmup()) quietWhile { over.waits }
                 if (!over.waits) {
                     stage = Int.MAX_VALUE
                     over.staged = true
@@ -442,10 +443,11 @@ private const val RowsPerFrame = 2
  */
 @Composable
 private fun rowsReady(shown: Any, count: Int, list: LazyListState, covered: () -> Boolean, waits: () -> Boolean): Int {
+    val eagerWarmup = LocalEagerWarmup.current
     var ready by remember(shown) { mutableIntStateOf(if (list.firstVisibleItemIndex == 0 && !covered()) 0 else Int.MAX_VALUE) }
     LaunchedEffect(shown) {
         while (ready < count && !(ready > 0 && list.canScrollForward)) {
-            if (waits()) quietWhile(waits)
+            if (waits() && !eagerWarmup()) quietWhile(waits)
             withFrameNanos { ready += RowsPerFrame }
         }
         ready = Int.MAX_VALUE

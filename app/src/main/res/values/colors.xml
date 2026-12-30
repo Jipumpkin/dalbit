@@ -6,4 +6,6 @@
     <color name="profileGroupLocal">#30D158</color>
     <color name="profileGroupRemote">#5E5CE6</color>
     <color name="profileGroupMetered">#FF9F0A</color>
+    <!-- Launch splash: fixed dark ground (never overridden by values-notnight) -->
+    <color name="splash_ground">#FF111112</color>
 </resources>

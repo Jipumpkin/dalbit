@@ -98,6 +98,7 @@
             android:name=".PcView"
             android:exported="true"
             android:resizeableActivity="true"
+            android:theme="@style/AppTheme.Launch"
             android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection">

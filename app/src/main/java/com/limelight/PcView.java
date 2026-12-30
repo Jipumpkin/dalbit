@@ -29,6 +29,9 @@ import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.SettingsRegistry;
 import com.limelight.profiles.ProfilesManager;
+import com.limelight.ui.intro.IntroPrefs;
+import com.limelight.ui.intro.LaunchSplashState;
+import com.limelight.ui.settings.SettingsOver;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.PcAdder;
@@ -36,6 +39,7 @@ import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
 
+import android.animation.ValueAnimator;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Service;
@@ -48,7 +52,11 @@ import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.window.SplashScreenView;
 import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -87,6 +95,15 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
     private boolean freshLaunch, skipAutoOnboarding;
+    private LaunchSplashState launchSplash;
+    private SplashScreenView pendingSplashView, exitingSplashView;
+    private long splashStartMs;
+    private final Handler splashHandler = new Handler(Looper.getMainLooper());
+    private final Runnable splashTimeoutRunnable = () -> {
+        if (launchSplash != null) {
+            launchSplash.markTimeout();
+        }
+    };
     private ComputerDetails.AddressTuple pendingPairingAddress;
     private String pendingPairingPin, pendingPairingPassphrase;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
@@ -134,8 +151,48 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
             setShouldDockBigOverlays(false);
         }
 
-        PcScreenKt.showPcScreen(this, model, this, freshLaunch, skipAutoOnboarding);
+        PcScreenKt.showPcScreen(this, model, this, freshLaunch, skipAutoOnboarding, launchSplash);
         UiHelper.notifyNewComposeRoot(this);
+    }
+
+    private void cancelSplashTimeout() {
+        splashHandler.removeCallbacks(splashTimeoutRunnable);
+    }
+
+    private void startSplashExitIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || pendingSplashView == null || exitingSplashView != null) {
+            return;
+        }
+        cancelSplashTimeout();
+        final SplashScreenView view = pendingSplashView;
+        pendingSplashView = null;
+        exitingSplashView = view;
+        long fadeMs = LaunchSplashState.exitFadeMs(ValueAnimator.areAnimatorsEnabled());
+        if (fadeMs == 0L) {
+            view.remove();
+            exitingSplashView = null;
+            if (launchSplash != null) {
+                launchSplash.markDismissed();
+            }
+            LimeLog.info("LaunchSplash dismissed (api=" + Build.VERSION.SDK_INT + ", fade=0ms, elapsed="
+                    + (SystemClock.elapsedRealtime() - splashStartMs) + "ms)");
+            return;
+        }
+        view.animate()
+                .alpha(0f)
+                .setDuration(fadeMs)
+                .withEndAction(() -> {
+                    view.remove();
+                    if (exitingSplashView == view) {
+                        exitingSplashView = null;
+                    }
+                    if (launchSplash != null) {
+                        launchSplash.markDismissed();
+                    }
+                    LimeLog.info("LaunchSplash dismissed (api=" + Build.VERSION.SDK_INT + ", fade=" + fadeMs
+                            + "ms, elapsed=" + (SystemClock.elapsedRealtime() - splashStartMs) + "ms)");
+                })
+                .start();
     }
 
     @Override
@@ -143,6 +200,40 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
         super.onCreate(savedInstanceState);
 
         freshLaunch = savedInstanceState == null;
+        boolean restoringSettings = freshLaunch && SettingsOver.isRestoring(this);
+        boolean holdSplash = LaunchSplashState.shouldHold(
+                freshLaunch,
+                IntroPrefs.hasPlayedOpeningThisProcess(),
+                restoringSettings);
+        if (freshLaunch) {
+            IntroPrefs.markOpeningPlayedThisProcess();
+        }
+        splashStartMs = SystemClock.elapsedRealtime();
+        launchSplash = new LaunchSplashState(holdSplash);
+        if (holdSplash) {
+            launchSplash.setOnReadyListener(() -> {
+                cancelSplashTimeout();
+                LimeLog.info("LaunchSplash ready in " + (SystemClock.elapsedRealtime() - splashStartMs)
+                        + "ms (timeout=" + launchSplash.getTimedOut() + ")");
+                startSplashExitIfNeeded();
+                return kotlin.Unit.INSTANCE;
+            });
+            splashHandler.postDelayed(splashTimeoutRunnable, LaunchSplashState.MAX_HOLD_MS);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSplashScreen().setOnExitAnimationListener(splashView -> {
+                if (launchSplash == null || !launchSplash.getActive()) {
+                    splashView.remove();
+                    return;
+                }
+                splashView.setClickable(true);
+                splashView.setFocusable(true);
+                pendingSplashView = splashView;
+                if (launchSplash.getReady()) {
+                    startSplashExitIfNeeded();
+                }
+            });
+        }
         Intent intent = getIntent();
         String hostname = intent.getStringExtra("hostname");
         int port = intent.getIntExtra("port", NvHTTP.DEFAULT_HTTP_PORT);
@@ -299,6 +390,22 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
 
     @Override
     public void onDestroy() {
+        cancelSplashTimeout();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (pendingSplashView != null) {
+                pendingSplashView.animate().cancel();
+                pendingSplashView.remove();
+                pendingSplashView = null;
+            }
+            if (exitingSplashView != null) {
+                exitingSplashView.animate().cancel();
+                exitingSplashView.remove();
+                exitingSplashView = null;
+            }
+        }
+        if (launchSplash != null) {
+            launchSplash.setOnReadyListener(null);
+        }
         super.onDestroy();
 
         PcAdder adder = model != null ? model.getAdding() : null;
