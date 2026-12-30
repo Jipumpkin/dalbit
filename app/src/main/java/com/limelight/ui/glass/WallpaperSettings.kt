@@ -1,6 +1,7 @@
 // 참고 없음: 시안 ui-prototype/y1/y1-3-wallpaper.html 및 ui-prototype/wall/값.md의 확정 스펙.
 package com.limelight.ui.glass
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -23,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
 import com.limelight.LimeLog
 import java.io.File
@@ -323,6 +323,7 @@ object WallpaperState {
         }
     }
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     @JvmStatic
     fun start(context: Context) {
         val app = context.applicationContext
@@ -332,13 +333,13 @@ object WallpaperState {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         updatePowerSave(app)
         if (!receiverRegistered) {
+            val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                app.registerReceiver(powerSaveReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                app.registerReceiver(powerSaveReceiver, filter)
+            }
             receiverRegistered = true
-            ContextCompat.registerReceiver(
-                app,
-                powerSaveReceiver,
-                IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
-            )
         }
     }
 
