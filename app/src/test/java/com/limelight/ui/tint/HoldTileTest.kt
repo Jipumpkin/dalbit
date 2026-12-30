@@ -110,10 +110,12 @@ class HoldTileTest {
         tile.layout(0, 0, 140, 100)
         assertTrue("tablet bar (${tile.barTopPx}..${tile.barBottomPx}) should fit inside accent (${tile.accentTopPx}..${tile.accentBottomPx})",
             tile.barTopPx > tile.accentTopPx && tile.barBottomPx < tile.accentBottomPx)
+        assertEquals(7f, tile.accentBottomPx - tile.barBottomPx, 0.01f)
         val activity = Robolectric.buildActivity(Activity::class.java).get().apply { setTheme(R.style.StreamTheme) }
         val compact = HoldTile(activity, 24f, DockTile("Control Deck", 0) {}.apply { holdOn = true }, true, View(activity), true)
         compact.layout(0, 0, 84, 84)
         assertTrue("compact bar (${compact.barTopPx}..${compact.barBottomPx}) should fit inside accent (${compact.accentTopPx}..${compact.accentBottomPx})",
             compact.barTopPx > compact.accentTopPx && compact.barBottomPx < compact.accentBottomPx)
+        assertEquals(5f, compact.accentBottomPx - compact.barBottomPx, 0.01f)
     }
 }

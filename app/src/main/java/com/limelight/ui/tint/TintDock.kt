@@ -274,7 +274,7 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
     private val side = (if (compact) 18 else 20) * density
     private val accentInset = (if (compact) 4 else 6) * density
     private val barThick = (if (compact) 5 else 6) * density
-    private val barPad = (if (compact) 3 else 4) * density
+    private val barPad = (if (compact) 5 else 7) * density
     private val under = accentInset + barPad
     internal var accentTopPx = 0f
         private set
@@ -495,7 +495,7 @@ class HoldTile(context: Context, private val radius: Float, private val tile: Do
         const val EMPTY_MS = 180f
         const val GO_MS = 120f
         /** In dp: how far the words go up while the bar shows. */
-        const val LIFT = 5
+        const val LIFT = 6
         const val GROOVE = 0x73000000
         const val EDGE = 0x42FFFFFF
     }
