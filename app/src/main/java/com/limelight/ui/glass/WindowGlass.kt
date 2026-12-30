@@ -590,10 +590,19 @@ private fun Modifier.windowGlass(growth: WindowGrowth, panel: WindowBackdrop): M
                             val dark = GlassLook.dim(PopupLook.Window.glassDim, PopupLook.Window.clearDim)
                             colorFilter(ColorFilter.colorMatrix(colors(1f - dark)))
                             val wide = kind.haze.dp.toPx()
-                            renderEffect = BlurEffect(renderEffect, wide, wide)
-                            if (GlassSupport.shader) boxEffect(
-                                growth.box(size, now), growth.corner(now), kind.lensHeightDp.dp.toPx(), kind.lensAmountDp.dp.toPx(), kind.paint, 0f, light,
-                            )
+                            val box = growth.box(size, now)
+                            val r = growth.corner(now)
+                            if (DepthBlurValues.canUseDepthBlur(kind, wide) && Build.VERSION.SDK_INT >= 33) {
+                                // Refract first so depth blur keeps the 5dp outer edge crisp instead of sampling deep full-blur pixels.
+                                val bent = refractEffect(renderEffect, box, r, kind.lensHeightDp.dp.toPx(), kind.lensAmountDp.dp.toPx())
+                                renderEffect = depthBlurEffect(bent, box, r, wide, DepthBlurValues.EDGE_DP.dp.toPx() * now.size)
+                                boxSurfaceEffect(box, r, kind.paint, 0f, light)
+                            } else {
+                                renderEffect = BlurEffect(renderEffect, wide, wide)
+                                if (GlassSupport.shader) boxEffect(
+                                    box, r, kind.lensHeightDp.dp.toPx(), kind.lensAmountDp.dp.toPx(), kind.paint, 0f, light,
+                                )
+                            }
                         }
                         // What is beyond the edges of the element does not show
                         padding = 0f

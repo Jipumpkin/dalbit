@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -377,6 +378,7 @@ private fun glassOf(
             effects = {
                 // Nothing of it would be seen
                 if (GlassLook.clear <= -1f) return@drawBackdrop
+                var appliedLens = false
                 if (luminance != null) {
                     // Catalog AdaptiveLuminanceGlassContent: brighter and flatter over light pictures,
                     // a little darker and sharper over dark ones.
@@ -395,16 +397,38 @@ private fun glassOf(
                 } else {
                     vibrancy()
                     val plain = renderEffect
-                    blur(kind.haze.dp.toPx())
-                    if (kind == GlassKind.Menu && Build.VERSION.SDK_INT >= 31) {
-                        val soft = blurRadius(MenuMix.soft.toPx())
-                        // Laid over each other: what is on top takes its share of all that is below
-                        renderEffect = renderEffect
-                            .under(BlurEffect(plain, soft, soft), MenuMix.Soft / (1f - MenuMix.Sharp))
-                            .under(plain, MenuMix.Sharp)
+                    val fullBlurPx = kind.haze.dp.toPx()
+                    if (DepthBlurValues.canUseDepthBlur(kind, fullBlurPx) && Build.VERSION.SDK_INT >= 33) {
+                        // Refract first so the lens does not pull interior full-blur pixels into the 5dp sharp edge band.
+                        if (GlassSupport.shader) lens(
+                            refractionHeight = kind.lensHeightDp.dp.toPx(),
+                            refractionAmount = kind.lensAmountDp.dp.toPx(),
+                            depthEffect = true,
+                        )
+                        val bent = renderEffect
+                        val box = Rect(0f, 0f, size.width, size.height)
+                        val r = depthCornerRadiusPx(shape, size, layoutDirection, this)
+                        var out = depthBlurEffect(bent, box, r, fullBlurPx, DepthBlurValues.EDGE_DP.dp.toPx())
+                        if (kind == GlassKind.Menu) {
+                            val soft = blurRadius(MenuMix.soft.toPx())
+                            out = out
+                                .under(BlurEffect(bent, soft, soft), MenuMix.Soft / (1f - MenuMix.Sharp))
+                                .under(bent, MenuMix.Sharp)
+                        }
+                        renderEffect = out
+                        appliedLens = true
+                    } else {
+                        blur(fullBlurPx)
+                        if (kind == GlassKind.Menu && Build.VERSION.SDK_INT >= 31) {
+                            val soft = blurRadius(MenuMix.soft.toPx())
+                            // Laid over each other: what is on top takes its share of all that is below
+                            renderEffect = renderEffect
+                                .under(BlurEffect(plain, soft, soft), MenuMix.Soft / (1f - MenuMix.Sharp))
+                                .under(plain, MenuMix.Sharp)
+                        }
                     }
                 }
-                if (GlassSupport.shader) lens(
+                if (!appliedLens && GlassSupport.shader) lens(
                     refractionHeight = kind.lensHeightDp.dp.toPx(),
                     refractionAmount = kind.lensAmountDp.dp.toPx(),
                     depthEffect = true,

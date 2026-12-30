@@ -700,19 +700,33 @@ private fun BackdropEffectScope.menuEffect(now: MenuShape, corner: Offset, butto
     val plain = renderEffect
     val thin = GlassKind.Plain.haze.dp.toPx().let { if (bright == null) it else if (bright > 0f) lerp(it, it * 2f, bright) else lerp(it, it / 4f, -bright) }
     val radius = lerp(thin, blurRadius(MenuMix.soft.toPx()), t)
+    val deep = lerp(GlassKind.Plain.lensHeightDp, GlassKind.Menu.lensHeightDp, t).dp.toPx()
+    val amount = lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx() * edge
+    val wide = GlassKind.Menu.haze.dp.toPx()
+    if (now.plain && GlassLook.clear > -1f && DepthBlurValues.canUseDepthBlur(GlassKind.Menu, wide) && Build.VERSION.SDK_INT >= 33) {
+        val at = now.box.translate(-corner)
+        // Refract first so depth blur keeps the 5dp outer edge crisp instead of sampling deep full-blur pixels.
+        val bent = refractEffect(plain, at, now.r, minOf(deep, at.size.minDimension / 2f), amount)
+        var all: RenderEffect? = BlurEffect(bent, radius, radius)
+        if (t > 0f) {
+            val sharp = MenuMix.Sharp * t
+            val base = depthBlurEffect(bent, at, now.r, wide, DepthBlurValues.EDGE_DP.dp.toPx())
+            all = all.under(base, (1f - MenuMix.Sharp - MenuMix.Soft) * t / (1f - sharp)).under(bent, sharp)
+        }
+        renderEffect = all
+        boxSurfaceEffect(at, now.r, now.fill(button), now.glow, light, edge)
+        return
+    }
     var all: RenderEffect? = BlurEffect(plain, radius, radius)
     // Under paint nothing of it is seen
     if (GlassLook.clear <= -1f) all = plain
     else if (t > 0f) {
-        val wide = GlassKind.Menu.haze.dp.toPx()
         val sharp = MenuMix.Sharp * t
         // Laid over each other: what is on top takes its share of all that is below
         all = all.under(BlurEffect(plain, wide, wide), (1f - MenuMix.Sharp - MenuMix.Soft) * t / (1f - sharp)).under(plain, sharp)
     }
     renderEffect = all
     if (!GlassSupport.shader) return
-    val deep = lerp(GlassKind.Plain.lensHeightDp, GlassKind.Menu.lensHeightDp, t).dp.toPx()
-    val amount = lerp(GlassKind.Plain.lensAmountDp, GlassKind.Menu.lensAmountDp, t).dp.toPx() * edge
     if (now.plain) {
         val at = now.box.translate(-corner)
         boxEffect(at, now.r, minOf(deep, at.size.minDimension / 2f), amount, now.fill(button), now.glow, light, edge)
