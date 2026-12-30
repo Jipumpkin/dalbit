@@ -66,7 +66,6 @@ import com.limelight.ui.glass.liquid.GlassMoves
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import java.util.WeakHashMap
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -146,8 +145,6 @@ internal fun FocusWithPopup(field: FocusRequester) {
     LaunchedEffect(open) {
         if (!open) return@LaunchedEffect
         repeat(5) { withFrameNanos {} }
-        // Let the dialog's 90ms pop-in finish before requesting focus and raising the IME.
-        delay(WindowFeel.Shows.let { (it * 1000).toLong() })
         field.requestFocus()
     }
 }
