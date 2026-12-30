@@ -434,22 +434,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         clipboardManager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
 
-        // Start the spinner
-        // Moonlight V+ style loading screen in place of the old spinner dialog
-        spinner = new com.limelight.ui.StreamLoadingOverlay(this);
-        spinner.show(getIntent().getStringExtra(EXTRA_APP_NAME) != null
-                        ? getIntent().getStringExtra(EXTRA_APP_NAME)
-                        : getResources().getString(R.string.conn_establishing_title),
-                getResources().getString(R.string.conn_establishing_msg),
-                getIntent().getStringExtra(EXTRA_PC_UUID),
-                getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID));
-        // The network profile in use, on the loading screen rather than a toast over the stream
-        String presetMessage = networkPresetMessage();
-        if (presetMessage != null) {
-            spinner.addNote(presetMessage);
-        }
-
-
         Display currentDisplay = null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             int displayId = getIntent().getIntExtra(EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY);
@@ -499,6 +483,22 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
             // Enter landscape unless we're on a square screen
             setPreferredOrientationForActivity();
+        }
+
+        // Start the spinner after orientation is decided so its first frame matches the final axis
+        spinner = new com.limelight.ui.StreamLoadingOverlay(this);
+        spinner.show(getIntent().getStringExtra(EXTRA_APP_NAME) != null
+                        ? getIntent().getStringExtra(EXTRA_APP_NAME)
+                        : getResources().getString(R.string.conn_establishing_title),
+                getResources().getString(R.string.conn_establishing_msg),
+                getIntent().getStringExtra(EXTRA_PC_UUID),
+                getIntent().getIntExtra(EXTRA_APP_ID, StreamConfiguration.INVALID_APP_ID),
+                getIntent().getStringExtra(EXTRA_PC_NAME),
+                expectedLoadingOrientation());
+        // The network profile in use, on the loading screen rather than a toast over the stream
+        String presetMessage = networkPresetMessage();
+        if (presetMessage != null) {
+            spinner.addNote(presetMessage);
         }
 
 
@@ -1143,15 +1143,27 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
             getWindow().setAttributes(lp);
         }
+        if (!com.limelight.ui.DalbitLoaderView.animationsEnabled(this)) {
+            com.limelight.ui.ListIntro.pending = true;
+            Game.super.finish();
+            if (Build.VERSION.SDK_INT >= 34) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
+            }
+            overridePendingTransition(0, 0);
+            return;
+        }
+        final boolean isPortrait = decor.getHeight() > decor.getWidth();
         com.limelight.ui.SoftEdgeCover sweep = new com.limelight.ui.SoftEdgeCover(this);
-        sweep.setFromRight(true);
+        sweep.setDirection(isPortrait
+                ? com.limelight.ui.SoftEdgeCover.Direction.FROM_TOP
+                : com.limelight.ui.SoftEdgeCover.Direction.FROM_RIGHT);
         sweep.setColor(getColor(R.color.ui_shell_ground));
         sweep.setClickable(true);
         sweep.setElevation(10000f);
         decor.addView(sweep, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         final float featherMax = getResources().getDimensionPixelSize(R.dimen.loading_panel_edge);
-        final float reach = decor.getWidth() + featherMax;
+        final float reach = (isPortrait ? decor.getHeight() : decor.getWidth()) + featherMax;
         final android.view.animation.PathInterpolator ease =
                 new android.view.animation.PathInterpolator(0.65f, 0f, 0.35f, 1f);
         android.animation.ValueAnimator sweepIn = android.animation.ValueAnimator.ofFloat(0f, 1f);
@@ -1290,12 +1302,36 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    private int expectedLoadingOrientation() {
+        // Multi-window / split-screen ignores requested orientation, so follow live window dimensions
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode()) {
+            return Configuration.ORIENTATION_UNDEFINED;
+        }
+        int req = getRequestedOrientation();
+        if (req == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                || req == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                || req == ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+                || req == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE) {
+            return Configuration.ORIENTATION_LANDSCAPE;
+        }
+        if (req == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                || req == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                || req == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+                || req == ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT) {
+            return Configuration.ORIENTATION_PORTRAIT;
+        }
+        return Configuration.ORIENTATION_UNDEFINED;
+    }
+
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
 
         // Set requested orientation for possible new screen size
         setPreferredOrientationForActivity();
+        if (spinner != null && spinner.isShowing()) {
+            spinner.onOrientationChanged(expectedLoadingOrientation());
+        }
 
         // A foldable folded or unfolded mid-stream: phone and tablet size the deck differently
         boolean phoneNow = ArtemisApplication.isPhone(this);
