@@ -5,6 +5,7 @@ package com.limelight.ui.glass
 import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,9 +62,11 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.limelight.ui.glass.liquid.GlassMoves
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import java.util.WeakHashMap
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -81,6 +85,10 @@ internal class GlassLayer(
     var waits by mutableStateOf(false)
     /** Its pre-warm pose has finished: freeze its waiting picture so other popups opening do not re-record it. */
     var warmed = false
+    /** True while fading out the frozen [picture] behind a newly opened modal layer instead of running droplet shaders. */
+    var fading by mutableStateOf(false)
+    /** Alpha applied to [picture] while [fading] is true. */
+    var coverAlpha by mutableFloatStateOf(1f)
     /** What it looks like. The screen draws this, so what goes away can be under the screen for a finger and over it for the eye. */
     var picture: GraphicsLayer? by mutableStateOf(null)
 }
@@ -114,7 +122,10 @@ internal class GlassOverlay {
     }
 
     fun DrawScope.draw() {
-        for (layer in layers) layer.picture?.let { drawLayer(it) }
+        for (layer in layers) layer.picture?.let {
+            it.alpha = if (layer.waits) Unseen else layer.coverAlpha
+            drawLayer(it)
+        }
         notice?.let { drawLayer(it) }
     }
 }
@@ -135,6 +146,8 @@ internal fun FocusWithPopup(field: FocusRequester) {
     LaunchedEffect(open) {
         if (!open) return@LaunchedEffect
         repeat(5) { withFrameNanos {} }
+        // Let the dialog's 90ms pop-in finish before requesting focus and raising the IME.
+        delay(WindowFeel.Shows.let { (it * 1000).toLong() })
         field.requestFocus()
     }
 }
@@ -152,11 +165,13 @@ internal fun GlassLayers(overlay: GlassOverlay, screen: Backdrop) {
             val small = rememberGraphicsLayer()
             layer.picture = if (layer.waits) small else picture
             val self = rememberLayerBackdrop()
-            // Only record a backdrop for this layer when another LIVE (non-waiting) layer stands over it; waiting layers stay on [screen]
-            val covered = !layer.waits && (i + 1 until overlay.layers.size).any { !overlay.layers[it].waits }
+            // Only record a backdrop for this layer when it is live AND another live (non-waiting) layer stands over it;
+            // closing menus keep the newly opened dialog on its pre-warmed screen backdrop instead of triggering CombinedBackdrop rebuilds.
+            val covered = layer.live && !layer.waits && (i + 1 until overlay.layers.size).any { !overlay.layers[it].waits }
             val recordMod = remember(layer, picture, small) {
                 Modifier.drawWithContent {
                     if (layer.waits && layer.warmed && small.size.width > 0) return@drawWithContent
+                    if (layer.fading && picture.size.width > 0) return@drawWithContent
                     picture.record { this@drawWithContent.drawContent() }
                     if (!layer.waits) return@drawWithContent
                     small.alpha = Unseen
@@ -275,7 +290,8 @@ internal class PopupButton {
         private set
 
     private val rest = here.graphicsLayer {
-        if (menu?.visible == true) alpha = 0f
+        val m = menu
+        alpha = if (m?.visible == true) 1f - m.coverAlpha else 1f
     }
 
     /** On the outside of the glass: while the menu is out, there is nothing here. */
@@ -435,6 +451,9 @@ internal fun <T : Any> GlassPopup(
         if (item != null) {
             layer.waits = false
             layer.warmed = false
+            layer.fading = false
+            layer.coverAlpha = 1f
+            for (one in shown) (one.growth as? MenuGrowth)?.coverAlpha = 1f
             if (layer !in overlay.layers) overlay.layers += layer
             else if (overlay.layers.last() !== layer) { overlay.layers -= layer; overlay.layers += layer }
         } else {
@@ -444,6 +463,29 @@ internal fun <T : Any> GlassPopup(
         val calm = if (shown.last().growth is MenuGrowth) MenuFeel.spring(item != null) else WindowFeel.dims(item != null)
         // What comes in the place of what goes is made in the next frame, and that one is late. By then the other pop-ups are here, too
         fun follows() = shown.size > 1 || item == null && overlay.top != null
+        fun coveredByOther() = item == null && shown.isNotEmpty() && shown.all { it.growth is MenuGrowth } &&
+            (overlay.layers.any { it !== layer && it.live } || overlay.windows.any { it.open })
+        suspend fun fadeOutCovered() {
+            for (one in shown) one.growth.hold()
+            layer.fading = true
+            val fade = Animatable(layer.coverAlpha)
+            fade.animateTo(0f, tween((MenuFeel.Melts * 1000).toInt())) {
+                layer.coverAlpha = value
+                for (one in shown) (one.growth as? MenuGrowth)?.coverAlpha = value
+                GlassMoves.step()
+            }
+            for (one in shown) one.growth.leave()
+            shown.clear()
+            dim.snapTo(0f)
+            layer.fading = false
+            layer.coverAlpha = 1f
+            overlay.layers -= layer
+            gone()
+        }
+        if (coveredByOther()) {
+            fadeOutCovered()
+            return@LaunchedEffect
+        }
         suspend fun move() = coroutineScope {
             for (one in shown.toList()) launch {
                 if (!one.live && follows()) steadyFrames()
@@ -513,6 +555,8 @@ internal fun <T : Any> GlassPopup(
     }
     DisposableEffect(layer) {
         onDispose {
+            layer.fading = false
+            layer.coverAlpha = 1f
             overlay.layers -= layer
             for (one in shown) one.growth.leave()
         }

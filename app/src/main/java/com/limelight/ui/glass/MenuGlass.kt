@@ -14,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,6 +124,8 @@ internal class MenuGrowth(
         private set
     /** Visible to the user (not pre-warming unseen). */
     val visible: Boolean get() = out && !poses
+    /** Cross-fade alpha when fading out frozen behind a newly opened modal layer. */
+    var coverAlpha by mutableFloatStateOf(1f)
     var moving by mutableStateOf(false)
         private set
     /** An item may be where the button was. Before it moves it is there too, but not seen. */
@@ -285,6 +288,7 @@ internal class MenuGrowth(
     override suspend fun run(open: Boolean) {
         unpose()
         if (open) {
+            coverAlpha = 1f
             button.menu = this
             hand.wake = { if (visible) go() }
             button.leaves = false
@@ -361,6 +365,7 @@ internal class MenuGrowth(
 
     override fun leave() {
         over = true
+        coverAlpha = 1f
         job?.cancel()
         forget()
         if (button.menu === this) {
