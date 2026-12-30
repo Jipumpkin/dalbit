@@ -158,7 +158,7 @@ fun showAppScreen(activity: ComponentActivity, model: AppListModel, actions: App
     activity.enableEdgeToEdge()
     hideSystemStatusBar(activity)
     val settings = SettingsOver.on(activity).also { it.under = activity as? UnderSettings }
-    activity.setContent { WithSettings(activity, settings) { AppScreen(model, actions) } }
+    activity.setContent { WithSettings(activity, settings, sharedWallpaper = true) { AppScreen(model, actions) } }
 }
 
 private val CardShape = RoundedRectangle(32.dp)
