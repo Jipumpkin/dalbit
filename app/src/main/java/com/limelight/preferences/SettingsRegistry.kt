@@ -11,7 +11,6 @@ import com.limelight.R
 import com.limelight.profiles.ProfileKeys
 import com.limelight.profiles.SettingsLayers
 import com.limelight.ui.glass.GlassLook
-import com.limelight.ui.glass.WallpaperState
 
 /**
  * Every setting, as a code table (docs/ui/디자인-결정.md 4). The settings screen and its
@@ -447,8 +446,6 @@ object SettingsRegistry {
             R.array.app_theme_names, R.array.app_theme_values, "dark")
         slider(GlassLook.PREF, R.string.title_glass_clarity, R.string.summary_glass_clarity,
             GlassLook.DEFAULT, SliderRange(0, 100, step = 5, unit = "%"))
-        toggle(WallpaperState.PREF_MOTION, R.string.title_wallpaper_motion, R.string.summary_wallpaper_motion,
-            default = true)
         // Of the device, as the one before: no PC or app has its own
         choice(PreferenceConfiguration.STREAM_MENU_LOOK, R.string.title_stream_menu_look, R.string.summary_stream_menu_look,
             R.array.stream_menu_look_names, R.array.stream_menu_look_values, "liquid", requires = SettingRequirement.STREAM_GLASS)

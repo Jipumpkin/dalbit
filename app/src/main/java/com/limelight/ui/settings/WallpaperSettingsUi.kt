@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -55,12 +56,14 @@ import com.limelight.ui.glass.GlassPill
 import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassSlider
 import com.limelight.ui.glass.GlassText
+import com.limelight.ui.glass.GlassToggle
 import com.limelight.ui.glass.GlassType
 import com.limelight.ui.glass.WALLPAPER_MAX_SCRIM
 import com.limelight.ui.glass.WallpaperPreset
 import com.limelight.ui.glass.WallpaperPreview
 import com.limelight.ui.glass.WallpaperState
 import com.limelight.ui.glass.pressable
+import com.limelight.ui.glass.rememberTouchBack
 import com.limelight.ui.status.Notice
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -68,6 +71,7 @@ import kotlinx.coroutines.launch
 
 private val PreviewShape = RoundedRectangle(20.dp)
 private val ThumbShape = RoundedRectangle(14.dp)
+private val SubSectionShape = RoundedRectangle(16.dp)
 
 private object OpenImage : ActivityResultContracts.OpenDocument() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
@@ -76,14 +80,16 @@ private object OpenImage : ActivityResultContracts.OpenDocument() {
 
 /**
  * Wallpaper chooser card inside Settings → Display (global scope only): live miniature preview,
- * 4 built-in presets + custom photo picker (SAF OpenDocument), reset to default, and inline
- * readability scrim slider with auto-dim reset when a custom photo is active.
+ * 4 built-in presets + custom photo picker (SAF OpenDocument), reset to default, inline motion
+ * toggle for built-in presets (disabled on static-only preset), and inline readability scrim
+ * slider with auto-dim reset when a custom photo is active.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WallpaperSectionCard(activity: ComponentActivity, compact: Boolean) {
     val scope = rememberCoroutineScope()
     val preset = WallpaperState.effectivePreset
+    val motionEnabled = WallpaperState.motionEnabled
     val hasCustom = WallpaperState.hasCustomFile
     val customImage = WallpaperState.customImage
     val autoScrim = WallpaperState.autoScrim
@@ -128,7 +134,7 @@ internal fun WallpaperSectionCard(activity: ComponentActivity, compact: Boolean)
                 GlassText(stringResource(R.string.title_wallpaper_section), GlassType.H3, maxLines = 1)
                 val (badgeRes, tone) = when {
                     preset == WallpaperPreset.CUSTOM -> R.string.wallpaper_badge_photo to BadgeTone.Accent
-                    preset.animated && WallpaperState.motionEnabled && !WallpaperState.powerSave ->
+                    preset.animated && motionEnabled && !WallpaperState.powerSave ->
                         R.string.wallpaper_badge_dynamic to BadgeTone.Ok
                     else -> R.string.wallpaper_badge_static to BadgeTone.Neutral
                 }
@@ -254,9 +260,15 @@ internal fun WallpaperSectionCard(activity: ComponentActivity, compact: Boolean)
                 }
             }
 
-            // Readability dimming slider (option A) when a custom photo is active.
+            // Readability dimming slider (option A) for custom photos; motion toggle for built-in presets.
             if (preset == WallpaperPreset.CUSTOM && hasCustom) {
                 ScrimSliderSection(activity, autoScrim, scrimOverride, scrimPercent)
+            } else {
+                MotionToggleSection(
+                    activity = activity,
+                    checked = motionEnabled,
+                    enabled = preset.animated,
+                )
             }
         }
     }
@@ -322,6 +334,44 @@ private fun PresetThumb(
 }
 
 @Composable
+private fun MotionToggleSection(
+    activity: ComponentActivity,
+    checked: Boolean,
+    enabled: Boolean,
+) {
+    val touch = rememberTouchBack()
+    val title = stringResource(R.string.title_wallpaper_motion)
+    val toggle: () -> Unit = {
+        if (enabled) {
+            val next = !checked
+            touch.switched(next)
+            WallpaperState.setMotionEnabled(activity, next)
+        }
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (enabled) Modifier.pressable(toggle, shape = SubSectionShape) else Modifier)
+            .background(Color.White.copy(alpha = 0.05f), SubSectionShape)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .then(if (enabled) Modifier else Modifier.alpha(0.45f)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            GlassText(title, GlassType.Label, maxLines = 1)
+            GlassText(stringResource(R.string.summary_wallpaper_motion), GlassType.Cap, color = GlassColors.T3)
+        }
+        GlassToggle(
+            checked = checked,
+            onChange = { next -> if (enabled) WallpaperState.setMotionEnabled(activity, next) },
+            label = title,
+            enabled = enabled,
+        )
+    }
+}
+
+@Composable
 private fun ScrimSliderSection(
     activity: ComponentActivity,
     autoScrim: Int,
@@ -346,7 +396,7 @@ private fun ScrimSliderSection(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Color.White.copy(alpha = 0.05f), RoundedRectangle(16.dp))
+            .background(Color.White.copy(alpha = 0.05f), SubSectionShape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

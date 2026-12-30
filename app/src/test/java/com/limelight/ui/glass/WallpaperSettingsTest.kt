@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.TestLogSuppressor
+import com.limelight.preferences.SettingsRegistry
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
@@ -289,5 +290,25 @@ class WallpaperSettingsTest {
 
         val quarter = eclipseFlow(tablet, WallpaperMotionTiming.CYCLE_SECONDS / 4f, flowing = true)
         assertEquals(-2.06f + 0.66f, quarter.angleRad, 0.001f)
+    }
+
+    @Test
+    fun motionPreferenceStaysSyncedWithoutRegistryRow() {
+        assertEquals(null, SettingsRegistry.find(WallpaperState.PREF_MOTION))
+        assertTrue(WallpaperState.motionEnabled)
+
+        // Existing saved false value survives start() without a registry entry.
+        prefs.edit().putBoolean(WallpaperState.PREF_MOTION, false).commit()
+        WallpaperState.start(context)
+        assertFalse(WallpaperState.motionEnabled)
+
+        // Writing via WallpaperState updates both memory and SharedPreferences.
+        WallpaperState.setMotionEnabled(context, true)
+        assertTrue(WallpaperState.motionEnabled)
+        assertTrue(prefs.getBoolean(WallpaperState.PREF_MOTION, false))
+
+        // External SharedPreferences change is observed through the registered listener.
+        prefs.edit().putBoolean(WallpaperState.PREF_MOTION, false).commit()
+        assertFalse(WallpaperState.motionEnabled)
     }
 }
