@@ -109,7 +109,7 @@ private fun ExternalDisplayScreen(model: ExternalDisplayModel, actions: External
 @Composable
 private fun BoxScope.Wallpaper() {
     Box(Modifier.matchParentSize().background(Ground))
-    NightWallpaper(Modifier.alpha(0.45f))
+    NightWallpaper(Modifier.alpha(0.45f), animate = false)
     Spacer(
         Modifier.matchParentSize().drawWithCache {
             val step = 28.dp.toPx()

@@ -36,11 +36,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -235,17 +237,22 @@ internal fun ScreenStack(
     val low = rememberGraphicsLayer()
     val high = rememberGraphicsLayer()
     val shared = if (sharedWallpaper) rememberLayerBackdrop() else null
+    val wallClock = if (shared != null) rememberWallpaperClock(animate = true) else null
     val activity = LocalActivity.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val activityLifecycle = (activity as? LifecycleOwner)?.lifecycle ?: lifecycle
     Box(
-        Modifier.fillMaxSize().pointerInput(Unit) {
+        Modifier.fillMaxSize().pointerInput(wallClock) {
             awaitPointerEventScope {
                 while (true) {
                     Fingers.down = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
                     Fingers.last = SystemClock.uptimeMillis()
+                    wallClock?.markInteraction()
                 }
             }
+        }.onPreviewKeyEvent {
+            wallClock?.markInteraction()
+            false
         }.drawWithContent {
             // They only draw their pictures. One that is not to be seen stays in the drawing: so what it is made of is there already
             drawContent()
@@ -257,7 +264,28 @@ internal fun ScreenStack(
             }
         },
     ) {
-        if (shared != null) Box(Modifier.fillMaxSize().graphicsLayer().layerBackdrop(shared)) { NightWallpaper() }
+        if (shared != null && wallClock != null) {
+            // Split shared wallpaper: offscreen glass backdrop (~5 fps) clipped out, visible wallpaper (~15 fps) drawn directly.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer()
+                    .drawWithContent { clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } }
+                    .graphicsLayer()
+                    .layerBackdrop(shared),
+            ) {
+                CompositionLocalProvider(
+                    LocalWallpaperClock provides wallClock,
+                    LocalWallpaperRole provides WallpaperRole.BACKDROP,
+                ) { NightWallpaper() }
+            }
+            Box(Modifier.fillMaxSize().graphicsLayer()) {
+                CompositionLocalProvider(
+                    LocalWallpaperClock provides wallClock,
+                    LocalWallpaperRole provides WallpaperRole.VISIBLE,
+                ) { NightWallpaper() }
+            }
+        }
         CompositionLocalProvider(LocalSharedWallpaper provides shared) {
             val under = remember(over) { ScreenPlace(over, above = false) }
             Side(under, null, low, below)

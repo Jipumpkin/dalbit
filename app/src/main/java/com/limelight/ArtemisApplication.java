@@ -21,6 +21,7 @@ public class ArtemisApplication extends Application {
         }
 
         com.limelight.ui.glass.GlassLook.start(this);
+        com.limelight.ui.glass.WallpaperState.start(this);
         com.limelight.ui.glass.liquid.UISensorPrime.start(this);
 
         // Dalbit: on phones every screen is landscape (Game applies it in its own orientation logic)
@@ -34,12 +35,16 @@ public class ArtemisApplication extends Application {
                     com.limelight.ui.glass.ScreenMotionKt.screenComes();
                 }
             }
-            @Override public void onActivityStarted(Activity activity) {}
+            @Override public void onActivityStarted(Activity activity) {
+                if (activity instanceof Game) com.limelight.ui.glass.WallpaperState.onStreamStart();
+            }
             @Override public void onActivityResumed(Activity activity) {
                 com.limelight.ui.ThemeMode.onResumed(activity);
             }
             @Override public void onActivityPaused(Activity activity) {}
-            @Override public void onActivityStopped(Activity activity) {}
+            @Override public void onActivityStopped(Activity activity) {
+                if (activity instanceof Game) com.limelight.ui.glass.WallpaperState.onStreamStop();
+            }
             @Override public void onActivitySaveInstanceState(Activity activity, Bundle outState) {}
             @Override public void onActivityDestroyed(Activity activity) {}
         });

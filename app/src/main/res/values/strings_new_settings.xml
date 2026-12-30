@@ -166,4 +166,30 @@
         <item>tint</item>
     </string-array>
     <string name="detail_stream_menu_look" formatted="false">The quick menu, the menus it opens and notices change together.\n\n• Liquid Glass: the game shows through blurred and bends at the edges.\n• Tint: a dark translucent colour. The picture is not copied, so it uses less battery.\n\nIn battery saver, Liquid Glass shows a dark ground without the game. The Control Deck and its layout editor are not affected. Applies from the next stream.</string>
+    <!-- Wallpaper settings (Y4) -->
+    <string name="title_wallpaper_section">Wallpaper</string>
+    <string name="wallpaper_badge_dynamic">Dynamic</string>
+    <string name="wallpaper_badge_static">Static</string>
+    <string name="wallpaper_badge_photo">My photo</string>
+    <string name="wallpaper_preset_eclipse">Eclipse flow</string>
+    <string name="wallpaper_preset_aurora">Night aurora</string>
+    <string name="wallpaper_preset_nebula">Moonlight mist</string>
+    <string name="wallpaper_preset_obsidian">Deep obsidian</string>
+    <string name="wallpaper_preset_custom">My photo</string>
+    <string name="wallpaper_preview_title">PCs</string>
+    <string name="wallpaper_preview_pill">Settings</string>
+    <string name="wallpaper_pick_photo">Choose photo</string>
+    <string name="wallpaper_reset_default">Reset to default</string>
+    <string name="wallpaper_scrim_title">Background dimming</string>
+    <string name="wallpaper_scrim_auto">Auto %1$d%%</string>
+    <string name="wallpaper_scrim_manual">Manual %1$d%%</string>
+    <string name="wallpaper_scrim_use_auto">Use auto</string>
+    <string name="wallpaper_scrim_hint">Bright photos are dimmed automatically to keep text readable. You can adjust it manually too.</string>
+    <string name="wallpaper_import_done">Wallpaper updated (auto dimming %1$d%%)</string>
+    <string name="wallpaper_import_failed">Could not load that image</string>
+    <string name="wallpaper_no_picker">No photo picker app is available</string>
+    <string name="wallpaper_reset_done">Wallpaper reset to default</string>
+    <string name="title_wallpaper_motion">Wallpaper motion</string>
+    <string name="summary_wallpaper_motion">Gently animates dynamic wallpapers. Pauses in battery saver, when system animations are off, during streaming, or after idle</string>
+    <string name="detail_wallpaper_motion" formatted="false">Smoothly animates Eclipse flow, Night aurora and Moonlight mist.\n\n• Turn this off to show a still wallpaper and save battery.\n• The wallpaper itself updates around 15 times per second while the glass behind-layer updates slower for low power use.\n• Automatically pauses in battery saver, when system animations are off, in the background, during streaming, or after about 84 seconds without input.</string>
 </resources>

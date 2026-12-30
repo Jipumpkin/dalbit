@@ -154,4 +154,30 @@
         <item>틴트</item>
     </string-array>
     <string name="detail_stream_menu_look" formatted="false">빠른 메뉴와 거기서 여는 메뉴, 알림이 함께 바뀝니다.\n\n• 리퀴드글래스: 뒤의 게임이 흐리게 비치고 가장자리에서 휩니다.\n• 틴트: 어두운 반투명 색입니다. 영상을 복사하지 않아 배터리를 덜 씁니다.\n\n절전 모드에서는 리퀴드글래스도 게임이 비치지 않는 어두운 바탕이 됩니다. Control Deck과 배치 편집은 바뀌지 않습니다. 다음 스트리밍부터 적용됩니다.</string>
+    <!-- Wallpaper settings (Y4) -->
+    <string name="title_wallpaper_section">배경화면</string>
+    <string name="wallpaper_badge_dynamic">동적</string>
+    <string name="wallpaper_badge_static">정지</string>
+    <string name="wallpaper_badge_photo">내 사진</string>
+    <string name="wallpaper_preset_eclipse">월식 빛 흐름</string>
+    <string name="wallpaper_preset_aurora">밤하늘 오로라</string>
+    <string name="wallpaper_preset_nebula">달빛 안개</string>
+    <string name="wallpaper_preset_obsidian">깊은 검정</string>
+    <string name="wallpaper_preset_custom">내 사진</string>
+    <string name="wallpaper_preview_title">PC 목록</string>
+    <string name="wallpaper_preview_pill">설정</string>
+    <string name="wallpaper_pick_photo">내 사진 고르기</string>
+    <string name="wallpaper_reset_default">기본으로 되돌리기</string>
+    <string name="wallpaper_scrim_title">배경 어둡기</string>
+    <string name="wallpaper_scrim_auto">자동 %1$d%%</string>
+    <string name="wallpaper_scrim_manual">직접 %1$d%%</string>
+    <string name="wallpaper_scrim_use_auto">자동으로</string>
+    <string name="wallpaper_scrim_hint">글자 대비를 위해 밝은 사진은 자동으로 살짝 어둡게 덮습니다. 슬라이더로 직접 조절할 수도 있습니다.</string>
+    <string name="wallpaper_import_done">배경화면을 바꿨습니다 (자동 어둡기 %1$d%%)</string>
+    <string name="wallpaper_import_failed">사진을 불러오지 못했습니다</string>
+    <string name="wallpaper_no_picker">사진을 고를 수 있는 앱이 없습니다</string>
+    <string name="wallpaper_reset_done">기본 배경화면으로 되돌렸습니다</string>
+    <string name="title_wallpaper_motion">배경 움직임</string>
+    <string name="summary_wallpaper_motion">동적 배경을 은은하게 움직입니다. 절전 모드, 시스템 애니메이션 끔, 스트리밍 중, 장시간 미조작 시에는 자동으로 멈춥니다</string>
+    <string name="detail_wallpaper_motion" formatted="false">월식 빛 흐름, 밤하늘 오로라, 달빛 안개 배경을 천천히 움직입니다.\n\n• 끄면 정지 배경으로 표시되어 배터리를 덜 씁니다.\n• 보이는 배경은 초당 약 15회, 유리 뒤 흐림용 배경은 더 느리게 따로 갱신해 부담을 줄입니다.\n• 절전 모드, 시스템 애니메이션 끔, 앱 백그라운드, 스트리밍 중이거나 약 84초 동안 조작이 없으면 자동으로 멈춥니다.</string>
 </resources>

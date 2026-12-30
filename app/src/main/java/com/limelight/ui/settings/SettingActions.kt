@@ -40,6 +40,7 @@ internal class SettingActions(
     private val pickSpecialKeys: () -> Unit,
     private val askForLocation: () -> Unit,
 ) {
+    fun activityForWallpaper(): ComponentActivity = activity
     fun set(spec: SettingSpec, value: Any) = changing(spec) {
         model.set(spec, value)?.let(::tellBitrate)
     }

@@ -421,6 +421,9 @@ private fun SettingList(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item("summary") { Summary(model, compact, openDialog) }
+                if (ready > 0 && group == SettingGroup.DISPLAY && model.scope == Scope.GLOBAL) {
+                    item("wallpaper") { WallpaperSectionCard(actions.activityForWallpaper(), compact) }
+                }
                 if (ready > 0 && rows.any { it.presetControlled }) item("presets") { Presets(model) { openDialog(SettingsDialog.Presets(model.presetBook())) } }
                 settingRows(model, actions, rows.take(ready), compact, openDialog)
             } }

@@ -48,8 +48,10 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -184,12 +186,14 @@ fun GlassScreen(
     modifier: Modifier = Modifier,
     tilt: Boolean = true,
     keys: Boolean = true,
+    animatedWallpaper: Boolean = keys,
     onBack: (() -> Unit)? = null,
     wallpaper: @Composable BoxScope.() -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shared = LocalSharedWallpaper.current
     val backdrop = shared ?: rememberLayerBackdrop()
+    val splitClock = if (shared == null && animatedWallpaper) rememberWallpaperClock(animate = true) else null
     val overlay = remember { GlassOverlay() }
     val motion = rememberScreenMotion()
     // The picture there is of the content already: to record it once more only for this would draw all of it again
@@ -202,9 +206,26 @@ fun GlassScreen(
     if (keys) LeavesWithBack(motion, onBack)
     Box(
         // A new modifier would draw everything again, and this is composed anew whenever something comes to stand over it
-        remember(modifier, motion, overlay, shared) {
+        remember(modifier, motion, overlay, shared, splitClock) {
             with(motion) {
                 modifier.fillMaxSize().window()
+                    .then(
+                        if (splitClock != null) {
+                            Modifier
+                                .pointerInput(splitClock) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            awaitPointerEvent(PointerEventPass.Initial)
+                                            splitClock.markInteraction()
+                                        }
+                                    }
+                                }
+                                .onPreviewKeyEvent {
+                                    splitClock.markInteraction()
+                                    false
+                                }
+                        } else Modifier
+                    )
                     .drawBehind {
                         if (shared == null) {
                             if (alone) drawRect(GlassColors.Ground)
@@ -222,17 +243,41 @@ fun GlassScreen(
         },
     ) {
         if (shared == null) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer()
-                    // The glass needs it also while it is not drawn
-                    .drawWithContent { if (motion.alone) drawContent() else clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } }
-                    // In the layer of the line before, that would record the wallpaper anew as well, and with it goes all glass over it
-                    .graphicsLayer()
-                    .layerBackdrop(backdrop),
-                content = wallpaper,
-            )
+            if (splitClock != null) {
+                // Offscreen glass backdrop updates at ~5 fps; clipped offscreen on outer layer so only the ~15 fps visible layer paints.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer()
+                        .drawWithContent { clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } }
+                        .graphicsLayer()
+                        .layerBackdrop(backdrop),
+                ) {
+                    CompositionLocalProvider(
+                        LocalWallpaperClock provides splitClock,
+                        LocalWallpaperRole provides WallpaperRole.BACKDROP,
+                    ) { wallpaper() }
+                }
+                Box(Modifier.fillMaxSize().graphicsLayer()) {
+                    CompositionLocalProvider(
+                        LocalWallpaperClock provides splitClock,
+                        LocalWallpaperRole provides WallpaperRole.VISIBLE,
+                    ) { wallpaper() }
+                }
+            } else {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer()
+                        // The glass needs it also while it is not drawn
+                        .drawWithContent { if (motion.alone) drawContent() else clipRect(0f, 0f, 0f, 0f) { this@drawWithContent.drawContent() } }
+                        // In the layer of the line before, that would record the wallpaper anew as well, and with it goes all glass over it
+                        .graphicsLayer()
+                        .layerBackdrop(backdrop),
+                ) {
+                    CompositionLocalProvider(LocalWallpaperRole provides WallpaperRole.STATIC) { wallpaper() }
+                }
+            }
         }
         CompositionLocalProvider(
             LocalGlassLight provides light, LocalOverscrollFactory provides ScrollBounceFactory,
