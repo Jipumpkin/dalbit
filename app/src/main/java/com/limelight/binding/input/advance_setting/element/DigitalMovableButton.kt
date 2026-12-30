@@ -305,7 +305,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
-            val corner = radius.toFloat().coerceIn(4f * density, minOf(w, h) * 0.5f)
+            val corner = editOutlineRadius(radius, w, h, density)
             drawEditOutline(canvas, rect, corner, paintEdit)
         }
     }

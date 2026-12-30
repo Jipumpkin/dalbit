@@ -249,15 +249,15 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         dark.turn(next.ground == TintGround.DARK)
         deep.turn(next.ground == TintGround.DEEP)
         docked.turn(next.ground == TintGround.DOCK)
-        val edge = when (next.ground) {
-            TintGround.RIGHT -> EdgeGradientView.Edge.RIGHT
-            TintGround.LEFT -> EdgeGradientView.Edge.LEFT
-            else -> null
-        }
-        if (edge != null && edge != side.edge) {
-            sided.clear()
-            side.edge = edge
-            side.requestLayout()
+        val edge = resolvedEdge(next.ground)
+        if (edge != null) {
+            val isSheet = edge == EdgeGradientView.Edge.BOTTOM || edge == EdgeGradientView.Edge.TOP
+            if (edge != side.edge || side.sheet != isSheet) {
+                sided.clear()
+                side.edge = edge
+                side.sheet = isSheet
+                side.requestLayout()
+            }
         }
         sided.turn(edge != null)
         // With a grown dock it hides once that is drawn over it
@@ -437,6 +437,14 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         draw(some)
     }
 
+    private fun isPortraitRoot(): Boolean = root.height > root.width
+
+    private fun resolvedEdge(ground: TintGround): EdgeGradientView.Edge? = when (ground) {
+        TintGround.RIGHT -> if (isPortraitRoot()) EdgeGradientView.Edge.BOTTOM else EdgeGradientView.Edge.RIGHT
+        TintGround.LEFT -> if (isPortraitRoot()) EdgeGradientView.Edge.TOP else EdgeGradientView.Edge.LEFT
+        else -> null
+    }
+
     /** Shows [some] as far in as it is. */
     private fun draw(some: Sheet) {
         val view = some.view ?: return
@@ -451,8 +459,20 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
             return
         }
         when (some.page.ground) {
-            TintGround.RIGHT -> view.translationX = off
-            TintGround.LEFT -> view.translationX = -off
+            TintGround.RIGHT -> if (isPortraitRoot()) {
+                view.translationX = 0f
+                view.translationY = off
+            } else {
+                view.translationY = 0f
+                view.translationX = off
+            }
+            TintGround.LEFT -> if (isPortraitRoot()) {
+                view.translationX = 0f
+                view.translationY = -off
+            } else {
+                view.translationY = 0f
+                view.translationX = -off
+            }
             TintGround.DOCK -> {
                 view.translationY = off
                 if (some.ui?.pane != null) {
@@ -794,11 +814,37 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
             super.onLayout(changed, left, top, right, bottom)
             drop.fit()
-            val wide = (SIDE_WIDTH * resources.displayMetrics.density).toInt() + maxOf(holder.paddingLeft, holder.paddingRight)
-            if (side.edge == EdgeGradientView.Edge.LEFT) side.layout(0, 0, wide.coerceAtMost(right - left), bottom - top)
-            else side.layout((right - left - wide).coerceAtLeast(0), 0, right - left, bottom - top)
-            // The gradient covers the lower part only, as far up as the dock reaches, also while that goes under a window
             val now = sheet
+            now?.page?.ground?.let(::resolvedEdge)?.let { wanted ->
+                val isSheet = wanted == EdgeGradientView.Edge.BOTTOM || wanted == EdgeGradientView.Edge.TOP
+                if (side.edge != wanted) side.edge = wanted
+                if (side.sheet != isSheet) side.sheet = isSheet
+            }
+            val w = right - left
+            val h = bottom - top
+            when (side.edge) {
+                EdgeGradientView.Edge.BOTTOM -> {
+                    val sheetH = now?.view?.measuredHeight?.takeIf { it > 0 } ?: (h * 0.54f).toInt()
+                    val pad = (24 * resources.displayMetrics.density).toInt()
+                    val reach = ((sheetH + pad) / EdgeGradientView.SOLID).toInt().coerceAtMost(h)
+                    side.layout(0, h - reach, w, h)
+                }
+                EdgeGradientView.Edge.TOP -> {
+                    val sheetH = now?.view?.measuredHeight?.takeIf { it > 0 } ?: (h * 0.54f).toInt()
+                    val pad = (24 * resources.displayMetrics.density).toInt()
+                    val reach = ((sheetH + pad) / EdgeGradientView.SOLID).toInt().coerceAtMost(h)
+                    side.layout(0, 0, w, reach)
+                }
+                EdgeGradientView.Edge.LEFT -> {
+                    val wide = (SIDE_WIDTH * resources.displayMetrics.density).toInt() + maxOf(holder.paddingLeft, holder.paddingRight)
+                    side.layout(0, 0, wide.coerceAtMost(w), h)
+                }
+                EdgeGradientView.Edge.RIGHT -> {
+                    val wide = (SIDE_WIDTH * resources.displayMetrics.density).toInt() + maxOf(holder.paddingLeft, holder.paddingRight)
+                    side.layout((w - wide).coerceAtLeast(0), 0, w, h)
+                }
+            }
+            // The gradient covers the lower part only, as far up as the dock reaches, also while that goes under a window
             if (now?.page?.ground == TintGround.DOCK) now.view?.height?.takeIf { it > 0 }?.let { dockHigh = it }
             if (dockHigh > 0) {
                 val reach = (dockHigh + 150 * resources.displayMetrics.density).toInt().coerceAtMost(bottom - top)

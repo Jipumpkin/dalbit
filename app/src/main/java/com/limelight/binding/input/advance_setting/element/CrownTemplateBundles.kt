@@ -36,10 +36,34 @@ object CrownTemplateBundles {
         if (screenWidth < 50 || screenHeight < 50) return emptyList()
         val w = screenWidth
         val h = screenHeight
-        val scale = minOf(density, w / 640f, h / 360f)
+        val isPortrait = CrownLayoutSlot.isPortraitCanvas(w, h)
+        val portraitZone = if (isPortrait) CrownLayoutSlot.portraitControlZone(w, h, density = density) else null
+        val realDensity = com.limelight.ui.UiScale.realDensity(context)
+        val portraitGamepad = if (portraitZone != null) {
+            CrownLayoutSlot.portraitGamepadPlacements(portraitZone, density, realDensity)
+        } else {
+            emptyMap()
+        }
+        val scale = if (isPortrait) {
+            minOf(density, w / 420f, h / 640f)
+        } else {
+            minOf(density, w / 640f, h / 360f)
+        }
         val created = ArrayList<Element>()
 
         fun dpPx(dp: Int): Int = (dp * scale).roundToInt().coerceAtLeast(1)
+
+        fun mapX(cxRatio: Float): Int = if (portraitZone != null) {
+            (portraitZone.left + portraitZone.width * cxRatio).roundToInt()
+        } else {
+            (w * cxRatio).roundToInt()
+        }
+
+        fun mapY(cyRatio: Float): Int = if (portraitZone != null) {
+            (portraitZone.top + portraitZone.height * cyRatio).roundToInt()
+        } else {
+            (h * cyRatio).roundToInt()
+        }
 
         fun clampX(cx: Int, elW: Int): Int {
             val padding = minOf(dpPx(8), (w - elW) / 2)
@@ -72,8 +96,8 @@ object CrownTemplateBundles {
             cv.put(Element.COLUMN_INT_ELEMENT_WIDTH, bw)
             cv.put(Element.COLUMN_INT_ELEMENT_HEIGHT, bh)
             cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, minOf(dpPx(10), minOf(bw, bh) / 2))
-            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * cxRatio).roundToInt(), bw))
-            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * cyRatio).roundToInt(), bh))
+            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX(mapX(cxRatio), bw))
+            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(mapY(cyRatio), bh))
             created.add(insertElement(cv))
         }
 
@@ -89,22 +113,27 @@ object CrownTemplateBundles {
         ) {
             val cv = DigitalCommonButton.getInitialInfo()
             CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(cv)
-            val bw = dpPx(widthDp)
-            val bh = dpPx(heightDp)
+            val preset = portraitGamepad[valueTag]
+            val bw = preset?.w ?: dpPx(widthDp)
+            val bh = preset?.h ?: dpPx(heightDp)
             cv.put(Element.COLUMN_STRING_ELEMENT_TEXT, label)
             cv.put(Element.COLUMN_STRING_ELEMENT_VALUE, valueTag)
             cv.put(Element.COLUMN_INT_ELEMENT_WIDTH, bw)
             cv.put(Element.COLUMN_INT_ELEMENT_HEIGHT, bh)
             val maxRadius = minOf(bw, bh) / 2
-            cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, if (roundPill) maxRadius else minOf(dpPx(10), maxRadius))
-            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * cxRatio).roundToInt(), bw))
-            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * cyRatio).roundToInt(), bh))
+            cv.put(
+                Element.COLUMN_INT_ELEMENT_RADIUS,
+                preset?.radius ?: if (roundPill) maxRadius else minOf(dpPx(10), maxRadius)
+            )
+            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX(preset?.cx ?: mapX(cxRatio), bw))
+            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(preset?.cy ?: mapY(cyRatio), bh))
             created.add(insertElement(cv))
         }
 
         when (type) {
             BundleType.GAMEPAD -> {
-                val lsSize = dpPx(112)
+                val lsPreset = portraitGamepad["LS"]
+                val lsSize = lsPreset?.w ?: dpPx(112)
                 val ls = AnalogStick.getInitialInfo()
                 CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(ls)
                 ls.put(Element.COLUMN_STRING_ELEMENT_VALUE, "LS")
@@ -112,22 +141,25 @@ object CrownTemplateBundles {
                 ls.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
                 ls.put(Element.COLUMN_INT_ELEMENT_HEIGHT, lsSize)
                 ls.put(Element.COLUMN_INT_ELEMENT_RADIUS, lsSize / 2)
-                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.16f).roundToInt(), lsSize))
-                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.68f).roundToInt(), lsSize))
+                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX(lsPreset?.cx ?: mapX(0.16f), lsSize))
+                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(lsPreset?.cy ?: mapY(0.68f), lsSize))
                 created.add(insertElement(ls))
 
+                val rsPreset = portraitGamepad["RS"]
+                val rsSize = rsPreset?.w ?: dpPx(112)
                 val rs = AnalogStick.getInitialInfo()
                 CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(rs)
                 rs.put(Element.COLUMN_STRING_ELEMENT_VALUE, "RS")
                 rs.put(Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "g128")
-                rs.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
-                rs.put(Element.COLUMN_INT_ELEMENT_HEIGHT, lsSize)
-                rs.put(Element.COLUMN_INT_ELEMENT_RADIUS, lsSize / 2)
-                rs.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.84f).roundToInt(), lsSize))
-                rs.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.38f).roundToInt(), lsSize))
+                rs.put(Element.COLUMN_INT_ELEMENT_WIDTH, rsSize)
+                rs.put(Element.COLUMN_INT_ELEMENT_HEIGHT, rsSize)
+                rs.put(Element.COLUMN_INT_ELEMENT_RADIUS, rsSize / 2)
+                rs.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX(rsPreset?.cx ?: mapX(0.84f), rsSize))
+                rs.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(rsPreset?.cy ?: mapY(0.38f), rsSize))
                 created.add(insertElement(rs))
 
-                val dpadSize = dpPx(96)
+                val dpadPreset = portraitGamepad["DPAD"]
+                val dpadSize = dpadPreset?.w ?: dpPx(96)
                 val dpad = DigitalPad.getInitialInfo()
                 CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(dpad)
                 dpad.put(Element.COLUMN_STRING_ELEMENT_UP_VALUE, "g1")
@@ -136,8 +168,8 @@ object CrownTemplateBundles {
                 dpad.put(Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE, "g8")
                 dpad.put(Element.COLUMN_INT_ELEMENT_WIDTH, dpadSize)
                 dpad.put(Element.COLUMN_INT_ELEMENT_HEIGHT, dpadSize)
-                dpad.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.16f).roundToInt(), dpadSize))
-                dpad.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.34f).roundToInt(), dpadSize))
+                dpad.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX(dpadPreset?.cx ?: mapX(0.16f), dpadSize))
+                dpad.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(dpadPreset?.cy ?: mapY(0.34f), dpadSize))
                 created.add(insertElement(dpad))
 
                 val faceOffsetX = 0.055f
@@ -168,8 +200,8 @@ object CrownTemplateBundles {
                 wasd.put(Element.COLUMN_INT_ELEMENT_WIDTH, stickSize)
                 wasd.put(Element.COLUMN_INT_ELEMENT_HEIGHT, stickSize)
                 wasd.put(Element.COLUMN_INT_ELEMENT_RADIUS, stickSize / 2)
-                wasd.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.15f).roundToInt(), stickSize))
-                wasd.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.68f).roundToInt(), stickSize))
+                wasd.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX(mapX(0.15f), stickSize))
+                wasd.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(mapY(0.68f), stickSize))
                 created.add(insertElement(wasd))
 
                 val fire = DigitalMovableButton.getInitialInfo()
@@ -181,8 +213,8 @@ object CrownTemplateBundles {
                 fire.put(Element.COLUMN_INT_ELEMENT_WIDTH, fireSize)
                 fire.put(Element.COLUMN_INT_ELEMENT_HEIGHT, fireSize)
                 fire.put(Element.COLUMN_INT_ELEMENT_RADIUS, fireSize / 2)
-                fire.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.85f).roundToInt(), fireSize))
-                fire.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.64f).roundToInt(), fireSize))
+                fire.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX(mapX(0.85f), fireSize))
+                fire.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(mapY(0.64f), fireSize))
                 created.add(insertElement(fire))
 
                 addButton("AIM", "m3", 0.75f, 0.48f, 50)
@@ -203,8 +235,8 @@ object CrownTemplateBundles {
                 ls.put(Element.COLUMN_INT_ELEMENT_HEIGHT, lsSize)
                 ls.put(Element.COLUMN_INT_ELEMENT_RADIUS, lsSize / 2)
                 ls.put(Element.COLUMN_INT_ELEMENT_MODE, 1)
-                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.15f).roundToInt(), lsSize))
-                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.70f).roundToInt(), lsSize))
+                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX(mapX(0.15f), lsSize))
+                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(mapY(0.70f), lsSize))
                 created.add(insertElement(ls))
 
                 addButton("SUM", "k${KeyEvent.KEYCODE_D}", 0.68f, 0.60f, 46)
@@ -250,7 +282,8 @@ object CrownTemplateBundles {
                 perf.put(Element.COLUMN_INT_ELEMENT_WIDTH, pw)
                 perf.put(Element.COLUMN_INT_ELEMENT_HEIGHT, ph)
                 perf.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.50f).roundToInt(), pw))
-                perf.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.10f).roundToInt(), ph))
+                val perfY = if (isPortrait) (ph / 2 + dpPx(8)) else (h * 0.10f).roundToInt()
+                perf.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY(perfY, ph))
                 created.add(insertElement(perf))
             }
         }

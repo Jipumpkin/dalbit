@@ -3,6 +3,8 @@ package com.limelight.preferences
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -10,6 +12,7 @@ import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.limelight.ArtemisApplication
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
 import com.limelight.binding.input.advance_setting.element.CrownTemplateBundles.BundleType
@@ -38,6 +41,7 @@ class ControlDeckEditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyOrientation()
         UiHelper.setLocale(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // Match the stream window so the canvas keeps the same anchor basis with cutouts.
@@ -66,6 +70,19 @@ class ControlDeckEditorActivity : Activity() {
         elementController.enterEditMode { finish() }
         // Not again when the system brings the editor back
         if (savedInstanceState == null) intent.getStringExtra(EXTRA_SET)?.let { elementController.beginWithBundle(BundleType.valueOf(it)) }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOrientation()
+    }
+
+    private fun applyOrientation() {
+        requestedOrientation = if (ArtemisApplication.isPhone(this)) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        }
     }
 
     @Deprecated("Deprecated in Java")

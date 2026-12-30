@@ -315,6 +315,12 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     // --- 其他 ---
 
+    override fun maxWidthForCanvas(canvasW: Int): Int = 100000
+
+    override fun maxHeightForCanvas(canvasH: Int): Int = 100000
+
+    override fun enforceMinSizeOnRescale(): Boolean = false
+
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
         return false
     }

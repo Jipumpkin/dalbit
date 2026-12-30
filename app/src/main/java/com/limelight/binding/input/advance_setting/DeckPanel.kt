@@ -108,13 +108,28 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
     private fun present(name: String, onBack: (() -> Unit)?, content: (TintUi) -> View) {
         val left = pages.boxPosition == BoxPosition.Left
         window().present(TintPage(if (left) TintGround.LEFT else TintGround.RIGHT, onBack?.let { Runnable(it) }, name = name) { ui ->
-            val side = SideSwipe(ui.context, ui.dp(28), ::move)
+            val sheet = ui.heightDp > ui.widthDp
+            val side = SideSwipe(ui.context, ui.dp(28), sheet, ::move)
             side.addView(content(ui))
             val edge = ui.dp(if (ui.compact) 16 else 28)
             val ends = ui.dp(if (ui.compact) 12 else 24)
-            side.layoutParams = FrameLayout.LayoutParams(minOf(ui.dp(WIDTH), ui.dp(ui.widthDp) - 2 * edge),
-                ViewGroup.LayoutParams.MATCH_PARENT, if (left) Gravity.LEFT else Gravity.RIGHT).apply {
-                setMargins(edge, ends, edge, ends)
+            if (sheet) {
+                side.maxHeightPx = ui.dp(ui.heightDp * SHEET_SHARE)
+                side.layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    if (left) Gravity.TOP else Gravity.BOTTOM
+                ).apply {
+                    setMargins(edge, if (left) ends else 0, edge, if (left) 0 else ends)
+                }
+            } else {
+                side.layoutParams = FrameLayout.LayoutParams(
+                    minOf(ui.dp(WIDTH), ui.dp(ui.widthDp) - 2 * edge),
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    if (left) Gravity.LEFT else Gravity.RIGHT
+                ).apply {
+                    setMargins(edge, ends, edge, ends)
+                }
             }
             side
         })
@@ -191,7 +206,8 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                     }, weighted())
                     addView(ui.roundButton(R.drawable.gl_ic_x, str(R.string.deck_close_panel)) { window().close() })
                 })
-                addView(ui.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+                val scrollH = if (ui.heightDp > ui.widthDp) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+                addView(ui.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, scrollH, 1f))
                 addView(ui.line(10).apply {
                     val enabled = game!!.isCrownFeatureEnabled
                     addView(ui.button(TintAction(str(R.string.crown_menu_edit_layout), TintAction.Style.ACCENT, R.drawable.gl_ic_edit) {
@@ -262,7 +278,8 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
             ui.column(if (ui.compact) 10 else 14).apply {
                 addView(ui.header(str(R.string.layout_page_super_menu_text_899a4), str(R.string.game_menu_crown_function), ::main))
                 addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)))
-                addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+                val scrollH = if (ui.heightDp > ui.widthDp) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+                addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, scrollH, 1f))
             }
         }
     }
@@ -550,17 +567,42 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
 
     /** Holds the panel. A touch that misses its rows still counts as on it, and two fingers move it. */
     @SuppressLint("ViewConstructor")
-    private class SideSwipe(context: Context, private val slop: Int, private val onSwipe: (Boolean) -> Unit) : FrameLayout(context) {
+    private class SideSwipe(
+        context: Context,
+        private val slop: Int,
+        private val sheet: Boolean,
+        private val onSwipe: (Boolean) -> Unit
+    ) : FrameLayout(context) {
+        var maxHeightPx = 0
         private var startX = 0f
+        private var startY = 0f
         private var done = false
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val room = MeasureSpec.getSize(heightMeasureSpec)
+            val spec = if (sheet && maxHeightPx in 1 until room) {
+                MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST)
+            } else {
+                heightMeasureSpec
+            }
+            super.onMeasure(widthMeasureSpec, spec)
+        }
 
         private fun swept(event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> done = false
-                MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount == 2) startX = event.getX(1)
-                MotionEvent.ACTION_MOVE -> if (event.pointerCount == 2 && !done && abs(event.getX(1) - startX) > slop) {
-                    done = true
-                    onSwipe(event.getX(1) < startX)
+                MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount == 2) {
+                    startX = event.getX(1)
+                    startY = event.getY(1)
+                }
+                MotionEvent.ACTION_MOVE -> if (event.pointerCount == 2 && !done) {
+                    if (sheet && abs(event.getY(1) - startY) > slop) {
+                        done = true
+                        onSwipe(event.getY(1) < startY)
+                    } else if (!sheet && abs(event.getX(1) - startX) > slop) {
+                        done = true
+                        onSwipe(event.getX(1) < startX)
+                    }
                 }
             }
             return done
@@ -577,6 +619,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
 
     private companion object {
         const val WIDTH = 364
+        const val SHEET_SHARE = 0.54f
         const val PROFILES = 0
         const val TOUCH = 1
     }

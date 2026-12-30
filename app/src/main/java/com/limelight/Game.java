@@ -549,14 +549,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         rootView = streamContainer.getParent();
 
-        //串流画面 顶部居中显示
-        if(prefConfig.alignDisplayTopCenter){
-            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) streamContainer.getLayoutParams();
-            params.gravity = Gravity.CENTER_HORIZONTAL|Gravity.TOP;
-        }
+        // Align stream to top when configured, or in portrait with a landscape video and Control Deck on
+        updateStreamAlignment();
         // The window stops short of a camera cutout on one side: balance it on the other,
         // so the picture sits in the middle of the display, not of the window
-        ((View) rootView).addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> centerStreamOnDisplay());
+        ((View) rootView).addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> {
+            updateStreamAlignment();
+            centerStreamOnDisplay();
+        });
 
         // Listen for touch events on the background touch view to enable trackpad mode
         // to work on areas outside of the StreamView itself. We use a separate View
@@ -1086,9 +1086,46 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    private boolean shouldAlignStreamTop() {
+        View root = (View) rootView;
+        boolean isPortrait = (root != null && root.getWidth() > 0 && root.getHeight() > 0)
+                ? root.getHeight() > root.getWidth()
+                : getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        return com.limelight.binding.input.advance_setting.element.CrownLayoutSlot.shouldAlignStreamTop(
+                prefConfig.alignDisplayTopCenter,
+                isPortrait,
+                displayWidth,
+                displayHeight,
+                prefConfig.enableCrownFeatures
+        );
+    }
+
+    private void updateStreamAlignment() {
+        if (streamContainer == null) return;
+        boolean alignTop = shouldAlignStreamTop();
+        int desiredGravity = alignTop ? (Gravity.CENTER_HORIZONTAL | Gravity.TOP) : Gravity.CENTER;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) streamContainer.getLayoutParams();
+        boolean changed = false;
+        if (lp.gravity != desiredGravity) {
+            lp.gravity = desiredGravity;
+            changed = true;
+        }
+        if (alignTop && (lp.leftMargin != 0 || lp.rightMargin != 0)) {
+            lp.leftMargin = 0;
+            lp.rightMargin = 0;
+            changed = true;
+        }
+        if (changed) {
+            streamContainer.setLayoutParams(lp);
+        }
+        if (panZoomHandler != null) {
+            panZoomHandler.setTopMode(alignTop);
+        }
+    }
+
     private void centerStreamOnDisplay() {
         View root = (View) rootView;
-        if (root == null || root.getWidth() == 0 || prefConfig.alignDisplayTopCenter) return;
+        if (root == null || root.getWidth() == 0 || shouldAlignStreamTop()) return;
         int displayWidth;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             displayWidth = getWindowManager().getCurrentWindowMetrics().getBounds().width();
@@ -1266,11 +1303,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (PreferenceConfiguration.isSquarishScreen(display)) {
             int desiredOrientation = Configuration.ORIENTATION_UNDEFINED;
 
-            // On-screen buttons don't properly support portrait displays, so don't use them in portrait mode by default
-            if (prefConfig.enableCrownFeatures) {
-                desiredOrientation = Configuration.ORIENTATION_LANDSCAPE;
-            }
-
             // For native resolution, we will lock the orientation to the one that matches the specified resolution
             if (PreferenceConfiguration.isNativeResolution(prefConfig.width, prefConfig.height)) {
                 if (displayWidth > displayHeight) {
@@ -1327,8 +1359,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
 
+        // Track orientation changes when auto-orientation is enabled
+        if (prefConfig.autoOrientation
+                && (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+                || newConfig.orientation == Configuration.ORIENTATION_PORTRAIT)) {
+            currentOrientation = newConfig.orientation;
+        }
+
         // Set requested orientation for possible new screen size
         setPreferredOrientationForActivity();
+        updateStreamAlignment();
         if (spinner != null && spinner.isShowing()) {
             spinner.onOrientationChanged(expectedLoadingOrientation());
         }
@@ -5180,6 +5220,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         } else if (controllerManager != null) {
             controllerManager.hide();
         }
+        updateStreamAlignment();
     }
 
     /** Back key while Crown owns it: close the open Crown page instead of the game menu. */

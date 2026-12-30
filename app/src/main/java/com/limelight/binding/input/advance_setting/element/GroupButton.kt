@@ -106,9 +106,9 @@ class GroupButton(attributesMap: Map<String, Any>,
     private var childOtherAttributeFollow: Boolean
         get() = elementId in elementController.groupsStyledAlike
         set(on) { elementController.groupsStyledAlike.keep(elementId, on) }
-    private val initialCentralXMax: Int
+    private var initialCentralXMax: Int
     private val initialCentralXMin: Int
-    private val initialCentralYMax: Int
+    private var initialCentralYMax: Int
     private val initialCentralYMin: Int
 
     private var selectMode = false
@@ -272,7 +272,7 @@ class GroupButton(attributesMap: Map<String, Any>,
                 currentMode === ElementController.Mode.Edit -> EDIT_OUTLINE
                 else -> editColor
             }
-            val corner = radius.toFloat().coerceIn(4f * density, minOf(w, h) * 0.5f)
+            val corner = editOutlineRadius(radius, w, h, density)
             drawEditOutline(canvas, rect, corner, paintEdit)
         }
     }
@@ -473,6 +473,15 @@ class GroupButton(attributesMap: Map<String, Any>,
             if (child in elementController.elements && child !== this && into.add(child) && child is GroupButton) child.collect(into, through)
         }
     }
+
+    override fun updateCanvasBounds(canvasW: Int, canvasH: Int) {
+        if (canvasW <= 0 || canvasH <= 0) return
+        initialCentralXMax = canvasW
+        initialCentralYMax = canvasH
+        super.updateCanvasBounds(canvasW, canvasH)
+    }
+
+    override fun enforceMinSizeOnRescale(): Boolean = false
 
     override fun beginEdit() {
         centralXMin = initialCentralXMin

@@ -169,7 +169,6 @@
             android:name=".preferences.ControlDeckEditorActivity"
             android:exported="false"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection|density"
-            android:screenOrientation="sensorLandscape"
             android:theme="@style/StreamTheme" />
         <!-- Recreated when the window changes; SettingsActivity.Holder keeps its state -->
         <activity

@@ -579,6 +579,10 @@ class DigitalStick(attributesMap: Map<String, Any>,
         invalidate()
     }
 
+    override fun maxWidthForCanvas(canvasW: Int): Int = canvasW
+
+    override fun maxHeightForCanvas(canvasH: Int): Int = canvasH
+
     override val stickRadius: Int get() = radius
 
     override fun onCornerResized(newWidth: Int, newHeight: Int) {

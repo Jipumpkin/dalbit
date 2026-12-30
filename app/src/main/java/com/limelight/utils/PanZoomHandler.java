@@ -16,7 +16,7 @@ public class PanZoomHandler {
     private final Game game;
     private final View streamView;
     private final PreferenceConfiguration prefConfig;
-    private final boolean isTopMode;
+    private boolean isTopMode;
     private final ScaleGestureDetector scaleGestureDetector;
     private final GestureDetector gestureDetector;
     private View parent;
@@ -41,6 +41,22 @@ public class PanZoomHandler {
         // Everything gets easier with 0,0 as the pivot point
         streamView.setPivotX(0);
         streamView.setPivotY(0);
+    }
+
+    public void setTopMode(boolean isTopMode) {
+        if (this.isTopMode == isTopMode) return;
+        this.isTopMode = isTopMode;
+        if (scaleFactor > 1.0f && streamView.getWidth() > 0 && parent.getWidth() > 0) {
+            childWidth = streamView.getWidth() * scaleFactor;
+            childHeight = streamView.getHeight() * scaleFactor;
+            parentWidth = parent.getWidth();
+            parentHeight = parent.getHeight();
+            float[] adjusted = constrainOffset(childX, childY, childWidth, childHeight, parentWidth, parentHeight, isTopMode);
+            childX = adjusted[0];
+            childY = adjusted[1];
+            streamView.setX(childX);
+            streamView.setY(childY);
+        }
     }
 
     public static float clamp(float value, float min, float max) {

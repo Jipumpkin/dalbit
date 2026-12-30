@@ -658,6 +658,12 @@ class AnalogStick(attributesMap: Map<String, Any>,
         invalidate()
     }
 
+    override fun maxWidthForCanvas(canvasW: Int): Int = canvasW
+
+    override fun maxHeightForCanvas(canvasH: Int): Int = canvasH
+
+    override fun portraitControlRole(): String? = value
+
     override val stickRadius: Int get() = radius
 
     override fun onCornerResized(newWidth: Int, newHeight: Int) {

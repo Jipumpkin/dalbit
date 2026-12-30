@@ -706,6 +706,12 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         invalidate()
     }
 
+    override fun maxWidthForCanvas(canvasW: Int): Int = canvasW
+
+    override fun maxHeightForCanvas(canvasH: Int): Int = canvasH
+
+    override fun portraitControlRole(): String? = null
+
     override val stickRadius: Int get() = radius
 
     override fun lendRadius(radius: Int) = setElementRadius(radius)

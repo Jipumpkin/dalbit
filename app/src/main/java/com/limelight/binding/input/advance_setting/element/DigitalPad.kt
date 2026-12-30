@@ -183,6 +183,8 @@ class DigitalPad(attributesMap: Map<String, Any>,
         }
     }
 
+    override fun portraitControlRole(): String = "DPAD"
+
     override fun save() {
         val contentValues = ContentValues()
         contentValues.put(COLUMN_STRING_ELEMENT_UP_VALUE, upValue)

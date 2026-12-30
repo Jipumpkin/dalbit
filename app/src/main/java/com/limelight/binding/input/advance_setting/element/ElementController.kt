@@ -516,7 +516,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val halfW = targetW / 2
         val halfH = targetH / 2
         val startX = (canvasW / 2).coerceIn(halfW, (canvasW - halfW).coerceAtLeast(halfW))
-        val startY = (canvasH / 2).coerceIn(halfH, (canvasH - halfH).coerceAtLeast(halfH))
+        val startY = if (CrownLayoutSlot.isPortraitCanvas(canvasW, canvasH)) {
+            val zone = CrownLayoutSlot.portraitControlZone(
+                canvasW, canvasH, density = context.resources.displayMetrics.density
+            )
+            (zone.top + zone.height / 2).coerceIn(halfH, (canvasH - halfH).coerceAtLeast(halfH))
+        } else {
+            (canvasH / 2).coerceIn(halfH, (canvasH - halfH).coerceAtLeast(halfH))
+        }
         val pad = dp(10)
         val step = dp(36).coerceAtLeast(24)
 
@@ -732,8 +739,38 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val canvasW = elementsLayout.width
         val canvasH = elementsLayout.height
         if (canvasW <= 0 || canvasH <= 0) return
+        val isPortrait = CrownLayoutSlot.isPortraitCanvas(canvasW, canvasH)
+        val defaultPortraitPlacements = if (isPortrait) {
+            var topInset = 0
+            var bottomInset = 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                elementsLayout.rootWindowInsets?.displayCutout?.let { cutout ->
+                    topInset = cutout.safeInsetTop
+                    bottomInset = cutout.safeInsetBottom
+                }
+            }
+            val groupedIds = elementList.filterIsInstance<GroupButton>()
+                .flatMap { it.followers() }
+                .mapNotNull { it.elementId }
+                .toSet()
+            elementList.forEach { it.updateCanvasBounds(canvasW, canvasH) }
+            CrownLayoutSlot.computeDefaultPortraitPlacements(
+                elements = elementList.map { it.layoutSnapshotForPortrait(it.elementId in groupedIds) },
+                canvasW = canvasW,
+                canvasH = canvasH,
+                topInsetPx = topInset,
+                bottomInsetPx = bottomInset,
+                density = context.resources.displayMetrics.density,
+                realDensity = com.limelight.ui.UiScale.realDensity(context),
+            )
+        } else {
+            emptyMap()
+        }
         for (element in elementList) {
-            if (element.crownExtraInt(Element.CROWN_EXTRA_REF_WIDTH) <= 0) {
+            if (isPortrait) {
+                element.applyStoredCrownAnchor(canvasW, canvasH, defaultPortraitPlacements[element.elementId])
+            } else if (element.crownExtraInt(Element.CROWN_EXTRA_REF_WIDTH) <= 0) {
+                element.updateCanvasBounds(canvasW, canvasH)
                 element.noteCanvas(canvasW, canvasH)
             } else {
                 element.applyStoredCrownAnchor(canvasW, canvasH)
@@ -868,6 +905,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
 
         //限制element的位置范围
+        if (elementsLayout.width > 0 && elementsLayout.height > 0) {
+            element.updateCanvasBounds(elementsLayout.width, elementsLayout.height)
+        }
         element.setElementHeight(element.getElementHeight())
         element.setElementWidth(element.getElementWidth())
 

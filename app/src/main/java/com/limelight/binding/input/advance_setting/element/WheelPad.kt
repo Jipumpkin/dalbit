@@ -96,8 +96,8 @@ class WheelPad(attributesMap: Map<String, Any>,
     private var centerTextSizePercent: Int = 0
     private var triggerTextSizePercent: Int = 0
 
-    private val screenWidth: Int
-    private val screenHeight: Int
+    private var screenWidth: Int
+    private var screenHeight: Int
 
     private val paintText = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1405,6 +1405,17 @@ class WheelPad(attributesMap: Map<String, Any>,
         this.innerRadiusPercent = percent
         invalidateWheel()
     }
+
+    override fun updateCanvasBounds(canvasW: Int, canvasH: Int) {
+        if (canvasW <= 0 || canvasH <= 0) return
+        screenWidth = canvasW
+        screenHeight = canvasH
+        super.updateCanvasBounds(canvasW, canvasH)
+    }
+
+    override fun maxWidthForCanvas(canvasW: Int): Int = canvasW
+
+    override fun maxHeightForCanvas(canvasH: Int): Int = canvasH
 
     override fun onCornerResized(newWidth: Int, newHeight: Int) {
         val size = minOf(newWidth, newHeight)

@@ -164,6 +164,14 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         (attributesMap[COLUMN_INT_ELEMENT_WIDTH] as? Number)?.toInt() ?: 0
     private var baselineHeight: Int =
         (attributesMap[COLUMN_INT_ELEMENT_HEIGHT] as? Number)?.toInt() ?: 0
+    private var portraitBaselineCentralX: Int = 0
+    private var portraitBaselineCentralY: Int = 0
+    private var portraitBaselineWidth: Int = 0
+    private var portraitBaselineHeight: Int = 0
+    private var portraitBaselineRadius: Int = 0
+    private var runtimeScaled: Boolean = false
+    private var drawnFromBaseW: Int = 0
+    private var drawnFromBaseH: Int = 0
 
     /** A stick's radius. It goes with the size, and is lent and kept like that on a screen of another shape. */
     protected open val stickRadius: Int get() = 0
@@ -182,6 +190,67 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         baselineWidth = getElementWidth()
         baselineHeight = getElementHeight()
     }
+
+    private fun updatePortraitBaseline() {
+        if (stickRadius > 0) portraitBaselineRadius = stickRadius
+        portraitBaselineCentralX = getElementCentralX()
+        portraitBaselineCentralY = getElementCentralY()
+        portraitBaselineWidth = getElementWidth()
+        portraitBaselineHeight = getElementHeight()
+    }
+
+    /** Updates drag and size limits when the canvas rotates or resizes. */
+    open fun updateCanvasBounds(canvasW: Int, canvasH: Int) {
+        if (canvasW <= 0 || canvasH <= 0) return
+        centralXMin = 0
+        centralXMax = canvasW
+        centralYMin = 0
+        centralYMax = canvasH
+        widthMax = maxWidthForCanvas(canvasW)
+        heightMax = maxHeightForCanvas(canvasH)
+    }
+
+    protected open fun maxWidthForCanvas(canvasW: Int): Int =
+        if (allowsFullCanvasResize()) canvasW else canvasW / 2
+
+    protected open fun maxHeightForCanvas(canvasH: Int): Int =
+        if (allowsFullCanvasResize()) canvasH else canvasH / 2
+
+    protected open fun enforceMinSizeOnRescale(): Boolean = true
+
+    internal open fun portraitControlRole(): String? = getPrimaryKeyValue()
+
+    internal fun hasPortraitLayoutSlot(): Boolean =
+        CrownLayoutSlot.readSlot(crownExtras[CrownLayoutSlot.EXTRA_PORTRAIT_LAYOUT]) != null
+
+    internal fun layoutSnapshotForPortrait(inGroup: Boolean): CrownLayoutSlot.ElementInfo =
+        CrownLayoutSlot.ElementInfo(
+            elementId = elementId ?: -1L,
+            elementType = elementType,
+            role = portraitControlRole(),
+            baseX = baselineCentralX,
+            baseY = baselineCentralY,
+            baseW = baselineWidth,
+            baseH = baselineHeight,
+            baseRadius = baselineRadius,
+            landSlot = CrownLayoutSlot.readLandscapeSlot(crownExtras),
+            hasPortraitSlot = hasPortraitLayoutSlot(),
+            inGroup = inGroup,
+            enforceMinDp = enforceMinSizeOnRescale(),
+            widthMin = widthMin,
+            widthMax = widthMax,
+            heightMin = heightMin,
+            heightMax = heightMax,
+        )
+
+    /** Render-time scaled corner radius so circles and rounded pills keep shape across screens without mutating DB values. */
+    protected fun displayRadius(savedRadius: Int): Float {
+        if (!runtimeScaled) return savedRadius.toFloat()
+        return CrownLayoutSlot.scaleCornerRadius(savedRadius, drawnFromBaseW, drawnFromBaseH, width, height)
+    }
+
+    protected fun editOutlineRadius(savedRadius: Int, w: Float, h: Float, density: Float): Float =
+        displayRadius(savedRadius).coerceIn(4f * density, minOf(w, h) * 0.5f)
 
     @JvmField
     protected val elementController: ElementController = elementController
@@ -295,20 +364,45 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     /** Notes which screen a button without such a note is on. Its place stays saved as it is, also where this screen is too small for it. */
     internal fun noteCanvas(canvasW: Int, canvasH: Int) {
+        // Never stamp a portrait canvas as the legacy landscape basis.
+        if (CrownLayoutSlot.isPortraitCanvas(canvasW, canvasH)) return
         updateCrownBaseline()
         recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
         persistCrownExtras()
     }
 
-    /** Saves where the button is and how big, as something that was meant for the screen as it is now. */
+    /** Saves where the button is and how big, into the slot matching the current canvas orientation. */
     fun persistCrownLayoutExtras() {
         val id = elementId ?: return
         val parentView = parent as? View ?: return
         val canvasW = parentView.width
         val canvasH = parentView.height
         if (canvasW <= 0 || canvasH <= 0) return
+        if (CrownLayoutSlot.isPortraitCanvas(canvasW, canvasH)) {
+            updatePortraitBaseline()
+            val slot = CrownLayoutSlot.writeSlot(
+                refW = canvasW,
+                refH = canvasH,
+                cx = getElementCentralX(),
+                cy = getElementCentralY(),
+                w = getElementWidth(),
+                h = getElementHeight(),
+                radius = stickRadius.takeIf { it > 0 }
+            )
+            setCrownExtra(CrownLayoutSlot.EXTRA_PORTRAIT_LAYOUT, slot)
+            drawnFromBaseW = portraitBaselineWidth
+            drawnFromBaseH = portraitBaselineHeight
+            runtimeScaled = false
+            val values = ContentValues()
+            values.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
+            elementController.storeElement(id, values)
+            return
+        }
         updateCrownBaseline()
         recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
+        drawnFromBaseW = baselineWidth
+        drawnFromBaseH = baselineHeight
+        runtimeScaled = false
         val values = ContentValues()
         values.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
         values.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
@@ -320,14 +414,34 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     /**
-     * On a screen of another shape than the button was placed on, it is where that was worked out to be. Saving
-     * its look must not put that over its own place, which goes with the shape it was placed on.
+     * On a portrait screen or a screen of another shape than the button was placed on, it is where that was worked out to be.
+     * Saving its look must not put that over its own landscape place, which stays untouched in the top-level columns.
      */
     internal fun withoutBorrowedPlace(values: ContentValues): ContentValues {
         val canvas = parent as? View ?: return values
+        val radius = values.getAsInteger(COLUMN_INT_ELEMENT_RADIUS)?.takeIf { stickRadius > 0 }
+        if (CrownLayoutSlot.isPortraitCanvas(canvas.width, canvas.height)) {
+            if (radius != null) {
+                portraitBaselineRadius = radius
+                val existing = (crownExtras[CrownLayoutSlot.EXTRA_PORTRAIT_LAYOUT] as? Map<*, *>)?.let {
+                    LinkedHashMap<String, Any>().apply {
+                        for ((k, v) in it) if (k is String && v != null) put(k, v)
+                        put(CrownLayoutSlot.KEY_R, radius)
+                    }
+                }
+                if (existing != null) setCrownExtra(CrownLayoutSlot.EXTRA_PORTRAIT_LAYOUT, existing)
+            }
+            return ContentValues(values).apply {
+                if (radius != null) put(COLUMN_INT_ELEMENT_RADIUS, baselineRadius)
+                remove(COLUMN_INT_ELEMENT_CENTRAL_X)
+                remove(COLUMN_INT_ELEMENT_CENTRAL_Y)
+                remove(COLUMN_INT_ELEMENT_WIDTH)
+                remove(COLUMN_INT_ELEMENT_HEIGHT)
+                put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
+            }
+        }
         val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH)
         val refH = crownExtraInt(CROWN_EXTRA_REF_HEIGHT)
-        val radius = values.getAsInteger(COLUMN_INT_ELEMENT_RADIUS)?.takeIf { stickRadius > 0 }
         if (refW <= 0 || refH <= 0 || canvas.width <= 0 || (refW == canvas.width && refH == canvas.height)) {
             radius?.let { baselineRadius = it }
             return values
@@ -355,7 +469,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val extraAttributes = values.getAsString(COLUMN_STRING_EXTRA_ATTRIBUTES)
         if (extraAttributes != null) crownExtras.putAll(parseCrownExtras(extraAttributes))
         val parentView = parent as? View
-        if (parentView != null && parentView.width > 0 && parentView.height > 0) {
+        if (parentView != null && parentView.width > 0 && parentView.height > 0 &&
+            !CrownLayoutSlot.isPortraitCanvas(parentView.width, parentView.height)) {
             recordCrownLayout(parentView.width, parentView.height, x, y, width, height)
         } else if (extraAttributes == null) {
             return
@@ -364,61 +479,103 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     private fun recordCrownLayout(canvasW: Int, canvasH: Int, x: Int, y: Int, width: Int, height: Int) {
-        val shortSide = minOf(canvasW, canvasH).toFloat()
-        setCrownExtra(CROWN_EXTRA_REF_WIDTH, canvasW)
-        setCrownExtra(CROWN_EXTRA_REF_HEIGHT, canvasH)
-        setCrownExtra(CROWN_EXTRA_ANCHOR_X, x.toFloat() / canvasW)
-        setCrownExtra(CROWN_EXTRA_ANCHOR_Y, y.toFloat() / canvasH)
-        setCrownExtra(CROWN_EXTRA_REL_WIDTH, width / shortSide)
-        setCrownExtra(CROWN_EXTRA_REL_HEIGHT, height / shortSide)
+        CrownLayoutSlot.writeLandscapeExtras(crownExtras, canvasW, canvasH, x, y, width, height)
     }
 
-    fun applyStoredCrownAnchor(canvasW: Int, canvasH: Int) {
+    fun applyStoredCrownAnchor(
+        canvasW: Int,
+        canvasH: Int,
+        defaultPortraitPlacement: CrownLayoutSlot.Placement? = null
+    ) {
         if (canvasW <= 0 || canvasH <= 0 || getElementWidth() <= 0 || getElementHeight() <= 0) return
-        val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH)
-        val refH = crownExtraInt(CROWN_EXTRA_REF_HEIGHT)
-        if (refW <= 0 || refH <= 0) return
-        if (refW == canvasW && refH == canvasH) {
+        updateCanvasBounds(canvasW, canvasH)
+        val realDensity = com.limelight.ui.UiScale.realDensity(context)
+
+        if (CrownLayoutSlot.isPortraitCanvas(canvasW, canvasH)) {
+            val portraitSlot = CrownLayoutSlot.readSlot(crownExtras[CrownLayoutSlot.EXTRA_PORTRAIT_LAYOUT])
+            val placement = if (portraitSlot != null) {
+                val p = CrownLayoutSlot.resolvePlacementFromSlot(
+                    slot = portraitSlot,
+                    canvasW = canvasW,
+                    canvasH = canvasH,
+                    realDensity = realDensity,
+                    enforceMinDp = enforceMinSizeOnRescale(),
+                    widthMin = widthMin,
+                    widthMax = widthMax,
+                    heightMin = heightMin,
+                    heightMax = heightMax,
+                    baseRadius = portraitSlot.r ?: baselineRadius,
+                    baseWidthForRadius = portraitSlot.w ?: baselineWidth,
+                )
+                val sameCanvas = portraitSlot.refW == canvasW && portraitSlot.refH == canvasH
+                runtimeScaled = !sameCanvas
+                drawnFromBaseW = portraitSlot.w ?: baselineWidth
+                drawnFromBaseH = portraitSlot.h ?: baselineHeight
+                if (sameCanvas && portraitSlot.cx != null && portraitSlot.cy != null &&
+                    portraitSlot.w != null && portraitSlot.h != null) {
+                    portraitBaselineCentralX = portraitSlot.cx
+                    portraitBaselineCentralY = portraitSlot.cy
+                    portraitBaselineWidth = portraitSlot.w
+                    portraitBaselineHeight = portraitSlot.h
+                    portraitSlot.r?.let { portraitBaselineRadius = it }
+                }
+                p
+            } else if (defaultPortraitPlacement != null) {
+                runtimeScaled = true
+                drawnFromBaseW = baselineWidth
+                drawnFromBaseH = baselineHeight
+                defaultPortraitPlacement
+            } else {
+                return
+            }
+            applyRuntimePlacement(placement)
+            updatePage()
+            return
+        }
+
+        val landSlot = CrownLayoutSlot.readLandscapeSlot(crownExtras) ?: return
+        if (landSlot.refW == canvasW && landSlot.refH == canvasH) {
             // Same canvas as the baseline (including a resize back to it): restore the
-            // stored geometry instead of skipping, since runtime may have been scaled.
+            // stored geometry verbatim instead of skipping, since runtime may have been scaled.
+            runtimeScaled = false
             restoreCrownBaselineGeometry(canvasW, canvasH)
             return
         }
 
-        val relW = crownExtraFloat(CROWN_EXTRA_REL_WIDTH)
-        val relH = crownExtraFloat(CROWN_EXTRA_REL_HEIGHT)
-        if (relW != null && relH != null && relW.isFinite() && relH.isFinite() && relW > 0f && relH > 0f) {
-            val shortNew = minOf(canvasW, canvasH).toFloat()
-            val width = (relW * shortNew).roundToInt()
-            val height = (relH * shortNew).roundToInt()
-            // Group members restore their own anchors independently.
-            if (this is GroupButton) {
-                setLayoutWidth(width)
-                setLayoutHeight(height)
-            } else {
-                resizeTo(width, height)
-                lendRadius(lentRadius())
-            }
-        }
-
-        val anchorX = crownExtraFloat(CROWN_EXTRA_ANCHOR_X)
-        val anchorY = crownExtraFloat(CROWN_EXTRA_ANCHOR_Y)
-        if (anchorX != null && anchorY != null && anchorX.isFinite() && anchorY.isFinite()) {
-            val shortOld = minOf(refW, refH).toFloat().coerceAtLeast(1f)
-            val scale = minOf(canvasW, canvasH).toFloat() / shortOld
-            fun resolve(value: Float, oldSize: Int, newSize: Int): Int {
-                val cell = (value * 3f).toInt().coerceIn(0, 2)
-                return when (cell) {
-                    0 -> (value * newSize).roundToInt()
-                    2 -> (newSize - (1f - value) * newSize).roundToInt()
-                    else -> (newSize / 2f + (value - 0.5f) * oldSize * scale).roundToInt()
-                }
-            }
-            applySnappedCentralPosition(resolve(anchorX, refW, canvasW), resolve(anchorY, refH, canvasH))
-        }
+        val placement = CrownLayoutSlot.resolvePlacementFromSlot(
+            slot = landSlot,
+            canvasW = canvasW,
+            canvasH = canvasH,
+            realDensity = realDensity,
+            enforceMinDp = enforceMinSizeOnRescale(),
+            widthMin = widthMin,
+            widthMax = widthMax,
+            heightMin = heightMin,
+            heightMax = heightMax,
+            baseRadius = baselineRadius,
+            baseWidthForRadius = baselineWidth,
+        )
+        runtimeScaled = true
+        drawnFromBaseW = baselineWidth
+        drawnFromBaseH = baselineHeight
+        applyRuntimePlacement(placement)
         // Restoring is runtime-only: never persist the derived geometry, otherwise a
         // transient canvas could overwrite the stored basis. User edits persist later.
         updatePage()
+    }
+
+    private fun applyRuntimePlacement(placement: CrownLayoutSlot.Placement) {
+        if (this is GroupButton) {
+            setLayoutWidth(placement.w)
+            setLayoutHeight(placement.h)
+        } else {
+            resizeTo(placement.w, placement.h)
+            if (stickRadius > 0) {
+                val r = placement.radius ?: lentRadius()
+                lendRadius(r)
+            }
+        }
+        applySnappedCentralPosition(placement.cx, placement.cy)
     }
 
     private fun restoreCrownBaselineGeometry(canvasW: Int, canvasH: Int) {
@@ -445,7 +602,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val w = width.toFloat()
         val h = height.toFloat()
         val press = getPressVisualProgress()
-        surfaceRenderer.drawButtonSurface(canvas, w, h, radius.toFloat(), density, glassTint, opacity, press, lit)
+        surfaceRenderer.drawButtonSurface(canvas, w, h, displayRadius(radius), density, glassTint, opacity, press, lit)
         surfaceRenderer.drawButtonContent(
             canvas, w, h, density, text, valueTag, crownIconId(), textSizePercent, opacity, press, crownContentMode()
         )
