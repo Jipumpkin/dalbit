@@ -933,7 +933,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (prefConfig.enableCrownFeatures) {
             try {
                 initializeControllerManager();
-                controllerManager.show();
+                controllerManager.show(false);
             } catch (RuntimeException e) {
                 // Never let a Crown failure take the whole stream down
                 LimeLog.severe("Crown failed to start: " + android.util.Log.getStackTraceString(e));
@@ -1198,7 +1198,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         try {
             initializeControllerManager();
             if (wasVisible) {
-                controllerManager.show();
+                controllerManager.show(false);
             }
         } catch (RuntimeException e) {
             LimeLog.severe("Deck rebuild failed: " + android.util.Log.getStackTraceString(e));
@@ -1333,7 +1333,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 if (controllerManager != null) {
                     crownShownBeforePip = prefConfig.enableCrownFeatures && controllerManager.isVisible();
-                    controllerManager.hide();
+                    controllerManager.hide(false);
                 }
 
                 if (keyBoardLayoutController!=null && keyBoardLayoutController.shown) {
@@ -1366,7 +1366,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 // Restore overlays to previous state when leaving PiP
 
                 if (controllerManager != null && crownShownBeforePip) {
-                    controllerManager.show();
+                    controllerManager.show(false);
                 }
 
                 if(keyBoardLayoutController!=null && keyBoardLayoutController.shown){

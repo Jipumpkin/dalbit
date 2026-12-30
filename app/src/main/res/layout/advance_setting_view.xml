@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Control Deck layers. Its own file so the stream can rebuild it when a foldable folds or unfolds. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.limelight.binding.input.advance_setting.DeckOverlayLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/advance_setting_view"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -19,4 +19,4 @@
         android:importantForAccessibility="no" />
     <include layout="@layout/layer_2_element"/>
     <include layout="@layout/super_pages_box"/>
-</FrameLayout>
+</com.limelight.binding.input.advance_setting.DeckOverlayLayout>

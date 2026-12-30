@@ -67,6 +67,7 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
     private var listBefore: List<CrownConfigChoice>? = null
     /** Keeps preview buttons visible across closing the panel and entering the layout editor. */
     private var enteringEdit = false
+    private var dismissing = false
 
     val isOpen: Boolean get() = window?.isOpen == true
 
@@ -88,9 +89,11 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
 
     /** At once, for when the stream goes away. */
     fun dismiss() {
+        dismissing = true
         enteringEdit = false
         prompts.dismiss()
         window?.dismiss()
+        dismissing = false
     }
 
     private fun str(id: Int, vararg args: Any): String = context.getString(id, *args)
@@ -122,7 +125,8 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
         val previewing = open || manager.elementController?.isEditing() == true || enteringEdit
         // Preview the buttons while the panel or editor is open even when Control Deck is off
         if (game != null && !game.isCrownFeatureEnabled) {
-            if (previewing) manager.show() else manager.hide()
+            val animate = !dismissing && !game.isFinishing && !game.isDestroyed
+            if (previewing) manager.show(animate) else manager.hide(animate)
         }
         manager.elementController?.updateDeckVeil()
         // The layout editor may have begun while this was closing; it keeps them away
