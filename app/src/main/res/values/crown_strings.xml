@@ -350,8 +350,6 @@
     <string name="keyboard_key_right_win" translatable="false">R-Win</string>
     <string name="keyboard_key_menu" translatable="false">Menu</string>
     <string name="game_menu_crown_function_title">Control Deck</string>
-    <string name="toast_elements_visible">Buttons shown</string>
-    <string name="toast_elements_hidden">Buttons hidden</string>
     <string name="toast_back_key_menu_switch_2">Back now opens the Control Deck panel</string>
     <string name="summary_crown_super_features">Place gamepad, keyboard and mouse buttons anywhere on the screen. Layouts are saved as profiles you can switch while streaming. Based on Crown from Moonlight V+.</string>
     <string name="title_crown_enable">Use Control Deck</string>

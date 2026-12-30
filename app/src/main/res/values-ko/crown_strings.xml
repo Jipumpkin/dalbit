@@ -24,8 +24,6 @@
     <string name="direction_down">아래</string>
     <string name="title_crown_enable">Control Deck 사용</string>
     <string name="game_menu_crown_function_title">Control Deck</string>
-    <string name="toast_elements_visible">버튼을 표시합니다</string>
-    <string name="toast_elements_hidden">버튼을 숨겼습니다</string>
     <string name="toast_back_key_menu_switch_2">이제 뒤로가기로 Control Deck 패널을 엽니다</string>
     <string name="toast_back_key_menu_switch_1">이제 뒤로가기로 빠른 메뉴를 엽니다</string>
     <string name="crown_menu_exit_crown">뒤로가기로 패널 열기</string>

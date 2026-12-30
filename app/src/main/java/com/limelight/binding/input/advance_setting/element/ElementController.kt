@@ -303,24 +303,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     val superPagesController: SuperPagesController
         get() = controllerManager.superPagesController!!
 
-    /**
-     * 隐藏所有虚拟按键的容器。
-     */
-    fun hideAllElementsForTest() {
-        if (elementsLayout != null) {
-            elementsLayout.setVisibility(View.INVISIBLE)
-        }
-    }
-
-    /**
-     * 显示所有虚拟按键的容器。
-     */
-    fun showAllElementsForTest() {
-        if (elementsLayout != null) {
-            elementsLayout.setVisibility(View.VISIBLE)
-        }
-    }
-
     // 设置拖动编辑开关的方法
     /** A button moves only once it has been held, not as soon as it is dragged. */
     fun isDragEditEnabled(): Boolean = dragEditEnabled

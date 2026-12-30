@@ -5144,10 +5144,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    public boolean areCrownElementsVisible() {
-        return crownElementsVisible;
-    }
-
     public BackKeyMenuMode getCurrentBackKeyMenuMode() {
         return crownBackKeyMenuMode;
     }
@@ -5157,7 +5153,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public com.limelight.binding.input.advance_setting.ControllerManager controllerManager;
-    private boolean crownElementsVisible = true;
     private boolean crownShownBeforePip;
 
     public void initializeControllerManager() {
@@ -5184,20 +5179,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             controllerManager.show();
         } else if (controllerManager != null) {
             controllerManager.hide();
-        }
-    }
-
-    public void toggleCrownElementsVisibility() {
-        if (controllerManager == null || controllerManager.getElementController() == null) {
-            return;
-        }
-        crownElementsVisible = !crownElementsVisible;
-        if (crownElementsVisible) {
-            controllerManager.getElementController().showAllElementsForTest();
-            Notice.show(this, R.string.toast_elements_visible);
-        } else {
-            controllerManager.getElementController().hideAllElementsForTest();
-            Notice.show(this, R.string.toast_elements_hidden);
         }
     }
 
