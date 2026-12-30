@@ -48,41 +48,6 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
          */
         const val timeoutDeadzone = 150L
 
-        private fun getMovementRadius(x: Float, y: Float): Double {
-            return Math.sqrt((x * x + y * y).toDouble())
-        }
-
-        private fun getAngle(way_x: Float, way_y: Float): Double {
-            // prevent divisions by zero for corner cases
-            if (way_x == 0f) {
-                return if (way_y < 0) 0.0 else Math.PI
-            } else if (way_y == 0f) {
-                if (way_x > 0) {
-                    return Math.PI * 3 / 2
-                } else if (way_x < 0) {
-                    return Math.PI * 1 / 2
-                }
-            }
-            // return correct calculated angle for each quadrant
-            return if (way_x > 0) {
-                if (way_y < 0) {
-                    // first quadrant
-                    3 * Math.PI / 2 + Math.atan((-way_y / way_x).toDouble())
-                } else {
-                    // second quadrant
-                    Math.PI + Math.atan((way_x / way_y).toDouble())
-                }
-            } else {
-                if (way_y > 0) {
-                    // third quadrant
-                    Math.PI / 2 + Math.atan((way_y / -way_x).toDouble())
-                } else {
-                    // fourth quadrant
-                    0.0 + Math.atan((-way_x / -way_y).toDouble())
-                }
-            }
-        }
-
         @JvmStatic
         fun getInitialInfo(): ContentValues {
             val contentValues = ContentValues()
@@ -202,6 +167,8 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private val paintStick = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintBracketFrame = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintBracket = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
     private var stick_state = InvisibleAnalogStick.STICK_STATE.NO_MOVEMENT
@@ -213,6 +180,9 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private var doubleTapHeld = false
     private var middleSent = false
     private var edgeSent = false
+    private var followCenterEnabled: Boolean = crownExtraBoolean(CROWN_EXTRA_STICK_FOLLOW) ?: false
+    private var followGainPercent: Int = DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT
+    private var followAtPercent: Int = DynamicStickLogic.DEFAULT_FOLLOW_AT_PERCENT
     private var edgeClickEnabled: Boolean = crownExtraBoolean(CROWN_EXTRA_EDGE_CLICK) ?: false
     private var edgeClickValue: String? = crownExtraString(CROWN_EXTRA_EDGE_CLICK_VALUE)
     private var edgeClickInPercent: Int = StickEdgeClick.DEFAULT_IN_PERCENT
@@ -243,6 +213,14 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         paintEdit.style = Paint.Style.STROKE
         paintEdit.strokeWidth = EDIT_OUTLINE_WIDTH_DP * resources.displayMetrics.density
         paintEdit.pathEffect = DashPathEffect(FloatArray(2) { EDIT_OUTLINE_DASH_DP * resources.displayMetrics.density }, 0f)
+        paintBracketFrame.style = Paint.Style.STROKE
+        paintBracketFrame.strokeWidth = 1f * resources.displayMetrics.density
+        paintBracketFrame.color = 0x29FFFFFF
+        paintBracket.style = Paint.Style.STROKE
+        paintBracket.strokeWidth = 3f * resources.displayMetrics.density
+        paintBracket.color = EDIT_COLOR_SELECTED
+        paintBracket.strokeCap = Paint.Cap.ROUND
+        paintBracket.strokeJoin = Paint.Join.ROUND
 
         radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
         deadZoneRadius = (attributesMap.get(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS) as Long).toInt()
@@ -250,6 +228,12 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
         value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String?
         middleValue = attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as String?
+        followGainPercent = DynamicStickLogic.normalizeFollowGain(
+            crownExtraInt(CROWN_EXTRA_STICK_FOLLOW_GAIN, DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT)
+        )
+        followAtPercent = DynamicStickLogic.normalizeFollowAt(
+            crownExtraInt(CROWN_EXTRA_STICK_FOLLOW_AT, DynamicStickLogic.DEFAULT_FOLLOW_AT_PERCENT)
+        )
         val (inPct, outPct) = StickEdgeClick.normalizeThresholds(
             crownExtraInt(CROWN_EXTRA_EDGE_CLICK_IN, StickEdgeClick.DEFAULT_IN_PERCENT),
             crownExtraInt(CROWN_EXTRA_EDGE_CLICK_OUT, StickEdgeClick.DEFAULT_OUT_PERCENT)
@@ -311,6 +295,23 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             pick(0, listOf(R.string.layout_page_analog_stick_text_4e6d6, R.string.layout_page_analog_stick_text_faf56),
                 { if (value == "RS") 1 else 0 }) { setElementValue(if (it == 1) "RS" else "LS") }
             key(context.getString(R.string.deck_in_middle), { middleValue }) { value, _ -> setElementMiddleValue(value) }
+            switch(R.string.deck_in_follow_center, R.string.deck_in_follow_center_hint, { followCenterEnabled }) {
+                setFollowCenterEnabled(it)
+            }
+            whenever({ followCenterEnabled }) {
+                number(
+                    R.string.deck_in_follow_gain,
+                    DynamicStickLogic.MIN_FOLLOW_GAIN_PERCENT..DynamicStickLogic.MAX_FOLLOW_GAIN_PERCENT,
+                    { followGainPercent },
+                    { "$it%" }
+                ) { setFollowGainPercent(it) }
+                number(
+                    R.string.deck_in_follow_at,
+                    DynamicStickLogic.MIN_FOLLOW_AT_PERCENT..DynamicStickLogic.MAX_FOLLOW_AT_PERCENT,
+                    { followAtPercent },
+                    { "$it%" }
+                ) { setFollowAtPercent(it) }
+            }
             switch(R.string.deck_in_edge_click, R.string.deck_in_edge_click_hint, { edgeClickEnabled }) { setEdgeClickEnabled(it) }
             whenever({ edgeClickEnabled }) {
                 key(context.getString(R.string.deck_in_edge_click_key), { effectiveEdgeClickKey() },
@@ -322,8 +323,8 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             }
         }
         card(R.string.deck_size_title, beside = true) {
-            note { context.getString(R.string.deck_in_touch_area) }
-            size()
+            note { context.getString(if (followCenterEnabled) R.string.deck_in_follow_touch_area else R.string.deck_in_touch_area) }
+            size(fullRange = { followCenterEnabled })
             number(R.string.deck_in_radius, { 10 }, { minOf(getElementWidth(), getElementHeight()) / 2 }, { radius }) { setElementRadius(it) }
             number(R.string.deck_in_dead_zone, 0..100, { deadZoneRadius }, { "$it%" }) { setElementDeadZoneRadius(it) }
             opacity()
@@ -351,6 +352,15 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
         contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
+        setCrownExtra(CROWN_EXTRA_STICK_FOLLOW, if (followCenterEnabled) true else null)
+        setCrownExtra(
+            CROWN_EXTRA_STICK_FOLLOW_GAIN,
+            followGainPercent.takeIf { followCenterEnabled && it != DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT }
+        )
+        setCrownExtra(
+            CROWN_EXTRA_STICK_FOLLOW_AT,
+            followAtPercent.takeIf { followCenterEnabled && it != DynamicStickLogic.DEFAULT_FOLLOW_AT_PERCENT }
+        )
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK, if (edgeClickEnabled) true else null)
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK_VALUE, edgeClickValue)
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK_IN, edgeClickInPercent.takeIf { it != StickEdgeClick.DEFAULT_IN_PERCENT })
@@ -358,6 +368,50 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
         elementController.updateElement(elementId!!, contentValues)
     }
+
+    override fun allowsFullCanvasResize(): Boolean = followCenterEnabled
+
+    override fun isAspectRatioLockedDefault(): Boolean = !followCenterEnabled
+
+    fun setFollowCenterEnabled(enabled: Boolean) {
+        followCenterEnabled = enabled
+        setCrownExtra(CROWN_EXTRA_STICK_FOLLOW, if (enabled) true else null)
+        setCrownExtra(
+            CROWN_EXTRA_STICK_FOLLOW_GAIN,
+            followGainPercent.takeIf { enabled && it != DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT }
+        )
+        setCrownExtra(
+            CROWN_EXTRA_STICK_FOLLOW_AT,
+            followAtPercent.takeIf { enabled && it != DynamicStickLogic.DEFAULT_FOLLOW_AT_PERCENT }
+        )
+        resetStickPosition()
+        invalidate()
+        updatePage()
+    }
+
+    fun isFollowCenterEnabled(): Boolean = followCenterEnabled
+
+    fun setFollowGainPercent(percent: Int) {
+        followGainPercent = DynamicStickLogic.normalizeFollowGain(percent)
+        setCrownExtra(
+            CROWN_EXTRA_STICK_FOLLOW_GAIN,
+            followGainPercent.takeIf { followCenterEnabled && it != DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT }
+        )
+        updatePage()
+    }
+
+    fun getFollowGainPercent(): Int = followGainPercent
+
+    fun setFollowAtPercent(percent: Int) {
+        followAtPercent = DynamicStickLogic.normalizeFollowAt(percent)
+        setCrownExtra(
+            CROWN_EXTRA_STICK_FOLLOW_AT,
+            followAtPercent.takeIf { followCenterEnabled && it != DynamicStickLogic.DEFAULT_FOLLOW_AT_PERCENT }
+        )
+        updatePage()
+    }
+
+    fun getFollowAtPercent(): Int = followAtPercent
 
     fun setEdgeClickEnabled(enabled: Boolean) {
         edgeClickEnabled = enabled
@@ -412,19 +466,24 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
 
         val mode = elementController.getMode()
         if (mode === ElementController.Mode.Edit || mode === ElementController.Mode.Select) {
-            if (mode === ElementController.Mode.Select ||
-                (!elementController.isSelectedElement(this) &&
-                    !elementController.isInMultiSelection(this))) {
+            val isSelected = mode === ElementController.Mode.Edit &&
+                (elementController.isSelectedElement(this) || elementController.isInMultiSelection(this))
+            if (!isSelected) {
                 val inset = 1.5f * density
                 rect.set(inset, inset, w - inset, h - inset)
-                paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
-                drawEditOutline(canvas, rect, 16f * density, paintEdit)
+                if (followCenterEnabled) {
+                    drawCornerBrackets(canvas, w, h, 16f * density, density)
+                } else {
+                    paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
+                    drawEditOutline(canvas, rect, 16f * density, paintEdit)
+                }
             }
             val cx = w * 0.5f
             val cy = h * 0.5f
-            surfaceRenderer.drawStickBase(canvas, cx, cy, outerR, density, glassTint, opacity)
-            surfaceRenderer.drawStickDeadZone(canvas, cx, cy, radius_dead_zone, density, opacity)
-            surfaceRenderer.drawStickCap(canvas, cx, cy, maxOf(radius_analog_stick, outerR * 0.27f), density, opacity)
+            val previewOpacity = if (followCenterEnabled && !isSelected) opacity * 0.42f else opacity
+            surfaceRenderer.drawStickBase(canvas, cx, cy, outerR, density, glassTint, previewOpacity)
+            surfaceRenderer.drawStickDeadZone(canvas, cx, cy, radius_dead_zone, density, previewOpacity)
+            surfaceRenderer.drawStickCap(canvas, cx, cy, maxOf(radius_analog_stick, outerR * 0.27f), density, previewOpacity)
         }
 
         if (!isPressed) return
@@ -437,18 +496,40 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         surfaceRenderer.drawStickCap(canvas, knobX, knobY, maxOf(radius_analog_stick, outerR * 0.27f), density, opacity)
     }
 
-    private fun updatePosition(eventTime: Long) {
-        // get 100% way
-        val complete = radius_complete - radius_analog_stick
+    /** Option B editor indicator: subtle squircle frame with four blue L-shaped squircle corner brackets. */
+    private fun drawCornerBrackets(canvas: Canvas, w: Float, h: Float, cornerRadius: Float, density: Float) {
+        drawEditOutline(canvas, rect, cornerRadius, paintBracketFrame)
+        val arm = minOf(24f * density, w * 0.22f, h * 0.22f).coerceAtLeast(10f * density)
+        // Top-left
+        drawBracketCorner(canvas, cornerRadius, 0f, 0f, arm, arm)
+        // Top-right
+        drawBracketCorner(canvas, cornerRadius, w - arm, 0f, w, arm)
+        // Bottom-left
+        drawBracketCorner(canvas, cornerRadius, 0f, h - arm, arm, h)
+        // Bottom-right
+        drawBracketCorner(canvas, cornerRadius, w - arm, h - arm, w, h)
+    }
 
-        // calculate relative way
-        val correlated_y = (Math.sin(Math.PI / 2 - movement_angle) * movement_radius).toFloat()
-        val correlated_x = (Math.cos(Math.PI / 2 - movement_angle) * movement_radius).toFloat()
+    private fun drawBracketCorner(canvas: Canvas, cornerRadius: Float, left: Float, top: Float, right: Float, bottom: Float) {
+        val save = canvas.save()
+        canvas.clipRect(left, top, right, bottom)
+        drawEditOutline(canvas, rect, cornerRadius, paintBracket)
+        canvas.restoreToCount(save)
+    }
 
-        // update positions
-        position_stick_x = circleCenterX - correlated_x
-        position_stick_y = circleCenterY - correlated_y
+    private fun resetStickPosition() {
+        circleCenterX = width / 2f
+        circleCenterY = height / 2f
+        position_stick_x = circleCenterX
+        position_stick_y = circleCenterY
+        relative_x = 0f
+        relative_y = 0f
+        movement_radius = 0.0
+        movement_angle = 0.0
+        stick_state = InvisibleAnalogStick.STICK_STATE.NO_MOVEMENT
+    }
 
+    private fun updatePosition(eventTime: Long, outputX: Float, outputY: Float, deflectionRatio: Double) {
         // Stay active even if we're back in the deadzone because we know the user is actively
         // giving analog stick input and we don't want to snap back into the deadzone.
         // We also release the deadzone if the user keeps the stick pressed for a bit to allow
@@ -458,12 +539,11 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             movement_radius > radius_dead_zone
         ) InvisibleAnalogStick.STICK_STATE.MOVED_ACTIVE else InvisibleAnalogStick.STICK_STATE.MOVED_IN_DEAD_ZONE
 
-        //  trigger move event if state active
+        // trigger move event if state active
         if (stick_state === InvisibleAnalogStick.STICK_STATE.MOVED_ACTIVE) {
-            notifyOnMovement(-correlated_x / complete, correlated_y / complete)
+            notifyOnMovement(outputX, outputY)
         }
-        val ratio = if (complete > 0f) (movement_radius / complete).coerceIn(0.0, 1.0) else 0.0
-        if (edgeClick.update(edgeClickEnabled, ratio, edgeClickInPercent, edgeClickOutPercent)) syncHeldKeys()
+        if (edgeClick.update(edgeClickEnabled, deflectionRatio, edgeClickInPercent, edgeClickOutPercent)) syncHeldKeys()
     }
 
     private fun effectiveEdgeClickKey(): String = StickEdgeClick.resolveKey(edgeClickValue, value)
@@ -489,6 +569,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             doubleTapHeld = false
             edgeClick.release()
             syncHeldKeys()
+            resetStickPosition()
         }
         super.onModeChanged(newMode)
     }
@@ -497,33 +578,27 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         doubleTapHeld = false
         edgeClick.release()
         syncHeldKeys()
+        resetStickPosition()
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            //点击后扩大view，防止摇杆显示不全
+            if (followCenterEnabled &&
+                (event.x < 0f || event.x > width.toFloat() || event.y < 0f || event.y > height.toFloat())
+            ) {
+                return false
+            }
             circleCenterX = event.x
             circleCenterY = event.y
+            position_stick_x = circleCenterX
+            position_stick_y = circleCenterY
             invalidate()
+        } else if (!isPressed) {
+            return false
         }
+
         // save last click state
         val lastClickState = click_state
-
-        // get absolute way for each axis
-        relative_x = -(circleCenterX - event.x)
-        relative_y = -(circleCenterY - event.y)
-
-        // get radius and angel of movement from center
-        movement_radius = getMovementRadius(relative_x, relative_y)
-        movement_angle = getAngle(relative_x, relative_y)
-
-        // pass touch event to parent if out of outer circle
-        if (movement_radius > radius_complete && !isPressed) return false
-
-        // chop radius if out of outer circle or near the edge
-        if (movement_radius > radius_complete - radius_analog_stick) {
-            movement_radius = (radius_complete - radius_analog_stick).toDouble()
-        }
 
         // handle event depending on action
         when (event.actionMasked) {
@@ -553,13 +628,33 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         }
 
         if (isPressed) {
-            // when is pressed calculate new positions (will trigger movement if necessary)
-            updatePosition(event.eventTime)
+            val travel = (radius_complete - radius_analog_stick).coerceAtLeast(0f)
+            val step = DynamicStickLogic.step(
+                pointerX = event.x,
+                pointerY = event.y,
+                currentCenterX = circleCenterX,
+                currentCenterY = circleCenterY,
+                outerRadius = radius_complete,
+                travel = travel,
+                areaWidth = width.toFloat(),
+                areaHeight = height.toFloat(),
+                followEnabled = followCenterEnabled,
+                followGainPercent = followGainPercent,
+                followAtPercent = followAtPercent,
+            )
+            circleCenterX = step.centerX
+            circleCenterY = step.centerY
+            position_stick_x = step.knobX
+            position_stick_y = step.knobY
+            relative_x = event.x - circleCenterX
+            relative_y = event.y - circleCenterY
+            movement_radius = step.clampedDistance.toDouble()
+            updatePosition(event.eventTime, step.outputX, step.outputY, step.deflectionRatio)
         } else {
-            stick_state = InvisibleAnalogStick.STICK_STATE.NO_MOVEMENT
+            resetStickPosition()
             notifyOnRevoke()
 
-            // not longer pressed reset analog stick
+            // no longer pressed: reset analog stick
             notifyOnMovement(0f, 0f)
         }
         // refresh view

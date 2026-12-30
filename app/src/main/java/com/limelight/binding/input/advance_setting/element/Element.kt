@@ -106,6 +106,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val CROWN_EXTRA_EDGE_CLICK_VALUE = "edgeClickValue"
         const val CROWN_EXTRA_EDGE_CLICK_IN = "edgeClickIn"
         const val CROWN_EXTRA_EDGE_CLICK_OUT = "edgeClickOut"
+        const val CROWN_EXTRA_STICK_FOLLOW = "followCenter"
+        const val CROWN_EXTRA_STICK_FOLLOW_GAIN = "followGain"
+        const val CROWN_EXTRA_STICK_FOLLOW_AT = "followAt"
         const val CROWN_EXTRA_REF_WIDTH = "refW"
         const val CROWN_EXTRA_REF_HEIGHT = "refH"
         const val CROWN_EXTRA_ANCHOR_X = "anchorX"
@@ -821,6 +824,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         return CORNER_NONE
     }
 
+    protected open fun allowsFullCanvasResize(): Boolean = elementType == ELEMENT_TYPE_WHEEL_PAD
+
     open fun isAspectRatioLockedDefault(): Boolean {
         return elementType == ELEMENT_TYPE_ANALOG_STICK ||
             elementType == ELEMENT_TYPE_DIGITAL_STICK ||
@@ -1018,9 +1023,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val density = resources.displayMetrics.density
         val minW = widthRange.first
         val minH = heightRange.first
-        val maxW = if (elementType == ELEMENT_TYPE_WHEEL_PAD) widthMax
+        val maxW = if (allowsFullCanvasResize()) widthMax
         else minOf(widthMax, (260f * density).roundToInt()).coerceAtLeast(minW)
-        val maxH = if (elementType == ELEMENT_TYPE_WHEEL_PAD) heightMax
+        val maxH = if (allowsFullCanvasResize()) heightMax
         else minOf(heightMax, (260f * density).roundToInt()).coerceAtLeast(minH)
 
         var targetW = (resizeStartWidth + deltaW).coerceIn(minW, maxW)

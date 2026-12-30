@@ -149,7 +149,12 @@
     <string name="deck_in_edge_click_key">Edge key</string>
     <string name="deck_in_edge_click_in">Enter</string>
     <string name="deck_in_edge_click_out">Release</string>
+    <string name="deck_in_follow_center">Follow finger</string>
+    <string name="deck_in_follow_center_hint">Spawns where touched and shifts inside the area when pushed past the rim</string>
+    <string name="deck_in_follow_gain">Follow sensitivity</string>
+    <string name="deck_in_follow_at">Follow start</string>
     <string name="deck_in_touch_area">Width and height are the area that takes touches; the radius is how far the stick goes</string>
+    <string name="deck_in_follow_touch_area">Width and height set the active area where the stick appears and moves; radius sets the stick size</string>
     <string name="deck_in_shown">What it shows</string>
     <string name="deck_in_shown_text">Text</string>
     <string name="deck_in_shown_hint">##Name## is replaced by its value, and HH:MM:SS by the time. Names: %1$s</string>

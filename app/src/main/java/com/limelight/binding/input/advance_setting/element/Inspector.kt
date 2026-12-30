@@ -496,13 +496,13 @@ class Inspector(private val context: Context, private val editor: ElementControl
     // --- What most buttons have ---
 
     /** With the ratio kept, each of the two takes the other along. */
-    fun size() {
-        number(R.string.deck_in_width, ::leastWide, { reach(mostWide(), element.getElementWidth()) },
+    fun size(fullRange: () -> Boolean = { false }) {
+        number(R.string.deck_in_width, ::leastWide, { if (fullRange()) mostWide() else reach(mostWide(), element.getElementWidth()) },
             { element.getElementWidth() }, most = ::mostWide) {
             if (element.isAspectRatioLocked()) element.resizeFromWidth(it, edits.startWidth, edits.startHeight)
             else element.resizeTo(it, element.getElementHeight())
         }
-        number(R.string.deck_in_height, ::leastHigh, { reach(mostHigh(), element.getElementHeight()) },
+        number(R.string.deck_in_height, ::leastHigh, { if (fullRange()) mostHigh() else reach(mostHigh(), element.getElementHeight()) },
             { element.getElementHeight() }, most = ::mostHigh) {
             if (element.isAspectRatioLocked()) element.resizeFromWidth((it.toFloat() * edits.startWidth / edits.startHeight).roundToInt(), edits.startWidth, edits.startHeight)
             else element.resizeTo(element.getElementWidth(), it)

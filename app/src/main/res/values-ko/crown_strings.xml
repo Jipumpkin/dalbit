@@ -232,7 +232,12 @@
     <string name="deck_in_edge_click_key">끝 누름 키</string>
     <string name="deck_in_edge_click_in">진입 위치</string>
     <string name="deck_in_edge_click_out">해제 위치</string>
+    <string name="deck_in_follow_center">중심 따라오기</string>
+    <string name="deck_in_follow_center_hint">누른 자리에 나타나고, 끝까지 밀어 더 움직이면 영역 안에서 손가락을 따라 이동합니다</string>
+    <string name="deck_in_follow_gain">따라오기 감도</string>
+    <string name="deck_in_follow_at">따라오기 시작 위치</string>
     <string name="deck_in_touch_area">너비와 높이는 손가락을 받는 넓이이고, 반지름은 스틱이 움직이는 거리입니다</string>
+    <string name="deck_in_follow_touch_area">너비와 높이는 스틱이 나타나고 따라 움직이는 영역이고, 반지름은 스틱 크기입니다</string>
     <string name="deck_in_shown">보여 줄 내용</string>
     <string name="deck_in_shown_text">글</string>
     <string name="deck_in_shown_hint">##이름## 자리에 값이, HH:MM:SS 자리에 시각이 나옵니다. 쓸 수 있는 이름: %1$s</string>
