@@ -167,7 +167,8 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
     }
 
     val over = LocalScreenPlace.current?.takeIf { it.above }?.over
-    val stage = settingsStage(over, model.dialog != null)
+    val hasDialog: () -> Boolean = remember(model) { { model.dialog != null } }
+    val stage = settingsStage(over, hasDialog)
     val waits: () -> Boolean = remember(over) { { over?.waits == true } }
 
     GlassScreen(onBack = onClose, wallpaper = { NightWallpaper() }) {
@@ -218,7 +219,7 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
                             scopeBar()
                             Box(Modifier.fillMaxWidth().weight(1f).melt(inGroup, back = !inGroup)) {
                                 if (inGroup) {
-                                    if (stage >= 1) SettingList(model, actions, Modifier.fillMaxSize(), compact = true, waits = waits) { show(it) }
+                                    if (stage >= 1) SettingList(model, actions, Modifier.fillMaxSize(), compact = true, covered = hasDialog, waits = waits) { show(it) }
                                 } else {
                                     if (stage >= 1) Categories(model, Modifier.fillMaxWidth(), marked = false) { inGroup = true }
                                 }
@@ -234,7 +235,7 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
                                 enabled = { !scopeDragging }, onActive = { categoryDragging = it },
                             ) {}
                             else Spacer(Modifier.width(236.dp).fillMaxHeight())
-                            if (stage >= 2) SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false, waits = waits) { show(it) }
+                            if (stage >= 2) SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false, covered = hasDialog, waits = waits) { show(it) }
                             else Spacer(Modifier.weight(1f).fillMaxHeight())
                         }
                     } }
@@ -266,10 +267,10 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
  * [over.open] or [over.waits] in composition so opening an already-warmed screen triggers zero recomposition.
  */
 @Composable
-private fun settingsStage(over: OverScreen?, hasDialog: Boolean): Int {
-    val start = remember(over) { if (over == null || !over.waits || hasDialog) Int.MAX_VALUE else 0 }
+private fun settingsStage(over: OverScreen?, hasDialog: () -> Boolean): Int {
+    val start = remember(over) { if (over == null || !over.waits || hasDialog()) Int.MAX_VALUE else 0 }
     var stage by remember(over) { mutableIntStateOf(start) }
-    if (hasDialog && stage < Int.MAX_VALUE) stage = Int.MAX_VALUE
+    if (stage < Int.MAX_VALUE && hasDialog()) stage = Int.MAX_VALUE
     if (over != null && stage < Int.MAX_VALUE) {
         LaunchedEffect(over) {
             for (next in 1..3) {
@@ -402,14 +403,14 @@ private fun Categories(
 @Composable
 private fun SettingList(
     model: SettingsModel, actions: SettingActions, modifier: Modifier, compact: Boolean,
-    waits: () -> Boolean = { false }, openDialog: (SettingsDialog) -> Unit,
+    covered: () -> Boolean, waits: () -> Boolean = { false }, openDialog: (SettingsDialog) -> Unit,
 ) {
     val group = model.shownGroup
     val rows = model.rows(group)
     // Another category or scope starts at the top
     val list = rememberSaveable(group, model.scope, saver = LazyListState.Saver) { LazyListState() }
     val shown = Triple(group, model.scope, if (model.scope == Scope.GLOBAL) null else model.pc?.uuid)
-    val ready = rowsReady(shown, rows.size, list, covered = model.dialog != null, waits = waits)
+    val ready = rowsReady(shown, rows.size, list, covered = covered, waits = waits)
     GlassPanel(modifier) {
         // Not clipped to the panel's shape: the panel does that, and a clip of this size costs a mask on each frame
         Box(Modifier.fillMaxSize().melt(shown)) { key(shown) {
@@ -437,8 +438,8 @@ private const val RowsPerFrame = 2
  * is open already ([covered]) that glass would cost more than the one long frame.
  */
 @Composable
-private fun rowsReady(shown: Any, count: Int, list: LazyListState, covered: Boolean, waits: () -> Boolean): Int {
-    var ready by remember(shown) { mutableIntStateOf(if (list.firstVisibleItemIndex == 0 && !covered) 0 else Int.MAX_VALUE) }
+private fun rowsReady(shown: Any, count: Int, list: LazyListState, covered: () -> Boolean, waits: () -> Boolean): Int {
+    var ready by remember(shown) { mutableIntStateOf(if (list.firstVisibleItemIndex == 0 && !covered()) 0 else Int.MAX_VALUE) }
     LaunchedEffect(shown) {
         while (ready < count && !(ready > 0 && list.canScrollForward)) {
             if (waits()) quietWhile(waits)

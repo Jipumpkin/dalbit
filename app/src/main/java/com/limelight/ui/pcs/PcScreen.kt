@@ -2,6 +2,7 @@ package com.limelight.ui.pcs
 
 import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.LinearEasing
@@ -292,7 +293,7 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
                 )
             }
 
-            AddPcPopup(model.adding, soon = model.addingSoon)
+            AddPcHost(model)
             var moreMenuReady by remember { mutableStateOf(false) }
             var cardMenuReady by remember { mutableStateOf(false) }
             ExpectAhead(
@@ -338,6 +339,12 @@ fun PcScreen(model: PcListModel, actions: PcScreenActions) {
     }
 }
 
+/** Isolates [PcListModel.adding] / [PcListModel.addingSoon] reads so opening or closing Add PC never recomposes [PcScreen]. */
+@Composable
+private fun AddPcHost(model: PcListModel) {
+    AddPcPopup(model.adding, soon = model.addingSoon)
+}
+
 /** Pre-warms windows, menus, and text-field classes sequentially in one idle queue after the settings screen finishes staging. */
 @Composable
 private fun ExpectAhead(
@@ -351,6 +358,7 @@ private fun ExpectAhead(
 ) {
     val over = LocalScreenPlace.current?.over ?: return
     val context = LocalContext.current
+    val settingsOver = LocalActivity.current?.let(SettingsOver::of)
     val rests by remember(over) { derivedStateOf { over.made && over.waits && over.staged } }
     if (rests) LaunchedEffect(over.turn) {
         if (model.adding == null && model.addingSoon == null) {
@@ -374,12 +382,28 @@ private fun ExpectAhead(
             repeat(5) { withFrameNanos {} }
         }
     }
+    // Re-warm Add PC whenever it was consumed by an open, keeping every subsequent open pre-warmed too.
+    val needsAddPc = rests && cardMenuReady && model.adding == null && model.addingSoon == null
+    if (needsAddPc) LaunchedEffect(Unit) {
+        delay(250)
+        quiet()
+        actions.expectAddPc()
+    }
     // Re-warms PC details whenever it was consumed by an open, once earlier warmup steps and the screen settle
     val needsDetails = rests && cardMenuReady && firstPc != null && !hasExpectedPcDetails()
     if (needsDetails) LaunchedEffect(firstPc?.uuid) {
         delay(250)
         quiet()
         actions.expectDetails(firstPc)
+    }
+    // Pre-warm the shared Presets dialog as a waiting GlassPopup layer after Add PC and PC details are ready.
+    val detailsReady = firstPc == null || hasExpectedPcDetails()
+    val addReady = model.adding != null || model.addingSoon != null
+    val needsPresets = rests && cardMenuReady && addReady && detailsReady && settingsOver?.needsSoonPresets() == true
+    if (needsPresets) LaunchedEffect(over.turn) {
+        delay(300)
+        quiet()
+        settingsOver?.expectPresetsAhead()
     }
 }
 

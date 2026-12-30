@@ -71,7 +71,13 @@ internal class SettingsOver(app: Application, private val saved: SavedStateHandl
         screen.open {
             pc?.let(model::openPc)
             // After the PC: the book is that of the scope
-            if (presets && (model.dialog == null || pc != null)) model.dialog = SettingsDialog.Presets(model.presetBook())
+            if (presets && (model.dialog == null || pc != null)) {
+                val ready = if (pc == null) model.soonPresets else null
+                model.soonPresets = null
+                model.dialog = ready ?: SettingsDialog.Presets(model.presetBook())
+            } else if (!presets) {
+                model.soonPresets = null
+            }
             if (pc != null) app?.let(model::openApp)
             presets
         }
@@ -88,13 +94,25 @@ internal class SettingsOver(app: Application, private val saved: SavedStateHandl
         under?.onSettingsClosed()
     }
 
+    /** True when the shared Presets dialog can be pre-warmed as a waiting GlassPopup layer on the hidden SettingsScreen. */
+    fun needsSoonPresets(): Boolean =
+        screen.waits && screen.made && model.dialog == null && model.soonPresets == null && model.pc == null
+
+    /** Pre-warms the shared Presets dialog without setting [SettingsModel.dialog], so plain Settings still opens without dropping. */
+    fun expectPresetsAhead() {
+        if (!needsSoonPresets()) return
+        model.soonPresets = SettingsDialog.Presets(model.presetBook())
+    }
+
     /** They may be opened with the presets next: makes that window ahead, too. */
     fun expectPresets(yes: Boolean) {
         if (!screen.waits || !screen.made) return
-        if (yes && model.dialog == null) {
-            model.dialog = SettingsDialog.Presets(model.presetBook())
-            screen.own?.whole()
-        } else if (!yes && model.dialog != null) {
+        if (yes) {
+            if (model.dialog == null && model.soonPresets == null) {
+                model.dialog = SettingsDialog.Presets(model.presetBook())
+                screen.own?.whole()
+            }
+        } else if (model.dialog != null) {
             model.dialog = null
             screen.own?.prepare()
         }

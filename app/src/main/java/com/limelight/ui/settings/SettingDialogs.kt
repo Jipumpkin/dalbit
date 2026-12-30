@@ -139,6 +139,7 @@ private fun Dialogs(
     // Back in a dialog: to what was open on top of it
     first = { if (it is SettingsDialog.ResetAll) cancel else (it as? SettingsDialog.Base)?.run { focus.takeIf { opened != null } } },
     wary = { it is SettingsDialog.PresetLeave || it is SettingsDialog.PresetDelete },
+    soon = model.soonPresets,
 ) { dialog ->
     val close = { show(dialog.back()) }
     when (dialog) {

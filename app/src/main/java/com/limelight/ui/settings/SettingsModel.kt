@@ -82,6 +82,8 @@ class SettingsModel(private val context: Context) {
 
     /** The open dialog. Here, so that a preset being edited survives turning the device. */
     internal var dialog: SettingsDialog? by mutableStateOf(null)
+    /** Shared Presets dialog pre-warmed as a waiting GlassPopup layer while the settings screen waits unseen. */
+    internal var soonPresets: SettingsDialog.Presets? by mutableStateOf(null)
 
     /** The presets this scope uses: those of the PC, or the shared ones. */
     fun presetBook() = PresetBook(context, if (scope == Scope.GLOBAL) null else pc?.uuid)
@@ -161,7 +163,14 @@ class SettingsModel(private val context: Context) {
         false
     }
 
-    fun showPcs(list: List<PcChoice>) { pcs = list }
+    fun showPcs(list: List<PcChoice>) {
+        if (pcs.size == list.size && pcs.indices.all { i ->
+                val a = pcs[i]; val b = list[i]
+                a.uuid == b.uuid && a.name == b.name && a.address == b.address && a.port == b.port && a.addresses == b.addresses
+            }
+        ) return
+        pcs = list
+    }
 
     /** Ignored when the screen has moved to another PC since the look-up began; so is [showNetwork]. */
     fun showLocated(found: PcChoice) {
