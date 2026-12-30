@@ -23,6 +23,7 @@ import com.limelight.ui.glass.OverScreen
 import com.limelight.ui.glass.ScreenStack
 import com.limelight.ui.glass.quiet
 import com.limelight.ui.intro.LaunchSplashOverlay
+import com.limelight.ui.intro.LaunchSplashShield
 import com.limelight.ui.intro.LaunchSplashState
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
@@ -176,10 +177,14 @@ internal fun WithSettings(
             below = content,
         )
     }
-    if (showComposeSplash && launchSplash != null) {
+    if (launchSplash != null) {
         Box(Modifier.fillMaxSize()) {
             stack()
-            LaunchSplashOverlay(launchSplash)
+            if (showComposeSplash) {
+                LaunchSplashOverlay(launchSplash)
+            } else {
+                LaunchSplashShield(launchSplash)
+            }
         }
     } else {
         stack()

@@ -71,6 +71,9 @@ class LaunchSplashState(activeInitially: Boolean) {
     var ready by mutableStateOf(!activeInitially)
         private set
 
+    var exiting by mutableStateOf(false)
+        private set
+
     var timedOut by mutableStateOf(false)
         private set
 
@@ -97,9 +100,16 @@ class LaunchSplashState(activeInitially: Boolean) {
         markReady()
     }
 
+    /** Drops the opaque Compose shield once the native `SplashScreenView` is ready to fade out. */
+    fun markExiting() {
+        if (!active) return
+        exiting = true
+    }
+
     /** Called once the splash fade-out finishes (or immediately when animations are off). */
     fun markDismissed() {
         ready = true
+        exiting = false
         active = false
         onReady = null
     }
@@ -107,6 +117,7 @@ class LaunchSplashState(activeInitially: Boolean) {
     companion object {
         const val MAX_HOLD_MS = 2200L
         const val EXIT_FADE_MS = 180L
+        const val MISSING_VIEW_GRACE_MS = 250L
 
         @JvmStatic
         fun shouldHold(

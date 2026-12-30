@@ -75,6 +75,39 @@ private val IconBadgeShape = GlassShapes.Row
 private val DotInactiveColor = Color.White.copy(alpha = 0.28f)
 
 /**
+ * Opaque `#111112` + flat white pixel D shield drawn over `ScreenStack` on API 31+ while
+ * `launchSplash.active && !launchSplash.exiting`, preventing a 1-frame naked wallpaper/card flash
+ * during OS StartingWindow handoff before `SplashScreenView` is composited.
+ */
+@Composable
+internal fun LaunchSplashShield(state: LaunchSplashState) {
+    if (!state.active || state.exiting) return
+    SplashSurface(modifier = Modifier.fillMaxSize())
+}
+
+@Composable
+private fun SplashSurface(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .background(SplashGround)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_splash_dalbit),
+            contentDescription = null,
+            modifier = Modifier.size(288.dp),
+        )
+    }
+}
+
+/**
  * Single solid dark splash (`#111112`) with the flat white pixel D icon used on Android 7–11
  * (API 24–30) where platform `SplashScreenView` is absent, or as a fallback if needed.
  * Blocks touch input while active and fades out in 180ms (0ms when system animations are off).
@@ -97,26 +130,11 @@ internal fun LaunchSplashOverlay(state: LaunchSplashState) {
         state.markDismissed()
     }
 
-    Box(
+    SplashSurface(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { this.alpha = alpha.value }
-            .background(SplashGround)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(R.drawable.ic_splash_dalbit),
-            contentDescription = null,
-            modifier = Modifier.size(288.dp),
-        )
-    }
+            .graphicsLayer { this.alpha = alpha.value },
+    )
 }
 
 private data class StepCopy(

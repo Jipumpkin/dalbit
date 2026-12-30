@@ -46,10 +46,12 @@ class IntroStateTest {
 
         assertTrue(state.active)
         assertFalse(state.ready)
+        assertFalse(state.exiting)
         assertFalse(state.timedOut)
 
         state.markReady()
         assertTrue(state.ready)
+        assertFalse(state.exiting)
         assertFalse(state.timedOut)
         assertTrue(state.active)
         assertEquals(1, readyCalls)
@@ -58,9 +60,23 @@ class IntroStateTest {
         state.markReady()
         assertEquals(1, readyCalls)
 
+        state.markExiting()
+        assertTrue(state.exiting)
+        assertTrue(state.active)
+
         state.markDismissed()
         assertFalse(state.active)
+        assertFalse(state.exiting)
         assertTrue(state.ready)
+
+        // markExiting after dismissal is a no-op
+        state.markExiting()
+        assertFalse(state.exiting)
+    }
+
+    @Test
+    fun `missing view grace constant is positive`() {
+        assertTrue(LaunchSplashState.MISSING_VIEW_GRACE_MS in 100L..1000L)
     }
 
     @Test
