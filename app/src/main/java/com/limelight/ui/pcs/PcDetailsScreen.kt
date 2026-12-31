@@ -149,6 +149,15 @@ private class PcDetailsWindow(
     }
 }
 
+internal fun pcDetailStatusTexts(computer: ComputerDetails, none: String): Pair<String, String> =
+    (computer.state?.toString() ?: none) to (computer.pairState?.toString() ?: none)
+
+internal fun pcDetailEditText(current: ComputerDetails.AddressTuple?): String = when {
+    current == null || current.address == null -> ""
+    current.port == NvHTTP.DEFAULT_HTTP_PORT -> current.address
+    else -> current.toString()
+}
+
 @Composable
 private fun DetailsCard(
     activity: Activity,
@@ -158,8 +167,7 @@ private fun DetailsCard(
     onEdit: (Edit) -> Unit,
 ) {
     val none = stringResource(R.string.pc_details_none)
-    val stateText = computer.state.toString()
-    val pairText = computer.pairState.toString()
+    val (stateText, pairText) = pcDetailStatusTexts(computer, none)
     val facts = listOf(
         stringResource(R.string.pc_details_name) to computer.name,
         stringResource(R.string.pc_details_state) to stateText,
@@ -274,11 +282,7 @@ private fun EditCard(
     onCancel: () -> Unit,
 ) {
     val current = computer.getAddress(e.slot)
-    var text by remember {
-        mutableStateOf(
-            if (current == null) "" else if (current.port == NvHTTP.DEFAULT_HTTP_PORT) current.address else current.toString()
-        )
-    }
+    var text by remember { mutableStateOf(pcDetailEditText(current)) }
     var message by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
     var checking by remember { mutableStateOf(false) }
     var unanswered by remember { mutableStateOf<String?>(null) }
@@ -340,7 +344,7 @@ private fun EditCard(
                 }
             }
         } else {
-            GlassText(current?.toString() ?: "", GlassType.Row)
+            GlassText(if (current?.address == null) "" else current.toString(), GlassType.Row)
         }
         message?.let { (res, error) ->
             GlassText(stringResource(res), GlassType.Small, Modifier.comesLater(), color = if (error) GlassColors.Danger else GlassColors.T2)

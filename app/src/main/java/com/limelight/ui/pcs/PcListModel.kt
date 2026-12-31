@@ -57,7 +57,7 @@ class PcCard(details: ComputerDetails) {
     /** Epoch millis, 0 if never. */
     var lastConnect by mutableLongStateOf(0L)
 
-    val uuid: String get() = live.uuid
+    val uuid: String get() = live.uuid.orEmpty()
     var powerMode by mutableStateOf(modeOf(details))
         private set
     private var modeSince = SystemClock.uptimeMillis()
@@ -83,9 +83,9 @@ class PcCard(details: ComputerDetails) {
         private const val SLEEP_ARM_DELAY_MS = 1500L
 
         fun modeOf(d: ComputerDetails): PowerMode = when {
-            d.state == ComputerDetails.State.OFFLINE || d.state == ComputerDetails.State.UNKNOWN -> PowerMode.WAKE
-            d.state == ComputerDetails.State.ONLINE && d.pairState != PairState.PAIRED -> PowerMode.PAIR
-            d.state == ComputerDetails.State.ONLINE && !d.nvidiaServer -> PowerMode.SLEEP
+            d.state != ComputerDetails.State.ONLINE -> PowerMode.WAKE
+            d.pairState != PairState.PAIRED -> PowerMode.PAIR
+            !d.nvidiaServer -> PowerMode.SLEEP
             else -> PowerMode.NONE
         }
     }
@@ -147,8 +147,9 @@ class PcListModel(private val context: Context) {
 
     /** Adds or replaces a PC, kept in name order. */
     fun upsert(details: ComputerDetails) {
+        val uuid = details.uuid ?: return
         StatusPcs.update(details)
-        val existing = find(details.uuid)
+        val existing = find(uuid)
         if (existing != null) {
             existing.update(details)
             refreshMeta(existing)
@@ -156,7 +157,7 @@ class PcListModel(private val context: Context) {
         }
         val card = PcCard(details)
         refreshMeta(card)
-        val i = pcs.indexOfFirst { it.details.name.lowercase() > details.name.lowercase() }
+        val i = pcs.indexOfFirst { it.details.name.orEmpty().lowercase() > details.name.orEmpty().lowercase() }
         if (i < 0) pcs.add(card) else pcs.add(i, card)
     }
 

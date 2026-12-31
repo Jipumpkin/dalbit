@@ -678,7 +678,7 @@ private fun NameAndStatus(card: PcCard, modifier: Modifier, dim: () -> Float) {
     }
     val state = if (extra != null) "$stateText · $extra" else stateText
     Column(modifier.graphicsLayer { alpha = dim() }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        GlassText(d.name, GlassType.H1.copy(fontSize = 24.sp), maxLines = 1)
+        GlassText(d.name.orEmpty(), GlassType.H1.copy(fontSize = 24.sp), maxLines = 1)
         Box(Modifier.fillMaxWidth().melt(state, bleed = 0.dp)) {
             key(state) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -772,7 +772,7 @@ private fun PcSettingsButton(card: PcCard, actions: PcScreenActions) {
 @Composable
 private fun MenuButton(card: PcCard, onMenu: () -> Unit, menu: PopupButton) {
     GlassIconButton(
-        R.drawable.gl_ic_more_v, stringResource(R.string.pcs_menu_more, card.details.name), onMenu, menu = menu,
+        R.drawable.gl_ic_more_v, stringResource(R.string.pcs_menu_more, card.details.name.orEmpty()), onMenu, menu = menu,
     )
 }
 
@@ -780,9 +780,9 @@ private fun MenuButton(card: PcCard, onMenu: () -> Unit, menu: PopupButton) {
 private fun CardMenu(card: PcCard, actions: PcScreenActions, ask: (PcAction) -> Unit, close: () -> Unit) {
     val d = card.details
     fun act(a: PcAction) { close(); actions.action(card, a) }
-    val offline = d.state == ComputerDetails.State.OFFLINE || d.state == ComputerDetails.State.UNKNOWN
+    val offline = d.state != ComputerDetails.State.ONLINE
     GlassMenu(Modifier.width(MenuWidth)) {
-        GlassMenuTitle(d.name + " · " + stringResource(
+        GlassMenuTitle(d.name.orEmpty() + " · " + stringResource(
             when (d.state) {
                 ComputerDetails.State.ONLINE -> R.string.pcview_menu_header_online
                 ComputerDetails.State.OFFLINE -> R.string.pcview_menu_header_offline
@@ -823,7 +823,7 @@ private fun CardMenu(card: PcCard, actions: PcScreenActions, ask: (PcAction) -> 
 
 @Composable
 private fun CardAsk(page: CardPage, cancel: FocusRequester, close: () -> Unit, actions: PcScreenActions) {
-    val name = page.card.details.name
+    val name = page.card.details.name.orEmpty()
     val (question, yes) = when (page.ask) {
         PcAction.DELETE -> Question(stringResource(R.string.delete_pc_msg), AnnotatedString(name)) to R.string.action_delete
         PcAction.QUIT -> question(stringResource(R.string.applist_quit_confirmation)) to R.string.action_quit
