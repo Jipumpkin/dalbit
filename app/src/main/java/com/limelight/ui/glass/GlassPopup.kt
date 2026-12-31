@@ -83,7 +83,7 @@ internal class GlassLayer(
     /** It is made ahead: nothing of it has been seen yet, and it may never be. */
     var waits by mutableStateOf(false)
     /** Its pre-warm pose has finished: freeze its waiting picture so other popups opening do not re-record it. */
-    var warmed = false
+    var warmed by mutableStateOf(false)
     /** True while fading out the frozen [picture] behind a newly opened modal layer instead of running droplet shaders. */
     var fading by mutableStateOf(false)
     /** Alpha applied to [picture] while [fading] is true. */
@@ -111,6 +111,8 @@ internal class GlassOverlay {
     /** The one that has the keyboard and the fingers. */
     val top: GlassLayer? get() = layers.lastOrNull { it.live }
     val leaving: Boolean get() = layers.any { !it.live }
+    /** True once every currently attached waiting (pre-warmed) popup layer has completed its pose pass. */
+    val allWaitingWarmed: Boolean get() = layers.none { it.waits && !it.warmed }
 
     /**
      * For what is there and not to be seen: a key that looks for a first place may well come upon that before it does upon the content.
@@ -374,6 +376,7 @@ internal fun <T : Any> GlassPopup(
     val scope = rememberCoroutineScope()
     val graphics = LocalGraphicsContext.current
     val screen = LocalScreenMotion.current
+    val eagerWarmup = LocalEagerWarmup.current
     // Only for what is open when the screen is made (or restored from process death)
     val whole = remember { booleanArrayOf(item != null && (screen?.whole() == true || screen?.over?.stands == true)) }
     val layer = remember(overlay) {
@@ -532,7 +535,7 @@ internal fun <T : Any> GlassPopup(
         if (soon == null) return@LaunchedEffect
         // The last one may still be on its way out, or another window/screen may be opening
         snapshotFlow { shown.isEmpty() && layer !in overlay.layers }.first { it }
-        quiet()
+        if (!eagerWarmup()) quiet()
         val button = when (looks(soon)) {
             PopupLook.Menu -> starts(soon) ?: PopupButton()
             PopupLook.Ask -> starts(soon)
@@ -545,7 +548,7 @@ internal fun <T : Any> GlassPopup(
         layer.warmed = false
         overlay.layers += layer
         // In the next frames, not in the one it is made in
-        steadyFrames()
+        if (!eagerWarmup()) steadyFrames() else repeat(2) { withFrameNanos {} }
         pre.growth.pose()
         withFrameNanos {}
         layer.warmed = true

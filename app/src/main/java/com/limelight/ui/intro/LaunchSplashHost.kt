@@ -2,6 +2,7 @@
 package com.limelight.ui.intro
 
 import android.animation.ValueAnimator
+import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +26,7 @@ class LaunchSplashHost @JvmOverloads constructor(
     private val animationsEnabled: () -> Boolean = { systemAnimationsEnabled(activity) },
 ) {
     val state: LaunchSplashState
+    private val minHoldMs: Long = LaunchSplashState.minHoldMs(Build.VERSION.SDK_INT, isGameApp(activity))
     private val handler = Handler(Looper.getMainLooper())
     private val startMs = SystemClock.elapsedRealtime()
     private var pendingSplashView: SplashScreenView? = null
@@ -32,6 +34,11 @@ class LaunchSplashHost @JvmOverloads constructor(
     private var destroyed = false
 
     private val timeoutRunnable = Runnable { state.markTimeout() }
+    private val releaseRunnable = Runnable {
+        if (!destroyed && state.active) {
+            proceedToExit()
+        }
+    }
     private val missingViewRunnable = Runnable {
         if (pendingSplashView == null && exitingSplashView == null && state.active) {
             state.markDismissed()
@@ -58,14 +65,15 @@ class LaunchSplashHost @JvmOverloads constructor(
     fun install() {
         if (state.active) {
             state.setOnReadyListener {
-                cancelTimers()
-                LimeLog.info("LaunchSplash ready in ${elapsedMs()}ms (timeout=${state.timedOut})")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (pendingSplashView != null) {
-                        startExitIfNeeded()
-                    } else if (exitingSplashView == null) {
-                        handler.postDelayed(missingViewRunnable, LaunchSplashState.MISSING_VIEW_GRACE_MS)
-                    }
+                handler.removeCallbacks(timeoutRunnable)
+                val elapsed = elapsedMs()
+                LimeLog.info("LaunchSplash ready in ${elapsed}ms (timeout=${state.timedOut}, minHold=${minHoldMs}ms)")
+                val remaining = (minHoldMs - elapsed).coerceAtLeast(0L)
+                if (remaining > 0L) {
+                    handler.removeCallbacks(releaseRunnable)
+                    handler.postDelayed(releaseRunnable, remaining)
+                } else {
+                    proceedToExit()
                 }
             }
             handler.postDelayed(timeoutRunnable, LaunchSplashState.MAX_HOLD_MS)
@@ -93,9 +101,21 @@ class LaunchSplashHost @JvmOverloads constructor(
                 splashView.isClickable = true
                 splashView.isFocusable = true
                 pendingSplashView = splashView
-                if (state.ready) {
+                if (state.ready && elapsedMs() >= minHoldMs) {
                     startExitIfNeeded()
                 }
+            }
+        }
+    }
+
+    private fun proceedToExit() {
+        if (destroyed || !state.active) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (pendingSplashView != null) {
+                startExitIfNeeded()
+            } else if (exitingSplashView == null) {
+                handler.removeCallbacks(missingViewRunnable)
+                handler.postDelayed(missingViewRunnable, LaunchSplashState.MISSING_VIEW_GRACE_MS)
             }
         }
     }
@@ -117,6 +137,7 @@ class LaunchSplashHost @JvmOverloads constructor(
 
     private fun cancelTimers() {
         handler.removeCallbacks(timeoutRunnable)
+        handler.removeCallbacks(releaseRunnable)
         handler.removeCallbacks(missingViewRunnable)
     }
 
@@ -137,12 +158,16 @@ class LaunchSplashHost @JvmOverloads constructor(
                 return@Runnable
             }
             if (fadeMs == 0L) {
+                view.isClickable = false
+                view.isFocusable = false
                 view.remove()
                 exitingSplashView = null
                 state.markDismissed()
                 LimeLog.info("LaunchSplash dismissed (api=${Build.VERSION.SDK_INT}, fade=0ms, elapsed=${elapsedMs()}ms)")
                 return@Runnable
             }
+            view.isClickable = false
+            view.isFocusable = false
             view.animate()
                 .alpha(0f)
                 .setDuration(fadeMs)
@@ -164,6 +189,13 @@ class LaunchSplashHost @JvmOverloads constructor(
     }
 
     private fun elapsedMs(): Long = SystemClock.elapsedRealtime() - startMs
+}
+
+private fun isGameApp(activity: ComponentActivity): Boolean {
+    val info = activity.applicationInfo
+    @Suppress("DEPRECATION")
+    return (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && info.category == ApplicationInfo.CATEGORY_GAME) ||
+        (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
 }
 
 private fun systemAnimationsEnabled(activity: ComponentActivity): Boolean =

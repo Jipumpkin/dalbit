@@ -162,10 +162,20 @@ class IntroStateTest {
     }
 
     @Test
-    fun `exit fade respects system animations setting and hold cap is 2200ms`() {
-        assertEquals(2200L, LaunchSplashState.MAX_HOLD_MS)
+    fun `exit fade respects system animations setting and hold cap is 3200ms`() {
+        assertEquals(3200L, LaunchSplashState.MAX_HOLD_MS)
         assertEquals(180L, LaunchSplashState.exitFadeMs(animationsEnabled = true))
         assertEquals(0L, LaunchSplashState.exitFadeMs(animationsEnabled = false))
+    }
+
+    @Test
+    fun `minHoldMs holds API 33 plus game builds for overlay stabilization`() {
+        assertEquals(LaunchSplashState.GAME_OVERLAY_MIN_HOLD_MS, LaunchSplashState.minHoldMs(sdkInt = 33, isGameApp = true))
+        assertEquals(LaunchSplashState.GAME_OVERLAY_MIN_HOLD_MS, LaunchSplashState.minHoldMs(sdkInt = 36, isGameApp = true))
+        assertEquals(2050L, LaunchSplashState.GAME_OVERLAY_MIN_HOLD_MS)
+        assertEquals(0L, LaunchSplashState.minHoldMs(sdkInt = 33, isGameApp = false))
+        assertEquals(0L, LaunchSplashState.minHoldMs(sdkInt = 32, isGameApp = true))
+        assertTrue(LaunchSplashState.MAX_HOLD_MS > LaunchSplashState.GAME_OVERLAY_MIN_HOLD_MS)
     }
 
     // ---- decideIntro branches ----------------------------------------------------------------

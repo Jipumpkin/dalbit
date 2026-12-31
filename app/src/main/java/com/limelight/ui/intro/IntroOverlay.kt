@@ -86,17 +86,23 @@ internal fun LaunchSplashShield(state: LaunchSplashState) {
 }
 
 @Composable
-private fun SplashSurface(modifier: Modifier = Modifier) {
+private fun SplashSurface(modifier: Modifier = Modifier, blockTouch: Boolean = true) {
     Box(
         modifier = modifier
             .background(SplashGround)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            .then(
+                if (blockTouch) {
+                    Modifier.pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                            }
+                        }
                     }
+                } else {
+                    Modifier
                 }
-            },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -135,6 +141,7 @@ internal fun LaunchSplashOverlay(state: LaunchSplashState) {
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { this.alpha = alpha.value },
+        blockTouch = state.phase == StartupPhase.WARMING,
     )
 }
 

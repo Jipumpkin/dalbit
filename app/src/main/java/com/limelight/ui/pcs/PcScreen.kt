@@ -108,6 +108,7 @@ import com.limelight.ui.glass.PopupButton
 import com.limelight.ui.glass.PopupLook
 import com.limelight.ui.glass.SideButton
 import com.limelight.ui.glass.LocalEagerWarmup
+import com.limelight.ui.glass.LocalGlassOverlay
 import com.limelight.ui.glass.LocalScreenPlace
 import com.limelight.ui.glass.StatusDot
 import com.limelight.ui.glass.glass
@@ -443,6 +444,7 @@ private fun ExpectAhead(
     onEagerWarmupDone: () -> Unit,
 ) {
     val over = LocalScreenPlace.current?.over ?: return
+    val overlay = LocalGlassOverlay.current
     val context = LocalContext.current
     val settingsOver = LocalActivity.current?.let(SettingsOver::of)
     val eagerFn = LocalEagerWarmup.current
@@ -490,6 +492,9 @@ private fun ExpectAhead(
         if (settingsOver?.needsSoonPresets() == true) {
             settingsOver.expectPresetsAhead()
             repeat(2) { withFrameNanos {} }
+        }
+        if (overlay != null) {
+            snapshotFlow { overlay.allWaitingWarmed || over.open || !eagerFn() }.first { it }
         }
         snapshotFlow { over.warmed || over.open || !eagerFn() }.first { it }
         repeat(2) { withFrameNanos {} }

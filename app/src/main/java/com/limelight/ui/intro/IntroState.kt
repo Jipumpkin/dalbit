@@ -3,6 +3,7 @@ package com.limelight.ui.intro
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.os.Build
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -159,9 +160,14 @@ class LaunchSplashState(activeInitially: Boolean) {
     }
 
     companion object {
-        const val MAX_HOLD_MS = 2200L
+        const val GAME_OVERLAY_MIN_HOLD_MS = 2050L
+        const val MAX_HOLD_MS = 3200L
         const val EXIT_FADE_MS = 180L
         const val MISSING_VIEW_GRACE_MS = 250L
+
+        @JvmStatic
+        fun minHoldMs(sdkInt: Int, isGameApp: Boolean): Long =
+            if (sdkInt >= Build.VERSION_CODES.TIRAMISU && isGameApp) GAME_OVERLAY_MIN_HOLD_MS else 0L
 
         @JvmStatic
         fun shouldHold(

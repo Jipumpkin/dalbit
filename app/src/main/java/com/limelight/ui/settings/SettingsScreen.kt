@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -168,7 +170,10 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
 
     val over = LocalScreenPlace.current?.takeIf { it.above }?.over
     val hasDialog: () -> Boolean = remember(model) { { model.dialog != null } }
-    val stage = settingsStage(over, hasDialog)
+    val listRowsSettled = remember(over) { mutableStateOf(false) }
+    val needsListState = remember(over) { mutableStateOf(true) }
+    val needsList: () -> Boolean = remember(needsListState) { { needsListState.value } }
+    val stage = settingsStage(over, hasDialog, listRowsSettled, needsList)
     val waits: () -> Boolean = remember(over) { { over?.waits == true } }
 
     GlassScreen(onBack = onClose, wallpaper = { NightWallpaper() }) {
@@ -177,6 +182,7 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
         var scopeDragging by remember { mutableStateOf(false) }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val compact = maxWidth < 720.dp
+            SideEffect { needsListState.value = !compact || inGroup }
             val scopeBar: @Composable () -> Unit = {
                 ScopeBar(
                     model,
@@ -219,7 +225,11 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
                             scopeBar()
                             Box(Modifier.fillMaxWidth().weight(1f).melt(inGroup, back = !inGroup)) {
                                 if (inGroup) {
-                                    if (stage >= 1) SettingList(model, actions, Modifier.fillMaxSize(), compact = true, covered = hasDialog, waits = waits) { show(it) }
+                                    if (stage >= 1) SettingList(
+                                        model, actions, Modifier.fillMaxSize(), compact = true,
+                                        covered = hasDialog, waits = waits,
+                                        onSettled = { listRowsSettled.value = true },
+                                    ) { show(it) }
                                 } else {
                                     if (stage >= 1) Categories(model, Modifier.fillMaxWidth(), marked = false) { inGroup = true }
                                 }
@@ -235,7 +245,11 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
                                 enabled = { !scopeDragging }, onActive = { categoryDragging = it },
                             ) {}
                             else Spacer(Modifier.width(236.dp).fillMaxHeight())
-                            if (stage >= 2) SettingList(model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false, covered = hasDialog, waits = waits) { show(it) }
+                            if (stage >= 2) SettingList(
+                                model, actions, Modifier.weight(1f).fillMaxHeight(), compact = false,
+                                covered = hasDialog, waits = waits,
+                                onSettled = { listRowsSettled.value = true },
+                            ) { show(it) }
                             else Spacer(Modifier.weight(1f).fillMaxHeight())
                         }
                     } }
@@ -267,7 +281,12 @@ internal fun SettingsScreen(activity: ComponentActivity, model: SettingsModel, o
  * [over.open] or [over.waits] in composition so opening an already-warmed screen triggers zero recomposition.
  */
 @Composable
-private fun settingsStage(over: OverScreen?, hasDialog: () -> Boolean): Int {
+private fun settingsStage(
+    over: OverScreen?,
+    hasDialog: () -> Boolean,
+    listRowsSettled: MutableState<Boolean>,
+    needsList: () -> Boolean,
+): Int {
     val eagerWarmup = LocalEagerWarmup.current
     val start = remember(over) { if (over == null || !over.waits || hasDialog()) Int.MAX_VALUE else 0 }
     var stage by remember(over) { mutableIntStateOf(start) }
@@ -284,6 +303,9 @@ private fun settingsStage(over: OverScreen?, hasDialog: () -> Boolean): Int {
                 withFrameNanos { stage = next }
             }
             stage = Int.MAX_VALUE
+            if (eagerWarmup() && over.waits && needsList()) {
+                snapshotFlow { listRowsSettled.value || !over.waits || !eagerWarmup() || !needsList() }.first { it }
+            }
             over.staged = true
         }
     } else if (over != null && !over.staged) {
@@ -404,14 +426,14 @@ private fun Categories(
 @Composable
 private fun SettingList(
     model: SettingsModel, actions: SettingActions, modifier: Modifier, compact: Boolean,
-    covered: () -> Boolean, waits: () -> Boolean = { false }, openDialog: (SettingsDialog) -> Unit,
+    covered: () -> Boolean, waits: () -> Boolean = { false }, onSettled: () -> Unit = {}, openDialog: (SettingsDialog) -> Unit,
 ) {
     val group = model.shownGroup
     val rows = model.rows(group)
     // Another category or scope starts at the top
     val list = rememberSaveable(group, model.scope, saver = LazyListState.Saver) { LazyListState() }
     val shown = Triple(group, model.scope, if (model.scope == Scope.GLOBAL) null else model.pc?.uuid)
-    val ready = rowsReady(shown, rows.size, list, covered = covered, waits = waits)
+    val ready = rowsReady(shown, rows.size, list, covered = covered, waits = waits, onSettled = onSettled)
     GlassPanel(modifier) {
         // Not clipped to the panel's shape: the panel does that, and a clip of this size costs a mask on each frame
         Box(Modifier.fillMaxSize().melt(shown)) { key(shown) {
@@ -442,15 +464,28 @@ private const val RowsPerFrame = 2
  * is open already ([covered]) that glass would cost more than the one long frame.
  */
 @Composable
-private fun rowsReady(shown: Any, count: Int, list: LazyListState, covered: () -> Boolean, waits: () -> Boolean): Int {
+private fun rowsReady(
+    shown: Any,
+    count: Int,
+    list: LazyListState,
+    covered: () -> Boolean,
+    waits: () -> Boolean,
+    onSettled: () -> Unit = {},
+): Int {
     val eagerWarmup = LocalEagerWarmup.current
+    val settled by rememberUpdatedState(onSettled)
     var ready by remember(shown) { mutableIntStateOf(if (list.firstVisibleItemIndex == 0 && !covered()) 0 else Int.MAX_VALUE) }
     LaunchedEffect(shown) {
+        if (ready == Int.MAX_VALUE) {
+            settled()
+            return@LaunchedEffect
+        }
         while (ready < count && !(ready > 0 && list.canScrollForward)) {
             if (waits() && !eagerWarmup()) quietWhile(waits)
             withFrameNanos { ready += RowsPerFrame }
         }
         ready = Int.MAX_VALUE
+        settled()
     }
     return ready
 }
