@@ -10,6 +10,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import com.limelight.ui.glass.quiet
 import com.limelight.ui.intro.LaunchSplashOverlay
 import com.limelight.ui.intro.LaunchSplashShield
 import com.limelight.ui.intro.LaunchSplashState
+import com.limelight.ui.intro.LocalStartupRevealed
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlinx.coroutines.delay
@@ -163,19 +165,24 @@ internal fun WithSettings(
     val eagerWarmup: () -> Boolean = remember(launchSplash) {
         { launchSplash != null && launchSplash.active && !launchSplash.ready }
     }
+    val startupRevealed: () -> Boolean = remember(launchSplash) {
+        { launchSplash == null || launchSplash.revealed }
+    }
     val stack: @Composable () -> Unit = {
-        ScreenStack(
-            over.screen,
-            sharedWallpaper = sharedWallpaper,
-            prepare = over::prepare,
-            waitBeforeWarm = waitBeforeWarm,
-            eagerWarmup = eagerWarmup,
-            above = {
-                val model = remember { over.model }
-                SettingsScreen(activity, model, remember { { over.screen.open } }, remember { over::close })
-            },
-            below = content,
-        )
+        CompositionLocalProvider(LocalStartupRevealed provides startupRevealed) {
+            ScreenStack(
+                over.screen,
+                sharedWallpaper = sharedWallpaper,
+                prepare = over::prepare,
+                waitBeforeWarm = waitBeforeWarm,
+                eagerWarmup = eagerWarmup,
+                above = {
+                    val model = remember { over.model }
+                    SettingsScreen(activity, model, remember { { over.screen.open } }, remember { over::close })
+                },
+                below = content,
+            )
+        }
     }
     if (launchSplash != null) {
         Box(Modifier.fillMaxSize()) {

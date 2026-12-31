@@ -30,9 +30,8 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.SettingsRegistry;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.glass.DalbitTopBarKt;
-import com.limelight.ui.intro.IntroPrefs;
-import com.limelight.ui.intro.LaunchSplashState;
-import com.limelight.ui.settings.SettingsOver;
+import com.limelight.ui.intro.LaunchSplashHost;
+import com.limelight.ui.intro.StartupPollGate;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.PcAdder;
@@ -40,7 +39,6 @@ import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
 
-import android.animation.ValueAnimator;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Service;
@@ -56,8 +54,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.os.SystemClock;
-import android.window.SplashScreenView;
 import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -99,22 +95,10 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private boolean freezeUpdates, runningPolling, inForeground, completeOnCreateCalled;
     private boolean freshLaunch, skipAutoOnboarding;
-    private LaunchSplashState launchSplash;
-    private SplashScreenView pendingSplashView, exitingSplashView;
-    private long splashStartMs;
-    private final Handler splashHandler = new Handler(Looper.getMainLooper());
-    private final Runnable splashTimeoutRunnable = () -> {
-        if (launchSplash != null) {
-            launchSplash.markTimeout();
-        }
-    };
-    private final Runnable splashMissingViewRunnable = () -> {
-        if (pendingSplashView == null && exitingSplashView == null && launchSplash != null && launchSplash.getActive()) {
-            launchSplash.markDismissed();
-            LimeLog.info("LaunchSplash dismissed (no SplashScreenView, elapsed="
-                    + (SystemClock.elapsedRealtime() - splashStartMs) + "ms)");
-        }
-    };
+    private LaunchSplashHost splashHost;
+    private StartupPollGate pollGate;
+    private final Handler pollFlushHandler = new Handler(Looper.getMainLooper());
+    private final Runnable pollFlushRunnable = this::flushPendingComputers;
     private ComputerDetails.AddressTuple pendingPairingAddress;
     private String pendingPairingPin, pendingPairingPassphrase;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
@@ -162,129 +146,49 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
             setShouldDockBigOverlays(false);
         }
 
-        PcScreenKt.showPcScreen(this, model, this, freshLaunch, skipAutoOnboarding, launchSplash);
+        PcScreenKt.showPcScreen(this, model, this, freshLaunch, skipAutoOnboarding,
+                splashHost != null ? splashHost.getState() : null);
         UiHelper.notifyNewComposeRoot(this);
     }
 
-    private void cancelSplashTimeout() {
-        splashHandler.removeCallbacks(splashTimeoutRunnable);
-        splashHandler.removeCallbacks(splashMissingViewRunnable);
-    }
-
-    private void startSplashExitIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || pendingSplashView == null || exitingSplashView != null) {
+    private void flushPendingComputers() {
+        if (pollGate == null || model == null || isDestroyed()) {
             return;
         }
-        cancelSplashTimeout();
-        final SplashScreenView view = pendingSplashView;
-        pendingSplashView = null;
-        exitingSplashView = view;
-        // Let the Compose shield drop for one frame underneath the opaque SplashScreenView so the
-        // ready PC list is already rendered before the fade begins.
-        if (launchSplash != null) {
-            launchSplash.markExiting();
+        java.util.List<ComputerDetails> flushed = pollGate.flush();
+        if (!flushed.isEmpty()) {
+            LimeLog.info("StartupPollGate flushed " + flushed.size() + " PC(s)");
         }
-        long fadeMs = LaunchSplashState.exitFadeMs(ValueAnimator.areAnimatorsEnabled());
-        Runnable beginFade = () -> {
-            if (exitingSplashView != view || isDestroyed()) {
-                return;
-            }
-            if (fadeMs == 0L) {
-                view.remove();
-                exitingSplashView = null;
-                if (launchSplash != null) {
-                    launchSplash.markDismissed();
-                }
-                LimeLog.info("LaunchSplash dismissed (api=" + Build.VERSION.SDK_INT + ", fade=0ms, elapsed="
-                        + (SystemClock.elapsedRealtime() - splashStartMs) + "ms)");
-                return;
-            }
-            view.animate()
-                    .alpha(0f)
-                    .setDuration(fadeMs)
-                    .withEndAction(() -> {
-                        view.remove();
-                        if (exitingSplashView == view) {
-                            exitingSplashView = null;
-                        }
-                        if (launchSplash != null) {
-                            launchSplash.markDismissed();
-                        }
-                        LimeLog.info("LaunchSplash dismissed (api=" + Build.VERSION.SDK_INT + ", fade=" + fadeMs
-                                + "ms, elapsed=" + (SystemClock.elapsedRealtime() - splashStartMs) + "ms)");
-                    })
-                    .start();
-        };
-        if (view.isAttachedToWindow()) {
-            view.postOnAnimation(beginFade);
-        } else {
-            beginFade.run();
+        for (ComputerDetails buffered : flushed) {
+            model.upsert(buffered);
         }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Apply edge-to-edge and hide the system status bar before Compose/StartingWindow handoff
+        // Apply edge-to-edge and hide the system status bar once before Compose/StartingWindow handoff
         // so window bounds and insets do not shift during the first frames.
         EdgeToEdge.enable(this);
         DalbitTopBarKt.hideSystemStatusBar(this);
 
         freshLaunch = savedInstanceState == null;
-        boolean restoringSettings = freshLaunch && SettingsOver.isRestoring(this);
-        boolean holdSplash = LaunchSplashState.shouldHold(
-                freshLaunch,
-                IntroPrefs.hasPlayedOpeningThisProcess(),
-                restoringSettings);
-        if (freshLaunch) {
-            IntroPrefs.markOpeningPlayedThisProcess();
-        }
-        splashStartMs = SystemClock.elapsedRealtime();
-        launchSplash = new LaunchSplashState(holdSplash);
-        if (holdSplash) {
-            launchSplash.setOnReadyListener(() -> {
-                cancelSplashTimeout();
-                LimeLog.info("LaunchSplash ready in " + (SystemClock.elapsedRealtime() - splashStartMs)
-                        + "ms (timeout=" + launchSplash.getTimedOut() + ")");
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (pendingSplashView != null) {
-                        startSplashExitIfNeeded();
-                    } else if (exitingSplashView == null) {
-                        splashHandler.postDelayed(splashMissingViewRunnable, LaunchSplashState.MISSING_VIEW_GRACE_MS);
-                    }
-                }
+        splashHost = new LaunchSplashHost(this, freshLaunch);
+        splashHost.install();
+        boolean holdPolls = splashHost.getState().getActive() && splashHost.areAnimationsEnabled();
+        pollGate = new StartupPollGate(com.limelight.utils.DebugStream::isDebugPc, holdPolls);
+        splashHost.getState().addOnRevealedListener(() -> {
+            pollFlushHandler.removeCallbacks(pollFlushRunnable);
+            if (pollGate == null || !pollGate.isHolding()) {
                 return kotlin.Unit.INSTANCE;
-            });
-            splashHandler.postDelayed(splashTimeoutRunnable, LaunchSplashState.MAX_HOLD_MS);
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getSplashScreen().setOnExitAnimationListener(splashView -> {
-                if (launchSplash == null || !launchSplash.getActive()) {
-                    splashView.remove();
-                    return;
-                }
-                splashHandler.removeCallbacks(splashMissingViewRunnable);
-                splashView.setBackgroundColor(getColor(R.color.splash_ground));
-                splashView.setFitsSystemWindows(false);
-                splashView.setPadding(0, 0, 0, 0);
-                ViewGroup.LayoutParams lp = splashView.getLayoutParams();
-                if (lp != null) {
-                    lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-                    lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
-                    if (lp instanceof ViewGroup.MarginLayoutParams) {
-                        ((ViewGroup.MarginLayoutParams) lp).setMargins(0, 0, 0, 0);
-                    }
-                    splashView.setLayoutParams(lp);
-                }
-                splashView.setOnApplyWindowInsetsListener((v, insets) -> WindowInsets.CONSUMED);
-                splashView.setClickable(true);
-                splashView.setFocusable(true);
-                pendingSplashView = splashView;
-                if (launchSplash.getReady()) {
-                    startSplashExitIfNeeded();
-                }
-            });
-        }
+            }
+            if (!splashHost.areAnimationsEnabled()) {
+                flushPendingComputers();
+            } else {
+                pollFlushHandler.postDelayed(pollFlushRunnable, StartupPollGate.FLUSH_DELAY_MS);
+            }
+            return kotlin.Unit.INSTANCE;
+        });
         Intent intent = getIntent();
         String hostname = intent.getStringExtra("hostname");
         int port = intent.getIntExtra("port", NvHTTP.DEFAULT_HTTP_PORT);
@@ -441,21 +345,9 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
 
     @Override
     public void onDestroy() {
-        cancelSplashTimeout();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (pendingSplashView != null) {
-                pendingSplashView.animate().cancel();
-                pendingSplashView.remove();
-                pendingSplashView = null;
-            }
-            if (exitingSplashView != null) {
-                exitingSplashView.animate().cancel();
-                exitingSplashView.remove();
-                exitingSplashView = null;
-            }
-        }
-        if (launchSplash != null) {
-            launchSplash.setOnReadyListener(null);
+        pollFlushHandler.removeCallbacks(pollFlushRunnable);
+        if (splashHost != null) {
+            splashHost.destroy();
         }
         super.onDestroy();
 
@@ -845,11 +737,15 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
         shortcutHelper.disableComputerShortcut(details,
                 getResources().getString(R.string.scut_deleted_pc));
 
+        if (pollGate != null) {
+            pollGate.onRemove(details.uuid);
+        }
         model.remove(details.uuid);
     }
 
     private void updateComputer(ComputerDetails details) {
-        if (model != null) model.upsert(details);
+        ComputerDetails toShow = pollGate != null ? pollGate.onUpdate(details) : details;
+        if (toShow != null && model != null) model.upsert(toShow);
     }
 
     // To give a text field the focus waited for the system's autofill, 6 to 18 ms in the middle of its window's way. Nothing that is

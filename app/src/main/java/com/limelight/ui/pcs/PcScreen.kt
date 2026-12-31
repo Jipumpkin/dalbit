@@ -152,6 +152,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 
 /** Shows the PC list as the activity's content, drawn under the system bars. */
+@JvmOverloads
 fun showPcScreen(
     activity: ComponentActivity,
     model: PcListModel,
@@ -159,9 +160,12 @@ fun showPcScreen(
     freshLaunch: Boolean = true,
     skipAutoOnboarding: Boolean = false,
     launchSplash: LaunchSplashState? = null,
+    setupWindow: Boolean = false,
 ) {
-    activity.enableEdgeToEdge()
-    hideSystemStatusBar(activity)
+    if (setupWindow) {
+        activity.enableEdgeToEdge()
+        hideSystemStatusBar(activity)
+    }
     val settings = SettingsOver.on(activity).also { it.under = actions as? UnderSettings }
     activity.setContent {
         WithSettings(
@@ -256,7 +260,7 @@ fun PcScreen(
         }
         pairedCheck.complete(dbPaired)
         if (launchSplash != null) {
-            snapshotFlow { !launchSplash.active }.first { it }
+            snapshotFlow { launchSplash.revealed }.first { it }
         }
         val memoryPaired = model.pcs.any { isExistingPairedPc(it.details, actions.isDebug(it)) }
         val hasPaired = dbPaired || memoryPaired

@@ -41,37 +41,60 @@ class IntroStateTest {
     @Test
     fun `fresh cold start holds splash until eager warmup finishes`() {
         var readyCalls = 0
+        var revealedCalls = 0
         val state = LaunchSplashState(activeInitially = true)
         state.setOnReadyListener { readyCalls++ }
+        state.addOnRevealedListener { revealedCalls++ }
 
+        assertEquals(StartupPhase.WARMING, state.phase)
         assertTrue(state.active)
         assertFalse(state.ready)
         assertFalse(state.exiting)
+        assertFalse(state.revealed)
         assertFalse(state.timedOut)
 
         state.markReady()
+        assertEquals(StartupPhase.WARMING, state.phase)
         assertTrue(state.ready)
         assertFalse(state.exiting)
+        assertFalse(state.revealed)
         assertFalse(state.timedOut)
         assertTrue(state.active)
         assertEquals(1, readyCalls)
+        assertEquals(0, revealedCalls)
 
         // Idempotent second ready call
         state.markReady()
         assertEquals(1, readyCalls)
 
         state.markExiting()
+        assertEquals(StartupPhase.EXITING, state.phase)
         assertTrue(state.exiting)
         assertTrue(state.active)
+        assertFalse(state.revealed)
+        assertEquals(0, revealedCalls)
 
         state.markDismissed()
+        assertEquals(StartupPhase.REVEALED, state.phase)
         assertFalse(state.active)
         assertFalse(state.exiting)
+        assertTrue(state.revealed)
         assertTrue(state.ready)
+        assertEquals(1, revealedCalls)
+
+        // Idempotent second dismiss does not double-fire listeners
+        state.markDismissed()
+        assertEquals(1, revealedCalls)
 
         // markExiting after dismissal is a no-op
         state.markExiting()
         assertFalse(state.exiting)
+        assertEquals(StartupPhase.REVEALED, state.phase)
+
+        // Listener added after REVEALED fires immediately
+        var lateRevealCalls = 0
+        state.addOnRevealedListener { lateRevealCalls++ }
+        assertEquals(1, lateRevealCalls)
     }
 
     @Test
@@ -117,8 +140,25 @@ class IntroStateTest {
         assertFalse(LaunchSplashState.shouldHold(isFreshLaunch = true, alreadyShownThisProcess = false, restoringSettings = true))
 
         val inactive = LaunchSplashState(activeInitially = false)
+        assertEquals(StartupPhase.REVEALED, inactive.phase)
         assertFalse(inactive.active)
+        assertTrue(inactive.revealed)
         assertTrue(inactive.ready)
+    }
+
+    @Test
+    fun `removed and cleared revealed listeners do not fire`() {
+        val state = LaunchSplashState(activeInitially = true)
+        var removedCalls = 0
+        var clearedCalls = 0
+        val removed: () -> Unit = { removedCalls++ }
+        state.addOnRevealedListener(removed)
+        state.removeOnRevealedListener(removed)
+        state.addOnRevealedListener { clearedCalls++ }
+        state.clearListeners()
+        state.markDismissed()
+        assertEquals(0, removedCalls)
+        assertEquals(0, clearedCalls)
     }
 
     @Test

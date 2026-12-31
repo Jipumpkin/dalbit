@@ -91,6 +91,7 @@ import com.limelight.R
 import com.limelight.ui.glass.liquid.EdgeLine
 import com.limelight.ui.glass.liquid.SharedPill
 import com.limelight.ui.glass.liquid.rememberCardPress
+import com.limelight.ui.intro.LocalStartupRevealed
 import com.limelight.ui.status.Battery
 import com.limelight.ui.status.BatteryPicture
 import com.limelight.ui.status.SessionControl
@@ -99,6 +100,7 @@ import com.limelight.utils.ServerHelper
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 
 /** Hides the system status bar (a swipe from the top shows it for a moment); the app draws its own. */
 fun hideSystemStatusBar(activity: Activity) {
@@ -365,7 +367,12 @@ private fun StatusLine(status: DalbitStatus, pill: FocusRequester, lit: () -> Fl
 /** The connection icon in the network's colour, glowing (prototype: two drop shadows, 3 and 9 px). */
 @Composable
 private fun GlowIcon(@DrawableRes icon: Int, color: Color, size: androidx.compose.ui.unit.Dp) {
-    Box(Modifier.inked(color, bleed = 24.dp) { netOrigin() }, contentAlignment = Alignment.Center) {
+    val activity = LocalActivity.current
+    val startupRevealed = LocalStartupRevealed.current
+    val waitForReveal = activity == null || animationsOn(activity)
+    val revealed by remember(startupRevealed) { derivedStateOf { startupRevealed() } }
+    val shownColor = if (waitForReveal && !revealed) Color.White else color
+    Box(Modifier.inked(shownColor, bleed = 24.dp) { netOrigin() }, contentAlignment = Alignment.Center) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Static blurs of a 16dp glyph, cached in their layers: they stay white, the colour comes over them
             GlassIcon(icon, size, Color.White, Modifier.blur(9.dp, BlurredEdgeTreatment.Unbounded).alpha(0.6f))
@@ -385,6 +392,7 @@ internal fun DrawScope.netOrigin() = Offset(size.width / 2, size.height * 0.8f)
 @Composable
 private fun BatteryIcon(battery: Battery) {
     val activity = LocalActivity.current
+    val startupRevealed = LocalStartupRevealed.current
     val picture = remember { BatteryPicture() }
     val time = remember(battery.charging) {
         Animatable(if (battery.charging && (activity == null || animationsOn(activity))) 0f else BatteryPicture.REST)
@@ -396,6 +404,8 @@ private fun BatteryIcon(battery: Battery) {
         val opens = opening[0]
         opening[0] = false
         if (time.value == BatteryPicture.REST) return@LaunchedEffect
+        // Wait until the launch splash clears so the charging bolt pop-out plays visibly.
+        snapshotFlow { startupRevealed() }.first { it }
         // Not in the first frames of a screen, which come late
         steadyFrames()
         if (opens) {

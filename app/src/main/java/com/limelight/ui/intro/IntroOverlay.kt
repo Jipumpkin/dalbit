@@ -81,7 +81,7 @@ private val DotInactiveColor = Color.White.copy(alpha = 0.28f)
  */
 @Composable
 internal fun LaunchSplashShield(state: LaunchSplashState) {
-    if (!state.active || state.exiting) return
+    if (state.phase != StartupPhase.WARMING) return
     SplashSurface(modifier = Modifier.fillMaxSize())
 }
 
@@ -120,6 +120,7 @@ internal fun LaunchSplashOverlay(state: LaunchSplashState) {
 
     LaunchedEffect(state) {
         snapshotFlow { state.ready }.first { it }
+        state.markExiting()
         val fadeMs = LaunchSplashState.exitFadeMs(activity?.let(::animationsOn) ?: true)
         if (fadeMs > 0L) {
             alpha.animateTo(

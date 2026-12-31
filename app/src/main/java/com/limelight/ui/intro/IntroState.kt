@@ -7,8 +7,22 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
+
+/** Explicit cold-start lifecycle driving splash shielding, eager pre-warming, and reveal choreography. */
+enum class StartupPhase {
+    WARMING,
+    EXITING,
+    REVEALED,
+}
+
+/**
+ * Whether the launch splash has fully cleared (`StartupPhase.REVEALED`).
+ * Defaults to `true` in activities without a launch splash.
+ */
+val LocalStartupRevealed = staticCompositionLocalOf<() -> Boolean> { { true } }
 
 /** Current stage of the app intro modal overlay. */
 enum class IntroStage {
@@ -65,25 +79,50 @@ fun isExistingPairedPc(details: ComputerDetails, isDebugPc: Boolean): Boolean =
  */
 @Stable
 class LaunchSplashState(activeInitially: Boolean) {
-    var active by mutableStateOf(activeInitially)
+    var phase by mutableStateOf(if (activeInitially) StartupPhase.WARMING else StartupPhase.REVEALED)
         private set
+
+    val active: Boolean
+        get() = phase != StartupPhase.REVEALED
 
     var ready by mutableStateOf(!activeInitially)
         private set
 
-    var exiting by mutableStateOf(false)
-        private set
+    val exiting: Boolean
+        get() = phase == StartupPhase.EXITING
+
+    val revealed: Boolean
+        get() = phase == StartupPhase.REVEALED
 
     var timedOut by mutableStateOf(false)
         private set
 
     private var onReady: (() -> Unit)? = null
+    private val onRevealed = mutableListOf<() -> Unit>()
 
     fun setOnReadyListener(listener: (() -> Unit)?) {
         onReady = listener
         if (active && ready && listener != null) {
             listener.invoke()
         }
+    }
+
+    /** Registers a one-shot callback invoked when [phase] enters [StartupPhase.REVEALED] (immediately if already revealed). */
+    fun addOnRevealedListener(listener: () -> Unit) {
+        if (revealed) {
+            listener.invoke()
+            return
+        }
+        onRevealed += listener
+    }
+
+    fun removeOnRevealedListener(listener: () -> Unit) {
+        onRevealed.remove(listener)
+    }
+
+    fun clearListeners() {
+        onReady = null
+        onRevealed.clear()
     }
 
     /** Marks eager pre-warming complete so the splash fades out immediately. */
@@ -100,18 +139,23 @@ class LaunchSplashState(activeInitially: Boolean) {
         markReady()
     }
 
-    /** Drops the opaque Compose shield once the native `SplashScreenView` is ready to fade out. */
+    /** Drops the opaque Compose shield once the splash starts fading out. */
     fun markExiting() {
-        if (!active) return
-        exiting = true
+        if (phase != StartupPhase.WARMING) return
+        phase = StartupPhase.EXITING
     }
 
     /** Called once the splash fade-out finishes (or immediately when animations are off). */
     fun markDismissed() {
         ready = true
-        exiting = false
-        active = false
-        onReady = null
+        if (phase == StartupPhase.REVEALED) {
+            clearListeners()
+            return
+        }
+        phase = StartupPhase.REVEALED
+        val listeners = onRevealed.toList()
+        clearListeners()
+        listeners.forEach { it.invoke() }
     }
 
     companion object {
