@@ -363,7 +363,7 @@ class TintUi(val context: Context, val window: TintWindow?, val widthDp: Float, 
             bar.setOnClickListener { onType() }
         }
         if (inline) return line(if (onType != null) 4 else 10).apply {
-            addView(text(label, 14f), LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(text(label, 14f), LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(bar, LinearLayout.LayoutParams(0, dp(48), 1f))
             addView(value.apply {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL

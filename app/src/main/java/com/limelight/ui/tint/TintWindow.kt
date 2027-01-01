@@ -20,8 +20,11 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.ui.geometry.Rect
+import com.limelight.Game
 import com.limelight.R
+import com.limelight.ui.StreamBackdrop
 import com.limelight.ui.UiDismissKeyHandler
+import com.limelight.ui.glass.GlassSupport
 import com.limelight.ui.glass.MenuFeel
 import com.limelight.ui.glass.WindowMotion
 import com.limelight.ui.glass.WindowMotion.Calm
@@ -78,6 +81,11 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         faint = glass != null
     }
     private val side = EdgeGradientView(context)
+    private val sideBackdrop: StreamBackdrop? = if (Build.VERSION.SDK_INT >= 31 && GlassSupport.blur) {
+        var c: Context? = base
+        while (c is android.content.ContextWrapper && c !is Game) c = c.baseContext
+        (c as? Game)?.streamBackdrop
+    } else null
     private val docked = Shade(dock)
     private val sided = Shade(side)
     private val shades = listOf(scrim, dark, deep, docked, sided)
@@ -260,6 +268,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
             }
         }
         sided.turn(edge != null)
+        side.setBlurBackdrop(sideBackdrop, edge != null)
         // With a grown dock it hides once that is drawn over it
         if (now.grow == null || now.view != null) home?.hide(next.ground == TintGround.DOCK)
         // Otherwise the window's size brings it in
@@ -655,6 +664,7 @@ class TintWindow internal constructor(base: Context, private val glass: DockGlas
         lastFocus.clear()
         holder.removeAllViews()
         drop.hide()
+        side.setBlurBackdrop(null, false)
         glass?.close()
         for (shade in shades) shade.clear()
     }

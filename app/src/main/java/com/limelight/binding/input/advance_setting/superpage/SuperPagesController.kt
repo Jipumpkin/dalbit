@@ -18,8 +18,11 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.core.view.drawToBitmap
+import com.limelight.Game
 import com.limelight.R
 import com.limelight.ui.DeckScale
+import com.limelight.ui.StreamBackdrop
+import com.limelight.ui.glass.GlassSupport
 import com.limelight.ui.tint.EdgeGradientView
 import com.limelight.ui.tint.TintWindow
 
@@ -57,6 +60,11 @@ class SuperPagesController(
         alpha = 0f
         visibility = View.GONE
     }
+    private val streamBackdrop: StreamBackdrop? = if (Build.VERSION.SDK_INT >= 31 && GlassSupport.blur) {
+        var c: Context? = context
+        while (c is android.content.ContextWrapper && c !is Game) c = c.baseContext
+        (c as? Game)?.streamBackdrop
+    } else null
 
     /** What a keyboard or gamepad was on when a page opened over the empty one. */
     private var opener: View? = null
@@ -294,7 +302,10 @@ class SuperPagesController(
         val page = pageNow as? DeckPage
         ground.animate().cancel()
         if (page == null) {
-            ground.animate().alpha(0f).setDuration(260).withEndAction { ground.visibility = View.GONE }.start()
+            ground.animate().alpha(0f).setDuration(260).withEndAction {
+                ground.visibility = View.GONE
+                ground.setBlurBackdrop(null, false)
+            }.start()
             return
         }
         val right = page.side == BoxPosition.Right
@@ -319,6 +330,7 @@ class SuperPagesController(
             ground.alpha = 0f
         }
         ground.visibility = View.VISIBLE
+        ground.setBlurBackdrop(streamBackdrop, true)
         ground.animate().alpha(1f).setDuration(time).withEndAction(null).start()
     }
 
