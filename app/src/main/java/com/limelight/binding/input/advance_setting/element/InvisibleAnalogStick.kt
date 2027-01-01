@@ -49,11 +49,16 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         const val timeoutDeadzone = 150L
 
         @JvmStatic
-        fun getInitialInfo(): ContentValues {
+        @JvmOverloads
+        fun getInitialInfo(digital: Boolean = false): ContentValues {
             val contentValues = ContentValues()
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_INVISIBLE_ANALOG_STICK)
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE, "LS")
-            contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "g64")
+            contentValues.put(COLUMN_STRING_ELEMENT_UP_VALUE, "k51")
+            contentValues.put(COLUMN_STRING_ELEMENT_DOWN_VALUE, "k47")
+            contentValues.put(COLUMN_STRING_ELEMENT_LEFT_VALUE, "k29")
+            contentValues.put(COLUMN_STRING_ELEMENT_RIGHT_VALUE, "k32")
+            contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, if (digital) "k59" else "g64")
             contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, 30)
             contentValues.put(COLUMN_INT_ELEMENT_WIDTH, 400)
             contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, 400)
@@ -65,6 +70,12 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultNormalColor)
             contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultPressedColor)
             contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0x00FFFFFF)
+            if (digital) {
+                contentValues.put(
+                    COLUMN_STRING_EXTRA_ATTRIBUTES,
+                    """{"$CROWN_EXTRA_STICK_INPUT_MODE":"${DynamicStickLogic.INPUT_MODE_DIGITAL}"}"""
+                )
+            }
             return contentValues
         }
     }
@@ -156,12 +167,27 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private var middleValueSendHandler: ElementController.SendEventHandler? = null
     private var edgeClickSendHandler: ElementController.SendEventHandler? = null
     private var valueSendHandler: ElementController.SendEventHandler? = null
+    private var upValueSendHandler: ElementController.SendEventHandler? = null
+    private var downValueSendHandler: ElementController.SendEventHandler? = null
+    private var leftValueSendHandler: ElementController.SendEventHandler? = null
+    private var rightValueSendHandler: ElementController.SendEventHandler? = null
     private var middleValue: String? = null
     private var value: String? = null
+    private var upValue: String? = null
+    private var downValue: String? = null
+    private var leftValue: String? = null
+    private var rightValue: String? = null
     private var radius = 0
     private var deadZoneRadius = 0 //dead zone radius
     private var thick = 0
     private var backgroundColor = 0
+    private var digitalMode: Boolean = false
+    private var groundOpacityExplicit: Boolean = false
+    private var groundOpacityPercent: Int = 35
+    private var upIsPressed = false
+    private var downIsPressed = false
+    private var leftIsPressed = false
+    private var rightIsPressed = false
 
 
     private val paintStick = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -222,12 +248,41 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         paintBracket.strokeCap = Paint.Cap.ROUND
         paintBracket.strokeJoin = Paint.Join.ROUND
 
-        radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
-        deadZoneRadius = (attributesMap.get(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS) as Long).toInt()
-        thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
-        backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
-        value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String?
-        middleValue = attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as String?
+        radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as? Number)?.toInt() ?: 100
+        deadZoneRadius = (attributesMap.get(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS) as? Number)?.toInt() ?: 30
+        thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as? Number)?.toInt() ?: 3
+        backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as? Number)?.toInt() ?: 0x00FFFFFF
+        value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as? String
+        upValue = attributesMap.get(COLUMN_STRING_ELEMENT_UP_VALUE) as? String
+        downValue = attributesMap.get(COLUMN_STRING_ELEMENT_DOWN_VALUE) as? String
+        leftValue = attributesMap.get(COLUMN_STRING_ELEMENT_LEFT_VALUE) as? String
+        rightValue = attributesMap.get(COLUMN_STRING_ELEMENT_RIGHT_VALUE) as? String
+        middleValue = attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as? String
+        digitalMode = DynamicStickLogic.isDigitalMode(
+            crownExtraString(CROWN_EXTRA_STICK_INPUT_MODE),
+            elementType == ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK
+        )
+        if (value.isNullOrEmpty() || value == "null") value = "LS"
+        if (digitalMode &&
+            upValue.isNullOrEmpty() && downValue.isNullOrEmpty() &&
+            leftValue.isNullOrEmpty() && rightValue.isNullOrEmpty()
+        ) {
+            upValue = "k51"
+            downValue = "k47"
+            leftValue = "k29"
+            rightValue = "k32"
+        }
+        val savedGroundOpacity = crownExtraInt(CROWN_EXTRA_GROUND_OPACITY, -1)
+        if (savedGroundOpacity in 5..100) {
+            groundOpacityExplicit = true
+            groundOpacityPercent = savedGroundOpacity
+        } else if (Color.alpha(backgroundColor) > 0) {
+            groundOpacityExplicit = false
+            groundOpacityPercent = getOverallOpacityPercent().coerceIn(5, 100)
+        } else {
+            groundOpacityExplicit = false
+            groundOpacityPercent = 35
+        }
         followGainPercent = DynamicStickLogic.normalizeFollowGain(
             crownExtraInt(CROWN_EXTRA_STICK_FOLLOW_GAIN, DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT)
         )
@@ -241,12 +296,20 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         edgeClickInPercent = inPct
         edgeClickOutPercent = outPct
         valueSendHandler = controller.getSendEventHandler(value)
+        upValueSendHandler = controller.getSendEventHandler(upValue)
+        downValueSendHandler = controller.getSendEventHandler(downValue)
+        leftValueSendHandler = controller.getSendEventHandler(leftValue)
+        rightValueSendHandler = controller.getSendEventHandler(rightValue)
         middleValueSendHandler = controller.getSendEventHandler(middleValue)
         edgeClickSendHandler = controller.getSendEventHandler(effectiveEdgeClickKey())
 
         listener = object : InvisibleAnalogStickListener {
             override fun onMovement(x: Float, y: Float) {
-                valueSendHandler!!.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
+                if (digitalMode) {
+                    applyDigitalDirections(DynamicStickLogic.evaluateDigitalDirections(x, y, deadZoneRadius))
+                } else {
+                    valueSendHandler?.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
+                }
             }
 
             override fun onClick() {
@@ -288,12 +351,20 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         listener!!.onRevoke()
     }
 
-    override fun kind() = Inspector.Kind(R.string.deck_add_hidden_analog_stick, R.drawable.gl_ic_eye_off)
+    override fun kind() = Inspector.Kind(R.string.deck_add_hidden_stick, R.drawable.gl_ic_eye_off)
 
     override fun Inspector.describe() {
+        follow { digitalMode }
         card(R.string.deck_in_basic) {
-            pick(0, listOf(R.string.layout_page_analog_stick_text_4e6d6, R.string.layout_page_analog_stick_text_faf56),
-                { if (value == "RS") 1 else 0 }) { setElementValue(if (it == 1) "RS" else "LS") }
+            pick(
+                R.string.deck_stick_mode,
+                listOf(R.string.deck_stick_mode_analog, R.string.deck_stick_mode_digital),
+                { if (digitalMode) 1 else 0 }
+            ) { setDigitalMode(it == 1) }
+            whenever({ !digitalMode }) {
+                pick(0, listOf(R.string.layout_page_analog_stick_text_4e6d6, R.string.layout_page_analog_stick_text_faf56),
+                    { if (value == "RS") 1 else 0 }) { setElementValue(if (it == 1) "RS" else "LS") }
+            }
             key(context.getString(R.string.deck_in_middle), { middleValue }) { value, _ -> setElementMiddleValue(value) }
             switch(R.string.deck_in_follow_center, R.string.deck_in_follow_center_hint, { followCenterEnabled }) {
                 setFollowCenterEnabled(it)
@@ -322,6 +393,14 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
                     { edgeClickOutPercent }, say = { "$it%" }) { setEdgeClickOutPercent(it) }
             }
         }
+        if (digitalMode) {
+            card(R.string.deck_in_ways) {
+                key(context.getString(R.string.direction_up), { upValue }) { value, _ -> setElementUpValue(value) }
+                key(context.getString(R.string.direction_down), { downValue }) { value, _ -> setElementDownValue(value) }
+                key(context.getString(R.string.direction_left), { leftValue }) { value, _ -> setElementLeftValue(value) }
+                key(context.getString(R.string.direction_right), { rightValue }) { value, _ -> setElementRightValue(value) }
+            }
+        }
         card(R.string.deck_size_title, beside = true) {
             note { context.getString(if (followCenterEnabled) R.string.deck_in_follow_touch_area else R.string.deck_in_touch_area) }
             size(fullRange = { followCenterEnabled })
@@ -329,7 +408,19 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             number(R.string.deck_in_dead_zone, 0..100, { deadZoneRadius }, { "$it%" }) { setElementDeadZoneRadius(it) }
             opacity()
             glass()
-            ground({ backgroundColor }, CrownMaterialTheme.FROSTED_GLASS.defaultBackgroundColor) { backgroundColor = it }
+            ground({ backgroundColor }, CrownMaterialTheme.FROSTED_GLASS.defaultBackgroundColor) {
+                backgroundColor = it
+                if (Color.alpha(it) > 0 && !groundOpacityExplicit) {
+                    groundOpacityPercent = 35
+                    groundOpacityExplicit = true
+                }
+                updatePage()
+            }
+            whenever({ Color.alpha(backgroundColor) > 0 }) {
+                number(R.string.deck_in_ground_opacity, 5..100, { groundOpacityPercent }, { "$it%" }) {
+                    setGroundOpacityPercent(it)
+                }
+            }
             keepRatio()
         }
         advanced {
@@ -342,6 +433,10 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     override fun save() {
         val contentValues = ContentValues()
         contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
+        contentValues.put(COLUMN_STRING_ELEMENT_UP_VALUE, upValue)
+        contentValues.put(COLUMN_STRING_ELEMENT_DOWN_VALUE, downValue)
+        contentValues.put(COLUMN_STRING_ELEMENT_LEFT_VALUE, leftValue)
+        contentValues.put(COLUMN_STRING_ELEMENT_RIGHT_VALUE, rightValue)
         contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue)
         contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, deadZoneRadius)
         contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
@@ -352,6 +447,14 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
         contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
+        setCrownExtra(
+            CROWN_EXTRA_STICK_INPUT_MODE,
+            if (digitalMode) DynamicStickLogic.INPUT_MODE_DIGITAL else DynamicStickLogic.INPUT_MODE_ANALOG
+        )
+        setCrownExtra(
+            CROWN_EXTRA_GROUND_OPACITY,
+            groundOpacityPercent.takeIf { Color.alpha(backgroundColor) > 0 || groundOpacityExplicit }
+        )
         setCrownExtra(CROWN_EXTRA_STICK_FOLLOW, if (followCenterEnabled) true else null)
         setCrownExtra(
             CROWN_EXTRA_STICK_FOLLOW_GAIN,
@@ -367,6 +470,64 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK_OUT, edgeClickOutPercent.takeIf { it != StickEdgeClick.DEFAULT_OUT_PERCENT })
         contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
         elementController.updateElement(elementId!!, contentValues)
+    }
+
+    fun setGroundOpacityPercent(percent: Int) {
+        groundOpacityExplicit = true
+        groundOpacityPercent = percent.coerceIn(5, 100)
+        setCrownExtra(CROWN_EXTRA_GROUND_OPACITY, groundOpacityPercent)
+        invalidate()
+        updatePage()
+    }
+
+    fun getGroundOpacityPercent(): Int = groundOpacityPercent
+
+    fun setDigitalMode(digital: Boolean) {
+        if (digitalMode == digital) return
+        releaseDigitalDirections()
+        if (!digitalMode) valueSendHandler?.sendEvent(0, 0)
+        doubleTapHeld = false
+        edgeClick.release()
+        syncHeldKeys()
+        digitalMode = digital
+        if (digitalMode &&
+            upValue.isNullOrEmpty() && downValue.isNullOrEmpty() &&
+            leftValue.isNullOrEmpty() && rightValue.isNullOrEmpty()
+        ) {
+            setElementUpValue("k51")
+            setElementDownValue("k47")
+            setElementLeftValue("k29")
+            setElementRightValue("k32")
+        }
+        setCrownExtra(
+            CROWN_EXTRA_STICK_INPUT_MODE,
+            if (digital) DynamicStickLogic.INPUT_MODE_DIGITAL else DynamicStickLogic.INPUT_MODE_ANALOG
+        )
+        edgeClickSendHandler = elementController.getSendEventHandler(effectiveEdgeClickKey())
+        invalidate()
+        updatePage()
+    }
+
+    fun isDigitalMode(): Boolean = digitalMode
+
+    fun setElementUpValue(upValue: String?) {
+        this.upValue = upValue
+        upValueSendHandler = elementController.getSendEventHandler(upValue)
+    }
+
+    fun setElementDownValue(downValue: String?) {
+        this.downValue = downValue
+        downValueSendHandler = elementController.getSendEventHandler(downValue)
+    }
+
+    fun setElementLeftValue(leftValue: String?) {
+        this.leftValue = leftValue
+        leftValueSendHandler = elementController.getSendEventHandler(leftValue)
+    }
+
+    fun setElementRightValue(rightValue: String?) {
+        this.rightValue = rightValue
+        rightValueSendHandler = elementController.getSendEventHandler(rightValue)
     }
 
     override fun allowsFullCanvasResize(): Boolean = followCenterEnabled
@@ -461,7 +622,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         val outerR = radius_complete.coerceAtLeast(10f)
 
         if (Color.alpha(backgroundColor) > 0) {
-            surfaceRenderer.drawButtonSurface(canvas, w, h, 16f * density, density, glassTint, opacity, 0f)
+            surfaceRenderer.drawButtonSurface(canvas, w, h, 16f * density, density, glassTint, groundOpacityPercent / 100f, 0f)
         }
 
         val mode = elementController.getMode()
@@ -546,7 +707,42 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         if (edgeClick.update(edgeClickEnabled, deflectionRatio, edgeClickInPercent, edgeClickOutPercent)) syncHeldKeys()
     }
 
-    private fun effectiveEdgeClickKey(): String = StickEdgeClick.resolveKey(edgeClickValue, value)
+    private fun effectiveStickOuterRadius(): Float {
+        val outerR = radius_complete.coerceAtLeast(10f)
+        val travel = (outerR - radius_analog_stick).coerceAtLeast(0f)
+        val capR = maxOf(radius_analog_stick, outerR * 0.27f)
+        return maxOf(outerR, travel + capR) + 1.5f * resources.displayMetrics.density
+    }
+
+    private fun effectiveEdgeClickKey(): String =
+        if (digitalMode) {
+            edgeClickValue ?: middleValue?.takeIf { it.isNotEmpty() && it != "null" } ?: "k59"
+        } else {
+            StickEdgeClick.resolveKey(edgeClickValue, value)
+        }
+
+    private fun applyDigitalDirections(dirs: DynamicStickLogic.DigitalDirections) {
+        if (dirs.left != leftIsPressed) {
+            leftValueSendHandler?.sendEvent(dirs.left)
+            leftIsPressed = dirs.left
+        }
+        if (dirs.right != rightIsPressed) {
+            rightValueSendHandler?.sendEvent(dirs.right)
+            rightIsPressed = dirs.right
+        }
+        if (dirs.up != upIsPressed) {
+            upValueSendHandler?.sendEvent(dirs.up)
+            upIsPressed = dirs.up
+        }
+        if (dirs.down != downIsPressed) {
+            downValueSendHandler?.sendEvent(dirs.down)
+            downIsPressed = dirs.down
+        }
+    }
+
+    private fun releaseDigitalDirections() {
+        applyDigitalDirections(DynamicStickLogic.DigitalDirections())
+    }
 
     private fun syncHeldKeys() {
         val sameKey = effectiveEdgeClickKey() == middleValue
@@ -569,6 +765,8 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             doubleTapHeld = false
             edgeClick.release()
             syncHeldKeys()
+            releaseDigitalDirections()
+            if (!digitalMode) valueSendHandler?.sendEvent(0, 0)
             resetStickPosition()
         }
         super.onModeChanged(newMode)
@@ -578,18 +776,24 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         doubleTapHeld = false
         edgeClick.release()
         syncHeldKeys()
+        releaseDigitalDirections()
+        if (!digitalMode) valueSendHandler?.sendEvent(0, 0)
         resetStickPosition()
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
+        val effectiveOuterR = effectiveStickOuterRadius()
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             if (followCenterEnabled &&
                 (event.x < 0f || event.x > width.toFloat() || event.y < 0f || event.y > height.toFloat())
             ) {
                 return false
             }
-            circleCenterX = event.x
-            circleCenterY = event.y
+            val (clampedX, clampedY) = DynamicStickLogic.clampCenter(
+                event.x, event.y, effectiveOuterR, width.toFloat(), height.toFloat()
+            )
+            circleCenterX = clampedX
+            circleCenterY = clampedY
             position_stick_x = circleCenterX
             position_stick_y = circleCenterY
             invalidate()
@@ -634,7 +838,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
                 pointerY = event.y,
                 currentCenterX = circleCenterX,
                 currentCenterY = circleCenterY,
-                outerRadius = radius_complete,
+                outerRadius = effectiveOuterR,
                 travel = travel,
                 areaWidth = width.toFloat(),
                 areaHeight = height.toFloat(),

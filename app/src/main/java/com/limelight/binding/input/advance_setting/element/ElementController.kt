@@ -101,17 +101,50 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private val backdrop: StreamBackdrop? = game?.takeIf { Build.VERSION.SDK_INT >= 31 && it.prefConfig.deckGlassBlur }
         ?.streamBackdrop?.also { it.add(this, redraw = ::redrawGlass) }
 
+    private val transientOverlays = ArrayList<View>()
+
     private fun redrawGlass() {
         for (element in elementList) if (element.isShown) element.invalidate()
+        for (overlay in transientOverlays) if (overlay.isShown) overlay.invalidate()
     }
 
     /** Lets [draw], by which [element] draws itself, show the game's picture through its glass. Not while the layout is edited. */
-    internal fun overPicture(element: Element, draw: () -> Unit) {
+    internal fun overPicture(element: Element, draw: () -> Unit) = overPictureView(element, draw)
+
+    /** Same as [overPicture] for transient overlay views attached above elements. */
+    internal fun overPictureView(view: View, draw: () -> Unit) {
         if (backdrop != null && mode === Mode.Normal) {
-            surfaceRenderer.behind = { canvas, opacity -> backdrop.behind(element, canvas, opacity, veilNow, button = true) }
+            surfaceRenderer.behind = { canvas, opacity -> backdrop.behind(view, canvas, opacity, veilNow, button = true) }
         }
         draw()
         surfaceRenderer.behind = null
+    }
+
+    fun attachTransientOverlay(view: View, params: FrameLayout.LayoutParams) {
+        (view.parent as? ViewGroup)?.removeView(view)
+        transientOverlays.remove(view)
+        elementsLayout.addView(view, params)
+        transientOverlays.add(view)
+    }
+
+    fun updateTransientOverlay(view: View, params: FrameLayout.LayoutParams) {
+        if (view.parent === elementsLayout) {
+            view.layoutParams = params
+        }
+    }
+
+    fun removeTransientOverlay(view: View) {
+        transientOverlays.remove(view)
+        (view.parent as? ViewGroup)?.removeView(view)
+    }
+
+    fun clearTransientOverlays() {
+        if (transientOverlays.isEmpty()) return
+        val copy = transientOverlays.toList()
+        transientOverlays.clear()
+        for (overlay in copy) {
+            (overlay.parent as? ViewGroup)?.removeView(overlay)
+        }
     }
 
     /** For when the stream goes away. */
@@ -610,6 +643,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun dispose() {
         flushSettings()
         dismissWindows()
+        clearTransientOverlays()
         closeBackdrop()
         handler.removeCallbacksAndMessages(null)
         game?.setLayoutEditing(false)
@@ -827,6 +861,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     private fun removeAllElementsOnScreen() {
+        clearTransientOverlays()
         for (element in elementList) detachElement(element)
         elementList.clear()
     }
@@ -856,16 +891,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
             Element.ELEMENT_TYPE_DIGITAL_PAD -> DigitalPad(attributesMap,
                 this,
                 context)
-            Element.ELEMENT_TYPE_ANALOG_STICK -> AnalogStick(attributesMap,
+            Element.ELEMENT_TYPE_ANALOG_STICK,
+            Element.ELEMENT_TYPE_DIGITAL_STICK -> AnalogStick(attributesMap,
                 this,
                 context)
-            Element.ELEMENT_TYPE_DIGITAL_STICK -> DigitalStick(attributesMap,
-                this,
-                context)
-            Element.ELEMENT_TYPE_INVISIBLE_ANALOG_STICK -> InvisibleAnalogStick(attributesMap,
-                this,
-                context)
-            Element.ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK -> InvisibleDigitalStick(attributesMap,
+            Element.ELEMENT_TYPE_INVISIBLE_ANALOG_STICK,
+            Element.ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK -> InvisibleAnalogStick(attributesMap,
                 this,
                 context)
             Element.ELEMENT_TYPE_SIMPLIFY_PERFORMANCE -> SimplifyPerformance(attributesMap,
@@ -1170,25 +1201,29 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var veilTarget = 0
     private var veilNow = 0
     private var veilFade: android.animation.ValueAnimator? = null
+    private var panelDimTarget = 1f
+    private var panelDimAnim: android.animation.ValueAnimator? = null
 
     /**
-     * Lays a veil over the stream, under the buttons, so they stand out from a busy game picture: a dark one
-     * while the layout is edited, a faint one of the app theme's colour under the Control Deck panel.
+     * Lays a dark veil over the stream, under the buttons, so they and open panels stand out from a busy
+     * game picture. Also softly dims Control Deck buttons while the main Control Deck panel is open.
      * Strength comes from the app settings (list_deck_veil); off during normal play.
      */
     fun updateDeckVeil() {
+        val editing = mode !== Mode.Normal
+        val deckPanelOpen = controllerManager.deckPanel.isOpen
+        updatePanelButtonDim(dimButtons = deckPanelOpen && !editing)
         val veil = (elementsLayout.parent as? ViewGroup)
             ?.findViewById<View>(R.id.control_deck_veil) ?: return
         val setting = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getString("list_deck_veil", "weak")
-        val editing = mode !== Mode.Normal
         val strength = when (setting) {
-            "strong" -> if (editing) 0.55f else 0.34f
-            "weak" -> if (editing) 0.38f else 0.18f
+            "strong" -> if (editing) 0.55f else 0.26f
+            "weak" -> if (editing) 0.38f else 0.14f
             else -> 0f
         }
-        val panelOpen = controllerManager.superPagesController?.visiblePanelSpan() != null || controllerManager.deckPanel.isOpen
+        val panelOpen = controllerManager.superPagesController?.visiblePanelSpan() != null || deckPanelOpen
         val show = strength > 0f && (panelOpen || editing)
-        val ground = if (editing) android.graphics.Color.BLACK else context.getColor(R.color.ui_deck_veil)
+        val ground = android.graphics.Color.BLACK
         val target = if (show) androidx.core.graphics.ColorUtils.setAlphaComponent(ground, (strength * 255).roundToInt()) else 0
         if (show) fitVeilToStream(veil)
         // Compare with where the veil is heading, not where it is: a fade-out still running
@@ -1213,6 +1248,23 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     if (veilTarget == 0) veil.visibility = View.GONE
                 }
             })
+            start()
+        }
+    }
+
+    private fun updatePanelButtonDim(dimButtons: Boolean) {
+        val target = if (dimButtons) 0.28f else 1f
+        if (panelDimTarget == target) return
+        panelDimTarget = target
+        panelDimAnim?.cancel()
+        val start = elementsLayout.alpha
+        if (kotlin.math.abs(target - start) < 0.01f) {
+            elementsLayout.alpha = target
+            return
+        }
+        panelDimAnim = android.animation.ValueAnimator.ofFloat(start, target).apply {
+            duration = 180L
+            addUpdateListener { elementsLayout.alpha = it.animatedValue as Float }
             start()
         }
     }
@@ -1242,9 +1294,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
 
         if (this.mode === Mode.Normal) {
+            clearTransientOverlays()
             elementList.forEach { it.releaseLatchedInput() }
         }
         this.mode = mode
+        if (mode !== Mode.Normal) {
+            clearTransientOverlays()
+        }
         updateDeckVeil()
         game?.setLayoutEditing(mode !== Mode.Normal)
         when (mode) {
@@ -2518,7 +2574,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun getSendEventHandler(key: String?): SendEventHandler? {
-        if (key != null && key.startsWith(DirectConfigAction.PREFIX)) {
+        if (key.isNullOrEmpty() || key == SPECIAL_KEY_NULL) return createEmptyHandler()
+        if (key.startsWith(DirectConfigAction.PREFIX)) {
             val target = DirectConfigAction.parse(key)
             if (target == null) return createEmptyHandler()
             return object : SendEventHandler {

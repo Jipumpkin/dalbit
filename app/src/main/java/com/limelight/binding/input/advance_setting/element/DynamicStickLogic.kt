@@ -15,6 +15,16 @@ object DynamicStickLogic {
     const val MIN_FOLLOW_AT_PERCENT = 85
     const val MAX_FOLLOW_AT_PERCENT = 125
 
+    const val INPUT_MODE_ANALOG = "analog"
+    const val INPUT_MODE_DIGITAL = "digital"
+
+    data class DigitalDirections(
+        val left: Boolean = false,
+        val right: Boolean = false,
+        val up: Boolean = false,
+        val down: Boolean = false,
+    )
+
     data class StepResult(
         val centerX: Float,
         val centerY: Float,
@@ -28,6 +38,23 @@ object DynamicStickLogic {
         /** Normalized vertical output in -1.0 .. 1.0 (+Y = up, matching Moonlight stick axes). */
         val outputY: Float,
     )
+
+    fun isDigitalMode(extraMode: String?, legacyDigitalElementType: Boolean): Boolean = when (extraMode) {
+        INPUT_MODE_DIGITAL -> true
+        INPUT_MODE_ANALOG -> false
+        else -> legacyDigitalElementType
+    }
+
+    /** Evaluates 4-way digital outputs from normalized stick axes (+X = right, +Y = up). */
+    fun evaluateDigitalDirections(outputX: Float, outputY: Float, deadZonePercent: Int): DigitalDirections {
+        val threshold = deadZonePercent.coerceIn(0, 100) * 0.01f
+        return DigitalDirections(
+            left = outputX < -threshold,
+            right = outputX > threshold,
+            up = outputY > threshold,
+            down = outputY < -threshold,
+        )
+    }
 
     fun normalizeFollowGain(percent: Int): Int =
         percent.coerceIn(MIN_FOLLOW_GAIN_PERCENT, MAX_FOLLOW_GAIN_PERCENT)
@@ -51,10 +78,31 @@ object DynamicStickLogic {
         return parsed.coerceIn(min, max)
     }
 
-    /** Padding inside the touch area bounds so the moving stick base stays inside the frame. */
+    /** Padding inside the touch area bounds so the entire circular stick stays inside the frame. */
     fun clampPadding(outerRadius: Float, areaWidth: Float, areaHeight: Float): Float {
-        val minSide = minOf(areaWidth, areaHeight).coerceAtLeast(0f)
-        return minOf(outerRadius.coerceAtLeast(0f) * 0.45f, minSide * 0.25f)
+        return minOf(
+            outerRadius.coerceAtLeast(0f),
+            areaWidth.coerceAtLeast(0f) * 0.5f,
+            areaHeight.coerceAtLeast(0f) * 0.5f,
+        )
+    }
+
+    /** Clamps a stick center strictly inside [areaWidth] x [areaHeight] using the full circle radius. */
+    fun clampCenter(
+        x: Float,
+        y: Float,
+        outerRadius: Float,
+        areaWidth: Float,
+        areaHeight: Float,
+    ): Pair<Float, Float> {
+        val safeW = areaWidth.coerceAtLeast(0f)
+        val safeH = areaHeight.coerceAtLeast(0f)
+        val safeR = outerRadius.coerceAtLeast(0f)
+        val padX = minOf(safeR, safeW * 0.5f)
+        val padY = minOf(safeR, safeH * 0.5f)
+        val cx = x.coerceIn(padX, (safeW - padX).coerceAtLeast(padX))
+        val cy = y.coerceIn(padY, (safeH - padY).coerceAtLeast(padY))
+        return cx to cy
     }
 
     /**
@@ -62,7 +110,7 @@ object DynamicStickLogic {
      *
      * When [followEnabled] is true and pointer distance exceeds `travel * followAtPercent / 100`,
      * the stick center slides toward the pointer scaled by `followGainPercent / 100` and is clamped
-     * inside [areaWidth] x [areaHeight] without jumping backwards if touch began inside the margin.
+     * strictly inside [areaWidth] x [areaHeight] so the full circular stick stays within bounds.
      */
     fun step(
         pointerX: Float,
@@ -95,16 +143,9 @@ object DynamicStickLogic {
                 val rawNextX = centerX + ux * excess * safeGain
                 val rawNextY = centerY + uy * excess * safeGain
 
-                val safeW = areaWidth.coerceAtLeast(0f)
-                val safeH = areaHeight.coerceAtLeast(0f)
-                val pad = clampPadding(outerRadius, safeW, safeH)
-                val minX = minOf(pad, centerX).coerceAtLeast(0f)
-                val maxX = maxOf(safeW - pad, centerX).coerceAtMost(safeW)
-                val minY = minOf(pad, centerY).coerceAtLeast(0f)
-                val maxY = maxOf(safeH - pad, centerY).coerceAtMost(safeH)
-
-                centerX = rawNextX.coerceIn(minX, maxOf(minX, maxX))
-                centerY = rawNextY.coerceIn(minY, maxOf(minY, maxY))
+                val clamped = clampCenter(rawNextX, rawNextY, outerRadius, areaWidth, areaHeight)
+                centerX = clamped.first
+                centerY = clamped.second
 
                 dx = pointerX - centerX
                 dy = pointerY - centerY

@@ -426,6 +426,7 @@ class GroupButton(attributesMap: Map<String, Any>,
 
     override fun Inspector.describe() {
         card(R.string.deck_in_basic) {
+            note { context.getString(R.string.deck_in_group_about) }
             name({ text }) { setElementText(it) }
             choose(context.getString(R.string.deck_in_children), { context.getString(R.string.deck_in_children_count, childElementList.size) },
                 icon = R.drawable.gl_ic_edit) {

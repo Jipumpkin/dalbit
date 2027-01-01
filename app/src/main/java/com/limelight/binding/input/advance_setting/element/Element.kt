@@ -109,6 +109,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val CROWN_EXTRA_STICK_FOLLOW = "followCenter"
         const val CROWN_EXTRA_STICK_FOLLOW_GAIN = "followGain"
         const val CROWN_EXTRA_STICK_FOLLOW_AT = "followAt"
+        const val CROWN_EXTRA_GROUND_OPACITY = "groundOpacity"
+        const val CROWN_EXTRA_STICK_INPUT_MODE = "stickInputMode"
         const val CROWN_EXTRA_REF_WIDTH = "refW"
         const val CROWN_EXTRA_REF_HEIGHT = "refH"
         const val CROWN_EXTRA_ANCHOR_X = "anchorX"
@@ -1226,12 +1228,12 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     val heightRange: IntRange get() = maxOf(heightMin, leastSide).coerceAtMost(heightMax)..heightMax
 
     /** The least width [resizeFromWidth] goes to: with the ratio kept, the height may be there first. */
-    fun leastWidth(startWidth: Int, startHeight: Int): Int {
+    open fun leastWidth(startWidth: Int, startHeight: Int): Int {
         if (!isAspectRatioLocked() || startWidth <= 0 || startHeight <= 0) return widthRange.first
         return maxOf(widthRange.first, kotlin.math.ceil(heightRange.first.toDouble() * startWidth / startHeight).toInt())
     }
 
-    fun getSliderWidthLimit(startWidth: Int, startHeight: Int): Int {
+    open fun getSliderWidthLimit(startWidth: Int, startHeight: Int): Int {
         if (!isAspectRatioLocked() || startWidth <= 0 || startHeight <= 0) return widthMax
         return minOf(widthMax, (heightMax.toLong() * startWidth / startHeight).toInt())
     }

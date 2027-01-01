@@ -87,7 +87,8 @@ object CrownProfileShareManager {
         PAD,
         STICK,
         GROUP,
-        WHEEL
+        WHEEL,
+        SQUARE_WHEEL
     }
 
     data class PreviewElement(
@@ -286,9 +287,14 @@ object CrownProfileShareManager {
                 val invisible = elementType == Element.ELEMENT_TYPE_INVISIBLE_ANALOG_STICK ||
                     elementType == Element.ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK
 
+                val extraRaw = element.optString("extra_attributes", "")
+                val isSquareWheel = elementType == Element.ELEMENT_TYPE_WHEEL_PAD &&
+                    extraRaw.isNotEmpty() &&
+                    runCatching { JSONObject(extraRaw).optString("wheelShape") == "square4" }.getOrDefault(false)
+
                 add(
                     PreviewElement(
-                        kind = previewElementKind(elementType),
+                        kind = if (isSquareWheel) PreviewElementKind.SQUARE_WHEEL else previewElementKind(elementType),
                         centerX = centerX,
                         centerY = centerY,
                         width = width,

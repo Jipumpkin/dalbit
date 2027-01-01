@@ -190,7 +190,7 @@ object CrownTemplateBundles {
 
             BundleType.FPS -> {
                 val stickSize = dpPx(112)
-                val wasd = DigitalStick.getInitialInfo()
+                val wasd = AnalogStick.getInitialInfo(digital = true)
                 CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(wasd)
                 wasd.put(Element.COLUMN_STRING_ELEMENT_UP_VALUE, "k${KeyEvent.KEYCODE_W}")
                 wasd.put(Element.COLUMN_STRING_ELEMENT_DOWN_VALUE, "k${KeyEvent.KEYCODE_S}")

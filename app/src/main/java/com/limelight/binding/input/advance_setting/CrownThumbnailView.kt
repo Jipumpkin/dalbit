@@ -119,7 +119,8 @@ class CrownThumbnailView @JvmOverloads constructor(
                 paint.alpha = when (element.kind) {
                     CrownProfileShareManager.PreviewElementKind.GROUP -> 0
                     CrownProfileShareManager.PreviewElementKind.STICK -> 36
-                    CrownProfileShareManager.PreviewElementKind.WHEEL -> 28
+                    CrownProfileShareManager.PreviewElementKind.WHEEL,
+                    CrownProfileShareManager.PreviewElementKind.SQUARE_WHEEL -> 28
                     CrownProfileShareManager.PreviewElementKind.PAD -> 56
                     CrownProfileShareManager.PreviewElementKind.BUTTON -> 76
                 }.coerceAtMost(alpha)
@@ -132,6 +133,11 @@ class CrownThumbnailView @JvmOverloads constructor(
                         paint.style = Paint.Style.STROKE
                         paint.strokeWidth = (1.2f * density).coerceAtLeast(1f)
                         canvas.drawCircle(centerX, centerY, minOf(elementWidth, elementHeight) / 2f, paint)
+                    }
+                    CrownProfileShareManager.PreviewElementKind.SQUARE_WHEEL -> {
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = (1.2f * density).coerceAtLeast(1f)
+                        canvas.drawPath(body(), paint)
                     }
                     CrownProfileShareManager.PreviewElementKind.GROUP -> {
                         paint.style = Paint.Style.STROKE

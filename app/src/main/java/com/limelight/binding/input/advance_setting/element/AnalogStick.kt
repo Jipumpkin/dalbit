@@ -86,11 +86,16 @@ class AnalogStick(attributesMap: Map<String, Any>,
         }
 
         @JvmStatic
-        fun getInitialInfo(): ContentValues {
+        @JvmOverloads
+        fun getInitialInfo(digital: Boolean = false): ContentValues {
             val contentValues = ContentValues()
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_ANALOG_STICK)
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE, "LS")
-            contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "g64")
+            contentValues.put(COLUMN_STRING_ELEMENT_UP_VALUE, "k51")
+            contentValues.put(COLUMN_STRING_ELEMENT_DOWN_VALUE, "k47")
+            contentValues.put(COLUMN_STRING_ELEMENT_LEFT_VALUE, "k29")
+            contentValues.put(COLUMN_STRING_ELEMENT_RIGHT_VALUE, "k32")
+            contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, if (digital) "k59" else "g64")
             contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, 30)
             contentValues.put(COLUMN_INT_ELEMENT_WIDTH, 200)
             contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, 200)
@@ -103,6 +108,12 @@ class AnalogStick(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultPressedColor)
             contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultBackgroundColor)
             contentValues.put(COLUMN_INT_ELEMENT_MODE, 0)
+            if (digital) {
+                contentValues.put(
+                    COLUMN_STRING_EXTRA_ATTRIBUTES,
+                    """{"$CROWN_EXTRA_STICK_INPUT_MODE":"${DynamicStickLogic.INPUT_MODE_DIGITAL}"}"""
+                )
+            }
             return contentValues
         }
     }
@@ -198,12 +209,25 @@ class AnalogStick(attributesMap: Map<String, Any>,
     private var middleValueSendHandler: ElementController.SendEventHandler? = null
     private var edgeClickSendHandler: ElementController.SendEventHandler? = null
     private var valueSendHandler: ElementController.SendEventHandler? = null
+    private var upValueSendHandler: ElementController.SendEventHandler? = null
+    private var downValueSendHandler: ElementController.SendEventHandler? = null
+    private var leftValueSendHandler: ElementController.SendEventHandler? = null
+    private var rightValueSendHandler: ElementController.SendEventHandler? = null
     private var middleValue: String? = null
     private var value: String? = null
+    private var upValue: String? = null
+    private var downValue: String? = null
+    private var leftValue: String? = null
+    private var rightValue: String? = null
     private var text: String? = null
     private var radius = 0
     private var deadZoneRadius = 0 //dead zone radius
     private var thick = 0
+    private var digitalMode: Boolean = false
+    private var upIsPressed = false
+    private var downIsPressed = false
+    private var leftIsPressed = false
+    private var rightIsPressed = false
 
 
     private val paintStick = Paint()
@@ -247,22 +271,33 @@ class AnalogStick(attributesMap: Map<String, Any>,
         paintEdit.style = Paint.Style.STROKE
         paintEdit.strokeWidth = EDIT_OUTLINE_WIDTH_DP * resources.displayMetrics.density
         paintEdit.pathEffect = DashPathEffect(FloatArray(2) { EDIT_OUTLINE_DASH_DP * resources.displayMetrics.density }, 0f)
-        try {
-            radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
-            deadZoneRadius = (attributesMap.get(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS) as Long).toInt()
-            thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
-            middleValue = attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as String?
-            value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String?
-            text = attributesMap.get(COLUMN_STRING_ELEMENT_TEXT) as String?
-            moveMode = (attributesMap.get(COLUMN_INT_ELEMENT_MODE) as Long).toInt()
-        } catch (e: Exception) {
-            if (radius == 0) radius = 100
-            if (deadZoneRadius == 0) deadZoneRadius = 30
-            if (thick == 0) thick = 5
-            if (middleValue == null) middleValue = "g64"
-            if (value == null) value = "LS"
-            if (moveMode == 0) moveMode = 0
-            println("加载按摇杆时发生错误，已应用默认值: " + e.message)
+        radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as? Number)?.toInt() ?: 100
+        deadZoneRadius = (attributesMap.get(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS) as? Number)?.toInt() ?: 30
+        thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as? Number)?.toInt() ?: 5
+        middleValue = attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as? String
+        value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as? String
+        upValue = attributesMap.get(COLUMN_STRING_ELEMENT_UP_VALUE) as? String
+        downValue = attributesMap.get(COLUMN_STRING_ELEMENT_DOWN_VALUE) as? String
+        leftValue = attributesMap.get(COLUMN_STRING_ELEMENT_LEFT_VALUE) as? String
+        rightValue = attributesMap.get(COLUMN_STRING_ELEMENT_RIGHT_VALUE) as? String
+        text = attributesMap.get(COLUMN_STRING_ELEMENT_TEXT) as? String
+        moveMode = (attributesMap.get(COLUMN_INT_ELEMENT_MODE) as? Number)?.toInt() ?: 0
+        if (radius == 0) radius = 100
+        if (thick == 0) thick = 5
+        if (middleValue == null) middleValue = if (elementType == ELEMENT_TYPE_DIGITAL_STICK) "k59" else "g64"
+        digitalMode = DynamicStickLogic.isDigitalMode(
+            crownExtraString(CROWN_EXTRA_STICK_INPUT_MODE),
+            elementType == ELEMENT_TYPE_DIGITAL_STICK
+        )
+        if (value.isNullOrEmpty() || value == "null") value = "LS"
+        if (digitalMode &&
+            upValue.isNullOrEmpty() && downValue.isNullOrEmpty() &&
+            leftValue.isNullOrEmpty() && rightValue.isNullOrEmpty()
+        ) {
+            upValue = "k51"
+            downValue = "k47"
+            leftValue = "k29"
+            rightValue = "k32"
         }
         val (inPct, outPct) = StickEdgeClick.normalizeThresholds(
             crownExtraInt(CROWN_EXTRA_EDGE_CLICK_IN, StickEdgeClick.DEFAULT_IN_PERCENT),
@@ -271,6 +306,10 @@ class AnalogStick(attributesMap: Map<String, Any>,
         edgeClickInPercent = inPct
         edgeClickOutPercent = outPct
         middleValueSendHandler = controller.getSendEventHandler(middleValue)
+        upValueSendHandler = controller.getSendEventHandler(upValue)
+        downValueSendHandler = controller.getSendEventHandler(downValue)
+        leftValueSendHandler = controller.getSendEventHandler(leftValue)
+        rightValueSendHandler = controller.getSendEventHandler(rightValue)
         edgeClickSendHandler = controller.getSendEventHandler(effectiveEdgeClickKey())
         updateStickGeometry()
 
@@ -278,7 +317,11 @@ class AnalogStick(attributesMap: Map<String, Any>,
 
         listener = object : AnalogStickListener {
             override fun onMovement(x: Float, y: Float) {
-                valueSendHandler!!.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
+                if (digitalMode) {
+                    applyDigitalDirections(DynamicStickLogic.evaluateDigitalDirections(x, y, deadZoneRadius))
+                } else {
+                    valueSendHandler?.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
+                }
             }
 
             override fun onClick() {
@@ -345,7 +388,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
         surfaceRenderer.drawStickCap(canvas, knobX, knobY, capRadius, density, opacity, capScale)
         surfaceRenderer.drawStickKnobContent(
             canvas, knobX, knobY, capRadius * capScale, density,
-            text?.takeIf { it.isNotEmpty() } ?: (value ?: ""), crownIconId(), crownContentMode(), 38, opacity
+            text?.takeIf { it.isNotEmpty() } ?: if (digitalMode) null else value, crownIconId(), crownContentMode(), 38, opacity
         )
 
         val mode = elementController.getMode()
@@ -396,7 +439,35 @@ class AnalogStick(attributesMap: Map<String, Any>,
         if (edgeClick.update(edgeClickEnabled, ratio, edgeClickInPercent, edgeClickOutPercent)) syncHeldKeys()
     }
 
-    private fun effectiveEdgeClickKey(): String = StickEdgeClick.resolveKey(edgeClickValue, value)
+    private fun effectiveEdgeClickKey(): String =
+        if (digitalMode) {
+            edgeClickValue ?: middleValue?.takeIf { it.isNotEmpty() && it != "null" } ?: "k59"
+        } else {
+            StickEdgeClick.resolveKey(edgeClickValue, value)
+        }
+
+    private fun applyDigitalDirections(dirs: DynamicStickLogic.DigitalDirections) {
+        if (dirs.left != leftIsPressed) {
+            leftValueSendHandler?.sendEvent(dirs.left)
+            leftIsPressed = dirs.left
+        }
+        if (dirs.right != rightIsPressed) {
+            rightValueSendHandler?.sendEvent(dirs.right)
+            rightIsPressed = dirs.right
+        }
+        if (dirs.up != upIsPressed) {
+            upValueSendHandler?.sendEvent(dirs.up)
+            upIsPressed = dirs.up
+        }
+        if (dirs.down != downIsPressed) {
+            downValueSendHandler?.sendEvent(dirs.down)
+            downIsPressed = dirs.down
+        }
+    }
+
+    private fun releaseDigitalDirections() {
+        applyDigitalDirections(DynamicStickLogic.DigitalDirections())
+    }
 
     private fun syncHeldKeys() {
         val sameKey = effectiveEdgeClickKey() == middleValue
@@ -429,6 +500,8 @@ class AnalogStick(attributesMap: Map<String, Any>,
             doubleTapHeld = false
             edgeClick.release()
             syncHeldKeys()
+            releaseDigitalDirections()
+            if (!digitalMode) valueSendHandler?.sendEvent(0, 0)
         }
         super.onModeChanged(newMode)
     }
@@ -437,6 +510,8 @@ class AnalogStick(attributesMap: Map<String, Any>,
         doubleTapHeld = false
         edgeClick.release()
         syncHeldKeys()
+        releaseDigitalDirections()
+        if (!digitalMode) valueSendHandler?.sendEvent(0, 0)
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
@@ -516,13 +591,21 @@ class AnalogStick(attributesMap: Map<String, Any>,
         return true
     }
 
-    override fun kind() = Inspector.Kind(R.string.deck_add_analog_stick, R.drawable.gl_ic_gamepad)
+    override fun kind() = Inspector.Kind(R.string.deck_add_stick, R.drawable.gl_ic_gamepad)
 
     override fun Inspector.describe() {
+        follow { digitalMode }
         card(R.string.deck_in_basic) {
-            pick(0, listOf(R.string.layout_page_analog_stick_text_4e6d6, R.string.layout_page_analog_stick_text_faf56),
-                { if (value == "RS") 1 else 0 }) { setElementValue(if (it == 1) "RS" else "LS") }
-            words(R.string.deck_in_name, { text }, { value }) { setElementText(it) }
+            pick(
+                R.string.deck_stick_mode,
+                listOf(R.string.deck_stick_mode_analog, R.string.deck_stick_mode_digital),
+                { if (digitalMode) 1 else 0 }
+            ) { setDigitalMode(it == 1) }
+            whenever({ !digitalMode }) {
+                pick(0, listOf(R.string.layout_page_analog_stick_text_4e6d6, R.string.layout_page_analog_stick_text_faf56),
+                    { if (value == "RS") 1 else 0 }) { setElementValue(if (it == 1) "RS" else "LS") }
+            }
+            words(R.string.deck_in_name, { text }, { if (digitalMode) "" else value }) { setElementText(it) }
             key(context.getString(R.string.deck_in_middle), { middleValue }) { value, _ -> setElementMiddleValue(value) }
             icon()
             switch(R.string.deck_in_from_touch, R.string.deck_in_from_touch_hint, { moveMode == 1 }) { moveMode = if (it) 1 else 0 }
@@ -534,6 +617,14 @@ class AnalogStick(attributesMap: Map<String, Any>,
                     { edgeClickInPercent }, { "$it%" }) { setEdgeClickInPercent(it) }
                 number(R.string.deck_in_edge_click_out, { StickEdgeClick.MIN_OUT_PERCENT }, { edgeClickInPercent },
                     { edgeClickOutPercent }, say = { "$it%" }) { setEdgeClickOutPercent(it) }
+            }
+        }
+        if (digitalMode) {
+            card(R.string.deck_in_ways) {
+                key(context.getString(R.string.direction_up), { upValue }) { value, _ -> setElementUpValue(value) }
+                key(context.getString(R.string.direction_down), { downValue }) { value, _ -> setElementDownValue(value) }
+                key(context.getString(R.string.direction_left), { leftValue }) { value, _ -> setElementLeftValue(value) }
+                key(context.getString(R.string.direction_right), { rightValue }) { value, _ -> setElementRightValue(value) }
             }
         }
         card(R.string.deck_size_title, beside = true) {
@@ -553,6 +644,10 @@ class AnalogStick(attributesMap: Map<String, Any>,
     override fun save() {
         val contentValues = ContentValues()
         contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
+        contentValues.put(COLUMN_STRING_ELEMENT_UP_VALUE, upValue)
+        contentValues.put(COLUMN_STRING_ELEMENT_DOWN_VALUE, downValue)
+        contentValues.put(COLUMN_STRING_ELEMENT_LEFT_VALUE, leftValue)
+        contentValues.put(COLUMN_STRING_ELEMENT_RIGHT_VALUE, rightValue)
         contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue)
         contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
         contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, deadZoneRadius)
@@ -564,12 +659,64 @@ class AnalogStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
         contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
         contentValues.put(COLUMN_INT_ELEMENT_MODE, moveMode)
+        setCrownExtra(
+            CROWN_EXTRA_STICK_INPUT_MODE,
+            if (digitalMode) DynamicStickLogic.INPUT_MODE_DIGITAL else DynamicStickLogic.INPUT_MODE_ANALOG
+        )
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK, if (edgeClickEnabled) true else null)
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK_VALUE, edgeClickValue)
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK_IN, edgeClickInPercent.takeIf { it != StickEdgeClick.DEFAULT_IN_PERCENT })
         setCrownExtra(CROWN_EXTRA_EDGE_CLICK_OUT, edgeClickOutPercent.takeIf { it != StickEdgeClick.DEFAULT_OUT_PERCENT })
         contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
         elementController.updateElement(elementId!!, contentValues)
+    }
+
+    fun setDigitalMode(digital: Boolean) {
+        if (digitalMode == digital) return
+        releaseDigitalDirections()
+        if (!digitalMode) valueSendHandler?.sendEvent(0, 0)
+        doubleTapHeld = false
+        edgeClick.release()
+        syncHeldKeys()
+        digitalMode = digital
+        if (digitalMode &&
+            upValue.isNullOrEmpty() && downValue.isNullOrEmpty() &&
+            leftValue.isNullOrEmpty() && rightValue.isNullOrEmpty()
+        ) {
+            setElementUpValue("k51")
+            setElementDownValue("k47")
+            setElementLeftValue("k29")
+            setElementRightValue("k32")
+        }
+        setCrownExtra(
+            CROWN_EXTRA_STICK_INPUT_MODE,
+            if (digital) DynamicStickLogic.INPUT_MODE_DIGITAL else DynamicStickLogic.INPUT_MODE_ANALOG
+        )
+        edgeClickSendHandler = elementController.getSendEventHandler(effectiveEdgeClickKey())
+        invalidate()
+        updatePage()
+    }
+
+    fun isDigitalMode(): Boolean = digitalMode
+
+    fun setElementUpValue(upValue: String?) {
+        this.upValue = upValue
+        upValueSendHandler = elementController.getSendEventHandler(upValue)
+    }
+
+    fun setElementDownValue(downValue: String?) {
+        this.downValue = downValue
+        downValueSendHandler = elementController.getSendEventHandler(downValue)
+    }
+
+    fun setElementLeftValue(leftValue: String?) {
+        this.leftValue = leftValue
+        leftValueSendHandler = elementController.getSendEventHandler(leftValue)
+    }
+
+    fun setElementRightValue(rightValue: String?) {
+        this.rightValue = rightValue
+        rightValueSendHandler = elementController.getSendEventHandler(rightValue)
     }
 
     fun setEdgeClickEnabled(enabled: Boolean) {
@@ -662,7 +809,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
 
     override fun maxHeightForCanvas(canvasH: Int): Int = canvasH
 
-    override fun portraitControlRole(): String? = value
+    override fun portraitControlRole(): String? = if (digitalMode) null else value
 
     override val stickRadius: Int get() = radius
 

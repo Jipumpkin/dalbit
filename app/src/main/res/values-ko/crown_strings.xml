@@ -234,8 +234,8 @@
     <string name="deck_in_edge_click_out">해제 위치</string>
     <string name="deck_in_follow_center">중심 따라오기</string>
     <string name="deck_in_follow_center_hint">누른 자리에 나타나고, 끝까지 밀어 더 움직이면 영역 안에서 손가락을 따라 이동합니다</string>
-    <string name="deck_in_follow_gain">따라오기 감도</string>
-    <string name="deck_in_follow_at">따라오기 시작 위치</string>
+    <string name="deck_in_follow_gain">이동 감도</string>
+    <string name="deck_in_follow_at">시작 위치</string>
     <string name="deck_in_touch_area">너비와 높이는 손가락을 받는 넓이이고, 반지름은 스틱이 움직이는 거리입니다</string>
     <string name="deck_in_follow_touch_area">너비와 높이는 스틱이 나타나고 따라 움직이는 영역이고, 반지름은 스틱 크기입니다</string>
     <string name="deck_in_shown">보여 줄 내용</string>
@@ -268,7 +268,7 @@
     <string name="deck_in_opener">여는 버튼</string>
     <string name="deck_in_slice_text">칸 글자</string>
     <string name="deck_in_hub_text">가운데 글자</string>
-    <string name="deck_in_opener_text">여는 버튼 글자</string>
+    <string name="deck_in_opener_text">버튼 글자</string>
     <string name="deck_in_group">그룹</string>
     <string name="deck_in_group_settings">그룹 설정 열기</string>
     <string name="deck_in_slice_empty">이 칸에는 아직 키가 없습니다</string>
@@ -479,7 +479,7 @@
         <item>흐린 유리</item>
     </string-array>
     <string name="deck_veil_title">패널을 열 때 화면 밝기 조정</string>
-    <string name="deck_veil_summary">Control Deck 패널이나 배치 편집을 여는 동안 버튼이 잘 보이게 게임 화면을 덮습니다. 배치를 편집할 때는 어둡게, 패널을 열 때는 밝게 덮습니다. 평소 플레이에는 적용되지 않습니다.</string>
+    <string name="deck_veil_summary">Control Deck 패널이나 배치 편집을 여는 동안 화면을 살짝 어둡게 덮어 버튼과 패널이 잘 보이게 합니다. 평소 플레이에는 적용되지 않습니다.</string>
     <string-array name="deck_veil_names">
         <item>끄기</item>
         <item>약하게</item>
@@ -506,4 +506,50 @@
     <string name="deck_glass_green">초록</string>
     <string name="deck_glass_own">직접 고르기</string>
     <string name="deck_glass_ground">바탕 보이기</string>
+    <string name="deck_in_ground_opacity">바탕 투명도</string>
+    <string name="deck_stick_mode">스틱 종류</string>
+    <string name="deck_stick_mode_analog">아날로그</string>
+    <string name="deck_stick_mode_digital">디지털</string>
+    <string name="deck_add_stick">스틱</string>
+    <string name="deck_add_hidden_stick">숨겨진 스틱</string>
+    <string name="deck_in_group_about">여러 버튼을 하나로 묶어 함께 관리합니다.\n메뉴 칸에 연결해 한 번에 열고 닫을 수도 있습니다.</string>
+    <string name="wheel_shape_title">메뉴 모양</string>
+    <string name="wheel_shape_circle">원형 메뉴</string>
+    <string name="wheel_shape_square4">사각 메뉴</string>
+    <string name="wheel_interaction_title">열기 방식</string>
+    <string name="wheel_interaction_direct">항상 표시</string>
+    <string name="wheel_interaction_hold">홀드</string>
+    <string name="wheel_interaction_toggle">토글</string>
+    <string name="wheel_opener_key">버튼 키</string>
+    <string name="wheel_opener_key_hint">홀드: 누르는 동안 입력\n토글: 메뉴가 열린 동안 입력</string>
+    <string name="wheel_opener_name_hint">비워 두면 아이콘으로 표시</string>
+    <string name="wheel_quad_top_left">왼쪽 위</string>
+    <string name="wheel_quad_top_right">오른쪽 위</string>
+    <string name="wheel_quad_bottom_left">왼쪽 아래</string>
+    <string name="wheel_quad_bottom_right">오른쪽 아래</string>
+    <string name="deck_add_circle_menu">원형 메뉴</string>
+    <string name="deck_add_square_menu">사각 메뉴</string>
+    <string name="deck_add_wheel_hold">축소 휠 (홀드)</string>
+    <string name="deck_add_wheel_toggle">축소 휠 (토글)</string>
+    <string name="deck_cat_buttons">버튼</string>
+    <string name="deck_cat_sticks">스틱 · 방향키</string>
+    <string name="deck_cat_touch">시점 · 터치</string>
+    <string name="deck_cat_menus">메뉴</string>
+    <string name="deck_cat_tools">도구 · 정보</string>
+    <string name="deck_add_button_desc">누르는 동안 키 입력</string>
+    <string name="deck_add_toggle_desc">누를 때마다 켜기·끄기</string>
+    <string name="deck_add_combo_desc">여러 키를 한 번에 입력</string>
+    <string name="deck_add_stick_desc">아날로그·디지털 전환 가능</string>
+    <string name="deck_add_hidden_stick_desc">누른 자리에 나타남 · 아날로그·디지털</string>
+    <string name="deck_add_pad_desc">상하좌우 4방향 입력</string>
+    <string name="deck_add_aim_desc">누른 채 끌면 마우스 조준</string>
+    <string name="deck_add_trackpad_desc">커서 이동 · 탭으로 클릭</string>
+    <string name="deck_add_touch_view_desc">끌어서 시점 회전 · 터치 게임용</string>
+    <string name="deck_add_circle_menu_desc">원형 확장 메뉴 · 2~16칸 · 홀드/토글</string>
+    <string name="deck_add_wheel_desc">원형 메뉴 · 2~16칸 변경 가능</string>
+    <string name="deck_add_square_menu_desc">4사분면 확장 메뉴 · 홀드/토글</string>
+    <string name="deck_add_wheel_hold_desc">누른 채 확장 · 떼는 순간 입력</string>
+    <string name="deck_add_wheel_toggle_desc">눌러서 확장 · 중앙 클릭으로 닫기</string>
+    <string name="deck_add_group_desc">버튼을 그룹으로 묶어 관리</string>
+    <string name="deck_add_info_desc">FPS·지연·시각 표시</string>
 </resources>

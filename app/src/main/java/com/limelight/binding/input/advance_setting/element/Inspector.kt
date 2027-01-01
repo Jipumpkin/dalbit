@@ -314,7 +314,7 @@ class Inspector(private val context: Context, private val editor: ElementControl
     }
 
     fun note(text: () -> CharSequence) {
-        val view = ui.text("", 12f, Tint.TEXT3)
+        val view = ui.text("", 12f, Tint.TEXT3).apply { setLineSpacing(0f, 1.25f) }
         rows.addView(view, wide())
         ui.keep { view.text = text() }
     }
@@ -610,6 +610,6 @@ class Inspector(private val context: Context, private val editor: ElementControl
 
     private companion object {
         /** How much of a row its name gets, in dp. */
-        const val LABEL = 72
+        const val LABEL = 84
     }
 }

@@ -141,7 +141,7 @@ class DynamicStickLogicTest {
 
     @Test fun centerClampsInsideTouchAreaBoundsAndDiagonalOutputIsUnitLength() {
         val pad = DynamicStickLogic.clampPadding(outerRadius = 100f, areaWidth = 400f, areaHeight = 300f)
-        assertEquals(45f, pad, eps)
+        assertEquals(100f, pad, eps)
 
         val clampedRight = DynamicStickLogic.step(
             pointerX = 700f, pointerY = 150f,
@@ -168,32 +168,60 @@ class DynamicStickLogicTest {
         assertTrue(clampedTopLeft.outputX < 0f && clampedTopLeft.outputY > 0f)
     }
 
-    @Test fun touchStartingInsidePaddingDoesNotJumpBackwards() {
+    @Test fun clampCenterKeepsFullCircleInsideBounds() {
         val pad = DynamicStickLogic.clampPadding(outerRadius = 100f, areaWidth = 400f, areaHeight = 400f)
-        assertEquals(45f, pad, eps)
+        assertEquals(100f, pad, eps)
 
-        // Finger starts at x=12 (< pad=45) and drags further left
+        assertEquals(100f to 100f, DynamicStickLogic.clampCenter(12f, -50f, 100f, 400f, 400f))
+        assertEquals(300f to 300f, DynamicStickLogic.clampCenter(390f, 420f, 100f, 400f, 400f))
+        assertEquals(200f to 200f, DynamicStickLogic.clampCenter(200f, 200f, 100f, 400f, 400f))
+
+        // Area smaller than diameter centers the stick cleanly
+        val tightPad = DynamicStickLogic.clampPadding(outerRadius = 120f, areaWidth = 180f, areaHeight = 160f)
+        assertEquals(80f, tightPad, eps)
+        assertEquals(90f to 80f, DynamicStickLogic.clampCenter(10f, 10f, 120f, 180f, 160f))
+    }
+
+    @Test fun stickInputModeAndDigitalDirections() {
+        assertFalse(DynamicStickLogic.isDigitalMode(null, legacyDigitalElementType = false))
+        assertTrue(DynamicStickLogic.isDigitalMode(null, legacyDigitalElementType = true))
+        assertTrue(DynamicStickLogic.isDigitalMode(DynamicStickLogic.INPUT_MODE_DIGITAL, legacyDigitalElementType = false))
+        assertFalse(DynamicStickLogic.isDigitalMode(DynamicStickLogic.INPUT_MODE_ANALOG, legacyDigitalElementType = true))
+
+        val neutral = DynamicStickLogic.evaluateDigitalDirections(0.2f, -0.2f, deadZonePercent = 30)
+        assertEquals(DynamicStickLogic.DigitalDirections(), neutral)
+
+        val upRight = DynamicStickLogic.evaluateDigitalDirections(0.7f, 0.7f, deadZonePercent = 30)
+        assertEquals(DynamicStickLogic.DigitalDirections(right = true, up = true), upRight)
+
+        val downLeft = DynamicStickLogic.evaluateDigitalDirections(-0.5f, -0.5f, deadZonePercent = 30)
+        assertEquals(DynamicStickLogic.DigitalDirections(left = true, down = true), downLeft)
+    }
+
+    @Test fun edgeTouchClampedStrictlyWithoutEscapingBounds() {
+        val (startX, startY) = DynamicStickLogic.clampCenter(12f, 200f, outerRadius = 100f, areaWidth = 400f, areaHeight = 400f)
+        assertEquals(100f, startX, eps)
+        assertEquals(200f, startY, eps)
+
         val dragOutward = DynamicStickLogic.step(
             pointerX = -150f, pointerY = 200f,
-            currentCenterX = 12f, currentCenterY = 200f,
+            currentCenterX = startX, currentCenterY = startY,
             outerRadius = 100f, travel = 80f,
             areaWidth = 400f, areaHeight = 400f,
             followEnabled = true,
         )
-        assertEquals(12f, dragOutward.centerX, eps)
+        assertEquals(100f, dragOutward.centerX, eps)
         assertEquals(-1f, dragOutward.outputX, eps)
 
-        // Dragging inward past pad moves center smoothly into the interior
         val dragInward = DynamicStickLogic.step(
-            pointerX = 220f, pointerY = 200f,
-            currentCenterX = 12f, currentCenterY = 200f,
+            pointerX = 280f, pointerY = 200f,
+            currentCenterX = startX, currentCenterY = startY,
             outerRadius = 100f, travel = 80f,
             areaWidth = 400f, areaHeight = 400f,
             followEnabled = true,
         )
-        assertEquals(140f, dragInward.centerX, eps)
+        assertEquals(200f, dragInward.centerX, eps)
 
-        // Once inside, dragging back left stops cleanly at pad
         val dragBackLeft = DynamicStickLogic.step(
             pointerX = -200f, pointerY = 200f,
             currentCenterX = dragInward.centerX, currentCenterY = dragInward.centerY,
@@ -201,7 +229,7 @@ class DynamicStickLogicTest {
             areaWidth = 400f, areaHeight = 400f,
             followEnabled = true,
         )
-        assertEquals(pad, dragBackLeft.centerX, eps)
+        assertEquals(100f, dragBackLeft.centerX, eps)
     }
 
     @Test fun edgeClickIntegratesWithDynamicFollowAndReleasesOnPullback() {

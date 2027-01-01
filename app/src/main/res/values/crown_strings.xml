@@ -151,7 +151,7 @@
     <string name="deck_in_edge_click_out">Release</string>
     <string name="deck_in_follow_center">Follow finger</string>
     <string name="deck_in_follow_center_hint">Spawns where touched and shifts inside the area when pushed past the rim</string>
-    <string name="deck_in_follow_gain">Follow sensitivity</string>
+    <string name="deck_in_follow_gain">Follow speed</string>
     <string name="deck_in_follow_at">Follow start</string>
     <string name="deck_in_touch_area">Width and height are the area that takes touches; the radius is how far the stick goes</string>
     <string name="deck_in_follow_touch_area">Width and height set the active area where the stick appears and moves; radius sets the stick size</string>
@@ -185,7 +185,7 @@
     <string name="deck_in_opener">Open button</string>
     <string name="deck_in_slice_text">Slice text</string>
     <string name="deck_in_hub_text">Center text</string>
-    <string name="deck_in_opener_text">Open button text</string>
+    <string name="deck_in_opener_text">Button text</string>
     <string name="deck_in_group">Group</string>
     <string name="deck_in_group_settings">Group settings</string>
     <string name="deck_in_slice_empty">This slice has no key yet</string>
@@ -483,7 +483,7 @@
         <item>blur</item>
     </string-array>
     <string name="deck_veil_title">Adjust the picture behind panels</string>
-    <string name="deck_veil_summary">While the Control Deck panel or layout editing is open, a veil covers the game picture so the buttons stand out: a dark one while the layout is edited, a light one under the panel. Normal play is not affected.</string>
+    <string name="deck_veil_summary">While the Control Deck panel or layout editing is open, softly darkens the game picture so buttons and panels stand out. Normal play is not affected.</string>
     <string-array name="deck_veil_names">
         <item>Off</item>
         <item>Light</item>
@@ -520,4 +520,50 @@
     <string name="deck_glass_green">Green</string>
     <string name="deck_glass_own">Your own</string>
     <string name="deck_glass_ground">Show background</string>
+    <string name="deck_in_ground_opacity">Background opacity</string>
+    <string name="deck_stick_mode">Stick mode</string>
+    <string name="deck_stick_mode_analog">Analog</string>
+    <string name="deck_stick_mode_digital">Digital</string>
+    <string name="deck_add_stick">Stick</string>
+    <string name="deck_add_hidden_stick">Hidden stick</string>
+    <string name="deck_in_group_about">Groups buttons to show, hide, and move together.\nCan also be opened from a menu slice.</string>
+    <string name="wheel_shape_title">Menu shape</string>
+    <string name="wheel_shape_circle">Circle menu</string>
+    <string name="wheel_shape_square4">Square menu</string>
+    <string name="wheel_interaction_title">Open mode</string>
+    <string name="wheel_interaction_direct">Always shown</string>
+    <string name="wheel_interaction_hold">Hold</string>
+    <string name="wheel_interaction_toggle">Toggle</string>
+    <string name="wheel_opener_key">Button key</string>
+    <string name="wheel_opener_key_hint">Hold: pressed while held\nToggle: pressed while open</string>
+    <string name="wheel_opener_name_hint">Leave blank to show an icon</string>
+    <string name="wheel_quad_top_left">Top left</string>
+    <string name="wheel_quad_top_right">Top right</string>
+    <string name="wheel_quad_bottom_left">Bottom left</string>
+    <string name="wheel_quad_bottom_right">Bottom right</string>
+    <string name="deck_add_circle_menu">Circle menu</string>
+    <string name="deck_add_square_menu">Square menu</string>
+    <string name="deck_add_wheel_hold">Compact wheel (Hold)</string>
+    <string name="deck_add_wheel_toggle">Compact wheel (Toggle)</string>
+    <string name="deck_cat_buttons">Buttons</string>
+    <string name="deck_cat_sticks">Sticks &amp; D-pad</string>
+    <string name="deck_cat_touch">Aim &amp; Touch</string>
+    <string name="deck_cat_menus">Menus</string>
+    <string name="deck_cat_tools">Tools &amp; Info</string>
+    <string name="deck_add_button_desc">Hold to press a key</string>
+    <string name="deck_add_toggle_desc">Tap to switch on and off</string>
+    <string name="deck_add_combo_desc">Press multiple keys together</string>
+    <string name="deck_add_stick_desc">Switch between analog and digital</string>
+    <string name="deck_add_hidden_stick_desc">Appears where touched · analog/digital</string>
+    <string name="deck_add_pad_desc">Four-way directional pad</string>
+    <string name="deck_add_aim_desc">Hold and drag to aim</string>
+    <string name="deck_add_trackpad_desc">Move cursor · tap to click</string>
+    <string name="deck_add_touch_view_desc">Drag to turn camera in touch games</string>
+    <string name="deck_add_circle_menu_desc">Circular menu · 2–16 slices · Hold/Toggle</string>
+    <string name="deck_add_wheel_desc">Circular menu · 2–16 slices</string>
+    <string name="deck_add_square_menu_desc">4-quadrant menu · Hold/Toggle</string>
+    <string name="deck_add_wheel_hold_desc">Hold to expand · release to send key</string>
+    <string name="deck_add_wheel_toggle_desc">Tap to expand · tap center to close</string>
+    <string name="deck_add_group_desc">Group buttons to manage together</string>
+    <string name="deck_add_info_desc">Show FPS, latency, and clock</string>
 </resources>

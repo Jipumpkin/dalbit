@@ -8,6 +8,7 @@ package com.limelight.binding.input.advance_setting.element
 import android.content.ContentValues
 import android.content.Context
 import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -20,12 +21,26 @@ import com.limelight.ui.tint.Dock
 import com.limelight.ui.tint.Tint
 import com.limelight.ui.tint.TintAction
 import com.limelight.ui.tint.TintRow
+import com.limelight.ui.tint.TintSegments
 import com.limelight.ui.tint.TintUi
 import com.limelight.ui.tint.tintSlider
 
-/** The layout editor's panel: how the canvas behaves, the ready-made sets, and every kind of button to add. */
+/** The layout editor's panel: categorized controls to add, ready-made sets, and canvas behavior options. */
 class EditPanel(private val context: Context, private val editor: ElementController) {
     val page = DeckPage(context, ::build)
+    private var activeTab = 0
+
+    private data class KindItem(
+        val label: Int,
+        val caption: Int,
+        val icon: Int,
+        val info: () -> ContentValues,
+    )
+
+    private data class KindCategory(
+        val title: Int,
+        val items: List<KindItem>,
+    )
 
     private fun str(id: Int, vararg args: Any): String = context.getString(id, *args)
     private fun matchWidth() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -33,7 +48,7 @@ class EditPanel(private val context: Context, private val editor: ElementControl
     private fun build(ui: TintUi, wide: Boolean): View {
         val gap = if (ui.compact) 10 else 14
         val canvas = ui.column(gap).apply {
-            addView(ui.section(str(R.string.crown_edit_section_canvas)))
+            if (wide) addView(ui.section(str(R.string.crown_edit_section_canvas)))
             addView(switches(ui))
         }
         val adding = ui.column(gap).apply {
@@ -41,24 +56,53 @@ class EditPanel(private val context: Context, private val editor: ElementControl
             addView(ui.grid(CrownTemplateBundles.BundleType.entries.map { type ->
                 ui.tile(str(type.shortRes), R.drawable.gl_ic_plus, str(type.labelRes)) { editor.applyTemplateBundle(type) }
             }, 2))
-            addView(ui.section(str(R.string.deck_edit_add)))
-            addView(ui.grid(kinds().map { (label, name, info) ->
-                ui.tile(str(label), R.drawable.gl_ic_plus, str(name)) { editor.addFromTemplate(info()) }
-            }, 2))
+            for (category in categories()) {
+                addView(ui.section(str(category.title)))
+                addView(ui.card(category.items.map { item ->
+                    TintRow(str(item.label)).apply {
+                        icon = item.icon
+                        caption = str(item.caption)
+                        onClick = { editor.addFromTemplate(item.info()) }
+                    }
+                }, twoColumns = false))
+            }
             addView(ui.button(TintAction(str(R.string.layout_page_edit_text_b8a5e), TintAction.Style.PLAIN) {
                 editor.closeEditModeAndPanel()
             }), matchWidth().apply { topMargin = ui.dp(4) })
         }
-        val body = if (wide) ui.line(20).apply {
-            gravity = android.view.Gravity.TOP
-            for (half in listOf(canvas, adding)) addView(half, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        } else ui.column(gap).apply {
-            addView(canvas, matchWidth())
-            addView(adding, matchWidth())
+
+        if (wide) {
+            val body = ui.line(20).apply {
+                gravity = Gravity.TOP
+                for (half in listOf(canvas, adding)) {
+                    addView(half, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                }
+            }
+            return ui.column(gap).apply {
+                addView(header(ui))
+                addView(ui.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
         }
+
+        val addWrap = ui.scroll(adding)
+        val canvasWrap = ui.scroll(canvas)
+        val tabs = TintSegments(
+            context,
+            listOf(str(R.string.deck_edit_add), str(R.string.crown_edit_section_canvas)),
+            activeTab,
+            true
+        ) { selected ->
+            activeTab = selected
+            addWrap.visibility = if (selected == 0) View.VISIBLE else View.GONE
+            canvasWrap.visibility = if (selected == 1) View.VISIBLE else View.GONE
+        }
+        addWrap.visibility = if (activeTab == 0) View.VISIBLE else View.GONE
+        canvasWrap.visibility = if (activeTab == 1) View.VISIBLE else View.GONE
         return ui.column(gap).apply {
             addView(header(ui))
-            addView(ui.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(48)))
+            addView(addWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(canvasWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
     }
 
@@ -146,20 +190,48 @@ class EditPanel(private val context: Context, private val editor: ElementControl
         ui.keep(::show)
     }
 
-    private fun kinds(): List<Triple<Int, Int, () -> ContentValues>> = listOf(
-        Triple(R.string.deck_add_button, R.string.layout_page_edit_text_2c372) { DigitalCommonButton.getInitialInfo() },
-        Triple(R.string.deck_add_toggle, R.string.layout_page_edit_text_c0c18) { DigitalSwitchButton.getInitialInfo() },
-        Triple(R.string.deck_add_aim, R.string.layout_page_edit_text_5817f) { DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_AIM) },
-        Triple(R.string.deck_add_trackpad, R.string.movable_add_trackpad) { DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TRACKPAD) },
-        Triple(R.string.deck_add_touch_view, R.string.movable_add_touch_view) { DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TOUCH_VIEW) },
-        Triple(R.string.deck_add_combo, R.string.layout_page_edit_text_ed364) { DigitalCombineButton.getInitialInfo(context) },
-        Triple(R.string.deck_add_pad, R.string.layout_page_edit_text_061fc) { DigitalPad.getInitialInfo() },
-        Triple(R.string.deck_add_analog_stick, R.string.layout_page_edit_text_e0cc1) { AnalogStick.getInitialInfo() },
-        Triple(R.string.deck_add_digital_stick, R.string.layout_page_edit_text_6d757) { DigitalStick.getInitialInfo() },
-        Triple(R.string.deck_add_hidden_analog_stick, R.string.layout_page_edit_text_9851e) { InvisibleAnalogStick.getInitialInfo() },
-        Triple(R.string.deck_add_hidden_digital_stick, R.string.layout_page_edit_text_b4881) { InvisibleDigitalStick.getInitialInfo() },
-        Triple(R.string.deck_add_group, R.string.layout_page_edit_text_bd823) { GroupButton.getInitialInfo() },
-        Triple(R.string.deck_add_wheel, R.string.layout_page_edit_text_1483c) { WheelPad.getInitialInfo() },
-        Triple(R.string.deck_add_info, R.string.layout_page_edit_text_e19e5) { SimplifyPerformance.getInitialInfo(context) },
+    private fun categories(): List<KindCategory> = listOf(
+        KindCategory(
+            R.string.deck_cat_buttons,
+            listOf(
+                KindItem(R.string.deck_add_button, R.string.deck_add_button_desc, R.drawable.gl_ic_key) { DigitalCommonButton.getInitialInfo() },
+                KindItem(R.string.deck_add_toggle, R.string.deck_add_toggle_desc, R.drawable.gl_ic_sliders) { DigitalSwitchButton.getInitialInfo() },
+                KindItem(R.string.deck_add_combo, R.string.deck_add_combo_desc, R.drawable.gl_ic_layers) { DigitalCombineButton.getInitialInfo(context) },
+            )
+        ),
+        KindCategory(
+            R.string.deck_cat_sticks,
+            listOf(
+                KindItem(R.string.deck_add_stick, R.string.deck_add_stick_desc, R.drawable.gl_ic_gamepad) { AnalogStick.getInitialInfo() },
+                KindItem(R.string.deck_add_hidden_stick, R.string.deck_add_hidden_stick_desc, R.drawable.gl_ic_eye_off) { InvisibleAnalogStick.getInitialInfo() },
+                KindItem(R.string.deck_add_pad, R.string.deck_add_pad_desc, R.drawable.gl_ic_move) { DigitalPad.getInitialInfo() },
+            )
+        ),
+        KindCategory(
+            R.string.deck_cat_touch,
+            listOf(
+                KindItem(R.string.deck_add_aim, R.string.deck_add_aim_desc, R.drawable.gl_ic_cursor) { DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_AIM) },
+                KindItem(R.string.deck_add_trackpad, R.string.deck_add_trackpad_desc, R.drawable.gl_ic_hand) { DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TRACKPAD) },
+                KindItem(R.string.deck_add_touch_view, R.string.deck_add_touch_view_desc, R.drawable.gl_ic_mouse) { DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TOUCH_VIEW) },
+            )
+        ),
+        KindCategory(
+            R.string.deck_cat_menus,
+            listOf(
+                KindItem(R.string.deck_add_circle_menu, R.string.deck_add_circle_menu_desc, R.drawable.gl_ic_refresh) {
+                    WheelPad.getInitialInfo(WheelPadGeometry.WheelShape.CIRCLE, WheelPadGeometry.WheelInteraction.HOLD)
+                },
+                KindItem(R.string.deck_add_square_menu, R.string.deck_add_square_menu_desc, R.drawable.gl_ic_grid) {
+                    WheelPad.getInitialInfo(WheelPadGeometry.WheelShape.SQUARE4, WheelPadGeometry.WheelInteraction.HOLD)
+                },
+            )
+        ),
+        KindCategory(
+            R.string.deck_cat_tools,
+            listOf(
+                KindItem(R.string.deck_add_group, R.string.deck_add_group_desc, R.drawable.gl_ic_layers) { GroupButton.getInitialInfo() },
+                KindItem(R.string.deck_add_info, R.string.deck_add_info_desc, R.drawable.gl_ic_chart) { SimplifyPerformance.getInitialInfo(context) },
+            )
+        ),
     )
 }

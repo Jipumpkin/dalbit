@@ -6,6 +6,7 @@
 //轮盘按键
 package com.limelight.binding.input.advance_setting.element
 
+import android.animation.ValueAnimator
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Canvas
@@ -14,16 +15,21 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
 
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.limelight.R
+import com.limelight.ui.glass.SquirclePath
 
 import java.util.ArrayList
 
@@ -37,23 +43,39 @@ class WheelPad(attributesMap: Map<String, Any>,
         private const val EXTRA_WHEEL_DIAMETER = "wheelDiameter"
         private const val EXTRA_TRIGGER_DIAMETER = "triggerDiameter"
         private const val EXTRA_SEGMENT_NAMES = "segmentNames"
+        private const val EXTRA_WHEEL_SHAPE = "wheelShape"
+        private const val EXTRA_WHEEL_INTERACTION = "wheelInteraction"
 
         private const val WHEEL_MIN_DIAMETER = 150
         private const val TRIGGER_MIN_DIAMETER = 60
         private const val TRIGGER_MAX_DIAMETER = 300
         private const val GLASS_SEGMENT_GAP_DEG = 1.6f
         private const val MOST_SEGMENTS = 16
+        private const val DEFAULT_CIRCLE_SEGMENTS = 3
+        private const val SQUARE_SEGMENTS = 4
         private const val GROUPS = 100
         private const val GROUP_KEY = "gb"
         private const val NO_KEY = "null"
 
         @JvmStatic
-        fun getInitialInfo(): ContentValues {
+        @JvmOverloads
+        fun getInitialInfo(
+            shape: WheelPadGeometry.WheelShape = WheelPadGeometry.WheelShape.CIRCLE,
+            interaction: WheelPadGeometry.WheelInteraction = WheelPadGeometry.WheelInteraction.HOLD,
+        ): ContentValues {
+            val isSquare = shape == WheelPadGeometry.WheelShape.SQUARE4
+            val initialSegments = if (isSquare) SQUARE_SEGMENTS else DEFAULT_CIRCLE_SEGMENTS
+            val initialDiameter = if (isSquare) 340 else 400
+            val initialTrigger = 130
             val contentValues = ContentValues()
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_WHEEL_PAD)
-            contentValues.put(COLUMN_STRING_ELEMENT_VALUE, "k51,k32,k47,k29,k45,k33,k46,k31")
-            contentValues.put(COLUMN_INT_ELEMENT_WIDTH, 400)
-            contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, 400)
+            contentValues.put(
+                COLUMN_STRING_ELEMENT_VALUE,
+                List(initialSegments) { NO_KEY }.joinToString(",")
+            )
+            contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "")
+            contentValues.put(COLUMN_INT_ELEMENT_WIDTH, initialTrigger)
+            contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, initialTrigger)
             contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
             contentValues.put(COLUMN_INT_ELEMENT_LAYER, 40)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, 250)
@@ -62,9 +84,9 @@ class WheelPad(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultNormalColor)
             contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultPressedColor)
             contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0x88111622.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_MODE, 8)
-            contentValues.put(COLUMN_INT_ELEMENT_SENSE, 30)
-            contentValues.put(COLUMN_INT_ELEMENT_FLAG1, 1)
+            contentValues.put(COLUMN_INT_ELEMENT_MODE, initialSegments)
+            contentValues.put(COLUMN_INT_ELEMENT_SENSE, if (isSquare) 28 else 30)
+            contentValues.put(COLUMN_INT_ELEMENT_FLAG1, 0)
 
             val extraAttrs = JsonObject()
             extraAttrs.addProperty("normalTextColor", 0xFFFFFFFFL.toInt())
@@ -75,8 +97,10 @@ class WheelPad(attributesMap: Map<String, Any>,
             extraAttrs.addProperty("triggerTextSizePercent", 40)
             extraAttrs.addProperty("previewGroupChildren", true)
             extraAttrs.addProperty(EXTRA_SEGMENT_ALIGNMENT, SEGMENT_ALIGNMENT_CENTER)
-            extraAttrs.addProperty(EXTRA_WHEEL_DIAMETER, 400)
-            extraAttrs.addProperty(EXTRA_TRIGGER_DIAMETER, 130)
+            extraAttrs.addProperty(EXTRA_WHEEL_DIAMETER, initialDiameter)
+            extraAttrs.addProperty(EXTRA_TRIGGER_DIAMETER, initialTrigger)
+            extraAttrs.addProperty(EXTRA_WHEEL_SHAPE, shape.wire)
+            extraAttrs.addProperty(EXTRA_WHEEL_INTERACTION, interaction.wire)
             contentValues.put("extra_attributes", Gson().toJson(extraAttrs))
 
             return contentValues
@@ -84,11 +108,18 @@ class WheelPad(attributesMap: Map<String, Any>,
     }
 
     private var diameter: Int              // 轮盘自身直径
-    private var triggerDiameter: Int = 0   // 屏幕中心弹出模式下触发按钮的独立直径（也作为 View 尺寸）
+    private var triggerDiameter: Int = 0   // 弹出模式下触发按钮的独立直径（也作为 View 尺寸）
+    private var wheelToTriggerRatio: Float = 1f
     private var segmentCount: Int
     private var innerRadiusPercent: Int
-    private var isPopupMode: Boolean
+    private var wheelShape: WheelPadGeometry.WheelShape = WheelPadGeometry.WheelShape.CIRCLE
+    private var wheelInteraction: WheelPadGeometry.WheelInteraction = WheelPadGeometry.WheelInteraction.HOLD
     private var centerText: String
+    private var openerValue: String? = null
+    private var openerHeld = false
+    private var activeOpenerHandlers: List<ElementController.SendEventHandler> = emptyList()
+    private var pendingPulseSliceHandlers: List<ElementController.SendEventHandler> = emptyList()
+    private var pendingHoldReleaseRunnable: Runnable? = null
     private var segmentValues: MutableList<String>
     private var segmentNames: MutableList<String>
     private var thick: Int
@@ -114,8 +145,13 @@ class WheelPad(attributesMap: Map<String, Any>,
     private val tempInnerRect = RectF()
     private val segmentPath = Path()
     private val pointerPath = Path()
+    private val squareSquircle = SquirclePath()
 
     private val openerPress = PressFade()
+    private val holdSession = WheelPadInteractionLogic.HoldSession()
+    private val toggleSession = WheelPadInteractionLogic.ToggleSession()
+    private var toggleOverlayView: ToggleOverlayView? = null
+    private val touchSlopPx = ViewConfiguration.get(context).scaledTouchSlop.toFloat().coerceAtLeast(4f)
 
     // 动画过渡状态
     private var popupAnimProgress = 1.0f
@@ -166,22 +202,25 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         // 历史数据里 width 就是轮盘直径；新数据在中心弹出模式下 width 只是触发按钮直径，
         // 真正的轮盘直径由 extra_attributes.wheelDiameter 保存。
-        val savedViewWidth = (attributesMap.get(COLUMN_INT_ELEMENT_WIDTH) as Long).toInt()
+        val savedViewWidth = (attributesMap.get(COLUMN_INT_ELEMENT_WIDTH) as? Number)?.toInt() ?: 400
         this.diameter = clampWheelDiameter(savedViewWidth)
 
         val textObj = attributesMap.get(COLUMN_STRING_ELEMENT_TEXT)
-        this.centerText = if (textObj != null) textObj as String else ""
-        this.isPopupMode = !this.centerText.isEmpty()
+        this.centerText = textObj as? String ?: ""
+        this.openerValue = (attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as? String)
+            ?.takeIf { it.isNotEmpty() && it != NO_KEY }
 
-        thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
-        segmentCount = Math.max(2, (attributesMap.get(COLUMN_INT_ELEMENT_MODE) as Long).toInt())
-        innerRadiusPercent = (attributesMap.get(COLUMN_INT_ELEMENT_SENSE) as Long).toInt()
+        thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as? Number)?.toInt() ?: 3
+        segmentCount = Math.max(2, (attributesMap.get(COLUMN_INT_ELEMENT_MODE) as? Number)?.toInt() ?: DEFAULT_CIRCLE_SEGMENTS)
+        innerRadiusPercent = (attributesMap.get(COLUMN_INT_ELEMENT_SENSE) as? Number)?.toInt() ?: 30
 
-        val popupFlagObj = attributesMap.get(COLUMN_INT_ELEMENT_FLAG1)
-        this.popupAtScreenCenter = popupFlagObj == null || (popupFlagObj as Long).toInt() == 1
+        val popupFlagObj = attributesMap.get(COLUMN_INT_ELEMENT_FLAG1) as? Number
+        this.popupAtScreenCenter = popupFlagObj == null || popupFlagObj.toInt() == 1
 
         this.triggerDiameter = 0
         var segmentNamesFromExtra: List<String>? = null
+        var rawShape: String? = null
+        var rawInteraction: String? = null
 
         if (attributesMap.containsKey("extra_attributes")) {
             val extraAttrsJsonString = attributesMap.get("extra_attributes") as String?
@@ -206,6 +245,12 @@ class WheelPad(attributesMap: Map<String, Any>,
                     if (extraAttrs.has(EXTRA_TRIGGER_DIAMETER)) {
                         this.triggerDiameter = clampTriggerDiameter(extraAttrs.get(EXTRA_TRIGGER_DIAMETER).asInt)
                     }
+                    if (extraAttrs.has(EXTRA_WHEEL_SHAPE) && !extraAttrs.get(EXTRA_WHEEL_SHAPE).isJsonNull) {
+                        rawShape = extraAttrs.get(EXTRA_WHEEL_SHAPE).asString
+                    }
+                    if (extraAttrs.has(EXTRA_WHEEL_INTERACTION) && !extraAttrs.get(EXTRA_WHEEL_INTERACTION).isJsonNull) {
+                        rawInteraction = extraAttrs.get(EXTRA_WHEEL_INTERACTION).asString
+                    }
                     segmentNamesFromExtra = if (extraAttrs.has(EXTRA_SEGMENT_NAMES) &&
                         extraAttrs.get(EXTRA_SEGMENT_NAMES).isJsonArray) {
                         extraAttrs.getAsJsonArray(EXTRA_SEGMENT_NAMES).map {
@@ -224,22 +269,60 @@ class WheelPad(attributesMap: Map<String, Any>,
             initializeDefaultFontAttributes()
         }
 
+        this.wheelShape = WheelPadGeometry.WheelShape.fromWire(rawShape)
+        this.wheelInteraction = WheelPadGeometry.WheelInteraction.resolveInteraction(rawInteraction)
+        if (this.wheelShape == WheelPadGeometry.WheelShape.SQUARE4 && segmentCount < SQUARE_SEGMENTS) {
+            segmentCount = SQUARE_SEGMENTS
+        }
+
         if (this.triggerDiameter <= 0) {
             this.triggerDiameter = computeDefaultTriggerDiameter()
         }
+        refreshWheelToTriggerRatio()
 
         val valuesString = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String?
-        val bindings = WheelPadBindings.load(valuesString, segmentNamesFromExtra, segmentCount)
+        val bindings = WheelPadBindings.load(valuesString, segmentNamesFromExtra, maxOf(segmentCount, effectiveSegmentCount()))
         segmentValues = bindings.values
         segmentNames = bindings.names
 
-        ensureSegPopCapacity(segmentCount)
+        ensureSegPopCapacity(maxOf(segmentCount, SQUARE_SEGMENTS))
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         // 构造阶段还没有 LayoutParams，尺寸同步必须等 View 真正挂载后再做。
         syncViewSizeForCurrentMode()
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelPendingHoldRelease(releaseNow = true)
+        closeToggleOverlay()
+        releaseHeldHandlers()
+        releaseOpenerKeyNow()
+        super.onDetachedFromWindow()
+    }
+
+    private fun isCollapsedMode(): Boolean = true
+
+    private fun effectiveSegmentCount(): Int =
+        if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) SQUARE_SEGMENTS else segmentCount
+
+    private fun animationsEnabled(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.areAnimatorsEnabled()
+        else Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+
+    private fun computeExpandCenter(): Pair<Float, Float> {
+        return if (popupAtScreenCenter) {
+            screenWidth * 0.5f to screenHeight * 0.5f
+        } else {
+            WheelPadGeometry.clampExpandCenter(
+                anchorX = getElementCentralX().toFloat(),
+                anchorY = getElementCentralY().toFloat(),
+                menuDiameter = this.diameter.toFloat(),
+                canvasW = screenWidth.toFloat(),
+                canvasH = screenHeight.toFloat(),
+            )
+        }
     }
 
     private fun initializeDefaultFontAttributes() {
@@ -267,12 +350,7 @@ class WheelPad(attributesMap: Map<String, Any>,
         return clampTriggerDiameter(Math.round(visualRadius * 2.0f))
     }
 
-    private fun getExpectedViewSize(): Int {
-        if (isPopupMode && popupAtScreenCenter) {
-            return clampTriggerDiameter(this.triggerDiameter)
-        }
-        return clampWheelDiameter(this.diameter)
-    }
+    private fun getExpectedViewSize(): Int = clampTriggerDiameter(this.triggerDiameter)
 
     private fun syncViewSizeForCurrentMode() {
         val lp = layoutParams ?: return
@@ -293,14 +371,27 @@ class WheelPad(attributesMap: Map<String, Any>,
         return getWheelFillOuterRadius() * (innerRadiusPercent / 100.0f)
     }
 
-    private fun shouldDrawCentralPreview(): Boolean = when (elementController.getMode()) {
-        ElementController.Mode.Normal -> isWheelActive
-        ElementController.Mode.Edit -> elementController.isSelectedElement(this)
+    private fun refreshWheelToTriggerRatio() {
+        wheelToTriggerRatio = this.diameter.toFloat() / this.triggerDiameter.coerceAtLeast(1).toFloat()
+    }
+
+    private fun getEffectiveHubRadiusPx(fillOuterRadius: Float, isToggleOverlay: Boolean): Float {
+        val baseInner = fillOuterRadius * (innerRadiusPercent / 100.0f)
+        return if (isToggleOverlay || wheelInteraction == WheelPadGeometry.WheelInteraction.TOGGLE) {
+            maxOf(baseInner, fillOuterRadius * 0.18f)
+        } else {
+            baseInner
+        }
+    }
+
+    private fun shouldDrawExpandedPreview(): Boolean = when (elementController.getMode()) {
+        ElementController.Mode.Normal -> isWheelActive && wheelInteraction == WheelPadGeometry.WheelInteraction.HOLD
+        ElementController.Mode.Edit -> isCollapsedMode() && elementController.isSelectedElement(this)
         else -> false
     }
 
     private fun getTriggerRadius(): Float {
-        if (isPopupMode && popupAtScreenCenter) {
+        if (isCollapsedMode()) {
             val inset = Math.max(4f, thick * 0.4f)
             val viewSize = if (width > 0) width.toFloat() else getExpectedViewSize().toFloat()
             return Math.max(10f, (viewSize / 2.0f) - inset)
@@ -316,7 +407,8 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     private fun invalidateWheel() {
         invalidate()
-        // 中心弹出模式下轮盘绘制在 View 边界之外，只重绘自身不会刷新屏幕中心区域。
+        toggleOverlayView?.invalidate()
+        // 弹出模式下轮盘可能绘制在 View 边界之外，只重绘自身不会刷新扩展区域。
         (parent as? View)?.invalidate()
     }
 
@@ -342,36 +434,21 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     override fun onElementDraw(canvas: Canvas) {
         val currentMode = elementController.getMode()
-        val isTheOneBeingEdited = isBeingEdited()
-
-        if (isPopupMode && popupAtScreenCenter) {
+        val hiddenUnderOnSiteExpand = isWheelActive && !popupAtScreenCenter && currentMode === ElementController.Mode.Normal
+        if (!hiddenUnderOnSiteExpand) {
             drawInactivePopupCenter(canvas)
-            if (shouldDrawCentralPreview()) {
-                canvas.save()
-                val translateX = screenWidth / 2.0f - getElementCentralX()
-                val translateY = screenHeight / 2.0f - getElementCentralY()
-                canvas.translate(translateX, translateY)
-                drawFullWheel(canvas)
-
-                if (previewGroupChildren) {
-                    drawHoveredGroupButtonChildren(canvas, translateX, translateY)
-                }
-
-                canvas.restore()
+        }
+        if (shouldDrawExpandedPreview()) {
+            val (ex, ey) = computeExpandCenter()
+            val translateX = ex - getElementCentralX()
+            val translateY = ey - getElementCentralY()
+            canvas.save()
+            canvas.translate(translateX, translateY)
+            drawExpandedMenu(canvas, width / 2.0f, height / 2.0f, isToggleOverlay = false)
+            if (previewGroupChildren && currentMode === ElementController.Mode.Normal) {
+                drawHoveredGroupButtonChildren(canvas, translateX, translateY)
             }
-        } else {
-            val shouldDrawTriggerInsteadOfFullWheel = isPopupMode && !popupAtScreenCenter &&
-                currentMode === ElementController.Mode.Normal && !isWheelActive
-            if (shouldDrawTriggerInsteadOfFullWheel) {
-                drawInactivePopupCenter(canvas)
-            } else {
-                drawFullWheel(canvas)
-                val isActiveOnSitePopup = isPopupMode && !popupAtScreenCenter &&
-                    currentMode === ElementController.Mode.Normal && isWheelActive
-                if (previewGroupChildren && isActiveOnSitePopup) {
-                    drawHoveredGroupButtonChildren(canvas, 0f, 0f)
-                }
-            }
+            canvas.restore()
         }
 
         if (currentMode === ElementController.Mode.Select ||
@@ -384,8 +461,20 @@ class WheelPad(attributesMap: Map<String, Any>,
             rect.right = width - inset
             rect.bottom = height - inset
             paintEdit.setColor(if (currentMode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor)
-            val corner = minOf(width, height) * 0.5f
+            val corner = if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) {
+                minOf(width, height) * 0.14f
+            } else {
+                minOf(width, height) * 0.5f
+            }
             drawEditOutline(canvas, rect, corner, paintEdit)
+        }
+    }
+
+    private fun drawExpandedMenu(canvas: Canvas, centerX: Float, centerY: Float, isToggleOverlay: Boolean) {
+        if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) {
+            drawSquareMenu(canvas, centerX, centerY, isToggleOverlay)
+        } else {
+            drawFullWheel(canvas, centerX, centerY, isToggleOverlay)
         }
     }
 
@@ -419,44 +508,80 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         val density = resources.displayMetrics.density
         val triggerSize = triggerRadius * 2f
+        val corner = if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) {
+            (triggerSize * 0.24f).coerceAtMost(triggerRadius)
+        } else {
+            triggerRadius
+        }
         val triggerSave = canvas.save()
         canvas.translate(centerX - triggerRadius, centerY - triggerRadius)
-        // On this spot the wheel comes out of it; in the middle of the screen the opener stays and shows it is held
         val inUse = elementController.getMode() === ElementController.Mode.Normal
         if (openerPress.step(inUse && (isPressed || isWheelActive), SystemClock.uptimeMillis())) postInvalidateOnAnimation()
         val press = openerPress.value
-        surfaceRenderer.drawButtonSurface(canvas, triggerSize, triggerSize, triggerRadius, density, glassTint, opacity, press)
+        surfaceRenderer.drawButtonSurface(canvas, triggerSize, triggerSize, corner, density, glassTint, opacity, press)
         canvas.restoreToCount(triggerSave)
 
-        paintCenterText.setColor(surfaceRenderer.inkColor(press, opacity))
-        val triggerTextSize = (triggerRadius * 2f) * (this.triggerTextSizePercent / 100.0f)
-        paintCenterText.setShadowLayer(Math.max(2f, thick * 0.35f), 0f, 1.5f, surfaceRenderer.shadeColor(0x99, press, opacity))
-        drawFittedCenterText(canvas, centerText, centerX, centerY, triggerRadius, triggerTextSize, paintCenterText)
+        val ink = surfaceRenderer.inkColor(press, opacity)
+        if (centerText.isNotEmpty()) {
+            paintCenterText.setColor(ink)
+            val triggerTextSize = (triggerRadius * 2f) * (this.triggerTextSizePercent / 100.0f)
+            paintCenterText.setShadowLayer(Math.max(2f, thick * 0.35f), 0f, 1.5f, surfaceRenderer.shadeColor(0x99, press, opacity))
+            drawFittedCenterText(canvas, centerText, centerX, centerY, triggerRadius, triggerTextSize, paintCenterText)
+        } else {
+            drawTriggerGlyph(canvas, centerX, centerY, triggerRadius, density, ink)
+        }
     }
 
-    private fun drawFullWheel(canvas: Canvas) {
-        val currentMode = elementController.getMode()
-        val centerX = width / 2.0f
-        val centerY = height / 2.0f
+    /** Draws a minimal vector glyph when a collapsed wheel has no text label. Uses only lines/circles. */
+    private fun drawTriggerGlyph(canvas: Canvas, cx: Float, cy: Float, triggerR: Float, density: Float, color: Int) {
+        val r = (triggerR * 0.36f).coerceAtLeast(6f * density)
+        paintLine.strokeWidth = maxOf(1.6f * density, r * 0.14f)
+        paintLine.strokeCap = Paint.Cap.ROUND
+        paintLine.color = color
+        if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) {
+            canvas.drawLine(cx - r, cy, cx + r, cy, paintLine)
+            canvas.drawLine(cx, cy - r, cx, cy + r, paintLine)
+            val dotOff = r * 0.52f
+            val dotR = maxOf(1.5f * density, r * 0.16f)
+            paintPointer.color = color
+            canvas.drawCircle(cx - dotOff, cy - dotOff, dotR, paintPointer)
+            canvas.drawCircle(cx + dotOff, cy - dotOff, dotR, paintPointer)
+            canvas.drawCircle(cx - dotOff, cy + dotOff, dotR, paintPointer)
+            canvas.drawCircle(cx + dotOff, cy + dotOff, dotR, paintPointer)
+        } else {
+            canvas.drawCircle(cx, cy, r, paintLine)
+            val inner = r * 0.38f
+            canvas.drawCircle(cx, cy, inner, paintLine)
+            for (k in 0 until 4) {
+                val a = Math.PI * 0.5 * k
+                val dx = Math.cos(a).toFloat()
+                val dy = Math.sin(a).toFloat()
+                canvas.drawLine(cx + dx * inner, cy + dy * inner, cx + dx * r, cy + dy * r, paintLine)
+            }
+        }
+    }
 
-        // 轮盘尺寸始终由 this.diameter 决定（与 View 触发尺寸彻底解耦）
-        val wheelRadius = this.diameter / 2.0f
-        val popOutMax = Math.min(12f, wheelRadius * 0.055f)
-        val fillOuterRadius = Math.max(0f, wheelRadius - popOutMax - thick)
-        val fillInnerRadius = fillOuterRadius * (innerRadiusPercent / 100.0f)
+    private fun drawCloseCross(canvas: Canvas, cx: Float, cy: Float, hubR: Float, density: Float, color: Int) {
+        val arm = (hubR * 0.34f).coerceAtLeast(5f * density)
+        paintLine.strokeWidth = maxOf(2f * density, hubR * 0.085f)
+        paintLine.strokeCap = Paint.Cap.ROUND
+        paintLine.color = color
+        canvas.drawLine(cx - arm, cy - arm, cx + arm, cy + arm, paintLine)
+        canvas.drawLine(cx + arm, cy - arm, cx - arm, cy + arm, paintLine)
+    }
 
-        // 平滑过渡动画
+    private fun stepAnimations(isEditPreview: Boolean): Boolean {
         val now = SystemClock.uptimeMillis()
         val dt = if (lastAnimTimestamp == 0L) 16f
-                 else Math.min(32f, Math.max(1f, (now - lastAnimTimestamp).toFloat()))
+        else Math.min(32f, Math.max(1f, (now - lastAnimTimestamp).toFloat()))
         lastAnimTimestamp = now
         val step = Math.min(1f, dt * 0.022f)
+        val animate = animationsEnabled() && !isEditPreview
 
         var needNextFrame = false
-        val isEditPreview = currentMode === ElementController.Mode.Edit && isBeingEdited()
-        val targetPopup = if (isEditPreview || !isPopupMode || isWheelActive) 1f else 0f
-        if (isEditPreview) {
-            popupAnimProgress = 1f
+        val targetPopup = if (isEditPreview || !isCollapsedMode() || isWheelActive) 1f else 0f
+        if (!animate) {
+            popupAnimProgress = targetPopup
         } else if (Math.abs(targetPopup - popupAnimProgress) > 0.01f) {
             popupAnimProgress += (targetPopup - popupAnimProgress) * Math.min(1f, step * 1.4f)
             needNextFrame = true
@@ -464,9 +589,11 @@ class WheelPad(attributesMap: Map<String, Any>,
             popupAnimProgress = targetPopup
         }
 
-        for (i in 0 until segmentCount) {
+        val count = effectiveSegmentCount()
+        ensureSegPopCapacity(count)
+        for (i in 0 until count) {
             val targetPop = if (i == activeIndex) 1f else 0f
-            if (isEditPreview) {
+            if (!animate) {
                 segPopProgress[i] = targetPop
             } else if (Math.abs(targetPop - segPopProgress[i]) > 0.01f) {
                 segPopProgress[i] += (targetPop - segPopProgress[i]) * Math.min(1f, step * 1.6f)
@@ -475,6 +602,129 @@ class WheelPad(attributesMap: Map<String, Any>,
                 segPopProgress[i] = targetPop
             }
         }
+        return needNextFrame
+    }
+
+    private fun drawSquareMenu(canvas: Canvas, centerX: Float, centerY: Float, isToggleOverlay: Boolean) {
+        val currentMode = elementController.getMode()
+        val isEditPreview = currentMode === ElementController.Mode.Edit
+        val needNextFrame = stepAnimations(isEditPreview)
+
+        val density = resources.displayMetrics.density
+        val wheelRadius = this.diameter / 2.0f
+        val popOutMax = Math.min(12f, wheelRadius * 0.055f)
+        val halfSide = Math.max(10f, wheelRadius - popOutMax - thick)
+        val side = halfSide * 2f
+        val cornerR = (side * 0.14f).coerceIn(6f * density, halfSide)
+        val left = centerX - halfSide
+        val top = centerY - halfSide
+        val right = centerX + halfSide
+        val bottom = centerY + halfSide
+        val hubR = getEffectiveHubRadiusPx(halfSide, isToggleOverlay)
+
+        canvas.save()
+        val scale = 0.86f + 0.14f * popupAnimProgress
+        canvas.scale(scale, scale, centerX, centerY)
+
+        val surfaceSave = canvas.save()
+        canvas.translate(left, top)
+        surfaceRenderer.drawButtonSurface(canvas, side, side, cornerR, density, glassTint, opacity, 0f)
+        canvas.restoreToCount(surfaceSave)
+
+        val clipSave = canvas.save()
+        canvas.clipPath(squareSquircle.of(left, top, right, bottom, cornerR))
+
+        var most = 0f
+        for (i in 0 until SQUARE_SEGMENTS) most = maxOf(most, segPopProgress[i])
+        if (most > 0f) {
+            for (i in 0 until SQUARE_SEGMENTS) {
+                val chosen = segPopProgress[i]
+                val qLeft = if (i == 0 || i == 2) left else centerX
+                val qRight = if (i == 0 || i == 2) centerX else right
+                val qTop = if (i == 0 || i == 1) top else centerY
+                val qBottom = if (i == 0 || i == 1) centerY else bottom
+                if (chosen < most) {
+                    paintSlice.color = Color.argb((255 * DeckGlass.NOT_CHOSEN * (most - chosen) * opacity).toInt(), 0, 0, 0)
+                    canvas.drawRect(qLeft, qTop, qRight, qBottom, paintSlice)
+                }
+                if (chosen > 0f) {
+                    paintSlice.color = whiteOf(DeckGlass.HELD * chosen)
+                    canvas.drawRect(qLeft, qTop, qRight, qBottom, paintSlice)
+                }
+            }
+        }
+
+        // Crosshair divider lines
+        paintLine.strokeWidth = maxOf(1f, density)
+        paintLine.color = whiteOf(0.16f)
+        canvas.drawLine(left, centerY, centerX - hubR, centerY, paintLine)
+        canvas.drawLine(centerX + hubR, centerY, right, centerY, paintLine)
+        canvas.drawLine(centerX, top, centerX, centerY - hubR, paintLine)
+        canvas.drawLine(centerX, centerY + hubR, centerX, bottom, paintLine)
+
+        canvas.restoreToCount(clipSave)
+
+        // Quadrant labels
+        val baseTextSize = (halfSide * (this.textSizePercent / 100.0f)).coerceAtLeast(10f * density)
+        val qCenterOff = maxOf(halfSide * 0.50f, hubR * 0.65f + halfSide * 0.25f)
+        val maxLabelW = (halfSide * 0.80f).coerceAtLeast(12f)
+        for (i in 0 until SQUARE_SEGMENTS) {
+            if (i >= segmentValues.size) continue
+            val label = segmentCanvasLabel(i)
+            if (label.isEmpty()) continue
+            val pop = segPopProgress[i]
+            val qx = centerX + if (i == 0 || i == 2) -qCenterOff else qCenterOff
+            val qy = centerY + if (i == 0 || i == 1) -qCenterOff else qCenterOff
+            paintText.color = surfaceRenderer.inkColor(pop, opacity)
+            paintText.setShadowLayer(3f, 0f, 1.5f, surfaceRenderer.shadeColor(0xAA, pop, opacity))
+            paintText.isFakeBoldText = (i == activeIndex)
+            paintText.textSize = baseTextSize.coerceAtMost(halfSide * 0.36f)
+            val fitted = ellipsizeWithFallback(label, paintText, maxLabelW)
+            drawSingleLineCentered(canvas, fitted, qx, qy, paintText)
+        }
+
+        // Center hub: Toggle shows × close icon; Hold (normal expanded) shows opener label/glyph only (no key preview overlap)
+        if (hubR > 2f) {
+            val hubPressed = isToggleOverlay && toggleSession.centerPressedVisual
+            paintSlice.color = if (hubPressed) whiteOf(DeckGlass.HELD) else Color.argb((190 * opacity).toInt(), 20, 22, 28)
+            canvas.drawCircle(centerX, centerY, hubR, paintSlice)
+            paintLine.strokeWidth = maxOf(1f, density)
+            paintLine.color = whiteOf(if (hubPressed) 0.55f else 0.25f)
+            canvas.drawCircle(centerX, centerY, hubR, paintLine)
+
+            if (isToggleOverlay || wheelInteraction == WheelPadGeometry.WheelInteraction.TOGGLE) {
+                drawCloseCross(canvas, centerX, centerY, hubR, density, surfaceRenderer.inkColor(if (hubPressed) 1f else 0f, opacity))
+            } else if (!isEditPreview && isWheelActive) {
+                val hubInk = surfaceRenderer.inkColor(0f, opacity)
+                if (centerText.isNotEmpty()) {
+                    paintCenterText.setColor(hubInk)
+                    val tSize = (hubR * 2f) * (this.triggerTextSizePercent / 100.0f)
+                    paintCenterText.setShadowLayer(Math.max(2f, thick * 0.35f), 0f, 1.5f, surfaceRenderer.shadeColor(0x99, 0f, opacity))
+                    drawFittedCenterText(canvas, centerText, centerX, centerY, hubR, tSize, paintCenterText)
+                } else {
+                    drawTriggerGlyph(canvas, centerX, centerY, hubR, density, hubInk)
+                }
+            }
+        }
+
+        canvas.restore()
+
+        if (needNextFrame) {
+            postOnAnimation { invalidateWheel() }
+        }
+    }
+
+    private fun drawFullWheel(canvas: Canvas, centerX: Float, centerY: Float, isToggleOverlay: Boolean) {
+        val currentMode = elementController.getMode()
+
+        // 轮盘尺寸始终由 this.diameter 决定（与 View 触发尺寸彻底解耦）
+        val wheelRadius = this.diameter / 2.0f
+        val popOutMax = Math.min(12f, wheelRadius * 0.055f)
+        val fillOuterRadius = Math.max(0f, wheelRadius - popOutMax - thick)
+        val fillInnerRadius = getEffectiveHubRadiusPx(fillOuterRadius, isToggleOverlay)
+
+        val isEditPreview = currentMode === ElementController.Mode.Edit
+        val needNextFrame = stepAnimations(isEditPreview)
 
         canvas.save()
         val scale = 0.86f + 0.14f * popupAnimProgress
@@ -543,15 +793,11 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         for (i in 0 until segmentCount) {
             if (i >= segmentValues.size) continue
+            val displayName = segmentCanvasLabel(i)
+            if (displayName.isEmpty()) continue
             val pop = segPopProgress[i]
             val startAngle = WheelPadGeometry.segmentStartAngleDegrees(i, segmentCount, alignSegmentEdge) + halfGap
             val textAngle = WheelPadGeometry.segmentStartAngleDegrees(i, segmentCount, alignSegmentEdge) + sweepAngle / 2.0f
-
-            val displayName = if (i < segmentNames.size && segmentNames[i].isNotEmpty()) {
-                segmentNames[i]
-            } else {
-                getDisplayStringForValue(segmentValues[i])
-            }
 
             paintText.color = surfaceRenderer.inkColor(pop, opacity)
             paintText.setShadowLayer(3f, 0f, 1.5f, surfaceRenderer.shadeColor(0xAA, pop, opacity))
@@ -578,26 +824,25 @@ class WheelPad(attributesMap: Map<String, Any>,
             )
         }
 
-        // 5. 中心预览文字
-        val showCenterTextInNormalMode = isPopupMode && activeIndex != -1 &&
-            currentMode === ElementController.Mode.Normal
-        if (showCenterTextInNormalMode || isEditPreview) {
-            val displayName: String
-            if (showCenterTextInNormalMode && activeIndex < segmentValues.size) {
-                if (activeIndex < segmentNames.size && segmentNames[activeIndex].isNotEmpty()) {
-                    displayName = segmentNames[activeIndex]
-                } else {
-                    displayName = getDisplayStringForValue(segmentValues[activeIndex])
-                }
-            } else {
-                displayName = context.getString(R.string.crown_preview)
+        // 5. Center hub: Toggle shows × close icon; Hold (normal expanded) shows opener label/glyph only (no key preview overlap)
+        val showToggleClose = isToggleOverlay || wheelInteraction == WheelPadGeometry.WheelInteraction.TOGGLE
+        if (showToggleClose && innerDiscR > 10f) {
+            val hubPressed = isToggleOverlay && toggleSession.centerPressedVisual
+            if (hubPressed) {
+                paintSlice.color = whiteOf(DeckGlass.HELD)
+                canvas.drawCircle(centerX, centerY, innerDiscR, paintSlice)
             }
-
-            paintCenterText.setColor(surfaceRenderer.inkColor(0f, opacity))
-            val centerTextSize = fillInnerRadius * 2f * (this.centerTextSizePercent / 100.0f)
-            paintCenterText.setShadowLayer(Math.max(2f, centerTextSize * 0.06f), 0f,
-                Math.max(1f, centerTextSize * 0.04f), surfaceRenderer.shadeColor(0x99, 0f, opacity))
-            drawFittedCenterText(canvas, displayName, centerX, centerY, innerDiscR, centerTextSize, paintCenterText)
+            drawCloseCross(canvas, centerX, centerY, innerDiscR, density, surfaceRenderer.inkColor(if (hubPressed) 1f else 0f, opacity))
+        } else if (!showToggleClose && !isEditPreview && isWheelActive && innerDiscR > 10f) {
+            val hubInk = surfaceRenderer.inkColor(0f, opacity)
+            if (centerText.isNotEmpty()) {
+                paintCenterText.setColor(hubInk)
+                val tSize = (innerDiscR * 2f) * (this.triggerTextSizePercent / 100.0f)
+                paintCenterText.setShadowLayer(Math.max(2f, thick * 0.35f), 0f, 1.5f, surfaceRenderer.shadeColor(0x99, 0f, opacity))
+                drawFittedCenterText(canvas, centerText, centerX, centerY, innerDiscR, tSize, paintCenterText)
+            } else {
+                drawTriggerGlyph(canvas, centerX, centerY, innerDiscR, density, hubInk)
+            }
         }
 
         canvas.restore()
@@ -1039,11 +1284,223 @@ class WheelPad(attributesMap: Map<String, Any>,
         canvas.drawText(l2, cx, baseCenter + lineStep / 2.0f, paint)
     }
 
+    private fun cancelPendingHoldRelease(releaseNow: Boolean) {
+        val pending = pendingHoldReleaseRunnable
+        if (pending != null) {
+            elementController.getHandler().removeCallbacks(pending)
+            pendingHoldReleaseRunnable = null
+        }
+        if (pendingPulseSliceHandlers.isNotEmpty()) {
+            val sliceHandlers = pendingPulseSliceHandlers
+            pendingPulseSliceHandlers = emptyList()
+            for (i in sliceHandlers.indices.reversed()) {
+                sliceHandlers[i].sendEvent(false)
+            }
+        }
+        if (releaseNow) {
+            releaseOpenerKeyNow()
+        }
+    }
+
+    private fun pressOpenerKey() {
+        cancelPendingHoldRelease(releaseNow = false)
+        if (openerHeld) return
+        val handlers = getHandlersForValueNow(openerValue)
+        if (handlers.isEmpty()) return
+        openerHeld = true
+        activeOpenerHandlers = handlers
+        for (handler in handlers) {
+            handler.sendEvent(true)
+        }
+    }
+
+    private fun releaseOpenerKeyNow() {
+        val pending = pendingHoldReleaseRunnable
+        if (pending != null) {
+            elementController.getHandler().removeCallbacks(pending)
+            pendingHoldReleaseRunnable = null
+        }
+        if (!openerHeld) return
+        val handlers = activeOpenerHandlers
+        activeOpenerHandlers = emptyList()
+        openerHeld = false
+        for (i in handlers.indices.reversed()) {
+            handlers[i].sendEvent(false)
+        }
+    }
+
     override fun onModeChanged(newMode: ElementController.Mode) {
         super.onModeChanged(newMode)
         if (newMode !== ElementController.Mode.Normal) {
+            cancelPendingHoldRelease(releaseNow = true)
+            closeToggleOverlay()
             resetWheelState()
             releaseHeldHandlers()
+            releaseOpenerKeyNow()
+        }
+    }
+
+    override fun releaseLatchedInput() {
+        cancelPendingHoldRelease(releaseNow = true)
+        closeToggleOverlay()
+        resetWheelState()
+        releaseHeldHandlers()
+        releaseOpenerKeyNow()
+    }
+
+    private fun resolveExpandedIndex(dx: Float, dy: Float, isToggleOverlay: Boolean): Int {
+        val outerR = getWheelFillOuterRadius()
+        val hubR = getEffectiveHubRadiusPx(outerR, isToggleOverlay)
+        return if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) {
+            WheelPadGeometry.quadrantIndexForVector(
+                dx = dx,
+                dy = dy,
+                halfWidth = outerR,
+                halfHeight = outerR,
+                centerDeadzoneRadius = hubR,
+                requireInsideBounds = isToggleOverlay || !isCollapsedMode(),
+            )
+        } else {
+            val dist = Math.hypot(dx.toDouble(), dy.toDouble())
+            if (dist <= hubR) -1
+            else if ((isToggleOverlay || !isCollapsedMode()) && dist > outerR) -1
+            else WheelPadGeometry.segmentIndexForVector(dx, dy, segmentCount, alignSegmentEdge)
+        }
+    }
+
+    private fun updateHoveredGroup(index: Int) {
+        hoveredGroupButton = null
+        if (index in segmentValues.indices) {
+            val value = segmentValues[index]
+            if (value.startsWith(GROUP_KEY)) {
+                val groupId = value.substring(2).toLongOrNull()
+                val element = groupId?.let(elementController::findElementById)
+                if (element is GroupButton) hoveredGroupButton = element
+            }
+        }
+    }
+
+    private fun openToggleOverlay() {
+        val (ex, ey) = computeExpandCenter()
+        val size = clampWheelDiameter(this.diameter)
+        val params = FrameLayout.LayoutParams(size, size).apply {
+            leftMargin = (ex - size / 2f).toInt()
+            topMargin = (ey - size / 2f).toInt()
+        }
+        val overlay = toggleOverlayView ?: ToggleOverlayView(context).also { toggleOverlayView = it }
+        isWheelActive = true
+        popupAnimProgress = if (animationsEnabled()) 0.0f else 1.0f
+        lastAnimTimestamp = 0L
+        elementController.attachTransientOverlay(overlay, params)
+        pressOpenerKey()
+        elementController.buttonVibrator()
+        invalidateWheel()
+    }
+
+    private fun closeToggleOverlay() {
+        toggleSession.reset()
+        toggleOverlayView?.let { elementController.removeTransientOverlay(it) }
+        if (isWheelActive) {
+            isWheelActive = false
+        }
+        activeIndex = -1
+        hoveredGroupButton = null
+        releaseHeldHandlers()
+        releaseOpenerKeyNow()
+        invalidateWheel()
+    }
+
+    private inner class ToggleOverlayView(context: Context) : View(context) {
+        override fun onDraw(canvas: Canvas) {
+            if (!isWheelActive || wheelInteraction != WheelPadGeometry.WheelInteraction.TOGGLE) return
+            elementController.overPictureView(this) {
+                drawExpandedMenu(canvas, width / 2.0f, height / 2.0f, isToggleOverlay = true)
+            }
+            if (previewGroupChildren) {
+                val hovered = hoveredGroupButton
+                if (hovered != null) {
+                    for (childId in hovered.getChildIds()) {
+                        val child = elementController.findElementById(childId) ?: continue
+                        canvas.save()
+                        canvas.translate((child.left - this.left).toFloat(), (child.top - this.top).toFloat())
+                        child.onElementDraw(canvas)
+                        canvas.restore()
+                    }
+                }
+            }
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (elementController.getMode() !== ElementController.Mode.Normal ||
+                !toggleSession.expanded ||
+                wheelInteraction != WheelPadGeometry.WheelInteraction.TOGGLE
+            ) {
+                return false
+            }
+            val cx = width / 2.0f
+            val cy = height / 2.0f
+            val dx = event.x - cx
+            val dy = event.y - cy
+            val outerR = getWheelFillOuterRadius()
+            val hubR = getEffectiveHubRadiusPx(outerR, isToggleOverlay = true)
+            val dist = Math.hypot(dx.toDouble(), dy.toDouble())
+            val inCenterHub = dist <= hubR
+            val insideMenu = if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) {
+                Math.abs(dx) <= outerR && Math.abs(dy) <= outerR
+            } else {
+                dist <= outerR
+            }
+            val sliceIndex = if (inCenterHub || !insideMenu) -1 else resolveExpandedIndex(dx, dy, isToggleOverlay = true)
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (!insideMenu && !inCenterHub) return false
+                    toggleSession.onOverlayDown(inCenterHub, sliceIndex)
+                    activeIndex = toggleSession.activeSliceIndex
+                    if (!inCenterHub && activeIndex != -1) {
+                        elementController.buttonVibrator()
+                        lastPointerAngleDeg = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                    }
+                    updateHoveredGroup(activeIndex)
+                    updateSendingState()
+                    invalidateWheel()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    toggleSession.onOverlayMove(inCenterHub, sliceIndex)
+                    activeIndex = toggleSession.activeSliceIndex
+                    if (activeIndex != -1) {
+                        lastPointerAngleDeg = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                    }
+                    updateHoveredGroup(activeIndex)
+                    updateSendingState()
+                    invalidateWheel()
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val result = toggleSession.onOverlayUp(inCenterHub)
+                    if (result.shouldClose) {
+                        elementController.buttonReleased()
+                        closeToggleOverlay()
+                    } else {
+                        if (activeIndex != -1) elementController.buttonReleased()
+                        activeIndex = result.activeSliceIndex
+                        updateHoveredGroup(-1)
+                        updateSendingState()
+                        invalidateWheel()
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    toggleSession.onOverlayCancel()
+                    activeIndex = -1
+                    updateHoveredGroup(-1)
+                    updateSendingState()
+                    invalidateWheel()
+                    return true
+                }
+                else -> return true
+            }
         }
     }
 
@@ -1052,9 +1509,30 @@ class WheelPad(attributesMap: Map<String, Any>,
             return true
         }
 
-        if (!isPopupMode) {
-            handleDirectModeTouchEvent(event)
-            return true
+        if (wheelInteraction == WheelPadGeometry.WheelInteraction.TOGGLE) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val dx = event.x - width / 2.0f
+                    val dy = event.y - height / 2.0f
+                    if (Math.hypot(dx.toDouble(), dy.toDouble()) > getTriggerRadius()) return false
+                    when (toggleSession.onTriggerDown(popupAtScreenCenter)) {
+                        WheelPadInteractionLogic.TriggerResult.OPEN -> {
+                            openToggleOverlay()
+                            return true
+                        }
+                        WheelPadInteractionLogic.TriggerResult.CLOSE -> {
+                            closeToggleOverlay()
+                            return true
+                        }
+                        WheelPadInteractionLogic.TriggerResult.NONE -> return false
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    toggleSession.onTriggerUpOrCancel()
+                    return true
+                }
+                else -> return toggleSession.openingTouchActive
+            }
         }
 
         if (isWheelActive) {
@@ -1073,102 +1551,77 @@ class WheelPad(attributesMap: Map<String, Any>,
         return false
     }
 
-    private fun handleDirectModeTouchEvent(event: MotionEvent) {
-        val action = event.actionMasked
-        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-            if (action == MotionEvent.ACTION_DOWN) {
-                elementController.buttonVibrator()
-            }
-            val dx = event.x - width / 2.0f
-            val dy = event.y - height / 2.0f
-            val distance = Math.hypot(dx.toDouble(), dy.toDouble())
-
-            val outerRadius = getWheelFillOuterRadius()
-            val innerRadius = getWheelInnerRadiusPx()
-
-            if (distance > innerRadius && distance < outerRadius) {
-                activeIndex = WheelPadGeometry.segmentIndexForVector(dx, dy, segmentCount, alignSegmentEdge)
-                lastPointerAngleDeg = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
-            } else {
-                activeIndex = -1
-            }
-        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            if (activeIndex != -1 && action == MotionEvent.ACTION_UP) elementController.buttonReleased()
-            activeIndex = -1
-        }
-        updateSendingState()
-        invalidateWheel()
-    }
-
     private fun handlePopupModeTouchEvent(event: MotionEvent) {
         val dx = event.x - width / 2.0f
         val dy = event.y - height / 2.0f
-        val distance = Math.hypot(dx.toDouble(), dy.toDouble())
         val triggerRadius = getTriggerRadius()
-        // 原地模式的触发半径本身就是 max(10f, 轮盘内圈)，统一用它做选区边界，
-        // 避免内圈设 0% 时触发圆内部（0~10px）被误判为选中扇区。
-        val segmentInnerRadius = triggerRadius
+        val (ex, ey) = computeExpandCenter()
+        val touchCanvasX = getElementCentralX() + dx
+        val touchCanvasY = getElementCentralY() + dy
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (distance <= triggerRadius) {
+                if (Math.hypot(dx.toDouble(), dy.toDouble()) <= triggerRadius) {
                     isWheelActive = true
-                    popupAnimProgress = 0.0f
-                    // 复位时间戳，否则首帧 dt 会被夹到上限，弹出动画一帧就结束了。
+                    popupAnimProgress = if (animationsEnabled()) 0.0f else 1.0f
                     lastAnimTimestamp = 0L
+                    holdSession.onDown(touchCanvasX, touchCanvasY, ex, ey, touchSlopPx)
+                    pressOpenerKey()
                     elementController.buttonVibrator()
                     invalidateWheel()
                 }
             }
             MotionEvent.ACTION_MOVE -> {
                 if (isWheelActive) {
-                    hoveredGroupButton = null
-                    lastPointerAngleDeg = Math.toDegrees(Math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
-
-                    if (distance > segmentInnerRadius) {
-                        activeIndex = WheelPadGeometry.segmentIndexForVector(dx, dy, segmentCount, alignSegmentEdge)
-
-                        if (activeIndex != -1 && activeIndex < segmentValues.size) {
-                            val value = segmentValues[activeIndex]
-                            if (value.startsWith("gb")) {
-                                try {
-                                    val groupId = value.substring(2).toLong()
-                                    val element = elementController.findElementById(groupId)
-                                    if (element is GroupButton) {
-                                        hoveredGroupButton = element as GroupButton
-                                    }
-                                } catch (e: Exception) {
-                                    hoveredGroupButton = null
-                                }
-                            }
-                        }
-                    } else {
-                        activeIndex = -1
+                    val selected = holdSession.onMove(touchCanvasX, touchCanvasY) { relX, relY ->
+                        resolveExpandedIndex(relX, relY, isToggleOverlay = false)
                     }
+                    activeIndex = selected
+                    if (holdSession.movedPastSlop) {
+                        lastPointerAngleDeg = Math.toDegrees(
+                            Math.atan2((touchCanvasY - ey).toDouble(), (touchCanvasX - ex).toDouble())
+                        ).toFloat()
+                    }
+                    updateHoveredGroup(activeIndex)
                     invalidateWheel()
                 }
             }
             MotionEvent.ACTION_UP -> {
                 if (isWheelActive) elementController.buttonReleased()
-                if (isWheelActive && activeIndex != -1 && activeIndex < segmentValues.size) {
-                    val value = segmentValues[activeIndex]
+                val selected = holdSession.onUp()
+                if (isWheelActive && selected in segmentValues.indices) {
+                    val value = segmentValues[selected]
                     val handlers = getHandlersForValueNow(value)
 
-                    for (handler in handlers) {
-                        handler.sendEvent(true)
-                    }
-
-                    if (!handlers.isEmpty()) {
-                        elementController.getHandler().postDelayed({
-                            for (i in handlers.indices.reversed()) {
-                                handlers[i].sendEvent(false)
+                    if (handlers.isNotEmpty()) {
+                        for (handler in handlers) {
+                            handler.sendEvent(true)
+                        }
+                        pendingPulseSliceHandlers = handlers
+                        val releaseTask = Runnable {
+                            pendingHoldReleaseRunnable = null
+                            val toRelease = pendingPulseSliceHandlers
+                            pendingPulseSliceHandlers = emptyList()
+                            for (i in toRelease.indices.reversed()) {
+                                toRelease[i].sendEvent(false)
                             }
-                        }, 30L)
+                            releaseOpenerKeyNow()
+                        }
+                        pendingHoldReleaseRunnable = releaseTask
+                        elementController.getHandler().postDelayed(releaseTask, 30L)
+                    } else {
+                        releaseOpenerKeyNow()
                     }
+                } else {
+                    releaseOpenerKeyNow()
                 }
                 resetWheelState()
             }
-            MotionEvent.ACTION_CANCEL -> resetWheelState()
+            MotionEvent.ACTION_CANCEL -> {
+                holdSession.onCancel()
+                cancelPendingHoldRelease(releaseNow = true)
+                resetWheelState()
+            }
         }
     }
 
@@ -1176,6 +1629,7 @@ class WheelPad(attributesMap: Map<String, Any>,
         isWheelActive = false
         activeIndex = -1
         hoveredGroupButton = null
+        holdSession.reset()
         invalidateWheel()
     }
 
@@ -1207,38 +1661,76 @@ class WheelPad(attributesMap: Map<String, Any>,
         }
     }
 
-    override fun kind() = Inspector.Kind(R.string.deck_add_wheel, R.drawable.gl_ic_refresh)
+    private fun sectionLabel(index: Int): String = if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) {
+        when (index) {
+            0 -> context.getString(R.string.wheel_quad_top_left)
+            1 -> context.getString(R.string.wheel_quad_top_right)
+            2 -> context.getString(R.string.wheel_quad_bottom_left)
+            else -> context.getString(R.string.wheel_quad_bottom_right)
+        }
+    } else {
+        context.getString(R.string.wheel_section_title, index + 1)
+    }
+
+    override fun kind() = if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) {
+        Inspector.Kind(R.string.deck_add_square_menu, R.drawable.gl_ic_grid)
+    } else {
+        Inspector.Kind(R.string.deck_add_circle_menu, R.drawable.gl_ic_refresh)
+    }
 
     override fun Inspector.describe() {
+        follow { wheelShape to wheelInteraction }
         card(R.string.deck_in_basic) {
-            words(R.string.layout_page_wheel_pad_text_c814c, { centerText }, { context.getString(R.string.layout_page_wheel_pad_hint_84265) }) { setCenterText(it) }
-            whenever({ isPopupMode }) {
-                switch(R.string.layout_page_wheel_pad_text_43868, get = { popupAtScreenCenter }) {
-                    popupAtScreenCenter = it
-                    syncViewSizeForCurrentMode()
-                    invalidateWheel()
-                }
-                switch(R.string.layout_page_wheel_pad_text_91286, get = { previewGroupChildren }) { previewGroupChildren = it }
+            pick(
+                R.string.wheel_shape_title,
+                listOf(R.string.wheel_shape_circle, R.string.wheel_shape_square4),
+                { if (wheelShape == WheelPadGeometry.WheelShape.SQUARE4) 1 else 0 }
+            ) { setWheelShape(if (it == 1) WheelPadGeometry.WheelShape.SQUARE4 else WheelPadGeometry.WheelShape.CIRCLE) }
+            pick(
+                R.string.wheel_interaction_title,
+                listOf(R.string.wheel_interaction_hold, R.string.wheel_interaction_toggle),
+                { if (wheelInteraction == WheelPadGeometry.WheelInteraction.TOGGLE) 1 else 0 }
+            ) {
+                setWheelInteraction(
+                    if (it == 1) WheelPadGeometry.WheelInteraction.TOGGLE else WheelPadGeometry.WheelInteraction.HOLD
+                )
             }
-        }
-        card(R.string.deck_in_slices) {
-            number(R.string.apptext_pg_wheel_pad_163a1, 2..MOST_SEGMENTS, { segmentCount }) { setSegmentCount(it) }
-            pick(R.string.wheel_alignment_title, listOf(R.string.deck_in_align_middle, R.string.deck_in_align_edge), { if (alignSegmentEdge) 1 else 0 }) {
-                alignSegmentEdge = it == 1
+            key(
+                context.getString(R.string.wheel_opener_key),
+                { openerValue },
+                onRemove = { once { setOpenerValue(null) } }
+            ) { picked, _ -> setOpenerValue(if (picked == NO_KEY) null else picked) }
+            note { context.getString(R.string.wheel_opener_key_hint) }
+            words(R.string.layout_page_wheel_pad_text_c814c, { centerText }, { context.getString(R.string.wheel_opener_name_hint) }) { setCenterText(it) }
+            switch(R.string.layout_page_wheel_pad_text_43868, get = { popupAtScreenCenter }) {
+                popupAtScreenCenter = it
+                syncViewSizeForCurrentMode()
                 invalidateWheel()
             }
-            note { context.getString(R.string.deck_in_slices_hint) }
-            for (i in 0 until MOST_SEGMENTS) whenever({ i < segmentCount }) {
-                choose(context.getString(R.string.wheel_section_title, i + 1), { segmentTitle(i) }, icon = R.drawable.gl_ic_chev) { open(i + 1) }
+            switch(R.string.layout_page_wheel_pad_text_91286, get = { previewGroupChildren }) { previewGroupChildren = it }
+        }
+        card(R.string.deck_in_slices) {
+            if (wheelShape == WheelPadGeometry.WheelShape.CIRCLE) {
+                number(R.string.apptext_pg_wheel_pad_163a1, 2..MOST_SEGMENTS, { segmentCount }) { setSegmentCount(it) }
+                pick(R.string.wheel_alignment_title, listOf(R.string.deck_in_align_middle, R.string.deck_in_align_edge), { if (alignSegmentEdge) 1 else 0 }) {
+                    alignSegmentEdge = it == 1
+                    invalidateWheel()
+                }
+                note { context.getString(R.string.deck_in_slices_hint) }
+                for (i in 0 until MOST_SEGMENTS) whenever({ i < segmentCount }) {
+                    choose(sectionLabel(i), { segmentTitle(i) }, icon = R.drawable.gl_ic_chev) { open(i + 1) }
+                }
+            } else {
+                for (i in 0 until SQUARE_SEGMENTS) {
+                    choose(sectionLabel(i), { segmentTitle(i) }, icon = R.drawable.gl_ic_chev) { open(i + 1) }
+                }
             }
         }
         card(R.string.deck_size_title, beside = true) {
             number(R.string.deck_in_diameter, { WHEEL_MIN_DIAMETER }, { reach(minOf(widthMax, heightMax), diameter) }, { diameter },
                 most = { minOf(widthMax, heightMax) }) { setDiameter(it) }
             number(R.string.deck_in_hub, 0..90, { innerRadiusPercent }, { "$it%" }) { setInnerRadiusPercent(it) }
-            whenever({ isPopupMode && popupAtScreenCenter }) {
-                number(R.string.deck_in_opener, { TRIGGER_MIN_DIAMETER }, { minOf(TRIGGER_MAX_DIAMETER, widthMax, heightMax) }, { triggerDiameter }) { setTriggerDiameter(it) }
-            }
+            number(R.string.deck_in_opener, { TRIGGER_MIN_DIAMETER }, { minOf(TRIGGER_MAX_DIAMETER, widthMax, heightMax) }, { triggerDiameter }) { setTriggerDiameter(it) }
             opacity()
             glass()
         }
@@ -1249,15 +1741,9 @@ class WheelPad(attributesMap: Map<String, Any>,
                 textSizePercent = it
                 invalidateWheel()
             }
-            whenever({ isPopupMode }) {
-                number(R.string.deck_in_hub_text, 10..150, { centerTextSizePercent }, { "$it%" }) {
-                    centerTextSizePercent = it
-                    invalidateWheel()
-                }
-                number(R.string.deck_in_opener_text, 5..150, { triggerTextSizePercent }, { "$it%" }) {
-                    triggerTextSizePercent = it
-                    invalidateWheel()
-                }
+            number(R.string.deck_in_opener_text, 5..150, { triggerTextSizePercent }, { "$it%" }) {
+                triggerTextSizePercent = it
+                invalidateWheel()
             }
             styles()
         }
@@ -1265,10 +1751,10 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     // --- The settings of one slice; those from GROUPS on choose a group for it ---
 
-    override fun hasPart(part: Int): Boolean = part % GROUPS in 1..segmentCount
+    override fun hasPart(part: Int): Boolean = part % GROUPS in 1..effectiveSegmentCount()
 
     override fun partTitle(part: Int): CharSequence =
-        if (part > GROUPS) context.getString(R.string.wheel_select_group_title) else context.getString(R.string.wheel_section_title, part)
+        if (part > GROUPS) context.getString(R.string.wheel_select_group_title) else sectionLabel(part - 1)
 
     override fun Inspector.describePart(part: Int) {
         val i = part % GROUPS - 1
@@ -1317,6 +1803,15 @@ class WheelPad(attributesMap: Map<String, Any>,
         }
     }
 
+    /** Text drawn on the menu canvas; unassigned slices stay blank. */
+    private fun segmentCanvasLabel(index: Int): String {
+        val customName = segmentNames.getOrNull(index)
+        if (!customName.isNullOrEmpty()) return customName
+        val value = segmentValues.getOrNull(index)
+        if (value.isNullOrEmpty() || value == NO_KEY) return ""
+        return getDisplayStringForValue(value)
+    }
+
     /** What a slice is called and what it sends. */
     private fun segmentTitle(i: Int): String {
         val name = segmentNames.getOrNull(i).orEmpty()
@@ -1338,11 +1833,12 @@ class WheelPad(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_WIDTH, viewSize)
         contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, viewSize)
         contentValues.put(COLUMN_STRING_ELEMENT_TEXT, this.centerText)
+        contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, this.openerValue ?: "")
         contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
         contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
         contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-        contentValues.put(COLUMN_INT_ELEMENT_MODE, segmentCount)
+        contentValues.put(COLUMN_INT_ELEMENT_MODE, effectiveSegmentCount())
         contentValues.put(COLUMN_INT_ELEMENT_SENSE, innerRadiusPercent)
         contentValues.put(COLUMN_INT_ELEMENT_FLAG1, if (popupAtScreenCenter) 1 else 0)
 
@@ -1353,20 +1849,60 @@ class WheelPad(attributesMap: Map<String, Any>,
         elementController.updateElement(elementId!!, contentValues)
     }
 
+    protected fun setWheelShape(shape: WheelPadGeometry.WheelShape) {
+        if (wheelShape == shape) return
+        closeToggleOverlay()
+        wheelShape = shape
+        if (shape == WheelPadGeometry.WheelShape.SQUARE4) {
+            if (segmentValues.size < SQUARE_SEGMENTS) {
+                WheelPadBindings.resize(segmentValues, segmentNames, SQUARE_SEGMENTS)
+            }
+        } else {
+            val target = maxOf(segmentCount, 2)
+            if (segmentValues.size < target) {
+                WheelPadBindings.resize(segmentValues, segmentNames, target)
+            }
+        }
+        invalidateWheel()
+        updatePage()
+    }
+
+    protected fun setWheelInteraction(interaction: WheelPadGeometry.WheelInteraction) {
+        if (wheelInteraction == interaction) return
+        cancelPendingHoldRelease(releaseNow = true)
+        closeToggleOverlay()
+        releaseOpenerKeyNow()
+        wheelInteraction = interaction
+        syncViewSizeForCurrentMode()
+        invalidateWheel()
+        updatePage()
+    }
+
+    protected fun setOpenerValue(value: String?) {
+        val normalized = value?.takeIf { it.isNotEmpty() && it != NO_KEY }
+        if (openerValue == normalized) return
+        cancelPendingHoldRelease(releaseNow = true)
+        openerValue = normalized
+        updatePage()
+    }
+
     protected fun setDiameter(newDiameter: Int) {
         this.diameter = clampWheelDiameter(newDiameter)
+        refreshWheelToTriggerRatio()
         syncViewSizeForCurrentMode()
         invalidateWheel()
     }
 
     protected fun setTriggerDiameter(newTriggerDiameter: Int) {
         this.triggerDiameter = clampTriggerDiameter(newTriggerDiameter)
+        refreshWheelToTriggerRatio()
         syncViewSizeForCurrentMode()
         invalidateWheel()
     }
 
     /** Next to what [Element] keeps there; the old colours of the letters stay as they are. */
     private fun putExtras() {
+        val count = maxOf(segmentCount, effectiveSegmentCount())
         setCrownExtra("textSizePercent", this.textSizePercent)
         setCrownExtra("centerTextSizePercent", this.centerTextSizePercent)
         setCrownExtra("triggerTextSizePercent", this.triggerTextSizePercent)
@@ -1375,8 +1911,10 @@ class WheelPad(attributesMap: Map<String, Any>,
             if (this.alignSegmentEdge) SEGMENT_ALIGNMENT_EDGE else SEGMENT_ALIGNMENT_CENTER)
         setCrownExtra(EXTRA_WHEEL_DIAMETER, this.diameter)
         setCrownExtra(EXTRA_TRIGGER_DIAMETER, this.triggerDiameter)
+        setCrownExtra(EXTRA_WHEEL_SHAPE, this.wheelShape.wire)
+        setCrownExtra(EXTRA_WHEEL_INTERACTION, this.wheelInteraction.wire)
         // 名称单独存 JSON 数组，避免用户输入逗号把 element_value 的分区结构撑坏
-        setCrownExtra(EXTRA_SEGMENT_NAMES, List(segmentCount) { segmentNames.getOrElse(it) { "" } })
+        setCrownExtra(EXTRA_SEGMENT_NAMES, List(count) { segmentNames.getOrElse(it) { "" } })
     }
 
     /** element_value 只存纯键位，空位保留为空串，保证索引与分区一一对应。 */
@@ -1392,6 +1930,7 @@ class WheelPad(attributesMap: Map<String, Any>,
         segmentNames = namesBefore.toMutableList()
         WheelPadBindings.resize(segmentValues, segmentNames, count)
         invalidateWheel()
+        updatePage()
     }
 
     protected fun setSegmentValue(index: Int, value: String?) {
@@ -1408,8 +1947,12 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     override fun updateCanvasBounds(canvasW: Int, canvasH: Int) {
         if (canvasW <= 0 || canvasH <= 0) return
+        val sizeChanged = canvasW != screenWidth || canvasH != screenHeight
         screenWidth = canvasW
         screenHeight = canvasH
+        if (sizeChanged && toggleSession.expanded) {
+            closeToggleOverlay()
+        }
         super.updateCanvasBounds(canvasW, canvasH)
     }
 
@@ -1417,13 +1960,44 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     override fun maxHeightForCanvas(canvasH: Int): Int = canvasH
 
+    private fun effectiveTriggerBounds(): IntRange {
+        val maxWheel = minOf(widthMax, heightMax).coerceAtLeast(WHEEL_MIN_DIAMETER)
+        val maxTrigger = minOf(TRIGGER_MAX_DIAMETER, maxWheel).coerceAtLeast(TRIGGER_MIN_DIAMETER)
+        return WheelPadGeometry.proportionalTriggerRange(
+            wheelToTriggerRatio = wheelToTriggerRatio,
+            minTrigger = TRIGGER_MIN_DIAMETER,
+            maxTrigger = maxTrigger,
+            minWheel = WHEEL_MIN_DIAMETER,
+            maxWheel = maxWheel,
+        )
+    }
+
+    override fun leastWidth(startWidth: Int, startHeight: Int): Int {
+        val bounds = effectiveTriggerBounds()
+        return maxOf(super.leastWidth(startWidth, startHeight), bounds.first).coerceAtMost(bounds.last)
+    }
+
+    override fun getSliderWidthLimit(startWidth: Int, startHeight: Int): Int {
+        val bounds = effectiveTriggerBounds()
+        return bounds.last.coerceAtLeast(getElementWidth())
+    }
+
     override fun onCornerResized(newWidth: Int, newHeight: Int) {
         val size = minOf(newWidth, newHeight)
-        if (isPopupMode && popupAtScreenCenter) {
-            setTriggerDiameter(size)
-        } else {
-            setDiameter(size)
-        }
+        val maxWheel = minOf(widthMax, heightMax).coerceAtLeast(WHEEL_MIN_DIAMETER)
+        val maxTrigger = minOf(TRIGGER_MAX_DIAMETER, maxWheel).coerceAtLeast(TRIGGER_MIN_DIAMETER)
+        val (newTrigger, newWheel) = WheelPadGeometry.scaleProportionally(
+            targetTrigger = size,
+            wheelToTriggerRatio = wheelToTriggerRatio,
+            minTrigger = TRIGGER_MIN_DIAMETER,
+            maxTrigger = maxTrigger,
+            minWheel = WHEEL_MIN_DIAMETER,
+            maxWheel = maxWheel,
+        )
+        this.triggerDiameter = newTrigger
+        this.diameter = newWheel
+        syncViewSizeForCurrentMode()
+        invalidateWheel()
     }
 
     override fun getCrownStyle(): CrownElementStyle = super.getCrownStyle().copy(textSizePercent = textSizePercent)
@@ -1446,8 +2020,6 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     protected fun setCenterText(text: String?) {
         this.centerText = text ?: ""
-        this.isPopupMode = !this.centerText.isEmpty()
-        syncViewSizeForCurrentMode()
         invalidateWheel()
     }
 
