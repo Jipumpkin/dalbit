@@ -10,9 +10,10 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import com.limelight.ui.status.Notice
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -35,9 +35,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -117,8 +116,10 @@ import com.limelight.ui.glass.inner
 import com.limelight.ui.glass.leaving
 import com.limelight.ui.glass.melt
 import com.limelight.ui.glass.Question
+import com.limelight.ui.glass.dragsItem
 import com.limelight.ui.glass.question
 import com.limelight.ui.glass.rememberCalm
+import com.limelight.ui.glass.rememberReorder
 import com.limelight.ui.glass.hideSystemStatusBar
 import com.limelight.ui.glass.liquid.InCard
 import com.limelight.ui.glass.liquid.LocalPressSwell
@@ -212,11 +213,6 @@ private val ListTop = 124.dp
 private val ListBottom = 120.dp
 /** A row that gets the focus comes out from under the soft edges, not only from under the bar. */
 private val EdgeRoom = 16.dp
-/** Space around a row inside its item: an item is cut to its own size while it fades, and the shadow of the glass goes on to here. */
-private val RowRoom = 24.dp
-/** The rows below pass over one that goes, and make room for one that comes: it is gone before, and comes after. */
-private val RowComes = tween<Float>(220, delayMillis = 100)
-private val RowGoes = tween<Float>(110)
 
 /** How a card is laid out: all in one line, in two with the buttons in two lines at the end (user, 2026-12-28), or one thing under the other. */
 internal enum class PcLayout { Line, Two, Stack }
@@ -300,43 +296,77 @@ fun PcScreen(
             // The name keeps one width so the columns line up; a small window has less to give it
             val nameWidth = if (maxWidth < 1000.dp) 180.dp else 300.dp
             val pcs = model.pcs
-            val scroll = rememberLazyListState()
+            val scroll = rememberScrollState()
+            val viewport = remember { arrayOfNulls<LayoutCoordinates>(1) }
             // Without the keyboard of the window to add a PC: the list stays where it is behind it. It goes on under the
             // system's bars: cut off beside them, its rows would end in a line.
             val bars = withoutKeyboard().asPaddingValues()
             val side = LocalLayoutDirection.current
             val above = ListTop + bars.calculateTopPadding()
             val below = ListBottom + bars.calculateBottomPadding()
-            // It stays without a PC too: the first one fades in, and the last one out
+            val density = LocalDensity.current
+            val edgeTopPx = with(density) { (above - 24.dp).coerceAtLeast(0.dp).toPx() }
+            val edgeBottomPx = with(density) { (below - 24.dp).coerceAtLeast(0.dp).toPx() }
+            val reorder = rememberReorder(
+                count = pcs.size,
+                scroll = scroll,
+                viewport = { viewport[0] },
+                edgeTopPx = edgeTopPx,
+                edgeBottomPx = edgeBottomPx,
+                onDraggingChange = model::setDragging,
+            ) { from, to ->
+                model.move(from, to)
+            }
+            DisposableEffect(model) { onDispose { model.setDragging(false) } }
+            val anyPopup = page != null || moreOpen || model.adding != null || model.pairing != null || introStage != IntroStage.NONE
+            LaunchedEffect(anyPopup) { if (anyPopup) reorder.cancelActive() }
+
             FocusScrollInsets(above + EdgeRoom, below + EdgeRoom) {
-                LazyColumn(
-                    Modifier.fillMaxSize().focusRequester(list),
-                    state = scroll,
-                    contentPadding = PaddingValues(
-                        start = 24.dp - RowRoom + bars.calculateStartPadding(side), end = 24.dp - RowRoom + bars.calculateEndPadding(side),
-                        top = above - RowRoom, bottom = below - RowRoom,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(14.dp - RowRoom * 2),
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .onPlaced { viewport[0] = it }
+                        .focusRequester(list)
+                        .verticalScroll(scroll)
+                        .padding(
+                            start = 24.dp + bars.calculateStartPadding(side),
+                            end = 24.dp + bars.calculateEndPadding(side),
+                            top = above,
+                            bottom = below,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    items(pcs, key = { it.uuid }) { card ->
-                        Box(Modifier.animateItem(fadeInSpec = RowComes, fadeOutSpec = RowGoes).padding(RowRoom)) {
+                    pcs.forEachIndexed { i, card ->
+                        key(card.uuid) {
                             val own = buttons.getOrPut(card.uuid, ::CardButtons)
+                            val drags = if (pcs.size > 1) Modifier.dragsItem(reorder, i, afterLongPress = true) else Modifier
                             PcRow(
                                 card, layout, nameWidth, actions,
-                                onTap = { if (actions.tapCard(card)) page = CardPage(card, own.menu) },
-                                onMenu = { page = CardPage(card, own.menu) },
+                                onTap = { if (!reorder.wasJustDropped() && actions.tapCard(card)) page = CardPage(card, own.menu) },
+                                onMenu = { if (!reorder.isDragging) page = CardPage(card, own.menu) },
                                 onPower = { button ->
-                                    // A tap that was meant for the button before this one asks nothing either
-                                    val ask = if (card.powerArmed()) actions.asksPower(card) else null
-                                    if (ask != null) page = CardPage(card, button, ask) else actions.power(card)
+                                    if (!reorder.isDragging) {
+                                        // A tap that was meant for the button before this one asks nothing either
+                                        val ask = if (card.powerArmed()) actions.asksPower(card) else null
+                                        if (ask != null) page = CardPage(card, button, ask) else actions.power(card)
+                                    }
                                 },
                                 own,
-                                modifier = Modifier.focusProperties {
-                                    if (card === pcs.firstOrNull()) up = header
-                                    if (card === pcs.lastOrNull()) down = add
+                                drags = drags,
+                                modifier = reorder.item(i).focusProperties {
+                                    if (i == 0) up = header
+                                    if (i == pcs.lastIndex) down = add
                                 },
                             )
                         }
+                    }
+                    if (pcs.size > 1) {
+                        GlassText(
+                            stringResource(R.string.pcs_reorder_hint),
+                            GlassType.Small,
+                            Modifier.padding(start = 8.dp, end = 8.dp, top = 2.dp),
+                            color = GlassColors.T3,
+                        )
                     }
                 }
             }
@@ -350,13 +380,18 @@ fun PcScreen(
                     title = stringResource(R.string.pcs_title),
                     home = true,
                 ) {
-                    HeaderActions(actions, more, onMore = { moreOpen = true }, Modifier.focusRequester(header).focusProperties { down = toList })
+                    HeaderActions(
+                        onSettings = { if (!reorder.isDragging) actions.openSettings() },
+                        more = more,
+                        onMore = { if (!reorder.isDragging) moreOpen = true },
+                        Modifier.focusRequester(header).focusProperties { down = toList },
+                    )
                 }
 
                 Appear(Unit.takeIf { pcs.isEmpty() }, Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)) { BusyPill(stringResource(R.string.pcs_searching)) }
 
                 GlassIconButton(
-                    R.drawable.gl_ic_plus, stringResource(R.string.pcs_add), actions::addPc,
+                    R.drawable.gl_ic_plus, stringResource(R.string.pcs_add), { if (!reorder.isDragging) actions.addPc() },
                     Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = 28.dp)
                         .focusRequester(add).focusProperties { up = toList },
                     size = 60.dp, iconSize = 28.dp,
@@ -387,8 +422,15 @@ fun PcScreen(
                 first = { cancel.takeIf { _ -> it.ask != null } },
                 soon = cardSoon,
             ) { shown ->
-                if (shown.ask == null) CardMenu(shown.card, actions, ask = { page = shown.copy(ask = it) }) { page = null }
-                else CardAsk(shown, cancel, { page = null }, actions)
+                if (shown.ask == null) {
+                    val idx = pcs.indexOfFirst { it.uuid == shown.card.uuid }
+                    CardMenu(
+                        shown.card, actions,
+                        index = idx, total = pcs.size,
+                        onMove = { delta -> model.moveBy(shown.card.uuid, delta) },
+                        ask = { page = shown.copy(ask = it) },
+                    ) { page = null }
+                } else CardAsk(shown, cancel, { page = null }, actions)
             }
             val menu = page?.takeIf { it.ask == null }?.card
             LaunchedEffect(menu) {
@@ -572,10 +614,10 @@ private fun warmTextFieldClasses(context: android.content.Context) {
 }
 
 @Composable
-private fun HeaderActions(actions: PcScreenActions, more: PopupButton, onMore: () -> Unit, modifier: Modifier = Modifier) {
+private fun HeaderActions(onSettings: () -> Unit, more: PopupButton, onMore: () -> Unit, modifier: Modifier = Modifier) {
     // Each on its own: a capsule around them would look like tabs to switch between (user, 2026-12-24)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GlassIconButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), actions::openSettings)
+        GlassIconButton(R.drawable.gl_ic_gear, stringResource(R.string.applist_settings), onSettings)
         GlassIconButton(R.drawable.gl_ic_more_h, stringResource(R.string.applist_more), onMore, menu = more)
     }
 }
@@ -590,6 +632,7 @@ private fun PcRow(
     onMenu: () -> Unit,
     onPower: (PopupButton) -> Unit,
     buttons: CardButtons,
+    drags: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
     val d = card.details
@@ -605,11 +648,13 @@ private fun PcRow(
     CompositionLocalProvider(LocalPressSwell provides PressFeel.beside(8.dp)) { InCard(press) {
         when (layout) {
             PcLayout.Stack -> Column(shell.padding(RowInsetCompact), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    PcIcon(64.dp, RowInsetCompact, dim)
-                    NameAndStatus(card, Modifier.weight(1f), dim)
+                Column(Modifier.fillMaxWidth().then(drags), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        PcIcon(64.dp, RowInsetCompact, dim)
+                        NameAndStatus(card, Modifier.weight(1f), dim)
+                    }
+                    SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
                 }
-                SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     JoinedRow(gap = 8.dp) {
                         PowerButtons(card, actions, buttons, onPower)
@@ -624,11 +669,17 @@ private fun PcRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                PcIcon(84.dp, RowInsetWide, dim)
                 val spare = remember { mutableIntStateOf(0) }
-                Column(Modifier.weight(1f).leaving(spare), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    NameAndStatus(card, Modifier.fillMaxWidth(), dim)
-                    SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
+                Row(
+                    Modifier.weight(1f).then(drags),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    PcIcon(84.dp, RowInsetWide, dim)
+                    Column(Modifier.weight(1f).leaving(spare), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        NameAndStatus(card, Modifier.fillMaxWidth(), dim)
+                        SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
+                    }
                 }
                 // The large button is as wide as the two above it, and the sleep button parts from its other end: so both lines end together
                 JoinedGroup(gap = 8.dp) {
@@ -646,10 +697,16 @@ private fun PcRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                PcIcon(84.dp, RowInsetWide, dim)
-                NameAndStatus(card, Modifier.width(nameWidth), dim)
                 val spare = remember { mutableIntStateOf(0) }
-                SettingsAndLast(card, Modifier.weight(1f).leaving(spare), dim)
+                Row(
+                    Modifier.weight(1f).then(drags),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    PcIcon(84.dp, RowInsetWide, dim)
+                    NameAndStatus(card, Modifier.width(nameWidth), dim)
+                    SettingsAndLast(card, Modifier.weight(1f).leaving(spare), dim)
+                }
                 JoinedRow(gap = 8.dp) {
                     PowerButtons(card, actions, buttons, onPower, spare, reserveSide = true)
                     PcSettingsButton(card, actions)
@@ -789,7 +846,15 @@ private fun MenuButton(card: PcCard, onMenu: () -> Unit, menu: PopupButton) {
 }
 
 @Composable
-private fun CardMenu(card: PcCard, actions: PcScreenActions, ask: (PcAction) -> Unit, close: () -> Unit) {
+private fun CardMenu(
+    card: PcCard,
+    actions: PcScreenActions,
+    index: Int,
+    total: Int,
+    onMove: (Int) -> Unit,
+    ask: (PcAction) -> Unit,
+    close: () -> Unit,
+) {
     val d = card.details
     fun act(a: PcAction) { close(); actions.action(card, a) }
     val offline = d.state != ComputerDetails.State.ONLINE
@@ -824,6 +889,14 @@ private fun CardMenu(card: PcCard, actions: PcScreenActions, ask: (PcAction) -> 
         }
         GlassMenuItem(stringResource(R.string.pcview_menu_test_network), { act(PcAction.TEST_NETWORK) }, R.drawable.gl_ic_wifi)
         GlassMenuItem(stringResource(R.string.pcview_menu_details), { act(PcAction.DETAILS) }, R.drawable.gl_ic_info)
+        if (total > 1) {
+            if (index > 0) {
+                GlassMenuItem(stringResource(R.string.pcs_move_up), { close(); onMove(-1) }, R.drawable.gl_ic_chev_up)
+            }
+            if (index in 0 until total - 1) {
+                GlassMenuItem(stringResource(R.string.pcs_move_down), { close(); onMove(1) }, R.drawable.gl_ic_chev_down)
+            }
+        }
         // What cannot be undone comes last
         GlassMenuSeparator()
         if (!offline && d.pairState == PairState.PAIRED && d.runningGameId != 0) {

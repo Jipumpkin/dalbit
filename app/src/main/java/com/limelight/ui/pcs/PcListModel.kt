@@ -15,7 +15,68 @@ import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.profiles.SettingsLayers
 import com.limelight.ui.status.StatusPcs
+import com.limelight.utils.DebugStream
 import com.limelight.utils.PcAdder
+import org.json.JSONArray
+
+/** Saved manual order of PCs (UUID list). Debug PCs are excluded so test runs never touch user order. */
+object PcOrder {
+    private const val FILE = "dalbit_pc_order"
+    private const val KEY = "order"
+
+    @JvmStatic
+    fun read(context: Context): List<String> {
+        val raw = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            val seen = LinkedHashSet<String>(array.length())
+            for (i in 0 until array.length()) {
+                val id = array.optString(i).trim()
+                if (id.isNotEmpty() && !DebugStream.isDebugPc(id)) seen += id
+            }
+            seen.toList()
+        }.getOrDefault(emptyList())
+    }
+
+    @JvmStatic
+    fun save(context: Context, uuids: List<String>) {
+        val cleaned = LinkedHashSet<String>(uuids.size)
+        for (raw in uuids) {
+            val id = raw.trim()
+            if (id.isNotEmpty() && !DebugStream.isDebugPc(id)) cleaned += id
+        }
+        val editor = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+        if (cleaned.isEmpty()) {
+            editor.remove(KEY).apply()
+        } else {
+            val array = JSONArray()
+            cleaned.forEach(array::put)
+            editor.putString(KEY, array.toString()).apply()
+        }
+    }
+
+    @JvmStatic
+    fun remove(context: Context, uuid: String) {
+        if (uuid.isBlank()) return
+        val current = read(context)
+        if (uuid !in current) return
+        save(context, current.filterNot { it == uuid })
+    }
+
+    fun <T> comparator(order: List<String>, nameOf: (T) -> String, uuidOf: (T) -> String): Comparator<T> {
+        val rank = order.withIndex().associate { (i, id) -> id to i }
+        return Comparator { a, b ->
+            val ra = rank[uuidOf(a)] ?: Int.MAX_VALUE
+            val rb = rank[uuidOf(b)] ?: Int.MAX_VALUE
+            if (ra != rb) return@Comparator ra.compareTo(rb)
+            val byName = nameOf(a).lowercase().compareTo(nameOf(b).lowercase())
+            if (byName != 0) byName else uuidOf(a).compareTo(uuidOf(b))
+        }
+    }
+
+    fun <T> sort(context: Context, items: List<T>, nameOf: (T) -> String, uuidOf: (T) -> String): List<T> =
+        items.sortedWith(comparator(read(context), nameOf, uuidOf))
+}
 
 /** When each PC was last streamed from (written when a stream starts). */
 object LastConnect {
@@ -135,6 +196,10 @@ class PairingInfo(val name: String, val pin: String?, val uuid: String)
 class PcListModel(private val context: Context) {
     val pcs = mutableStateListOf<PcCard>()
 
+    private var savedOrder: List<String> = PcOrder.read(context)
+    private var dragging = false
+    private val pendingUpserts = LinkedHashMap<String, ComputerDetails>()
+
     /** Set while a pairing waits for the PC; the screen shows the PIN card over the list. */
     var pairing by mutableStateOf<PairingInfo?>(null)
 
@@ -145,7 +210,18 @@ class PcListModel(private val context: Context) {
 
     fun find(uuid: String): PcCard? = pcs.firstOrNull { it.uuid == uuid }
 
-    /** Adds or replaces a PC, kept in name order. */
+    /** Defers insertions of brand-new PCs while the user drags so list structure stays stable. */
+    fun setDragging(active: Boolean) {
+        if (dragging == active) return
+        dragging = active
+        if (!active && pendingUpserts.isNotEmpty()) {
+            val pending = pendingUpserts.values.toList()
+            pendingUpserts.clear()
+            pending.forEach(::upsert)
+        }
+    }
+
+    /** Adds or replaces a PC, kept in saved manual order (or name order before any custom order is saved). */
     fun upsert(details: ComputerDetails) {
         val uuid = details.uuid ?: return
         StatusPcs.update(details)
@@ -155,15 +231,38 @@ class PcListModel(private val context: Context) {
             refreshMeta(existing)
             return
         }
+        if (dragging) {
+            pendingUpserts[uuid] = details
+            return
+        }
         val card = PcCard(details)
         refreshMeta(card)
-        val i = pcs.indexOfFirst { it.details.name.orEmpty().lowercase() > details.name.orEmpty().lowercase() }
+        val order = PcOrder.comparator<PcCard>(savedOrder, { it.details.name.orEmpty() }, { it.uuid })
+        val i = pcs.indexOfFirst { order.compare(it, card) > 0 }
         if (i < 0) pcs.add(card) else pcs.add(i, card)
     }
 
     fun remove(uuid: String) {
+        pendingUpserts.remove(uuid)
         pcs.removeAll { it.uuid == uuid }
         StatusPcs.remove(uuid)
+    }
+
+    fun move(from: Int, to: Int) {
+        if (from !in pcs.indices || to !in pcs.indices || from == to) return
+        val moved = pcs.removeAt(from)
+        pcs.add(to, moved)
+        val real = pcs.map { it.uuid }.filter { it.isNotBlank() && !DebugStream.isDebugPc(it) }
+        if (real.isNotEmpty()) {
+            savedOrder = real
+            PcOrder.save(context, real)
+        }
+    }
+
+    fun moveBy(uuid: String, delta: Int) {
+        val from = pcs.indexOfFirst { it.uuid == uuid }
+        if (from < 0) return
+        move(from, from + delta)
     }
 
     /** Re-reads the per-PC settings count, preset switch and last connection (back from a screen). */

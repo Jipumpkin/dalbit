@@ -172,6 +172,17 @@ internal fun BoxScope.ListEdges(grid: LazyGridState, top: EdgeLook, bottom: Edge
     },
 )
 
+/** The same for a plain column that scrolls up and down. */
+@Composable
+internal fun BoxScope.ListEdges(
+    scroll: ScrollState, top: EdgeLook, bottom: EdgeLook,
+    panel: Color = GlassKind.Panel.flat,
+) = ListEdges(
+    scroll, top, bottom, panel,
+    before = { scroll.value.toFloat() },
+    after = { if (scroll.maxValue == Int.MAX_VALUE) 0f else (scroll.maxValue - scroll.value).toFloat() },
+)
+
 /** [before] and [after]: how much of the list is hidden there, in pixels. */
 @Composable
 private fun BoxScope.ListEdges(list: ScrollableState, top: EdgeLook, bottom: EdgeLook, panel: Color, before: () -> Float, after: () -> Float) {

@@ -740,6 +740,7 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
         if (pollGate != null) {
             pollGate.onRemove(details.uuid);
         }
+        com.limelight.ui.pcs.PcOrder.remove(this, details.uuid);
         model.remove(details.uuid);
     }
 

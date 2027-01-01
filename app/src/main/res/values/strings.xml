@@ -883,6 +883,9 @@
     <string name="pcs_empty_add">Add PC by address</string>
     <string name="pcs_empty_help">How to set up the host</string>
     <string name="pcs_menu_session_end">End session</string>
+    <string name="pcs_move_up">Move up</string>
+    <string name="pcs_move_down">Move down</string>
+    <string name="pcs_reorder_hint">Hold and drag a card to change the order.</string>
     <string name="addpc_body">A PC that is not on the same network is added by its address. Enter an IP address or a domain name.</string>
     <string name="addpc_label">PC address</string>
     <string name="addpc_hint">my-pc.example.com</string>

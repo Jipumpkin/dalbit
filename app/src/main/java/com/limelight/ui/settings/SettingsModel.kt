@@ -124,11 +124,12 @@ class SettingsModel(private val context: Context) {
     /** Reads the saved PCs. Off the main thread. */
     fun readPcs(): List<PcChoice> = try {
         val db = ComputerDatabaseManager(context)
-        try {
+        val raw = try {
             db.allComputers.filter { it.uuid != null }.map(PcChoice::of)
         } finally {
             db.close()
         }
+        com.limelight.ui.pcs.PcOrder.sort(context, raw, { it.name }, { it.uuid })
     } catch (e: Exception) {
         LimeLog.warning("Settings: could not read the PC list: $e")
         emptyList()
