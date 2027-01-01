@@ -8,11 +8,11 @@
     <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84" alt="Android 7.0 and up">
     <a href="LICENSE.txt"><img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0 license"></a>
   </p>
-  <img src="docs/images/en-dock.webp" alt="Active game stream with translucent Control Deck buttons and the Liquid Glass quick menu dock open at the bottom">
-  <p><sub>Game artwork and PC names shown in screenshots are examples.</sub></p>
+  <img src="docs/images/quick-menu.webp" alt="Active game stream with Control Deck buttons and the Liquid Glass quick menu dock open">
+  <p><sub>Captured in Korean on a Lenovo Android 16 tablet.</sub></p>
 </div>
 
-Dalbit is an independent fork of [Artemis Android](https://github.com/ClassicOldSong/moonlight-android) built and maintained by one developer. It adds custom touch controls, per-network display presets, layered settings, and a reworked interface. Because it uses its own package ID, it installs alongside the official Artemis app. It is not affiliated with Artemis, Apollo, Moonlight, or Moonlight V+.
+Dalbit is an independent fork of [Artemis Android](https://github.com/ClassicOldSong/moonlight-android) built and maintained by one developer. It adds Control Deck touch controls, per-network display presets, layered settings, and a Liquid Glass interface. Because it uses its own package ID, it installs alongside the official Artemis app. It is not affiliated with Artemis, Apollo, Moonlight, or Moonlight V+.
 
 ## Requirements & Installation
 
@@ -29,34 +29,75 @@ Download the APK for your device from [Releases](https://github.com/Jipumpkin/da
 | `armeabi-v7a` | Older 32-bit devices |
 | `x86_64` / `x86` | Emulators and some Chromebooks |
 
-## Features
+## Key Features
 
-### Control Deck, Gyro Aiming, and Full Keyboard
+### Control Deck
 
-Control Deck, ported from Crown in [Moonlight V+](https://github.com/qiin2333/moonlight-vplus), lets you arrange gamepad, keyboard, and mouse buttons alongside joysticks and touchpads on screen. Layouts are stored as per-game profiles that you can edit during a stream or from settings, with support for quick sets, import, and export. Gyro aiming from Moonlight V+ is also included, mapping device tilt to mouse movement or the right stick.
+Custom on-screen controls ported from Crown in [Moonlight V+](https://github.com/qiin2333/moonlight-vplus). Place gamepad, keyboard, and mouse buttons, sticks, touchpads, and radial/square menus in per-game profiles.
 
-The extended on-screen full keyboard opens from the quick menu and includes function keys (F1–F12), navigation keys, and right-side modifiers.
+- **Portrait mode**: stores landscape and portrait layouts separately in the same profile while keeping button size and corner radius consistent across screen sizes.
+- **Unified sticks & extensions**: combines analog and digital sticks into one element, adds **follow-center dynamic joysticks** on hidden sticks, and supports **full-tilt click** (L3/R3 or custom key) on every stick.
+- **Radial & square menus**: supports circular and 4-quadrant square menus with Always-on, Hold, and Toggle modes plus optional opener key bindings.
+- **Preview while off**: open the panel or editor from the quick menu even when Control Deck is turned off to preview and edit your layout.
 
-![Active stream with the full on-screen keyboard open at the bottom, showing function keys, navigation keys, and right-side modifiers](docs/images/en-keyboard.webp)
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/deck-layout.webp" alt=""></td>
+    <td align="center"><img src="docs/images/deck-panel.webp" alt=""></td>
+    <td align="center"><img src="docs/images/deck-editor.webp" alt=""></td>
+  </tr>
+</table>
 
-### Display Presets and Layered Settings
+<p align="center"><img src="docs/images/deck-input.webp" alt=""></p>
 
-Streaming and input settings are layered: Global → PC → App. Each layer saves only the values you change. Settings search and importing settings from another app are built in.
+### In-Stream Controls
 
-With Display presets turned on, Dalbit uses the resolution, frame rate, and bitrate you set for LAN, WAN, or mobile data. Each PC can have its own presets. With a Vibepollo host you can also turn on **Automatic bitrate adjustment**, which lowers the bitrate when the connection is poor and raises it again once it is stable.
+- **Swipe-up quick menu**: swipe up from the lower middle half of the screen to open the dock. Also accessible via Back or the Floating Button.
+- **Cursor-following zoom**: while zoomed in, trackpad, absolute touch, and physical mouse modes automatically follow the cursor.
+- **PC cursor toggle**: hide or show the host PC cursor from the quick menu's **Mouse mode** panel.
+- **Gyro aiming & full keyboard**: tilt to steer the mouse or right stick, and open the full keyboard with F1–F12, arrow keys, and right-side modifiers.
 
-![Streaming settings screen showing the Global and PC scope switcher, search button, Shared presets bar, and per-item override badges](docs/images/en-settings.webp)
+### Layered Settings, Display Presets & Wallpapers
 
-### PC Management, App List, and Status Panel
+- **Global → PC → App settings**: each layer stores only changed values, with built-in settings search and importing settings from another app.
+- **Display presets**: configure resolution, FPS, and bitrate per network category (LAN, WAN, Mobile data) per PC. Vibepollo hosts also support **Automatic bitrate adjustment**.
+- **Wallpapers & UI scaling**: choose from 3 dynamic wallpapers (Eclipse Light, Night Aurora, Moonlight Mist), Deep Black, or your own photo with auto-darkening. UI scaling keeps buttons consistent across phones, foldables, and compact tablets.
 
-From the PC list you can wake a host over Wake-on-LAN or put a Vibepollo host to sleep. Host addresses are listed in the order Dalbit tries them, with Tailscale addresses kept in a separate VPN fallback slot. Layouts adapt across phones, tablets, and foldables in a dark theme (currently dark only), with expanded Korean translations.
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/settings.webp" alt=""></td>
+    <td align="center"><img src="docs/images/apps.webp" alt=""></td>
+  </tr>
+</table>
 
-| ![PC list screen showing online PC cards with Open apps, sleep, per-PC settings, and menu buttons](docs/images/en-pcs.webp) | ![App list screen showing game cards, a per-app settings badge, and the display preset switcher at the top right](docs/images/en-apps.webp) |
-|---|---|
+### PC Power Controls & Status Monitor
 
-Outside a stream, tapping the network and battery area in the top bar opens the **Status** panel. It displays a live latency graph to the PC, running session controls, controller battery, Wi-Fi signal strength, screen refresh rate, device temperature, and a shortcut to the network test.
+- **Power & address management**: wake hosts via Wake-on-LAN or put Vibepollo hosts to sleep. Tailscale addresses stay in a separate **VPN fallback** slot used only when other addresses do not respond.
+- **Status panel**: tap the network and battery area in the top bar to view a live latency graph, running session controls, controller battery, Wi-Fi signal, refresh rate, device temperature, and start a network test.
 
-![Status panel open over the PC list, showing network type, network test, running session card, controller battery, Wi-Fi signal, display refresh rate, device temperature, and a latency graph to the PC](docs/images/en-status.webp)
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/pcs.webp" alt=""></td>
+    <td align="center"><img src="docs/images/status.webp" alt=""></td>
+  </tr>
+</table>
+
+## Liquid Glass Interactions
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/anim-morph-split.webp" alt=""></td>
+    <td align="center"><img src="docs/images/anim-joined-press.webp" alt=""></td>
+    <td align="center"><img src="docs/images/anim-more-expand.webp" alt=""></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/anim-capsule.webp" alt=""></td>
+    <td align="center"><img src="docs/images/anim-mark.webp" alt=""></td>
+  </tr>
+</table>
 
 ## Configuration
 
@@ -71,7 +112,7 @@ Turn on **Settings → Network & data → Display presets**. You can create and 
 
 PCs without their own presets fall back to **Shared presets**. Supported network categories are **LAN**, **WAN**, and **Mobile data**.
 
-Each category can hold multiple presets with one marked as default (★). Drag presets to reorder them. Enabling **Choose a preset when connecting** opens a picker before the stream starts and selects the default after 5 seconds. Default assignments are also listed under **Settings → Network & data → Display presets**.
+Each category can hold multiple presets with one marked as default (★). Drag presets to reorder them. Enabling **Choose a preset when connecting** opens a picker before the stream starts and selects the default after 5 seconds.
 
 </details>
 
@@ -94,12 +135,12 @@ While streaming, swipe up from the lower middle half of the screen to open the q
 
 **Full keyboard** is in the quick menu, and **Android keyboard** is under **Advanced Menu**. Only one keyboard can be open at a time.
 
-On Android 12 and newer, **Settings → Screen → In-stream menu UI** switches the quick menu, advanced menu, and notices between **Liquid Glass** (default) and **Tint** (uses less battery), taking effect on the next stream. Transparency for menus, windows, and app buttons can be adjusted under **Settings → Screen → Glass transparency**.
+On Android 12 and newer, **Settings → Screen → In-stream menu UI** switches between **Liquid Glass** (default) and **Tint** (uses less battery), taking effect on the next stream. Transparency for menus, windows, and app buttons can be adjusted under **Settings → Screen → Glass transparency**.
 
 </details>
 
 <details>
-<summary>Control Deck</summary>
+<summary>Control Deck Settings</summary>
 
 Enable it under **Settings → Control Deck → Use Control Deck**. During a stream, tap the **Control Deck** tile in the quick menu to turn it on or off, or hold the tile to open the **Control Deck panel**.
 
