@@ -58,6 +58,13 @@ object DebugStream {
     /** Which pretend PCs there are. */
     private var numbers = listOf(1)
 
+    /** Optional per-PC state override (e.g. `1:online,2:offline`). */
+    private var perStates: Map<Int, String> = emptyMap()
+
+    /** Hide real paired PCs while DebugStream is enabled (capture mode). */
+    @JvmField
+    var only = false
+
     /** All the buttons of a real PC on its card. */
     @JvmField
     var full = false
@@ -78,8 +85,21 @@ object DebugStream {
         if (intent != null && intent.hasExtra("dalbit_debug_status")) sample = intent.getStringExtra("dalbit_debug_status")
         if (intent != null && intent.hasExtra("dalbit_debug_state")) state = intent.getStringExtra("dalbit_debug_state")
         if (intent != null && intent.hasExtra("dalbit_debug_pcs")) {
-            numbers = intent.getStringExtra("dalbit_debug_pcs").orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }
+            val raw = intent.getStringExtra("dalbit_debug_pcs").orEmpty()
+            val nums = ArrayList<Int>()
+            val states = LinkedHashMap<Int, String>()
+            for (part in raw.split(',')) {
+                val trimmed = part.trim()
+                if (trimmed.isEmpty()) continue
+                val segs = trimmed.split(':')
+                val n = segs[0].trim().toIntOrNull() ?: continue
+                nums.add(n)
+                if (segs.size >= 2 && segs[1].isNotBlank()) states[n] = segs[1].trim()
+            }
+            if (nums.isNotEmpty()) numbers = nums
+            perStates = states
         }
+        if (intent != null && intent.hasExtra("dalbit_debug_only")) only = intent.getBooleanExtra("dalbit_debug_only", false)
         if (intent != null && intent.hasExtra("dalbit_debug_full")) full = intent.getBooleanExtra("dalbit_debug_full", false)
         if (intent != null && intent.hasExtra("dalbit_debug_glass")) GlassSupport.most = intent.getIntExtra("dalbit_debug_glass", 2)
         intent?.getStringExtra("dalbit_debug_dock")?.let(DockValues::set)
@@ -88,11 +108,22 @@ object DebugStream {
             // The player can't read where adb puts files, but it can read ours
             video = java.io.File(context.cacheDir, "debug-video").also { java.io.File(file).copyTo(it, overwrite = true) }.path
         }
+        if (intent != null && intent.hasExtra("dalbit_debug_image")) {
+            val file = intent.getStringExtra("dalbit_debug_image").orEmpty()
+            image = if (file.isNotEmpty()) {
+                java.io.File(context.cacheDir, "debug-image").also { java.io.File(file).copyTo(it, overwrite = true) }.path
+            } else null
+        }
         if (intent != null && intent.hasExtra("dalbit_debug_notice")) notices = intent.getIntExtra("dalbit_debug_notice", 0)
         // 0 to 100, as the setting but not stored. Below 0: what is stored
         if (intent != null && intent.hasExtra("dalbit_debug_clear")) GlassLook.tried = intent.getIntExtra("dalbit_debug_clear", -1).takeIf { it >= 0 }
         if (intent == null || !intent.hasExtra(EXTRA_ENABLE)) return false
         val on = intent.getBooleanExtra(EXTRA_ENABLE, false)
+        if (!on) {
+            only = false
+            image = null
+            perStates = emptyMap()
+        }
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(PREF, on).apply()
         intent.removeExtra(EXTRA_ENABLE)
         return true
@@ -111,14 +142,15 @@ object DebugStream {
     fun pcDetails(): ComputerDetails = pcDetails(1)
 
     private fun pcDetails(number: Int): ComputerDetails = ComputerDetails().apply {
+        val st = perStates[number] ?: this@DebugStream.state
         uuid = if (number == 1) PC_UUID else "$PC_UUID-$number"
         name = if (number == 1) "Debug PC" else "Debug PC $number"
-        state = when (this@DebugStream.state) {
+        state = when (st) {
             "unknown" -> ComputerDetails.State.UNKNOWN
             "offline" -> ComputerDetails.State.OFFLINE
             else -> ComputerDetails.State.ONLINE
         }
-        pairState = if (this@DebugStream.state == "unpaired") PairingManager.PairState.NOT_PAIRED else PairingManager.PairState.PAIRED
+        pairState = if (st == "unpaired") PairingManager.PairState.NOT_PAIRED else PairingManager.PairState.PAIRED
         runningGameId = if (number == 1) running else 0
     }
 
@@ -243,6 +275,7 @@ object DebugStream {
     )
 
     private var video: String? = null
+    private var image: String? = null
     private var player: android.media.MediaPlayer? = null
 
     private fun playVideo(surface: Surface, file: String) {
@@ -301,6 +334,30 @@ object DebugStream {
     @JvmStatic
     fun drawTestPicture(surface: Surface?) {
         if (surface == null || !surface.isValid) return
+        image?.let { path ->
+            val bmp = android.graphics.BitmapFactory.decodeFile(path)
+            if (bmp != null) {
+                val canvas: Canvas = try { surface.lockCanvas(null) } catch (e: Exception) { bmp.recycle(); return }
+                try {
+                    val cw = canvas.width.toFloat()
+                    val ch = canvas.height.toFloat()
+                    val bw = bmp.width.toFloat()
+                    val bh = bmp.height.toFloat()
+                    val scale = maxOf(cw / bw, ch / bh)
+                    val sw = bw * scale
+                    val sh = bh * scale
+                    val left = (cw - sw) * 0.5f
+                    val top = (ch - sh) * 0.5f
+                    val dst = android.graphics.RectF(left, top, left + sw, top + sh)
+                    canvas.drawColor(Color.BLACK)
+                    canvas.drawBitmap(bmp, null, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+                } finally {
+                    surface.unlockCanvasAndPost(canvas)
+                    bmp.recycle()
+                }
+                return
+            }
+        }
         video?.let { return playVideo(surface, it) }
         if (motion > 0 && android.os.Build.VERSION.SDK_INT >= 26) return moveTestPicture(surface)
         val canvas: Canvas = try { surface.lockCanvas(null) } catch (e: Exception) { return }

@@ -391,8 +391,9 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
         if (com.limelight.utils.DebugStream.isEnabled(this)) {
             for (ComputerDetails d : com.limelight.utils.DebugStream.pcs()) wanted.put(d.uuid, d);
         }
+        boolean only = com.limelight.utils.DebugStream.isEnabled(this) && com.limelight.utils.DebugStream.only;
         for (PcCard c : new java.util.ArrayList<>(model.getPcs())) {
-            if (com.limelight.utils.DebugStream.isDebugPc(c.getUuid()) && !wanted.containsKey(c.getUuid())) model.remove(c.getUuid());
+            if ((only || com.limelight.utils.DebugStream.isDebugPc(c.getUuid())) && !wanted.containsKey(c.getUuid())) model.remove(c.getUuid());
         }
         for (ComputerDetails d : wanted.values()) updateComputer(d);
     }
@@ -745,6 +746,9 @@ public class PcView extends AppCompatActivity implements PcScreenActions, com.li
     }
 
     private void updateComputer(ComputerDetails details) {
+        if (com.limelight.utils.DebugStream.isEnabled(this) && com.limelight.utils.DebugStream.only && !com.limelight.utils.DebugStream.isDebugPc(details)) {
+            return;
+        }
         ComputerDetails toShow = pollGate != null ? pollGate.onUpdate(details) : details;
         if (toShow != null && model != null) model.upsert(toShow);
     }
