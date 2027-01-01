@@ -196,6 +196,10 @@ half4 main(float2 coord) {
     }
 
     fun release() {
+        if (pressJob?.isActive != true) {
+            if (release?.isActive != true && busy) cancel()
+            return
+        }
         release = animationScope.launch {
             // The springs need a tenth of a second to get there, a quick tap is shorter
             launch {

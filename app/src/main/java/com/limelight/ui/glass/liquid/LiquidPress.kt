@@ -87,19 +87,13 @@ internal fun rememberLiquidPress(
     val motion = LocalScreenMotion.current
     if (motion != null) {
         LaunchedEffect(press, motion) {
-            var frozen = false
-            snapshotFlow { motion.unseen to motion.covering }
+            snapshotFlow { Triple(motion.unseen, motion.covering, motion.faded) }
                 .distinctUntilChanged()
-                .collect { (unseen, covering) ->
-                    if (unseen) {
-                        frozen = false
+                .collect { (unseen, covering, faded) ->
+                    if (unseen || (covering && faded)) {
                         press.freeze(reset = true)
-                    } else if (covering) {
-                        frozen = true
-                        press.freeze(reset = false)
-                    } else if (frozen) {
-                        frozen = false
-                        if (press.busy) press.cancel()
+                    } else if (covering && press.busy) {
+                        press.cancel()
                     }
                 }
         }
@@ -223,19 +217,13 @@ internal fun rememberCardPress(wide: Dp = PressFeel.Wide, alone: Boolean = true)
     val motion = LocalScreenMotion.current
     if (motion != null) {
         LaunchedEffect(press, motion) {
-            var frozen = false
-            snapshotFlow { motion.unseen to motion.covering }
+            snapshotFlow { Triple(motion.unseen, motion.covering, motion.faded) }
                 .distinctUntilChanged()
-                .collect { (unseen, covering) ->
-                    if (unseen) {
-                        frozen = false
+                .collect { (unseen, covering, faded) ->
+                    if (unseen || (covering && faded)) {
                         press.light.freeze(reset = true)
-                    } else if (covering) {
-                        frozen = true
-                        press.light.freeze(reset = false)
-                    } else if (frozen) {
-                        frozen = false
-                        if (press.light.busy) press.light.cancel()
+                    } else if (covering && press.light.busy) {
+                        press.light.cancel()
                     }
                 }
         }

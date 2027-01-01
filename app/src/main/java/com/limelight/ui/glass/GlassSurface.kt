@@ -236,7 +236,7 @@ fun GlassScreen(
                     }
                     .drawWithContent {
                         drawContent()
-                        with(overlay) { draw() }
+                        with(overlay) { draw(motion.coverFade) }
                     }
                     .around()
             }

@@ -122,10 +122,18 @@ internal class GlassOverlay {
         if (top != null || inContent || !content.requestFocus(requestedFocusDirection)) cancelFocusChange()
     }
 
-    fun DrawScope.draw() {
+    fun DrawScope.draw(coverAlpha: Float = 1f) {
         for (layer in layers) layer.picture?.let {
-            it.alpha = if (layer.waits) Unseen else layer.coverAlpha
-            drawLayer(it)
+            if (layer.waits) {
+                it.alpha = Unseen
+                drawLayer(it)
+            } else {
+                val alpha = layer.coverAlpha * coverAlpha
+                if (alpha > 0f) {
+                    it.alpha = alpha
+                    drawLayer(it)
+                }
+            }
         }
         notice?.let { drawLayer(it) }
     }
@@ -509,7 +517,7 @@ internal fun <T : Any> GlassPopup(
             return@LaunchedEffect
         }
         whole[0] = false
-        when (if (item != null || screen == null) Leaving.Here else goesWith(screen, ::move) { for (one in shown) one.growth.hold() }) {
+        when (if (item != null || screen == null) Leaving.Here else goesWith(screen, layer, ::move) { for (one in shown) one.growth.hold() }) {
             Leaving.Here -> move()
             // Nobody sees it: when the screen is back there is nothing of it
             Leaving.Covered -> {
@@ -567,11 +575,11 @@ internal fun <T : Any> GlassPopup(
 private enum class Leaving { Closed, Covered, Here }
 
 /**
- * What was chosen in a menu may lead to another screen. That comes over all of this one, so the menu does not go back into its button
- * meanwhile: it stays as it is, on a screen that does as well. To draw both moving under the new one took three frames for each.
+ * What was chosen in a menu may lead to another screen. That fades in as this one fades out, so the menu stops closing back into its
+ * button and freezes its picture instead: both this screen and the frozen menu fade out together without re-rendering the menu's blur.
  * @param close the way back into the button, which goes on until the other screen is on its way
  */
-private suspend fun goesWith(screen: ScreenMotion, close: suspend () -> Unit, hold: () -> Unit): Leaving {
+private suspend fun goesWith(screen: ScreenMotion, layer: GlassLayer, close: suspend () -> Unit, hold: () -> Unit): Leaving {
     var closed = false
     coroutineScope {
         val way = launch {
@@ -587,13 +595,13 @@ private suspend fun goesWith(screen: ScreenMotion, close: suspend () -> Unit, ho
     }
     if (closed) return Leaving.Closed
     hold()
-    screen.holds = true
+    layer.fading = true
     try {
         // The other one may not cover it, or be gone again before it does
         withTimeoutOrNull(2000) { snapshotFlow { screen.stopped || !screen.left }.first { it } }
         return if (screen.stopped) Leaving.Covered else Leaving.Here
     } finally {
-        screen.holds = false
+        layer.fading = false
     }
 }
 

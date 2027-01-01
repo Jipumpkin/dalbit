@@ -47,6 +47,7 @@ import com.limelight.ui.glass.liquid.GlassMoves
 import kotlin.math.PI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -95,6 +96,10 @@ internal class ScreenMotion(
     val unseen: Boolean get() = over?.waits == true || under?.stands == true || stopped
     /** Another screen is fading over this one. */
     val covering: Boolean get() = covered.targetValue == 1f || left
+    /** Fade-out alpha of the page while another screen covers it; reaches 0f at covered >= 0.45f (~88ms). */
+    val coverFade: Float get() = 1f - part(covered.value, 0f, 0.45f)
+    /** True once the cover fade-out has completely hidden the page (derived so observers wake only on crossing). */
+    val faded: Boolean by derivedStateOf { covered.value >= 0.45f }
     /** Where the keyboard or gamepad was in it. Set by [GlassScreen]. */
     var focus: FocusReturn? = null
 
@@ -122,8 +127,7 @@ internal class ScreenMotion(
     var left by mutableStateOf(false)
     /** Nobody sees it any more. */
     var stopped by mutableStateOf(false)
-    /** Something that stands over it goes away with it: it stays as it is then, or that glass would be made anew on each frame. */
-    var holds = false
+    private var coverJob: Job? = null
 
     private var content: LayoutCoordinates? = null
     private var lineAt by mutableStateOf(Offset.Zero)
@@ -143,12 +147,20 @@ internal class ScreenMotion(
 
     fun rise() { comes = false; scope.launch { here.animateTo(1f, ScreenSpring) } }
     fun sink() { scope.launch { here.animateTo(0f, ScreenSpring) } }
-    fun cover() { if (!holds) scope.launch { covered.animateTo(1f, ScreenSpring) } }
+    fun cover() {
+        coverJob?.cancel()
+        coverJob = scope.launch { covered.animateTo(1f, ScreenSpring) }
+    }
     /** What came over it is all there: nobody would see the rest of its way. */
     suspend fun covered() { if (covered.targetValue == 1f) covered.snapTo(1f) }
     fun pull(by: Float) { scope.launch { if (by > 0f) pulled.snapTo(by) else pulled.animateTo(0f, ScreenSpring) } }
     fun uncover() {
-        if (covered.targetValue != 0f) scope.launch { steadyFrames(); covered.animateTo(0f, ScreenSpring) }
+        if (left || (covered.value == 0f && covered.targetValue == 0f)) return
+        coverJob?.cancel()
+        coverJob = scope.launch {
+            steadyFrames()
+            if (!left) covered.animateTo(0f, ScreenSpring)
+        }
     }
 
     /**
@@ -160,7 +172,7 @@ internal class ScreenMotion(
         if (moving) GlassMoves.step()
         val c = covered.value
         val back = pulled.value
-        page.alpha = (1f - part(c, 0f, 0.45f)) * lerp(1f, 0.8f, back) * if (alone) 1f else share.coerceAtLeast(Unseen)
+        page.alpha = coverFade * lerp(1f, 0.8f, back) * if (alone) 1f else share.coerceAtLeast(Unseen)
         page.scaleX = lerp(1f, 0.985f, c) * lerp(1f, 0.94f, back)
         page.scaleY = page.scaleX
         page.translationY = 18.dp.toPx() * (1f - here.value)
@@ -181,8 +193,8 @@ internal class ScreenMotion(
 
     /** On the content. A layer of its own, or it would be drawn again with [around]; the wallpaper needs one too. */
     fun Modifier.content(): Modifier = graphicsLayer().onGloballyPositioned { content = it }.drawWithContent {
-        // Freeze the picture while another screen covers this one, so receding button press animations do not re-render 3504x2190
-        if (covered.targetValue == 0f || page.size == IntSize.Zero) {
+        // Keep recording while visible so receding button press animations play out; stop once faded out under another screen.
+        if (!faded || page.size == IntSize.Zero) {
             page.record { this@drawWithContent.drawContent() }
         }
         drawLayer(page)
