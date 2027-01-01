@@ -12,4 +12,8 @@ public interface AudioRenderer {
     void playDecodedAudio(short[] audioData);
     
     void cleanup();
+
+    default boolean isAudioFxEnabled() {
+        return false;
+    }
 }

@@ -15,14 +15,58 @@ import com.limelight.nvstream.jni.MoonBridge;
 
 public class AndroidAudioRenderer implements AudioRenderer {
 
+    static final int PENDING_HIGH_WATERMARK_MS = 25;
+    static final int PENDING_LOW_WATERMARK_MS = 10;
+
     private final Context context;
     private final boolean enableAudioFx;
 
     private AudioTrack track;
+    private boolean drainingBacklog = false;
 
     public AndroidAudioRenderer(Context context, boolean enableAudioFx) {
         this.context = context;
         this.enableAudioFx = enableAudioFx;
+    }
+
+    @Override
+    public boolean isAudioFxEnabled() {
+        return enableAudioFx;
+    }
+
+    boolean shouldDropPendingAudio(int pendingDurationMs) {
+        if (drainingBacklog) {
+            if (pendingDurationMs <= PENDING_LOW_WATERMARK_MS) {
+                drainingBacklog = false;
+                return false;
+            }
+            return true;
+        }
+        if (pendingDurationMs >= PENDING_HIGH_WATERMARK_MS) {
+            drainingBacklog = true;
+            return true;
+        }
+        return false;
+    }
+
+    private int getNativeBurstBytes(int channelCount) {
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) {
+                return 0;
+            }
+            String framesStr = am.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER);
+            if (framesStr == null) {
+                return 0;
+            }
+            int burstFrames = Integer.parseInt(framesStr);
+            if (burstFrames <= 0) {
+                return 0;
+            }
+            return burstFrames * channelCount * 2;
+        } catch (Exception ignored) {
+            return 0;
+        }
     }
 
     private AudioTrack createAudioTrack(int channelConfig, int sampleRate, int bufferSize, boolean lowLatency) {
@@ -94,6 +138,8 @@ public class AndroidAudioRenderer implements AudioRenderer {
         LimeLog.info("Audio channel config: "+String.format("0x%X", channelConfig));
 
         bytesPerFrame = audioConfiguration.channelCount * samplesPerFrame * 2;
+        int burstBytes = getNativeBurstBytes(audioConfiguration.channelCount);
+        int singleSampleFrameBytes = audioConfiguration.channelCount * 2;
 
         // We're not supposed to request less than the minimum
         // buffer size for our buffer, but it appears that we can
@@ -128,7 +174,11 @@ public class AndroidAudioRenderer implements AudioRenderer {
             switch (i) {
                 case 0:
                 case 2:
-                    bufferSize = bytesPerFrame * 2;
+                    if (lowLatency && burstBytes > 0) {
+                        bufferSize = Math.max(bytesPerFrame * 2, burstBytes * 2);
+                    } else {
+                        bufferSize = bytesPerFrame * 2;
+                    }
                     break;
 
                 case 1:
@@ -162,8 +212,31 @@ public class AndroidAudioRenderer implements AudioRenderer {
                 track = createAudioTrack(channelConfig, sampleRate, bufferSize, lowLatency);
                 track.play();
 
+                int requestedFrames = bufferSize / singleSampleFrameBytes;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && lowLatency) {
+                    int actualFrames = track.getBufferSizeInFrames();
+                    if (actualFrames > requestedFrames && requestedFrames > 0) {
+                        try {
+                            int tightened = track.setBufferSizeInFrames(requestedFrames);
+                            LimeLog.info("AudioTrack tightened buffer: " + actualFrames + " -> " + tightened
+                                    + " frames (requested " + requestedFrames + ")");
+                        } catch (Exception e) {
+                            LimeLog.warning("AudioTrack setBufferSizeInFrames failed: " + e.getMessage());
+                        }
+                    }
+                }
+
                 // Successfully created working AudioTrack. We're done here.
-                LimeLog.info("Audio track configuration: "+bufferSize+" "+lowLatency);
+                int perfMode = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ? track.getPerformanceMode() : -1;
+                int actualFrames = track.getBufferSizeInFrames();
+                int capacityFrames = track.getBufferCapacityInFrames();
+                float estimatedMs = sampleRate > 0 ? (actualFrames * 1000.0f / sampleRate) : 0.0f;
+                LimeLog.info("Audio track configuration: requestedBytes=" + bufferSize
+                        + " lowLatency=" + lowLatency
+                        + " actualPerfMode=" + perfMode
+                        + " bufferFrames=" + actualFrames + "/" + capacityFrames
+                        + " (~" + String.format("%.1f", estimatedMs) + " ms)"
+                        + " burstBytes=" + burstBytes);
                 break;
             } catch (Exception e) {
                 // Try to release the AudioTrack if we got far enough
@@ -187,15 +260,14 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void playDecodedAudio(short[] audioData) {
-        // Only queue up to 40 ms of pending audio data in addition to what AudioTrack is buffering for us.
-        if (MoonBridge.getPendingAudioDuration() < 40) {
-            // This will block until the write is completed. That can cause a backlog
-            // of pending audio data, so we do the above check to be able to bound
-            // latency at 40 ms in that situation.
+        // Bound backlog using hysteresis: start dropping at >= 25 ms and keep dropping
+        // until pending audio drains to <= 10 ms so clock drift doesn't accumulate near the cap.
+        int pendingMs = MoonBridge.getPendingAudioDuration();
+        if (!shouldDropPendingAudio(pendingMs)) {
             track.write(audioData, 0, audioData.length);
         }
         else {
-            LimeLog.info("Too much pending audio data: " + MoonBridge.getPendingAudioDuration() +" ms");
+            LimeLog.info("Dropping pending audio data: " + pendingMs + " ms");
         }
     }
 

@@ -262,6 +262,10 @@ public class MoonBridge {
         }
     }
 
+    public static boolean bridgeArIsAudioFxEnabled() {
+        return audioRenderer != null && audioRenderer.isAudioFxEnabled();
+    }
+
     public static void bridgeClStageStarting(int stage) {
         if (connectionListener != null) {
             connectionListener.stageStarting(getStageName(stage));

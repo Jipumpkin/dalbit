@@ -1,7 +1,9 @@
 #include <jni.h>
 
 #include <pthread.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 
 #include <Limelight.h>
 
@@ -9,6 +11,8 @@
 #include <android/log.h>
 
 #include <cpu-features.h>
+
+#include "aaudio_renderer.h"
 
 static OpusMSDecoder* Decoder;
 static OPUS_MULTISTREAM_CONFIGURATION OpusConfig;
@@ -27,6 +31,7 @@ static jmethodID BridgeArStartMethod;
 static jmethodID BridgeArStopMethod;
 static jmethodID BridgeArCleanupMethod;
 static jmethodID BridgeArPlaySampleMethod;
+static jmethodID BridgeArIsAudioFxEnabledMethod;
 static jmethodID BridgeClStageStartingMethod;
 static jmethodID BridgeClStageCompleteMethod;
 static jmethodID BridgeClStageFailedMethod;
@@ -40,6 +45,9 @@ static jmethodID BridgeClSetMotionEventStateMethod;
 static jmethodID BridgeClSetControllerLEDMethod;
 static jbyteArray DecodedFrameBuffer;
 static jshortArray DecodedAudioBuffer;
+static bool UseNativeAAudio;
+static int16_t* NativeDecodedPcm;
+static bool AudioThreadPrioritySet;
 
 void DetachThread(void* context) {
     (*JVM)->DetachCurrentThread(JVM);
@@ -91,6 +99,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv *env, jclass clazz) {
     BridgeArStopMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArStop", "()V");
     BridgeArCleanupMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArCleanup", "()V");
     BridgeArPlaySampleMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArPlaySample", "([S)V");
+    BridgeArIsAudioFxEnabledMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArIsAudioFxEnabled", "()Z");
     BridgeClStageStartingMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClStageStarting", "(I)V");
     BridgeClStageCompleteMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClStageComplete", "(I)V");
     BridgeClStageFailedMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClStageFailed", "(II)V");
@@ -204,6 +213,44 @@ int BridgeArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusCon
     JNIEnv* env = GetThreadEnv();
     int err;
 
+    UseNativeAAudio = false;
+    AudioThreadPrioritySet = false;
+    NativeDecodedPcm = NULL;
+    Decoder = NULL;
+
+    jboolean audioFx = (*env)->CallStaticBooleanMethod(env, GlobalBridgeClass, BridgeArIsAudioFxEnabledMethod);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        audioFx = JNI_TRUE;
+    }
+
+    if (!audioFx && aaudio_renderer_is_supported()) {
+        memcpy(&OpusConfig, opusConfig, sizeof(*opusConfig));
+        Decoder = opus_multistream_decoder_create(opusConfig->sampleRate,
+                                                  opusConfig->channelCount,
+                                                  opusConfig->streams,
+                                                  opusConfig->coupledStreams,
+                                                  opusConfig->mapping,
+                                                  &err);
+        if (Decoder != NULL) {
+            size_t pcmSamples = (size_t)opusConfig->channelCount * (size_t)opusConfig->samplesPerFrame;
+            NativeDecodedPcm = (int16_t*)malloc(pcmSamples * sizeof(int16_t));
+            if (NativeDecodedPcm != NULL &&
+                aaudio_renderer_init(opusConfig->sampleRate,
+                                     opusConfig->channelCount,
+                                     opusConfig->samplesPerFrame) == 0) {
+                UseNativeAAudio = true;
+                return 0;
+            }
+            free(NativeDecodedPcm);
+            NativeDecodedPcm = NULL;
+            opus_multistream_decoder_destroy(Decoder);
+            Decoder = NULL;
+        }
+        __android_log_print(ANDROID_LOG_WARN, "DalbitAAudio",
+                            "AAudio init unavailable; falling back to AudioTrack");
+    }
+
     err = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeArInitMethod, audioConfiguration, opusConfig->sampleRate, opusConfig->samplesPerFrame);
     if ((*env)->ExceptionCheck(env)) {
         // This is called on a Java thread, so it's safe to return
@@ -230,21 +277,44 @@ int BridgeArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusCon
 }
 
 void BridgeArStart(void) {
+    if (UseNativeAAudio) {
+        if (aaudio_renderer_start() != 0) {
+            __android_log_print(ANDROID_LOG_ERROR, "DalbitAAudio", "aaudio_renderer_start failed");
+        }
+        return;
+    }
+
     JNIEnv* env = GetThreadEnv();
 
     (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeArStartMethod);
 }
 
 void BridgeArStop(void) {
+    if (UseNativeAAudio) {
+        aaudio_renderer_stop();
+        return;
+    }
+
     JNIEnv* env = GetThreadEnv();
 
     (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeArStopMethod);
 }
 
 void BridgeArCleanup() {
-    JNIEnv* env = GetThreadEnv();
+    if (Decoder != NULL) {
+        opus_multistream_decoder_destroy(Decoder);
+        Decoder = NULL;
+    }
 
-    opus_multistream_decoder_destroy(Decoder);
+    if (UseNativeAAudio) {
+        aaudio_renderer_cleanup();
+        free(NativeDecodedPcm);
+        NativeDecodedPcm = NULL;
+        UseNativeAAudio = false;
+        return;
+    }
+
+    JNIEnv* env = GetThreadEnv();
 
     (*env)->DeleteGlobalRef(env, DecodedAudioBuffer);
 
@@ -252,6 +322,26 @@ void BridgeArCleanup() {
 }
 
 void BridgeArDecodeAndPlaySample(char* sampleData, int sampleLength) {
+    if (!AudioThreadPrioritySet) {
+        /* ANDROID_PRIORITY_AUDIO (-16) reduces scheduling jitter for both AAudio and AudioTrack paths. */
+        setpriority(PRIO_PROCESS, 0, -16);
+        AudioThreadPrioritySet = true;
+    }
+
+    if (UseNativeAAudio) {
+        int decodeLen = opus_multistream_decode(Decoder,
+                                                (const unsigned char*)sampleData,
+                                                sampleLength,
+                                                NativeDecodedPcm,
+                                                OpusConfig.samplesPerFrame,
+                                                0);
+        if (decodeLen > 0) {
+            aaudio_renderer_write(NativeDecodedPcm, decodeLen);
+            aaudio_renderer_tune_if_needed();
+        }
+        return;
+    }
+
     JNIEnv* env = GetThreadEnv();
 
     jshort* decodedData = (*env)->GetPrimitiveArrayCritical(env, DecodedAudioBuffer, NULL);
