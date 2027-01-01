@@ -458,7 +458,7 @@ object SettingsRegistry {
         toggle("checkbox_confirm_quit", R.string.title_confirm_quit, R.string.summary_confirm_quit,
             default = true)
         toggle("checkbox_enable_floating_button", R.string.title_floating_button,
-            R.string.summary_floating_button, dependency = "checkbox_enable_quit_dialog")
+            R.string.summary_floating_button, default = true, dependency = "checkbox_enable_quit_dialog")
         slider("seekbar_floating_button_opacity", R.string.title_floating_button_opacity,
             R.string.summary_floating_button_opacity, 70, SliderRange(15, 100, step = 5, unit = "%"),
             dependency = "checkbox_enable_floating_button")
