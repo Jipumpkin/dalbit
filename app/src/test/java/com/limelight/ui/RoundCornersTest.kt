@@ -57,7 +57,9 @@ class RoundCornersTest {
             // Drawings
             Known("CrownSurfaceRenderer.kt", "iconPaint", 13, "icons on the game buttons"),
             Known("Battery.kt", "drawRoundRect(", 5, "the battery icon"),
-            Known("DalbitLoaderView.kt", "canvas.drawRoundRect(scratch", 2, "the pixels of the logo"),
+            Known("DalbitLoaderView.kt", "pixelPath.addRoundRect(", 1, "the pixels of the logo"),
+            Known("DalbitLoaderView.kt", "path.arcTo(", 8, "the outer corners of the morphed logo"),
+            Known("DalbitLoaderView.kt", "path.addRoundRect(", 1, "the inner hole of the morphed logo"),
             Known("PerfOverlayView.kt", "path.addRoundRect(", 1, "the bars of the chart"),
             Known("WheelPad.kt", "path.arcTo(", 2, "a piece of a ring"),
             // No more than 4dp: .16 pixels of difference on a tablet
