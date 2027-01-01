@@ -434,7 +434,21 @@ private fun glassOf(
                         saturation = 1.5f,
                     )
                     val b = kind.haze.dp.toPx()
-                    blur(if (l > 0f) lerp(b, b * 2f, l) else lerp(b, b / 4f, -l))
+                    val fullBlurPx = if (l > 0f) lerp(b, b * 2f, l) else lerp(b, b / 4f, -l)
+                    if (DepthBlurValues.canUseDepthBlur(kind, fullBlurPx) && Build.VERSION.SDK_INT >= 33) {
+                        // Refract first so the lens does not pull interior full-blur pixels into the 5dp sharp edge band.
+                        if (GlassSupport.shader) lens(
+                            refractionHeight = kind.lensHeightDp.dp.toPx(),
+                            refractionAmount = kind.lensAmountDp.dp.toPx(),
+                            depthEffect = true,
+                        )
+                        val box = Rect(0f, 0f, size.width, size.height)
+                        val r = depthCornerRadiusPx(shape, size, layoutDirection, this)
+                        renderEffect = depthBlurEffect(renderEffect, box, r, fullBlurPx, DepthBlurValues.EDGE_DP.dp.toPx())
+                        appliedLens = true
+                    } else {
+                        blur(fullBlurPx)
+                    }
                 } else if (kind == GlassKind.Piece) {
                     // CSS brightness(.54) multiplies; contrast around the middle and this shift do the same
                     colorControls(brightness = -0.23f, contrast = 0.54f, saturation = 1.5f)

@@ -16,6 +16,7 @@ import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.limelight.ui.glass.liquid.InteractiveHighlight
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -47,13 +48,14 @@ class DropGlassTest {
     private val h = 340
 
     /** How much of each pixel the glass covers, 0 to 255: it is white, on black. */
-    private fun shaded(now: Moment): IntArray {
+    private fun shaded(now: Moment, surfaceOnly: Boolean = false): IntArray {
         // The Skia of these tests knows neither colours nor a picture's `eval`
-        val real = RuntimeShader(DropShader.replace("layout(color) ", "").replace("content.eval(", "sample(content, "))
+        val source = if (surfaceOnly) DropSurfaceShader else DropShader
+        val real = RuntimeShader(source.replace("layout(color) ", "").replace("content.eval(", "sample(content, "))
         val shader = object : RuntimeShader by real {
             override fun setColorUniform(name: String, color: Ground) = real.setFloatUniform(name, color.red, color.green, color.blue, color.alpha)
         }
-        shader.show(now, 45f, density)
+        if (surfaceOnly) shader.showSurface(now, 45f, density) else shader.show(now, 45f, density)
         // Only the glass itself: no line around it, nothing but its colour in it
         shader.setFloatUniform("line", 1f, 0f, 1f, 0f)
         shader.setFloatUniform("dark", 1f, 0f)
@@ -62,6 +64,26 @@ class DropGlassTest {
         val android = real.asComposeShader() as AndroidShader
         android.setInputShader("content", BitmapShader(white, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
         return covers(onGpu(w, h) { it.drawPaint(Paint().apply { this.shader = android }) })
+    }
+
+    /**
+     * Runs an [AndroidShader] through [onGpu]. Because [onGpu] drops the output alpha channel via [Color.rgb],
+     * pass `inputColor = Color.WHITE, ground = Color.BLACK` to observe mask alpha via RGB brightness, or
+     * `inputColor = Color.GREEN, ground = Color.RED` to verify the shader itself outputs opaque alpha (no red bleed).
+     */
+    private fun renderAndroid(
+        source: String,
+        inputColor: Int = Color.WHITE,
+        ground: Int = Color.BLACK,
+        setup: AndroidShader.() -> Unit,
+    ): IntArray {
+        val android = AndroidShader(source.replace("content.eval(", "sample(content, "))
+        android.setup()
+        val input = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888).apply { eraseColor(inputColor) }
+        android.setInputShader("content", BitmapShader(input, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
+        return IntArray(w * h).also { out ->
+            onGpu(w, h, ground) { it.drawPaint(Paint().apply { this.shader = android }) }.getPixels(out, 0, w, 0, 0, w, h)
+        }
     }
 
     private fun drawn(path: Path): IntArray = covers(onGpu(w, h) { it.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }) })
@@ -135,5 +157,59 @@ class DropGlassTest {
             val left = minOf(now.x(now.big), now.x(now.big - now.width))
             assertEquals(33f, (now.x(now.icon) - left) / unit, 0.01f)
         }
+    }
+
+    @Test fun `depth mask shader grades from 0 outside to half curve in edge band to 1 inside`() {
+        val edgePx = 20f
+        val expectedHalf = 0.5f.pow(DepthBlurValues.CURVE)
+        for (out in listOf(false, true)) {
+            val now = moment(motion(out))
+            val pixels = renderAndroid(DropDepthMaskShader) {
+                setDropSdfUniforms(now)
+                setFloatUniform("depth", edgePx, DepthBlurValues.CURVE)
+            }
+            val pillCenterX = (now.at.x + (now.big - now.width / 2f) * unit).toInt()
+            val topY = now.at.y - now.big * unit
+            val outsideMask = Color.green(pixels[(topY - 4f).toInt() * w + pillCenterX])
+            val halfMask = Color.green(pixels[(topY + edgePx / 2f).toInt() * w + pillCenterX]) / 255f
+            val insideMask = Color.green(pixels[now.at.y.toInt() * w + pillCenterX])
+            assertEquals("out=$out outside", 0, outsideMask)
+            assertEquals("out=$out half", expectedHalf, halfMask, 0.06f)
+            assertEquals("out=$out inside", 255, insideMask)
+            if (out) {
+                val dropX = (now.at.x + now.shape.d.toFloat() * unit).toInt()
+                val dropTop = now.at.y - now.shape.r.toFloat() * unit
+                assertEquals("drop outside", 0, Color.green(pixels[(dropTop - 4f).toInt() * w + dropX]))
+                assertEquals("drop half", expectedHalf, Color.green(pixels[(dropTop + edgePx / 2f).toInt() * w + dropX]) / 255f, 0.06f)
+                assertEquals("drop inside", 255, Color.green(pixels[now.at.y.toInt() * w + dropX]))
+            }
+        }
+    }
+
+    @Test fun `surface shader matches drop shader silhouette at rest and mid split`() {
+        for (out in listOf(false, true)) {
+            val now = moment(motion(out))
+            val off = most(shaded(now, surfaceOnly = true), shaded(now, surfaceOnly = false))
+            assertTrue("rest out=$out: $off", off < 0.02f)
+        }
+        val motion = motion(false)
+        motion.turn(true)
+        motion.wideTo = 140.0
+        for (n in 1..48) motion.step(1 / 120.0)
+        val mid = moment(motion)
+        val off = most(shaded(mid, surfaceOnly = true), shaded(mid, surfaceOnly = false))
+        assertTrue("mid split: $off", off < 0.02f)
+    }
+
+    @Test fun `refract shader keeps pixels opaque outside the pill`() {
+        val now = moment(motion(true))
+        val pixels = renderAndroid(DropRefractShader, inputColor = Color.GREEN, ground = Color.RED) {
+            setDropSdfUniforms(now)
+            setFloatUniform("lens", GlassKind.Plain.lensHeightDp, GlassKind.Plain.lensAmountDp)
+        }
+        // Opaque green input over red ground stays pure green only when output alpha is 255.
+        assertEquals(Color.GREEN, pixels[0])
+        assertEquals(Color.GREEN, pixels[4 * w + w / 2])
+        assertEquals(Color.GREEN, pixels[(h - 5) * w + w - 5])
     }
 }

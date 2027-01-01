@@ -40,21 +40,24 @@ internal object DepthBlurValues {
     /** Smoothstep exponent controlling how long the edge stays sharper before reaching full blur (preset C: 1.8). */
     const val CURVE = 1.8f
 
-    /** Targets enabled for depth blur. Small buttons ([GlassKind.Plain]), dialogs (2-pass GPU cost), and stream controls are excluded. */
+    /** Targets enabled for depth blur. Small buttons ([GlassKind.Plain]) are included; dialogs (2-pass GPU cost) and stream controls are excluded. */
     const val APPLY_TO_CARD = true
     const val APPLY_TO_MENU = true
     /** Excluded after X4/X7 tablet bench: 2-pass blur+SDF on large dialogs exceeded 20% in windows.py and 세부 open.py. */
     const val APPLY_TO_DIALOG = false
+    const val APPLY_TO_PLAIN = true
 
     fun appliesTo(
         kind: GlassKind,
         card: Boolean = APPLY_TO_CARD,
         menu: Boolean = APPLY_TO_MENU,
         dialog: Boolean = APPLY_TO_DIALOG,
+        plain: Boolean = APPLY_TO_PLAIN,
     ): Boolean = when (kind) {
         GlassKind.Card -> card
         GlassKind.Menu -> menu
         GlassKind.Dialog -> dialog
+        GlassKind.Plain -> plain
         else -> false
     }
 
@@ -100,10 +103,10 @@ internal fun refractEffect(
 ): RenderEffect? {
     if (source == null || deep <= 0f || amount <= 0f || box.width <= 0f || box.height <= 0f) return source
     val curve = SquircleCurve(box.width, box.height, cornerRadiusPx)
-    refractShader.setFloatUniform("box", box.center.x, box.center.y, box.width / 2f, box.height / 2f)
-    refractShader.setFloatUniform("corner", curve.r, minOf(curve.r * 1.5f, box.size.minDimension / 2f))
-    refractShader.setFloatUniform("lens", deep, amount)
-    val warp = AndroidRenderEffect.createRuntimeShaderEffect(refractShader, "content")
+    DepthBlurShaders.refract.setFloatUniform("box", box.center.x, box.center.y, box.width / 2f, box.height / 2f)
+    DepthBlurShaders.refract.setFloatUniform("corner", curve.r, minOf(curve.r * 1.5f, box.size.minDimension / 2f))
+    DepthBlurShaders.refract.setFloatUniform("lens", deep, amount)
+    val warp = AndroidRenderEffect.createRuntimeShaderEffect(DepthBlurShaders.refract, "content")
     return AndroidRenderEffect.createChainEffect(warp, source.asAndroidRenderEffect()).asComposeRenderEffect()
 }
 
@@ -129,6 +132,31 @@ internal fun BackdropEffectScope.boxSurfaceEffect(
 }
 
 /**
+ * 2-pass blur blended with an SDF alpha [maskShader] (with its uniforms already set): weak blur
+ * ([DepthBlurValues.EDGE_BLUR_RATIO]) along the outer edge band smoothly transitioning to full blur
+ * ([fullBlurPx]) in the interior. Callers must keep the element clipped so the AGSL shader stays bounded.
+ */
+@RequiresApi(33)
+internal fun depthBlurWithMask(
+    source: RenderEffect?,
+    fullBlurPx: Float,
+    maskShader: RuntimeShader,
+): RenderEffect? {
+    if (source == null || fullBlurPx <= 0.5f) return source
+    val edgeBlurPx = DepthBlurValues.edgeBlurPx(fullBlurPx)
+    val full = BlurEffect(source, fullBlurPx, fullBlurPx)
+    if (edgeBlurPx >= fullBlurPx - 0.1f) return full
+    val edge = if (edgeBlurPx > 0.5f) BlurEffect(source, edgeBlurPx, edgeBlurPx) else source
+    val mask = AndroidRenderEffect.createRuntimeShaderEffect(maskShader, "content")
+    val maskedFull = AndroidRenderEffect.createChainEffect(mask, full.asAndroidRenderEffect())
+    return AndroidRenderEffect.createBlendModeEffect(
+        edge.asAndroidRenderEffect(),
+        maskedFull,
+        AndroidBlendMode.SRC_OVER,
+    ).asComposeRenderEffect()
+}
+
+/**
  * 2-pass blur blended with a continuous-corner SDF alpha mask: weak blur ([DepthBlurValues.EDGE_BLUR_RATIO])
  * along the outer [edgePx] band smoothly transitioning to full blur ([fullBlurPx]) in the interior.
  * Callers must keep the element clipped so the AGSL shader stays bounded.
@@ -143,28 +171,19 @@ internal fun depthBlurEffect(
     curvePower: Float = DepthBlurValues.CURVE,
 ): RenderEffect? {
     if (source == null || fullBlurPx <= 0.5f || edgePx <= 0f || box.width <= 0f || box.height <= 0f) return source
-    val edgeBlurPx = DepthBlurValues.edgeBlurPx(fullBlurPx)
-    val full = BlurEffect(source, fullBlurPx, fullBlurPx)
-    if (edgeBlurPx >= fullBlurPx - 0.1f) return full
-    val edge = if (edgeBlurPx > 0.5f) BlurEffect(source, edgeBlurPx, edgeBlurPx) else source
     val curve = SquircleCurve(box.width, box.height, cornerRadiusPx)
-    depthMaskShader.setFloatUniform("box", box.center.x, box.center.y, box.width / 2f, box.height / 2f)
-    depthMaskShader.setFloatUniform("curve", curve.reachX, curve.reachY, curve.power)
-    depthMaskShader.setFloatUniform("depth", edgePx, curvePower)
-    val mask = AndroidRenderEffect.createRuntimeShaderEffect(depthMaskShader, "content")
-    val maskedFull = AndroidRenderEffect.createChainEffect(mask, full.asAndroidRenderEffect())
-    return AndroidRenderEffect.createBlendModeEffect(
-        edge.asAndroidRenderEffect(),
-        maskedFull,
-        AndroidBlendMode.SRC_OVER,
-    ).asComposeRenderEffect()
+    DepthBlurShaders.depthMask.setFloatUniform("box", box.center.x, box.center.y, box.width / 2f, box.height / 2f)
+    DepthBlurShaders.depthMask.setFloatUniform("curve", curve.reachX, curve.reachY, curve.power)
+    DepthBlurShaders.depthMask.setFloatUniform("depth", edgePx, curvePower)
+    return depthBlurWithMask(source, fullBlurPx, DepthBlurShaders.depthMask)
 }
 
 // Compiled once on the main thread; createRuntimeShaderEffect snapshots uniform values at creation time.
-@get:RequiresApi(33)
-private val depthMaskShader by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(DepthMaskShader) }
-@get:RequiresApi(33)
-private val refractShader by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(RefractShader) }
+@RequiresApi(33)
+private object DepthBlurShaders {
+    val depthMask by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(DepthMaskShader) }
+    val refract by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(RefractShader) }
+}
 
 private const val BoxWayOut = """
 float2 wayOut(float2 p, float2 q) {

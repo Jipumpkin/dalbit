@@ -4,6 +4,10 @@
 // (Squircle.kt), the drop is a circle.
 package com.limelight.ui.glass
 
+import android.graphics.RenderEffect as AndroidRenderEffect
+import android.graphics.RuntimeShader as AndroidRuntimeShader
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,7 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -132,7 +138,7 @@ internal class Finger(press: InteractiveHighlight, size: Size, unit: Float, from
  * than the two by [DropScene.Bleed].
  */
 @Composable
-internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
+internal fun Modifier.dropGlass(scene: DropScene, unit: Float, elsewhere: (() -> Boolean)? = null): Modifier {
     val backdrop = LocalGlassBackdrop.current
     val light = LocalGlassLight.current
     val outline = remember { DropOutline() }
@@ -152,9 +158,10 @@ internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
     val dropShadow = rememberGlassShadow(GlassShapes.Pill, remember(scene) { { scene.motion.parted.toFloat() } }, lined = false)
     // Made anew only when something in it changes: the library draws a surface again for every new modifier
     return then(
-        remember(backdrop, light, scene, unit, shadow, dropShadow) {
+        remember(backdrop, light, scene, unit, shadow, dropShadow, elsewhere) {
             Modifier
                 .drawBehind {
+                    if (elsewhere?.invoke() == true) return@drawBehind
                     val now = with(scene) { now(unit, size.width) }
                     shadows(now, scene, shadow, dropShadow)
                     if (!GlassSupport.shader) {
@@ -166,15 +173,23 @@ internal fun Modifier.dropGlass(scene: DropScene, unit: Float): Modifier {
                     backdrop = backdrop,
                     shape = { RectangleShape },
                     effects = {
+                        if (elsewhere?.invoke() == true) return@drawBackdrop
                         vibrancy()
-                        blur(GlassKind.Plain.haze.dp.toPx())
+                        val fullBlurPx = GlassKind.Plain.haze.dp.toPx()
                         // The edge of the picture is far outside the glass
                         padding = 0f
-                        if (GlassSupport.shader) dropEffect(with(scene) { now(unit, size.width) }, light)
+                        if (GlassSupport.shader && DepthBlurValues.canUseDepthBlur(GlassKind.Plain, fullBlurPx) && Build.VERSION.SDK_INT >= 33) {
+                            dropDepthBlurEffect(with(scene) { now(unit, size.width) }, fullBlurPx, light)
+                        } else {
+                            blur(fullBlurPx)
+                            if (GlassSupport.shader) dropEffect(with(scene) { now(unit, size.width) }, light)
+                        }
                     },
                     highlight = null,
                     shadow = null,
-                    onDrawSurface = {
+                    onDrawBackdrop = { drawBackdrop -> if (elsewhere?.invoke() != true) drawBackdrop() },
+                    onDrawSurface = surface@{
+                        if (elsewhere?.invoke() == true) return@surface
                         val now = with(scene) { now(unit, size.width) }
                         // With shaders there is nothing left to draw, but an effect that only gets new numbers does not ask for a frame
                         if (GlassSupport.shader) {
@@ -216,30 +231,79 @@ private inline fun DrawScope.pressed(left: Float, top: Float, right: Float, bott
 private fun BackdropEffectScope.dropEffect(now: Moment, light: UISensor?) =
     runtimeShaderEffect("Drop", DropShader, "content") { show(now, light?.gravityAngle ?: 45f, this@dropEffect) }
 
+@RequiresApi(33)
+private fun BackdropEffectScope.dropDepthBlurEffect(now: Moment, fullBlurPx: Float, light: UISensor?) {
+    val bent = dropRefractEffect(renderEffect, now)
+    DropDepthShaders.mask.setDropSdfUniforms(now)
+    DropDepthShaders.mask.setFloatUniform("depth", DepthBlurValues.EDGE_DP.dp.toPx(), DepthBlurValues.CURVE)
+    renderEffect = depthBlurWithMask(bent, fullBlurPx, DropDepthShaders.mask)
+    runtimeShaderEffect("DropSurface", DropSurfaceShader, "content") { showSurface(now, light?.gravityAngle ?: 45f, this@dropDepthBlurEffect) }
+}
+
+@RequiresApi(33)
+private fun dropRefractEffect(source: RenderEffect?, now: Moment): RenderEffect? {
+    if (source == null) return null
+    DropDepthShaders.refract.setDropSdfUniforms(now)
+    DropDepthShaders.refract.setFloatUniform("lens", GlassKind.Plain.lensHeightDp, GlassKind.Plain.lensAmountDp)
+    val warp = AndroidRenderEffect.createRuntimeShaderEffect(DropDepthShaders.refract, "content")
+    return AndroidRenderEffect.createChainEffect(warp, source.asAndroidRenderEffect()).asComposeRenderEffect()
+}
+
+@RequiresApi(33)
+private object DropDepthShaders {
+    val refract by lazy(LazyThreadSafetyMode.NONE) { AndroidRuntimeShader(DropRefractShader) }
+    val mask by lazy(LazyThreadSafetyMode.NONE) { AndroidRuntimeShader(DropDepthMaskShader) }
+}
+
+private inline fun writeDropSdf(
+    now: Moment,
+    f1: (String, Float) -> Unit,
+    f2: (String, Float, Float) -> Unit,
+    f3: (String, Float, Float, Float) -> Unit,
+    f4: (String, Float, Float, Float, Float) -> Unit,
+) {
+    val shape = now.shape
+    f1("unit", now.unit)
+    f2("at", now.at.x, now.at.y)
+    f1("way", now.way)
+    f3("pill", now.width, now.big, shape.fat.toFloat())
+    f3("curve", now.curve.reachX, now.curve.reachY, now.curve.power)
+    f4("drop", shape.d.toFloat(), shape.r.toFloat(), shape.middle.toFloat(), shape.wob.toFloat())
+    f1("tall", shape.tall.toFloat())
+    shape.neck.let { if (it == null) f3("arc", 0f, 0f, 0f) else f3("arc", it.r.toFloat(), it.x.toFloat(), it.y.toFloat()) }
+    shape.pill?.arc.let { if (it == null) f3("arcA", 0f, 0f, 0f) else f3("arcA", it.r.toFloat(), it.x.toFloat(), it.y.toFloat()) }
+    shape.drop?.arc.let { if (it == null) f3("arcB", 0f, 0f, 0f) else f3("arcB", it.r.toFloat(), it.x.toFloat(), it.y.toFloat()) }
+    f4(
+        "tips",
+        (shape.pill?.at ?: 0.0).toFloat(),
+        (shape.pill?.tip ?: 0.0).toFloat(),
+        (shape.drop?.at ?: 0.0).toFloat(),
+        (shape.drop?.tip ?: 0.0).toFloat(),
+    )
+    now.press.let { f4("pressA", now.way * it.x / now.unit, it.y / now.unit, it.scaleX, it.scaleY) }
+    now.dropPress.let { f4("pressB", now.way * it.x / now.unit, it.y / now.unit, it.scaleX, it.scaleY) }
+}
+
+@RequiresApi(33)
+internal fun AndroidRuntimeShader.setDropSdfUniforms(now: Moment) =
+    writeDropSdf(now, ::setFloatUniform, ::setFloatUniform, ::setFloatUniform, ::setFloatUniform)
+
+internal fun RuntimeShader.setDropSdfUniforms(now: Moment) =
+    writeDropSdf(now, ::setFloatUniform, ::setFloatUniform, ::setFloatUniform, ::setFloatUniform)
+
 /** @param light where it comes from, in degrees */
 internal fun RuntimeShader.show(now: Moment, light: Float, density: Density) {
-    val shape = now.shape
-    val unit = now.unit
-    setFloatUniform("unit", unit)
-    setFloatUniform("at", now.at.x, now.at.y)
-    setFloatUniform("way", now.way)
-    setFloatUniform("pill", now.width, now.big, shape.fat.toFloat())
-    setFloatUniform("curve", now.curve.reachX, now.curve.reachY, now.curve.power)
-    setFloatUniform("drop", shape.d.toFloat(), shape.r.toFloat(), shape.middle.toFloat(), shape.wob.toFloat())
-    setFloatUniform("tall", shape.tall.toFloat())
-    arc("arc", shape.neck)
-    arc("arcA", shape.pill?.arc)
-    arc("arcB", shape.drop?.arc)
-    setFloatUniform(
-        "tips", (shape.pill?.at ?: 0.0).toFloat(), (shape.pill?.tip ?: 0.0).toFloat(), (shape.drop?.at ?: 0.0).toFloat(), (shape.drop?.tip ?: 0.0).toFloat(),
-    )
-    press("pressA", now.press, now)
-    press("pressB", now.dropPress, now)
+    showSurface(now, light, density)
+    setFloatUniform("lens", GlassKind.Plain.lensHeightDp, GlassKind.Plain.lensAmountDp)
+}
+
+/** Uniforms for [DropSurfaceShader] (refraction already ran in [DropRefractShader]). @param light where it comes from, in degrees */
+internal fun RuntimeShader.showSurface(now: Moment, light: Float, density: Density) {
+    setDropSdfUniforms(now)
     finger("fingerA", now.finger)
     finger("fingerB", now.dropFinger)
     setFloatUniform("glow", PressFeel.Glow, PressFeel.Finger)
     setFloatUniform("hover", now.finger.hover, now.dropFinger.hover)
-    setFloatUniform("lens", GlassKind.Plain.lensHeightDp, GlassKind.Plain.lensAmountDp)
     setFloatUniform("ink", now.icon, now.reach, now.ink.edge, now.ink.front)
     setColorUniform("over", now.ink.over)
     // Colours are mixed as the eye sees them; from the middle on it is close enough to mix them as they are
@@ -254,49 +318,10 @@ internal fun RuntimeShader.show(now: Moment, light: Float, density: Density) {
     setFloatUniform("dark", with(density) { RimLook.DarkWide.toPx() }, RimLook.Dark)
 }
 
-private fun RuntimeShader.arc(name: String, arc: Arc?) =
-    if (arc == null) setFloatUniform(name, 0f, 0f, 0f) else setFloatUniform(name, arc.r.toFloat(), arc.x.toFloat(), arc.y.toFloat())
-
-private fun RuntimeShader.press(name: String, move: PressMove, now: Moment) =
-    setFloatUniform(name, now.way * move.x / now.unit, move.y / now.unit, move.scaleX, move.scaleY)
-
 private fun RuntimeShader.finger(name: String, finger: Finger) = setFloatUniform(name, finger.at.x, finger.at.y, finger.reach, finger.lit)
 
-/**
- * Lengths are in units from the middle of the pill's round end, along `way` as [Moment] has them. An edge is (how far outside it, which way is out, how deep the
- * glass is there): the lens is as deep as the neck is thick, or it would leave a crease along the middle of it.
- */
-internal const val DropShader = SquircleShader + """
-uniform shader content;
-uniform float unit;
-uniform float2 at;
-uniform float way;
-uniform float3 pill;
-uniform float3 curve;
-uniform float4 drop;
-uniform float tall;
-uniform float3 arc;
-uniform float3 arcA;
-uniform float3 arcB;
-uniform float4 tips;
-uniform float4 pressA;
-uniform float4 pressB;
-uniform float4 fingerA;
-uniform float4 fingerB;
-uniform float2 glow;
-uniform float2 hover;
-uniform float2 lens;
-uniform float4 ink;
-layout(color) uniform half4 over;
-layout(color) uniform half4 between;
-layout(color) uniform half4 under;
-layout(color) uniform half4 own;
-uniform float2 ownEdge;
-uniform float dye;
-uniform float3 light;
-uniform float4 line;
-uniform float2 dark;
-
+/** Luminance and [BlendMode.Hue] helpers shared by [DropShader] and [JoinShader]. */
+internal const val HueShader = """
 float lum(float3 c) { return dot(c, float3(0.3, 0.59, 0.11)); }
 
 // BlendMode.Hue
@@ -312,6 +337,31 @@ float3 hue(float3 s, float3 b) {
     if (x > 1.0) c = l + (c - l) * (1.0 - l) / max(x - l, 1e-4);
     return c;
 }
+"""
+
+private const val DropSdfCommon = SquircleShader + """
+uniform float unit;
+uniform float2 at;
+uniform float way;
+uniform float3 pill;
+uniform float3 curve;
+uniform float4 drop;
+uniform float tall;
+uniform float3 arc;
+uniform float3 arcA;
+uniform float3 arcB;
+uniform float4 tips;
+uniform float4 pressA;
+uniform float4 pressB;
+
+struct DropHit {
+    float4 edge;
+    float side;
+    float mine;
+    float2 p;
+    float2 pillAt;
+    float2 dropAt;
+};
 
 float4 capsule(float2 p) {
     float2 v = p - float2(pill.y - pill.x * 0.5, 0.0);
@@ -340,23 +390,12 @@ float4 limb(float2 p, float x, float r, float3 c, float4 edge) {
 
 float2 unpressed(float2 p, float2 middle, float4 press) { return (p - middle - press.xy) / press.zw + middle; }
 
-// The light under a finger on a button, as InteractiveHighlight.kt draws it
-float shine(float2 q, float4 finger) {
-    return finger.w <= 0.0 ? 0.0 : finger.w * (glow.x + glow.y * (1.0 - smoothstep(0.0, finger.z, distance(q, finger.xy))));
-}
-
 float bulge(float x) { return 1.0 + pill.z * exp(-(x + 8.0) * (x + 8.0) / 968.0); }
 
 // What was made h times higher after the edge was worked out: how far the edge is from there really
 float higher(float4 edge, float h) { return edge.x / length(float2(edge.y, edge.z / h)); }
 
-// 0 where the new colour is, 1 where it has not come yet
-float soak(float2 p, float from, float far, float edge) {
-    float x = clamp((min(length(p - float2(from, 0.0)) / far, 1.0) - edge) / 0.7 + 1.0, 0.0, 1.0);
-    return x * x * (3.0 - 2.0 * x);
-}
-
-half4 main(float2 coord) {
+DropHit evalDrop(float2 coord, float mixWide) {
     float2 p = (coord - at) / unit;
     p.x *= way;
     float2 pillAt = float2(pill.y - pill.x * 0.5, 0.0);
@@ -371,7 +410,7 @@ half4 main(float2 coord) {
         float pulled = 0.0;
         if (r > 0.0) {
             side = smoothstep(drop.z - 8.0, drop.z + 8.0, p.x);
-            mine = smoothstep(drop.z - ownEdge.y, drop.z + ownEdge.y, p.x);
+            mine = smoothstep(drop.z - mixWide, drop.z + mixWide, p.x);
             q = mix(q, unpressed(p, dropAt, pressB), side);
             pulled = smoothstep(drop.z - 2.0, drop.z + 2.0, q.x);
         }
@@ -404,30 +443,134 @@ half4 main(float2 coord) {
             mine = 1.0;
         }
     }
+    DropHit hit;
+    hit.edge = edge;
+    hit.side = side;
+    hit.mine = mine;
+    hit.p = p;
+    hit.pillAt = pillAt;
+    hit.dropAt = dropAt;
+    return hit;
+}
+"""
 
-    float outside = edge.x * unit;
+private const val DropPaintCommon = HueShader + """
+uniform float4 fingerA;
+uniform float4 fingerB;
+uniform float2 glow;
+uniform float2 hover;
+uniform float4 ink;
+layout(color) uniform half4 over;
+layout(color) uniform half4 between;
+layout(color) uniform half4 under;
+layout(color) uniform half4 own;
+uniform float2 ownEdge;
+uniform float dye;
+uniform float3 light;
+uniform float4 line;
+uniform float2 dark;
+
+// The light under a finger on a button, as InteractiveHighlight.kt draws it
+float shine(float2 q, float4 finger) {
+    return finger.w <= 0.0 ? 0.0 : finger.w * (glow.x + glow.y * (1.0 - smoothstep(0.0, finger.z, distance(q, finger.xy))));
+}
+
+// 0 where the new colour is, 1 where it has not come yet
+float soak(float2 p, float from, float far, float edge) {
+    float x = clamp((min(length(p - float2(from, 0.0)) / far, 1.0) - edge) / 0.7 + 1.0, 0.0, 1.0);
+    return x * x * (3.0 - 2.0 * x);
+}
+
+half4 shadeDrop(float3 c, DropHit hit, float outside, float cover, float ring) {
+    float old = soak(hit.p, ink.x, ink.y, ink.z);
+    float3 tint = old < 0.5 ? mix(over.rgb, between.rgb, old * 2.0) : mix(between.rgb, under.rgb, old * 2.0 - 1.0);
+    if (hit.mine > 0.0) tint = mix(tint, own.rgb, hit.mine * (1.0 - soak(hit.p, drop.x + drop.y, 2.0 * drop.y + 6.0, ownEdge.x)));
+    c = mix(hue(tint, c), tint, dye) + ink.w * 4.0 * old * (1.0 - old);
+    c += mix(hover.x + shine(unpressed(hit.p, hit.pillAt, pressA), fingerA), hover.y + shine(unpressed(hit.p, hit.dropAt, pressB), fingerB), hit.side);
+
+    float lit = mix(0.05 + 0.95 * pow(abs(dot(hit.edge.yz, light.xy)), 1.5), 0.6, light.z);
+    c += lit * (line.y * clamp(outside + line.x + 0.5, 0.0, 1.0) + line.w * clamp(outside + line.z + 0.5, 0.0, 1.0));
+    return half4(half3(min(c, 1.0) * cover), cover + (1.0 - cover) * ring);
+}
+"""
+
+/**
+ * Lengths are in units from the middle of the pill's round end, along `way` as [Moment] has them. An edge is (how far outside it, which way is out, how deep the
+ * glass is there): the lens is as deep as the neck is thick, or it would leave a crease along the middle of it.
+ */
+internal const val DropShader = DropSdfCommon + DropPaintCommon + """
+uniform shader content;
+uniform float2 lens;
+
+half4 main(float2 coord) {
+    DropHit hit = evalDrop(coord, ownEdge.y);
+    float outside = hit.edge.x * unit;
     float ring = dark.y * clamp(0.5 + dark.x - outside, 0.0, 1.0);
     float cover = clamp(0.5 - outside, 0.0, 1.0);
     if (cover <= 0.0) return half4(0.0, 0.0, 0.0, ring);
 
-    float deep = min(lens.x, edge.w);
-    float k = clamp(1.0 + edge.x / deep, 0.0, 1.0);
+    float deep = min(lens.x, hit.edge.w);
+    float k = clamp(1.0 + hit.edge.x / deep, 0.0, 1.0);
     float bend = (1.0 - sqrt(max(1.0 - k * k, 0.0))) * lens.y * deep / lens.x;
-    float2 a = p - pillAt;
-    float2 b = p - dropAt;
-    float2 to = edge.yz + mix(a / (length(a) + 1e-4), b / (length(b) + 1e-4), side);
+    float2 a = hit.p - hit.pillAt;
+    float2 b = hit.p - hit.dropAt;
+    float2 to = hit.edge.yz + mix(a / (length(a) + 1e-4), b / (length(b) + 1e-4), hit.side);
     to.x *= way;
     float3 c = content.eval(coord - bend * unit * to / max(length(to), 1e-3)).rgb;
+    return shadeDrop(c, hit, outside, cover, ring);
+}"""
 
-    float old = soak(p, ink.x, ink.y, ink.z);
-    float3 tint = old < 0.5 ? mix(over.rgb, between.rgb, old * 2.0) : mix(between.rgb, under.rgb, old * 2.0 - 1.0);
-    if (mine > 0.0) tint = mix(tint, own.rgb, mine * (1.0 - soak(p, drop.x + r, 2.0 * r + 6.0, ownEdge.x)));
-    c = mix(hue(tint, c), tint, dye) + ink.w * 4.0 * old * (1.0 - old);
-    c += mix(hover.x + shine(unpressed(p, pillAt, pressA), fingerA), hover.y + shine(unpressed(p, dropAt, pressB), fingerB), side);
+/** Lens refraction pass separated from [DropShader] so depth blur runs on refracted pixels while keeping alpha opaque outside. */
+internal const val DropRefractShader = DropSdfCommon + """
+uniform shader content;
+uniform float2 lens;
 
-    float lit = mix(0.05 + 0.95 * pow(abs(dot(edge.yz, light.xy)), 1.5), 0.6, light.z);
-    c += lit * (line.y * clamp(outside + line.x + 0.5, 0.0, 1.0) + line.w * clamp(outside + line.z + 0.5, 0.0, 1.0));
-    return half4(half3(min(c, 1.0) * cover), cover + (1.0 - cover) * ring);
+half4 main(float2 coord) {
+    DropHit hit = evalDrop(coord, 1.0);
+    float deep = min(lens.x, hit.edge.w);
+    float inside = min(hit.edge.x, 0.0);
+    float2 at = coord;
+    if (deep > 0.0 && lens.x > 0.0 && -inside < deep) {
+        float k = clamp(1.0 + inside / deep, 0.0, 1.0);
+        float bend = (1.0 - sqrt(max(1.0 - k * k, 0.0))) * lens.y * deep / lens.x;
+        float2 a = hit.p - hit.pillAt;
+        float2 b = hit.p - hit.dropAt;
+        float2 to = hit.edge.yz + mix(a / (length(a) + 1e-4), b / (length(b) + 1e-4), hit.side);
+        to.x *= way;
+        at -= bend * unit * to / max(length(to), 1e-3);
+    }
+    return content.eval(at);
+}"""
+
+/** Alpha mask for [depthBlurWithMask] matching [DepthMaskShader] on the merged pill + drop SDF. */
+internal const val DropDepthMaskShader = DropSdfCommon + """
+uniform shader content;
+uniform float2 depth;
+
+half4 main(float2 coord) {
+    DropHit hit = evalDrop(coord, 1.0);
+    float inside = -hit.edge.x * unit;
+    if (inside >= depth.x) return content.eval(coord);
+    if (inside <= 0.0) return half4(0.0);
+    float t = inside / max(depth.x, 0.5);
+    float s = t * t * (3.0 - 2.0 * t);
+    if (s <= 0.0) return half4(0.0);
+    float m = pow(s, depth.y);
+    return content.eval(coord) * half(m);
+}"""
+
+/** Surface pass matching [DropShader] without re-running lens refraction (already applied by [DropRefractShader]). */
+internal const val DropSurfaceShader = DropSdfCommon + DropPaintCommon + """
+uniform shader content;
+
+half4 main(float2 coord) {
+    DropHit hit = evalDrop(coord, ownEdge.y);
+    float outside = hit.edge.x * unit;
+    float ring = dark.y * clamp(0.5 + dark.x - outside, 0.0, 1.0);
+    float cover = clamp(0.5 - outside, 0.0, 1.0);
+    if (cover <= 0.0) return half4(0.0, 0.0, 0.0, ring);
+
+    return shadeDrop(content.eval(coord).rgb, hit, outside, cover, ring);
 }"""
 
 // ---- without shaders ----

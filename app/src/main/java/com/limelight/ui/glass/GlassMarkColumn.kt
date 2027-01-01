@@ -54,7 +54,6 @@ import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
-import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -128,14 +127,6 @@ internal fun GlassMarkColumn(
             onActive = { activeChanged(it) },
             onSlide = edges::at,
         )
-    }
-
-    fun slotAt(v: Float): Pair<Float, Float>? {
-        val i = floor(v).toInt().coerceAtLeast(0)
-        val a = slots[i] ?: return null
-        val b = slots[i + 1] ?: a
-        val f = (v - i).coerceIn(0f, 1f)
-        return lerp(a.first, b.first, f) to lerp(a.second, b.second, f)
     }
 
     val gapPx = with(density) { spacing.roundToPx() }
@@ -224,7 +215,7 @@ internal fun GlassMarkColumn(
         if (marked < 0) return@Box
         // Placed in the layout phase, so moving it never recomposes the column
         val place = Modifier.layout { measurable, constraints ->
-            val slot = slotAt(mark.value)
+            val slot = slotAt(mark.value, slots.filterKeys { isRowVisible(it) }.ifEmpty { slots })
             val p = measurable.measure(Constraints.fixed(constraints.maxWidth, slot?.second?.fastRoundToInt() ?: 0))
             layout(p.width, 0) { p.place(0, slot?.first?.fastRoundToInt() ?: 0) }
         }

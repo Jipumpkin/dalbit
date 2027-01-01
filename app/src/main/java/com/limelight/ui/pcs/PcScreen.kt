@@ -99,6 +99,7 @@ import com.limelight.ui.glass.GlassShapes
 import com.limelight.ui.glass.GlassSpinner
 import com.limelight.ui.glass.GlassText
 import com.limelight.ui.glass.GlassType
+import com.limelight.ui.glass.JoinedGroup
 import com.limelight.ui.glass.JoinedRow
 import com.limelight.ui.glass.LimitTextScale
 import com.limelight.ui.glass.ListEdges
@@ -610,8 +611,10 @@ private fun PcRow(
                 }
                 SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PowerButtons(card, actions, buttons, onPower)
-                    PcSettingsButton(card, actions)
+                    JoinedRow(gap = 8.dp) {
+                        PowerButtons(card, actions, buttons, onPower)
+                        PcSettingsButton(card, actions)
+                    }
                     Box(Modifier.weight(1f))
                     MenuButton(card, onMenu, buttons.menu)
                 }
@@ -628,12 +631,14 @@ private fun PcRow(
                     SettingsAndLast(card, Modifier.fillMaxWidth(), dim)
                 }
                 // The large button is as wide as the two above it, and the sleep button parts from its other end: so both lines end together
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    JoinedRow(gap = 8.dp) {
-                        PcSettingsButton(card, actions)
-                        MenuButton(card, onMenu, buttons.menu)
+                JoinedGroup(gap = 8.dp) {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PcSettingsButton(card, actions)
+                            MenuButton(card, onMenu, buttons.menu)
+                        }
+                        PowerButtons(card, actions, buttons, onPower, spare, PairWidth, sleepFirst = true, reserveSide = true)
                     }
-                    PowerButtons(card, actions, buttons, onPower, spare, PairWidth, sleepFirst = true, reserveSide = true)
                 }
             }
             PcLayout.Line -> Row(
@@ -645,12 +650,10 @@ private fun PcRow(
                 NameAndStatus(card, Modifier.width(nameWidth), dim)
                 val spare = remember { mutableIntStateOf(0) }
                 SettingsAndLast(card, Modifier.weight(1f).leaving(spare), dim)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                JoinedRow(gap = 8.dp) {
                     PowerButtons(card, actions, buttons, onPower, spare, reserveSide = true)
-                    JoinedRow(gap = 8.dp) {
-                        PcSettingsButton(card, actions)
-                        MenuButton(card, onMenu, buttons.menu)
-                    }
+                    PcSettingsButton(card, actions)
+                    MenuButton(card, onMenu, buttons.menu)
                 }
             }
         }
@@ -888,7 +891,7 @@ private fun EmptyState(empty: Boolean, actions: PcScreenActions, modifier: Modif
             }
             GlassText(stringResource(R.string.pcs_empty_title), GlassType.H1, maxLines = 2)
             GlassText(stringResource(R.string.pcs_empty_body), GlassType.Body.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), Modifier.fillMaxWidth())
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            JoinedRow(Modifier.padding(top = 6.dp), gap = 10.dp) {
                 GlassPill(stringResource(R.string.pcs_empty_add), actions::addPc, icon = R.drawable.gl_ic_plus, tone = ButtonTone.Accent, large = true)
                 if (actions.hasHelp()) {
                     GlassPill(stringResource(R.string.pcs_empty_help), actions::help, icon = R.drawable.gl_ic_help, tone = ButtonTone.Glass, large = true)

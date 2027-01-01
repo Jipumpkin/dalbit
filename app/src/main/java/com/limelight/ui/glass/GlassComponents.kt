@@ -273,10 +273,10 @@ internal fun GlassIconButton(
         luminance != null -> luminance.contentColor
         else -> tone.text
     }
-    val join = LocalGlassJoin.current?.takeIf { tone == ButtonTone.Glass && luminance == null }
+    val join = LocalGlassJoin.current?.takeIf { (tone == ButtonTone.Glass || tone.glassTint != null) && luminance == null }
     Box(
         modifier
-            .then(join?.place(press, menu) ?: Modifier)
+            .then(join?.place(press, menu, tint = { tone.glassTint?.let { it to tone.tintAlpha } }) ?: Modifier)
             .then(menu?.place(press, luminance, tone.paint()) ?: Modifier)
             .size(size)
             .buttonSurface(tone, CircleShape, press, luminance)
@@ -309,8 +309,10 @@ internal fun GlassPill(
     val press = rememberLiquidPress(tone)
     val luminance = if (adaptive && tone == ButtonTone.Glass) rememberGlassLuminance(light) else null
     val textColor = luminance?.contentColor ?: tone.text
+    val join = LocalGlassJoin.current?.takeIf { (tone == ButtonTone.Glass || tone.glassTint != null) && luminance == null }
     Row(
         modifier
+            .then(join?.place(press, menu, tint = { tone.glassTint?.let { it to tone.tintAlpha } }) ?: Modifier)
             .then(menu?.place(press, luminance, tone.paint()) ?: Modifier)
             .heightIn(min = if (large) 52.dp else 44.dp)
             .buttonSurface(tone, GlassShapes.Pill, press, luminance)

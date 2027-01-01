@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
@@ -123,12 +124,21 @@ internal fun MorphPill(
     val inset = if (width.isSpecified) InsetFixed else Inset
     val shown = morph.side.takeIf { side != null || apart }
     if (shown != null) morph.scene.own = shown.tone.glassTint!!
+    val join = LocalGlassJoin.current
+    val isMorphing = remember(morph) { { morph.isBusy || morph.ink.busy } }
+    val elsewhere = remember(join) { join?.let { { it.on } } }
+    val currentTone by rememberUpdatedState(tone)
+    val currentSide by rememberUpdatedState(side)
+    val mainTint = remember { { currentTone.glassTint?.let { it to currentTone.tintAlpha } } }
+    val sideTint = remember { { currentSide?.tone?.let { t -> t.glassTint?.let { it to t.tintAlpha } } } }
+    val sideActive = remember { { currentSide != null } }
 
     Layout(
         {
-            Box(Modifier.dropGlass(morph.scene, unit))
+            Box(Modifier.dropGlass(morph.scene, unit, elsewhere))
             Box(
                 Modifier
+                    .then(join?.place(press, menu, tint = mainTint, morphing = isMorphing) ?: Modifier)
                     .then(menu?.over(press, tone.paint()) ?: Modifier)
                     .graphicsLayer {
                         liquidPress(press)
@@ -144,6 +154,7 @@ internal fun MorphPill(
             }
             if (shown != null) Box(
                 Modifier
+                    .then(join?.place(dropPress, shown.menu, tint = sideTint, morphing = isMorphing, active = sideActive) ?: Modifier)
                     .then(shown.menu?.over(dropPress, shown.tone.paint()) ?: Modifier)
                     .graphicsLayer {
                         liquidPress(dropPress)
@@ -265,7 +276,11 @@ private class Morph(color: Color, side: SideButton?, gap: Double, press: Interac
     private var steps by mutableIntStateOf(0)
     private var wakes by mutableIntStateOf(0)
 
-    val isBusy get() = motion.moving || words.size > 1 || words.last().sharp < 1
+    val isBusy: Boolean get() {
+        look()
+        wakes
+        return motion.moving || words.size > 1 || words.last().sharp < 1
+    }
     private val busy get() = isBusy
 
     fun keepGlass(need: Int): Int {
@@ -286,9 +301,10 @@ private class Morph(color: Color, side: SideButton?, gap: Double, press: Interac
     fun look() { steps }
 
     /** What it says from now on. While it is composed. */
-    fun say(text: String, @DrawableRes icon: Int, color: Color) {
+    fun say(text: String, @DrawableRes icon: Int, color: Color): Boolean {
         val word = words.find { it.text == text && it.icon == icon } ?: Word(text, icon, color, if (words.isEmpty()) 1.0 else 0.0)
         words = words.filter { it !== word && it.sharp > 0 } + word
+        return true
     }
 
     fun turn(out: Boolean) {

@@ -41,6 +41,9 @@ internal class Ink(color: Color, private val origin: DrawScope.() -> Offset) {
         private set
     private val way = Animatable(1f)
 
+    /** True while the new colour is still soaking in. */
+    val busy: Boolean get() = way.value < 1f
+
     /** How far the edge has got, in parts of the way to the farthest corner: the new colour is there where it is [Soft] behind. */
     val edge: Float get() = way.value * (1f + Soft)
 

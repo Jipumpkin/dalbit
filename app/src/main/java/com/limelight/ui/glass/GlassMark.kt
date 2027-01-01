@@ -11,9 +11,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.lerp
 import com.limelight.ui.glass.liquid.DampedDragAnimation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -23,8 +23,6 @@ import kotlin.math.abs
 
 /** Where a list scrolls, a finger rests this long on an item before the highlight comes: a shorter one scrolls. */
 private const val RestMillis = 200L
-/** How far the highlight leans to a finger that slides over the item it is on, as a part of the way to the next one. */
-private const val Lean = 0.08f
 /** This close to its item, as a part of the way between two, the highlight has arrived. */
 private const val Near = 0.03f
 
@@ -32,18 +30,52 @@ private const val Near = 0.03f
 internal fun nearestSlot(at: Float, slots: Map<Int, Pair<Float, Float>>): Int =
     slots.minByOrNull { (_, slot) -> maxOf(slot.first - at, at - slot.first - slot.second, 0f) }?.key ?: -1
 
-/** Where the highlight is for a finger that slides at [at]: on the nearest item, leaning a little to the finger. */
+/**
+ * Continuous fractional item index for a finger at [at], linearly interpolated across the centers of [slots] so the
+ * highlight moves freely across item boundaries without snapping.
+ */
 internal fun markAt(at: Float, slots: Map<Int, Pair<Float, Float>>): Float {
-    val item = nearestSlot(at, slots)
-    val (start, length) = slots[item] ?: return 0f
-    val half = (length / 2f).coerceAtLeast(1f)
-    return item + ((at - start - half) / half).fastCoerceIn(-1f, 1f) * Lean
+    val ordered = slots.entries.sortedBy { it.key }
+    if (ordered.isEmpty()) return 0f
+    if (ordered.size == 1) return ordered[0].key.toFloat()
+    fun center(entry: Map.Entry<Int, Pair<Float, Float>>) = entry.value.first + entry.value.second / 2f
+    if (at <= center(ordered.first())) return ordered.first().key.toFloat()
+    if (at >= center(ordered.last())) return ordered.last().key.toFloat()
+    for (i in 0 until ordered.lastIndex) {
+        val a = ordered[i]
+        val b = ordered[i + 1]
+        val cA = center(a)
+        val cB = center(b)
+        if (at <= cB) {
+            val f = ((at - cA) / (cB - cA).coerceAtLeast(1f)).coerceIn(0f, 1f)
+            return lerp(a.key.toFloat(), b.key.toFloat(), f)
+        }
+    }
+    return ordered.last().key.toFloat()
+}
+
+/** Interpolates `(start, length)` for a fractional item index [v] across the ordered entries of [slots]. */
+internal fun slotAt(v: Float, slots: Map<Int, Pair<Float, Float>>): Pair<Float, Float>? {
+    if (slots.isEmpty()) return null
+    val ordered = slots.entries.sortedBy { it.key }
+    if (ordered.size == 1 || v <= ordered.first().key) return ordered.first().value
+    if (v >= ordered.last().key) return ordered.last().value
+    for (i in 0 until ordered.lastIndex) {
+        val a = ordered[i]
+        val b = ordered[i + 1]
+        if (v <= b.key) {
+            val f = ((v - a.key) / (b.key - a.key).coerceAtLeast(1)).coerceIn(0f, 1f)
+            return lerp(a.value.first, b.value.first, f) to lerp(a.value.second, b.value.second, f)
+        }
+    }
+    return ordered.last().value
 }
 
 /**
- * The glass highlight on one of several items, and the finger that moves it ([CapsuleBar], [GlassMarkColumn]). It comes to
- * the item nearest to the finger as soon as that is down, and stays with it until it is let go (user, 2026-12-24). Only
- * then the item opens, and not before the highlight is there: what opens can take a long frame, which would show in it.
+ * The glass highlight on one of several items, and the finger that moves it ([CapsuleBar], [GlassMarkColumn]). On press it
+ * comes to the item under the finger, while dragging it moves continuously across item boundaries following the finger, and
+ * when let go it settles onto the nearest item. Only then the item opens, and not before the highlight is there: what opens
+ * can take a long frame, which would show in it.
  */
 @Stable
 internal class GlassMark(

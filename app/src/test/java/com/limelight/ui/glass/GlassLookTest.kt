@@ -162,6 +162,42 @@ class GlassLookTest {
         assertTrue(GlassLook.dye(GlassColors.Accent, 0.75f).run { blue > 0.5f && contrast(Color.White, this) > 4.5f })
     }
 
+    @Test
+    fun tintedButtonsStayBrightWithNarrowRange() {
+        val brightTints = listOf(GlassColors.Accent, GlassColors.Ok, Color(0xFFFF9F0A))
+        for (tint in brightTints) {
+            val expectedBase = tint.copy(alpha = 0.75f).alpha
+            GlassLook.set(0f)
+            assertEquals(expectedBase, GlassLook.dye(tint, 0.75f).alpha, 0f)
+
+            GlassLook.set(1f)
+            val clearAlpha = GlassLook.dye(tint, 0.75f).alpha
+            assertTrue("Expected $clearAlpha < $expectedBase", clearAlpha < expectedBase)
+            assertTrue("Expected $clearAlpha >= 0.64f", clearAlpha >= 0.64f)
+            assertEquals(expectedBase * 0.86f, clearAlpha, 1f / 255f)
+        }
+
+        val expectedDangerBase = GlassColors.Danger.copy(alpha = 0.22f).alpha
+        GlassLook.set(0f)
+        assertEquals(expectedDangerBase, GlassLook.dye(GlassColors.Danger, 0.22f).alpha, 0f)
+        GlassLook.set(1f)
+        val dangerClearAlpha = GlassLook.dye(GlassColors.Danger, 0.22f).alpha
+        assertTrue("Expected $dangerClearAlpha < $expectedDangerBase", dangerClearAlpha < expectedDangerBase)
+        assertTrue("Expected $dangerClearAlpha >= 0.18f", dangerClearAlpha >= 0.18f)
+        assertEquals(expectedDangerBase * 0.86f, dangerClearAlpha, 1f / 255f)
+
+        val cases = brightTints.map { it to 0.75f } + (GlassColors.Danger to 0.22f)
+        for ((tint, baseAlpha) in cases) {
+            var prev = Float.POSITIVE_INFINITY
+            for (i in 0..100) {
+                GlassLook.set((i - 50) / 50f)
+                val alpha = GlassLook.dye(tint, baseAlpha).alpha
+                assertTrue("Non-monotonic alpha at i=$i for $tint: $alpha > $prev", alpha <= prev)
+                prev = alpha
+            }
+        }
+    }
+
     /** It belongs to the device: no PC, app or display preset has one of its own. */
     @Test
     fun itIsASettingOfTheDevice() {

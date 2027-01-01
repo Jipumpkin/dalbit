@@ -102,10 +102,13 @@ object GlassLook {
         }
     }
 
-    /** The colour of a coloured button. A faint one stays faint: its text has the same colour. */
+    /**
+     * The colour of a coloured button. Tinted buttons use a narrower clarity range (`thinner = 0.14f`)
+     * so they stay bright across transparency settings, while a faint one stays faint (its text has the same colour).
+     */
     fun dye(tint: Color, alpha: Float): Color {
         val fill = tint.copy(alpha = alpha)
-        if (clear >= 0f) return paint(fill, fill, thinner = 0.35f)
+        if (clear >= 0f) return paint(fill, fill, thinner = 0.14f)
         val solid = if (alpha >= 0.5f) lerp(tint, Color.Black, 0.25f * bold) else fill.compositeOver(bold(GlassKind.Plain.solid))
         return mixed(fill, solid, weight)
     }

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Paint
@@ -54,10 +55,10 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.effects.lens
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.sign
 import com.limelight.ui.glass.liquid.EdgeLine
 import com.limelight.ui.glass.liquid.PillLight
+import com.limelight.ui.glass.liquid.PressMove
 import com.limelight.ui.glass.liquid.SharedPill
 import com.limelight.ui.glass.liquid.pillLens
 
@@ -139,30 +140,43 @@ fun CapsuleBar(
         translationX = 4.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
     }
 
-    // x and width of the highlight for the animated (fractional) index.
-    fun slotAt(v: Float): Pair<Float, Float>? {
-        val i = floor(v).toInt().coerceAtLeast(0)
-        val a = slots[i] ?: return null
-        val b = slots[i + 1] ?: a
-        val f = (v - i).coerceIn(0f, 1f)
-        return lerp(a.first, b.first, f) to lerp(a.second, b.second, f)
-    }
-
     val tabsBackdrop = rememberLayerBackdrop()
     val edge = remember { EdgeLine(GlassShapes.Pill) }
     val line = remember { Paint() }
+    val join = LocalGlassJoin.current?.takeIf { !tinted && backdrop != null && GlassSupport.blur }
+    val elsewhere = remember(join) { join?.let { { it.on } } }
+    val joinPlace = join?.placeCustom(
+        busy = { drag.pressProgress > 0f || abs(offsetAnimation.value) > 0.5f },
+        progress = { drag.pressProgress },
+        move = { size ->
+            val w = size.width.coerceAtLeast(1f)
+            val frac = (offsetAnimation.value / w).fastCoerceIn(-1f, 1f)
+            val tx = 4.dp.toPx() * frac.sign * EaseOut.transform(abs(frac))
+            val s = lerp(1f, 1f + 8.dp.toPx() / w, drag.pressProgress)
+            PressMove(tx, 0f, s, s)
+        },
+        finger = { Offset.Zero },
+        light = { 0f },
+        hover = { 0f },
+        tint = { null },
+    ) ?: Modifier
+    val glassLayer: GraphicsLayerScope.() -> Unit = remember(drag) {
+        {
+            val w = size.width.coerceAtLeast(1f)
+            val scale = lerp(1f, 1f + 8.dp.toPx() / w, drag.pressProgress)
+            scaleX = scale
+            scaleY = scale
+        }
+    }
     LimitTextScale { Box(modifier.height(BarHeight).then(finger), contentAlignment = Alignment.CenterStart) {
         // The bar and its visible items.
         Row(
             Modifier
+                .then(joinPlace)
                 .graphicsLayer { pull() }
                 .then(
                     if (tinted) Modifier.tint(GlassShapes.Pill)
-                    else Modifier.glass(GlassShapes.Pill, layerBlock = {
-                        val scale = lerp(1f, 1f + 8.dp.toPx() / size.width, drag.pressProgress)
-                        scaleX = scale
-                        scaleY = scale
-                    })
+                    else Modifier.glass(GlassShapes.Pill, layerBlock = glassLayer, elsewhere = elsewhere)
                 )
                 .height(BarHeight)
                 .padding(horizontal = GlassShapes.CapsuleInset),
@@ -191,7 +205,7 @@ fun CapsuleBar(
 
         // The highlight: placed in the layout phase, so moving it never recomposes the bar.
         val place = Modifier.layout { measurable, _ ->
-            val s = slotAt(drag.value)
+            val s = slotAt(drag.value, slots)
             val w = (s?.second ?: 0f).fastRoundToInt().coerceAtLeast(0)
             val h = ItemHeight.roundToPx()
             val p = measurable.measure(Constraints.fixed(w, h))

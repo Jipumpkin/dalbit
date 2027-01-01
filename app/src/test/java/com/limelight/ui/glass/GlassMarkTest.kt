@@ -32,21 +32,52 @@ class GlassMarkTest {
     }
 
     @Test
-    fun `it sits straight under a finger in the middle and only leans to one at the edge`() {
+    fun `markAt returns exact slot index at each slot center`() {
+        assertEquals(0f, markAt(24f, rows), 0.0001f)
         assertEquals(1f, markAt(74f, rows), 0.0001f)
-        for (at in 0..148) {
-            val mark = markAt(at.toFloat(), rows)
-            assertTrue("$at: $mark", kotlin.math.abs(mark - nearestSlot(at.toFloat(), rows)) <= 0.0801f)
-        }
-        assertTrue(markAt(52f, rows) < 1f)
-        assertTrue(markAt(96f, rows) > 1f)
+        assertEquals(2f, markAt(124f, rows), 0.0001f)
     }
 
     @Test
-    fun `hidden slots are skipped when finding the nearest item`() {
-        val visible = rows.filterKeys { it != 2 }
-        assertEquals(1, nearestSlot(140f, visible))
-        assertEquals(1f, markAt(140f, visible).coerceAtMost(1.08f), 0.0801f)
-        assertTrue(markAt(140f, visible) <= 1.0801f)
+    fun `markAt sits halfway between adjacent rows on their boundary`() {
+        assertEquals(0.5f, markAt(49f, rows), 0.0001f)
+    }
+
+    @Test
+    fun `markAt moves monotonically and smoothly across all slots`() {
+        var prev = markAt(0f, rows)
+        for (at in 1..148) {
+            val curr = markAt(at.toFloat(), rows)
+            assertTrue("not monotonic at $at: $prev -> $curr", curr >= prev)
+            assertTrue("discontinuity at $at: $prev -> $curr", curr - prev <= 0.03f)
+            prev = curr
+        }
+    }
+
+    @Test
+    fun `slotAt of markAt centers on finger for unequal slot widths`() {
+        val items = mapOf(0 to (0f to 100f), 1 to (100f to 300f))
+        for (at in 50..250) {
+            val slot = slotAt(markAt(at.toFloat(), items), items)!!
+            val center = slot.first + slot.second / 2f
+            assertEquals("at $at", at.toFloat(), center, 0.01f)
+        }
+    }
+
+    @Test
+    fun `hidden slots are skipped cleanly`() {
+        assertEquals(1, nearestSlot(140f, rows.filterKeys { it != 2 }))
+        val stale = mapOf(0 to (0f to 48f), 1 to (999f to 10f), 2 to (100f to 48f))
+        val visible = stale.filterKeys { it != 1 }
+        assertEquals(1f, markAt(74f, visible), 0.0001f)
+        val slot = slotAt(1f, visible)!!
+        assertEquals(50f, slot.first, 0.0001f)
+        assertEquals(48f, slot.second, 0.0001f)
+    }
+
+    @Test
+    fun `markAt clamps cleanly outside first and last centers`() {
+        assertEquals(0f, markAt(-300f, rows), 0.0001f)
+        assertEquals(2f, markAt(900f, rows), 0.0001f)
     }
 }
