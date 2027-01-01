@@ -475,7 +475,7 @@
     <string name="movable_output_mouse">Mouse</string>
     <string name="movable_output_right_stick">Right stick</string>
     <string name="movable_output_left_stick">Left stick</string>
-    <string name="movable_output_stick_hint">The faster you drag, the further the stick tilts; it returns to center when you stop, so the camera turns like a mouse. A tap presses the key chosen above.</string>
+    <string name="movable_output_stick_hint">Emulates touch-drag camera movement using gamepad stick input, letting you pan the view by swiping the screen directly.\nDragging faster tilts the stick further and stopping returns it to center, so stick-based games feel like turning the camera by touch or trackpad.\nA quick tap presses the key chosen above.</string>
     <string name="movable_stick_min_hint">Raise this if slow drags do nothing. It skips past the game\'s stick dead zone.</string>
     <string name="deck_button_glass_title">Button glass</string>
     <string name="deck_button_glass_summary">How the Control Deck\'s buttons show the game behind them. Clear glass leaves it sharp; blurred glass softens it and uses more battery. Applies from the next stream.</string>
