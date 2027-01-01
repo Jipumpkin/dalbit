@@ -73,16 +73,22 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         fun getInitialInfo(): ContentValues = getInitialInfo(MODE_AIM)
 
         @JvmStatic
-        fun getInitialInfo(mode: Int): ContentValues {
+        @JvmOverloads
+        fun getInitialInfo(mode: Int, trackpadOutput: Int = OUTPUT_MOUSE): ContentValues {
             val contentValues = baseInitialInfo()
             when (mode) {
                 MODE_TRACKPAD -> {
                     contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
-                    contentValues.put(COLUMN_STRING_ELEMENT_VALUE, LEFT_MOUSE_VALUE)
+                    val extras = hashMapOf<String, Any>("isTrackpadMode" to true)
+                    if (trackpadOutput == OUTPUT_RIGHT_STICK) {
+                        contentValues.put(COLUMN_STRING_ELEMENT_VALUE, "g128")
+                        extras[EXTRA_TRACKPAD_OUTPUT] = OUTPUT_RIGHT_STICK
+                    } else {
+                        contentValues.put(COLUMN_STRING_ELEMENT_VALUE, LEFT_MOUSE_VALUE)
+                    }
                     contentValues.put(COLUMN_INT_ELEMENT_WIDTH, 260)
                     contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, 180)
-                    contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES,
-                        Gson().toJson(hashMapOf<String, Any>("isTrackpadMode" to true)))
+                    contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(extras))
                 }
                 MODE_TOUCH_VIEW -> {
                     contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
@@ -97,7 +103,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         private fun baseInitialInfo(): ContentValues {
             val contentValues = ContentValues()
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON)
-            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "A")
+            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE, "k29")
             contentValues.put(COLUMN_INT_ELEMENT_MODE, 0) // 默认摇杆模式关闭
             contentValues.put(COLUMN_INT_ELEMENT_SENSE, 100)
@@ -208,9 +214,9 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         centralXMin = 0
         centralYMax = displayMetrics.heightPixels
         centralYMin = 0
-        widthMax = displayMetrics.widthPixels / 2
+        widthMax = displayMetrics.widthPixels
         widthMin = 50
-        heightMax = displayMetrics.heightPixels / 2
+        heightMax = displayMetrics.heightPixels
         heightMin = 50
 
         paintEdit.style = Paint.Style.STROKE
@@ -291,17 +297,30 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         }
     }
 
+    override fun allowsFullCanvasResize(): Boolean = true
+
+    private fun isTrackpadStyle(): Boolean = isTrackpadMode || enableTouch == 1
+
+    override fun supportsCrownIcon(): Boolean = !isTrackpadStyle()
+
     override fun onElementDraw(canvas: Canvas) {
-        drawButton(canvas, radius, text, effectiveValue(), textSizePercent)
+        val density = resources.displayMetrics.density
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (isTrackpadStyle()) {
+            val press = getPressVisualProgress()
+            val cornerR = displayRadius(radius)
+            surfaceRenderer.drawButtonSurface(canvas, w, h, cornerR, density, glassTint, opacity, press)
+            surfaceRenderer.drawCornerLabel(canvas, w, h, cornerR, density, text, opacity, press)
+        } else {
+            drawButton(canvas, radius, text, effectiveValue(), textSizePercent)
+        }
 
         val mode = elementController.getMode()
         if (mode === ElementController.Mode.Select ||
             (mode === ElementController.Mode.Edit &&
                 !elementController.isSelectedElement(this) &&
                 !elementController.isInMultiSelection(this))) {
-            val density = resources.displayMetrics.density
-            val w = width.toFloat()
-            val h = height.toFloat()
             val inset = 1.5f * density
             rect.set(inset, inset, w - inset, h - inset)
             paintEdit.color = if (mode === ElementController.Mode.Edit) EDIT_OUTLINE else editColor
@@ -580,6 +599,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     }
 
     override fun Inspector.describe() {
+        follow { isTrackpadStyle() }
         // A mouse trackpad always taps the left button, so its key can't be changed
         basics({ text }, { setElementText(it) }, ::effectiveValue, ::supportsPrimaryKeyBinding)
         card(R.string.movable_mode_label) {
@@ -608,7 +628,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             number(R.string.deck_in_sense, 0..500, { sense }) { setElementSense(it) }
         }
         card(R.string.deck_size_title, beside = true) {
-            size()
+            size(fullRange = { true })
             corners({ radius }) { setElementRadius(it) }
             textSize({ textSizePercent }) { setElementTextSizePercent(it) }
             opacity()
@@ -678,7 +698,6 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         if (supportsPrimaryKeyBinding()) {
             setElementValue(valueTag)
         }
-        setElementText(label)
         updatePage()
         save()
     }

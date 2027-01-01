@@ -7,11 +7,11 @@ import kotlin.math.hypot
  * Kept Android-free so it can be verified directly by JVM unit tests.
  */
 object DynamicStickLogic {
-    const val DEFAULT_FOLLOW_GAIN_PERCENT = 100
+    const val DEFAULT_FOLLOW_GAIN_PERCENT = 60
     const val MIN_FOLLOW_GAIN_PERCENT = 30
     const val MAX_FOLLOW_GAIN_PERCENT = 100
 
-    const val DEFAULT_FOLLOW_AT_PERCENT = 100
+    const val DEFAULT_FOLLOW_AT_PERCENT = 110
     const val MIN_FOLLOW_AT_PERCENT = 85
     const val MAX_FOLLOW_AT_PERCENT = 125
 

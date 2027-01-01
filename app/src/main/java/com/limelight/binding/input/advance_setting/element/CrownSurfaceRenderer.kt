@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import com.limelight.binding.input.advance_setting.DeckKeys
 import kotlin.math.min
 
 /**
@@ -88,51 +89,45 @@ class CrownSurfaceRenderer {
         textSizePercent: Int,
         opacity: Float,
         pressProgress: Float,
-        contentMode: Int = Element.CROWN_CONTENT_MODE_AUTO
+        contentMode: Int = Element.CROWN_CONTENT_MODE_AUTO,
+        keyLabel: String? = null,
     ) {
         if (opacity <= 0f) return
-        val label = text.orEmpty()
+        val nameLabel = text.orEmpty()
+        val resolvedKey = keyLabel?.takeIf { it.isNotEmpty() } ?: nameLabel
         val cx = width * 0.5f
         val cy = height * 0.5f
         val contentColor = inkColor(pressProgress, opacity)
 
-        val resolvedIcon = iconId?.takeIf { it.isNotEmpty() } ?: inferIconFromTag(valueTag, label)
+        val resolvedIcon = iconId?.takeIf { it.isNotEmpty() } ?: inferIconFromTag(valueTag, resolvedKey)
         val mode = when (contentMode) {
-            Element.CROWN_CONTENT_MODE_TEXT -> 0
-            Element.CROWN_CONTENT_MODE_ICON -> 1
-            Element.CROWN_CONTENT_MODE_ICON_TEXT -> 2
+            Element.CROWN_CONTENT_MODE_TEXT -> Element.CROWN_CONTENT_MODE_TEXT
+            Element.CROWN_CONTENT_MODE_ICON -> Element.CROWN_CONTENT_MODE_ICON
+            Element.CROWN_CONTENT_MODE_KEY -> Element.CROWN_CONTENT_MODE_KEY
             else -> when {
-                resolvedIcon == null -> 0
-                label.isEmpty() -> 1
-                else -> 2
+                valueTag != null && DeckKeys.isGamepad(valueTag) -> Element.CROWN_CONTENT_MODE_ICON
+                valueTag != null && DeckKeys.isKeyboard(valueTag) -> Element.CROWN_CONTENT_MODE_KEY
+                resolvedIcon != null -> Element.CROWN_CONTENT_MODE_ICON
+                else -> Element.CROWN_CONTENT_MODE_KEY
             }
         }
-        val showBoth = mode == 2 && label.isNotEmpty()
-        val iconCenterY = if (showBoth) height * 0.34f else cy
-        val iconSide = min(width, if (showBoth) height * 0.68f else height)
-        iconShade = shadeColor(0x88, pressProgress, opacity)
-        val iconDrawn = resolvedIcon != null && mode != 0 &&
-            drawVectorIcon(canvas, resolvedIcon, cx, iconCenterY, iconSide, density, contentColor)
-        iconShade = ICON_SHADE
-        if (iconDrawn) {
-            if (showBoth) {
-                textPaint.color = withAlpha(contentColor, (Color.alpha(contentColor) * 0.86f).toInt())
-                textPaint.textSize = (height * (textSizePercent / 100f) * 0.5f).coerceIn(1f, maxOf(1f, height * 0.27f))
-                textPaint.isFakeBoldText = true
-                val measured = textPaint.measureText(label)
-                val maxWidth = width * 0.8f
-                if (measured > maxWidth && measured > 0f) textPaint.textSize *= maxWidth / measured
-                textPaint.setShadowLayer(2f * density, 0f, 1f * density, shadeColor(0xAA, pressProgress, opacity))
-                textPaint.getFontMetrics(fontMetrics)
-                canvas.drawText(label, cx, height * 0.76f - (fontMetrics.ascent + fontMetrics.descent) * 0.5f, textPaint)
-                textPaint.clearShadowLayer()
-            }
-            return
+        if (mode == Element.CROWN_CONTENT_MODE_ICON && resolvedIcon != null) {
+            val iconSide = min(width, height)
+            iconShade = shadeColor(0x88, pressProgress, opacity)
+            val iconDrawn = drawVectorIcon(canvas, resolvedIcon, cx, cy, iconSide, density, contentColor)
+            iconShade = ICON_SHADE
+            if (iconDrawn) return
         }
 
+        val label = when (mode) {
+            Element.CROWN_CONTENT_MODE_TEXT -> nameLabel
+            Element.CROWN_CONTENT_MODE_KEY -> resolvedKey
+            else -> resolvedKey
+        }
         if (label.isNotEmpty()) {
             var targetSize = (height * (textSizePercent / 100f)).coerceAtLeast(9f * density)
             val maxTextWidth = (width * 0.80f).coerceAtLeast(12f * density)
+            textPaint.textAlign = Paint.Align.CENTER
             textPaint.textSize = targetSize
             textPaint.isFakeBoldText = label.length <= 4
             val measured = textPaint.measureText(label)
@@ -147,6 +142,39 @@ class CrownSurfaceRenderer {
             canvas.drawText(label, cx, baselineY, textPaint)
             textPaint.clearShadowLayer()
         }
+    }
+
+    /** Small subtle button name tucked inside the top-right corner of a trackpad or touch-view surface. */
+    fun drawCornerLabel(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        cornerRadius: Float,
+        density: Float,
+        text: String?,
+        opacity: Float,
+        pressProgress: Float,
+    ) {
+        val label = text?.trim().orEmpty()
+        if (label.isEmpty() || opacity <= 0f || width <= 0f || height <= 0f) return
+        val padX = maxOf(10f * density, cornerRadius * 0.45f)
+        val padY = maxOf(8f * density, cornerRadius * 0.35f)
+        val maxWidth = (width - padX * 2f).coerceAtLeast(8f * density)
+        val baseSize = (11f * density).coerceIn(9f * density, min(14f * density, height * 0.22f).coerceAtLeast(9f * density))
+        textPaint.textAlign = Paint.Align.RIGHT
+        textPaint.textSize = baseSize
+        textPaint.isFakeBoldText = false
+        val measured = textPaint.measureText(label)
+        if (measured > maxWidth && measured > 0f) {
+            textPaint.textSize = (baseSize * (maxWidth / measured)).coerceAtLeast(7f * density)
+        }
+        val ink = inkColor(pressProgress, opacity)
+        textPaint.color = withAlpha(ink, (Color.alpha(ink) * 0.78f).toInt())
+        textPaint.setShadowLayer(2f * density, 0f, 1f * density, shadeColor(0x99, pressProgress, opacity))
+        textPaint.getFontMetrics(fontMetrics)
+        canvas.drawText(label, width - padX, padY - fontMetrics.ascent, textPaint)
+        textPaint.clearShadowLayer()
+        textPaint.textAlign = Paint.Align.CENTER
     }
 
     fun drawCombineBadge(
@@ -238,14 +266,15 @@ class CrownSurfaceRenderer {
         iconId: String?,
         contentMode: Int,
         textSizePercent: Int,
-        opacity: Float
+        opacity: Float,
+        keyLabel: String? = null,
     ) {
-        if (radius <= 2f || (text.isNullOrEmpty() && iconId.isNullOrEmpty())) return
+        if (radius <= 2f || (text.isNullOrEmpty() && keyLabel.isNullOrEmpty() && iconId.isNullOrEmpty())) return
         val save = canvas.save()
         canvas.translate(cx - radius, cy - radius)
         drawButtonContent(
             canvas, radius * 2f, radius * 2f, density, text, null, iconId,
-            textSizePercent, opacity, 0f, contentMode
+            textSizePercent, opacity, 0f, contentMode, keyLabel,
         )
         canvas.restoreToCount(save)
     }
@@ -460,9 +489,7 @@ class CrownSurfaceRenderer {
                 canvas.drawCircle(cx + r * 0.45f, cy + r * 0.02f, r * 0.2f, iconPaint)
             }
             ICON_BUTTON_A, ICON_BUTTON_B, ICON_BUTTON_X, ICON_BUTTON_Y -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
-                drawGlyphText(canvas, letterForButton(icon), cx, cy, r * 1.05f)
+                drawGlyphText(canvas, letterForButton(icon), cx, cy, r * 1.45f)
             }
             ICON_PS_TRIANGLE, ICON_PS_CIRCLE, ICON_PS_CROSS, ICON_PS_SQUARE -> {
                 iconPaint.style = Paint.Style.STROKE
@@ -484,40 +511,102 @@ class CrownSurfaceRenderer {
                 }
             }
             ICON_TRIGGER_L, ICON_TRIGGER_R -> {
+                val dir = if (icon == ICON_TRIGGER_L) -1f else 1f
                 iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.62f, cy - r * 0.6f, cx + r * 0.62f, cy + r * 0.55f)
-                canvas.drawRoundRect(arcRect, r * 0.28f, r * 0.28f, iconPaint)
-                drawGlyphText(canvas, if (icon == ICON_TRIGGER_L) "LT" else "RT", cx, cy + r * 0.06f, r * 0.6f)
+                iconPath.reset()
+                iconPath.moveTo(cx - dir * r * 0.42f, cy - r * 0.68f)
+                iconPath.lineTo(cx + dir * r * 0.34f, cy - r * 0.68f)
+                iconPath.cubicTo(
+                    cx + dir * r * 0.62f, cy - r * 0.68f,
+                    cx + dir * r * 0.72f, cy - r * 0.25f,
+                    cx + dir * r * 0.66f, cy + r * 0.52f,
+                )
+                iconPath.cubicTo(
+                    cx + dir * r * 0.64f, cy + r * 0.72f,
+                    cx + dir * r * 0.42f, cy + r * 0.76f,
+                    cx + dir * r * 0.14f, cy + r * 0.68f,
+                )
+                iconPath.lineTo(cx - dir * r * 0.44f, cy + r * 0.54f)
+                iconPath.cubicTo(
+                    cx - dir * r * 0.62f, cy + r * 0.48f,
+                    cx - dir * r * 0.68f, cy + r * 0.26f,
+                    cx - dir * r * 0.64f, cy - r * 0.42f,
+                )
+                iconPath.cubicTo(
+                    cx - dir * r * 0.62f, cy - r * 0.60f,
+                    cx - dir * r * 0.54f, cy - r * 0.68f,
+                    cx - dir * r * 0.42f, cy - r * 0.68f,
+                )
+                iconPath.close()
+                canvas.drawPath(iconPath, iconPaint)
+                drawGlyphText(canvas, if (icon == ICON_TRIGGER_L) "LT" else "RT", cx, cy + r * 0.02f, r * 0.62f)
             }
             ICON_BUMPER_L, ICON_BUMPER_R -> {
+                val dir = if (icon == ICON_BUMPER_L) -1f else 1f
                 iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.9f, cy - r * 0.34f, cx + r * 0.9f, cy + r * 0.34f)
-                canvas.drawRoundRect(arcRect, r * 0.3f, r * 0.3f, iconPaint)
-                drawGlyphText(canvas, if (icon == ICON_BUMPER_L) "LB" else "RB", cx, cy + r * 0.02f, r * 0.55f)
+                iconPath.reset()
+                iconPath.moveTo(cx - dir * r * 0.86f, cy + r * 0.34f)
+                iconPath.lineTo(cx - dir * r * 0.86f, cy - r * 0.12f)
+                iconPath.cubicTo(
+                    cx - dir * r * 0.86f, cy - r * 0.36f,
+                    cx - dir * r * 0.66f, cy - r * 0.44f,
+                    cx - dir * r * 0.36f, cy - r * 0.44f,
+                )
+                iconPath.lineTo(cx + dir * r * 0.28f, cy - r * 0.44f)
+                iconPath.cubicTo(
+                    cx + dir * r * 0.66f, cy - r * 0.44f,
+                    cx + dir * r * 0.90f, cy - r * 0.18f,
+                    cx + dir * r * 0.90f, cy + r * 0.22f,
+                )
+                iconPath.lineTo(cx + dir * r * 0.90f, cy + r * 0.34f)
+                iconPath.cubicTo(
+                    cx + dir * r * 0.90f, cy + r * 0.42f,
+                    cx + dir * r * 0.78f, cy + r * 0.44f,
+                    cx + dir * r * 0.62f, cy + r * 0.44f,
+                )
+                iconPath.lineTo(cx - dir * r * 0.72f, cy + r * 0.44f)
+                iconPath.cubicTo(
+                    cx - dir * r * 0.82f, cy + r * 0.44f,
+                    cx - dir * r * 0.86f, cy + r * 0.40f,
+                    cx - dir * r * 0.86f, cy + r * 0.34f,
+                )
+                iconPath.close()
+                canvas.drawPath(iconPath, iconPaint)
+                drawGlyphText(canvas, if (icon == ICON_BUMPER_L) "LB" else "RB", cx, cy + r * 0.04f, r * 0.62f)
+            }
+            ICON_STICK_L3, ICON_STICK_R3 -> {
+                iconPaint.style = Paint.Style.STROKE
+                canvas.drawCircle(cx, cy - r * 0.14f, r * 0.54f, iconPaint)
+                drawGlyphText(canvas, if (icon == ICON_STICK_L3) "L" else "R", cx, cy - r * 0.14f, r * 0.62f)
+                iconPath.reset()
+                iconPath.moveTo(cx - r * 0.30f, cy + r * 0.54f)
+                iconPath.lineTo(cx, cy + r * 0.80f)
+                iconPath.lineTo(cx + r * 0.30f, cy + r * 0.54f)
+                canvas.drawPath(iconPath, iconPaint)
             }
             ICON_ARROW_UP, ICON_ARROW_DOWN, ICON_ARROW_LEFT, ICON_ARROW_RIGHT -> {
-                iconPaint.style = Paint.Style.STROKE
+                iconPaint.style = Paint.Style.FILL_AND_STROKE
                 iconPath.reset()
                 when (icon) {
                     ICON_ARROW_UP -> {
-                        iconPath.moveTo(cx, cy - r * 0.7f)
-                        iconPath.lineTo(cx - r * 0.55f, cy)
-                        iconPath.lineTo(cx + r * 0.55f, cy)
+                        iconPath.moveTo(cx, cy - r * 0.62f)
+                        iconPath.lineTo(cx - r * 0.54f, cy + r * 0.32f)
+                        iconPath.lineTo(cx + r * 0.54f, cy + r * 0.32f)
                     }
                     ICON_ARROW_DOWN -> {
-                        iconPath.moveTo(cx, cy + r * 0.7f)
-                        iconPath.lineTo(cx - r * 0.55f, cy)
-                        iconPath.lineTo(cx + r * 0.55f, cy)
+                        iconPath.moveTo(cx, cy + r * 0.62f)
+                        iconPath.lineTo(cx - r * 0.54f, cy - r * 0.32f)
+                        iconPath.lineTo(cx + r * 0.54f, cy - r * 0.32f)
                     }
                     ICON_ARROW_LEFT -> {
-                        iconPath.moveTo(cx - r * 0.7f, cy)
-                        iconPath.lineTo(cx, cy - r * 0.55f)
-                        iconPath.lineTo(cx, cy + r * 0.55f)
+                        iconPath.moveTo(cx - r * 0.62f, cy)
+                        iconPath.lineTo(cx + r * 0.32f, cy - r * 0.54f)
+                        iconPath.lineTo(cx + r * 0.32f, cy + r * 0.54f)
                     }
                     else -> {
-                        iconPath.moveTo(cx + r * 0.7f, cy)
-                        iconPath.lineTo(cx, cy - r * 0.55f)
-                        iconPath.lineTo(cx, cy + r * 0.55f)
+                        iconPath.moveTo(cx + r * 0.62f, cy)
+                        iconPath.lineTo(cx - r * 0.32f, cy - r * 0.54f)
+                        iconPath.lineTo(cx - r * 0.32f, cy + r * 0.54f)
                     }
                 }
                 iconPath.close()
@@ -657,11 +746,24 @@ class CrownSurfaceRenderer {
                 iconPath.lineTo(cx - r * 0.2f, cy + r * 0.4f)
                 canvas.drawPath(iconPath, iconPaint)
             }
-            ICON_START, ICON_SELECT -> {
+            ICON_START -> {
                 iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.7f, cy - r * 0.32f, cx + r * 0.7f, cy + r * 0.32f)
-                canvas.drawRoundRect(arcRect, r * 0.3f, r * 0.3f, iconPaint)
-                drawGlyphText(canvas, if (icon == ICON_START) "ST" else "SE", cx, cy + r * 0.02f, r * 0.5f)
+                for (i in -1..1) {
+                    val y = cy + i * r * 0.44f
+                    canvas.drawLine(cx - r * 0.62f, y, cx + r * 0.62f, y, iconPaint)
+                }
+            }
+            ICON_SELECT -> {
+                iconPaint.style = Paint.Style.STROKE
+                // Back-left overlapping window frame
+                iconPath.reset()
+                iconPath.moveTo(cx - r * 0.20f, cy - r * 0.52f)
+                iconPath.lineTo(cx - r * 0.64f, cy - r * 0.52f)
+                iconPath.lineTo(cx - r * 0.64f, cy + r * 0.20f)
+                iconPath.lineTo(cx - r * 0.34f, cy + r * 0.20f)
+                canvas.drawPath(iconPath, iconPaint)
+                // Front-right overlapping window frame
+                canvas.drawRect(cx - r * 0.20f, cy - r * 0.14f, cx + r * 0.64f, cy + r * 0.56f, iconPaint)
             }
             ICON_ROLL -> {
                 iconPaint.style = Paint.Style.STROKE
@@ -726,6 +828,11 @@ class CrownSurfaceRenderer {
                 "g512" -> ICON_BUMPER_R
                 "lt" -> ICON_TRIGGER_L
                 "rt" -> ICON_TRIGGER_R
+                "g64" -> ICON_STICK_L3
+                "g128" -> ICON_STICK_R3
+                "g16" -> ICON_START
+                "g32" -> ICON_SELECT
+                "g1024" -> ICON_HOME
                 "g1" -> ICON_ARROW_UP
                 "g2" -> ICON_ARROW_DOWN
                 "g4" -> ICON_ARROW_LEFT
@@ -736,6 +843,10 @@ class CrownSurfaceRenderer {
                 "PZM" -> ICON_ZOOM
                 "PKS", "AKS" -> ICON_KEYBOARD
                 "MMS", "CMS", "TPM", "MTM", "MES", "MMO" -> ICON_MOUSE_LEFT
+                "k62" -> ICON_JUMP
+                "k59", "k60" -> ICON_SPRINT
+                "k61" -> ICON_BACKPACK
+                "k111" -> ICON_MENU
                 else -> when {
                     valueTag.startsWith("k") && label.isNotEmpty() -> when (label.lowercase()) {
                         "space" -> ICON_JUMP
@@ -778,6 +889,8 @@ class CrownSurfaceRenderer {
         const val ICON_TRIGGER_R = "trigger_r"
         const val ICON_BUMPER_L = "bumper_l"
         const val ICON_BUMPER_R = "bumper_r"
+        const val ICON_STICK_L3 = "stick_l3"
+        const val ICON_STICK_R3 = "stick_r3"
         const val ICON_ARROW_UP = "arrow_up"
         const val ICON_ARROW_DOWN = "arrow_down"
         const val ICON_ARROW_LEFT = "arrow_left"
@@ -809,7 +922,7 @@ class CrownSurfaceRenderer {
             ICON_SCROLL_UP, ICON_SCROLL_DOWN, ICON_KEYBOARD, ICON_GAMEPAD,
             ICON_BUTTON_A, ICON_BUTTON_B, ICON_BUTTON_X, ICON_BUTTON_Y,
             ICON_PS_TRIANGLE, ICON_PS_CIRCLE, ICON_PS_CROSS, ICON_PS_SQUARE,
-            ICON_BUMPER_L, ICON_BUMPER_R, ICON_TRIGGER_L, ICON_TRIGGER_R,
+            ICON_BUMPER_L, ICON_BUMPER_R, ICON_TRIGGER_L, ICON_TRIGGER_R, ICON_STICK_L3, ICON_STICK_R3,
             ICON_DPAD, ICON_ARROW_UP, ICON_ARROW_DOWN, ICON_ARROW_LEFT, ICON_ARROW_RIGHT,
             ICON_MENU, ICON_EDIT, ICON_ZOOM, ICON_HOME, ICON_BACK, ICON_START, ICON_SELECT
         )

@@ -21,6 +21,7 @@ import android.widget.FrameLayout
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.limelight.R
+import com.limelight.binding.input.advance_setting.DeckKeys
 import com.limelight.ui.glass.SquirclePath
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -121,7 +122,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val CROWN_CONTENT_MODE_AUTO = -1
         const val CROWN_CONTENT_MODE_TEXT = 0
         const val CROWN_CONTENT_MODE_ICON = 1
-        const val CROWN_CONTENT_MODE_ICON_TEXT = 2
+        const val CROWN_CONTENT_MODE_KEY = 2
     }
 
     private var longPressDetected = false
@@ -176,7 +177,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     private var drawnFromBaseH: Int = 0
 
     /** A stick's radius. It goes with the size, and is lent and kept like that on a screen of another shape. */
-    protected open val stickRadius: Int get() = 0
+    internal open val stickRadius: Int get() = 0
     private var baselineRadius: Int =
         (attributesMap[COLUMN_INT_ELEMENT_RADIUS] as? Number)?.toInt() ?: 0
 
@@ -347,13 +348,24 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     fun crownContentMode(): Int = crownExtraInt(CROWN_EXTRA_CONTENT_MODE, CROWN_CONTENT_MODE_AUTO)
 
+    fun resolvedContentMode(valueTag: String? = getPrimaryKeyValue()): Int = when (val mode = crownContentMode()) {
+        CROWN_CONTENT_MODE_TEXT, CROWN_CONTENT_MODE_ICON, CROWN_CONTENT_MODE_KEY -> mode
+        else -> when {
+            valueTag != null && DeckKeys.isGamepad(valueTag) -> CROWN_CONTENT_MODE_ICON
+            valueTag != null && DeckKeys.isKeyboard(valueTag) -> CROWN_CONTENT_MODE_KEY
+            crownIconId() != null -> CROWN_CONTENT_MODE_ICON
+            !valueTag.isNullOrEmpty() && valueTag != DeckKeys.NONE && valueTag != "group" -> CROWN_CONTENT_MODE_KEY
+            else -> CROWN_CONTENT_MODE_TEXT
+        }
+    }
+
     fun setCrownContentMode(mode: Int) {
         setCrownExtra(CROWN_EXTRA_CONTENT_MODE, mode)
         persistCrownExtras()
         invalidate()
     }
 
-    fun supportsCrownIcon(): Boolean = when (elementType) {
+    open fun supportsCrownIcon(): Boolean = when (elementType) {
         ELEMENT_TYPE_DIGITAL_COMMON_BUTTON,
         ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON,
         ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON,
@@ -598,15 +610,26 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         updatePage()
     }
 
-    /** The glass of a button that fills the view, with its name or icon on it. */
-    protected fun drawButton(canvas: Canvas, radius: Int, text: String?, valueTag: String?, textSizePercent: Int, lit: Boolean = false) {
+    /** The glass of a button that fills the view, with its name, key label, or icon on it. */
+    protected fun drawButton(
+        canvas: Canvas,
+        radius: Int,
+        text: String?,
+        valueTag: String?,
+        textSizePercent: Int,
+        lit: Boolean = false,
+        keyLabelOverride: String? = null,
+    ) {
         val density = resources.displayMetrics.density
         val w = width.toFloat()
         val h = height.toFloat()
         val press = getPressVisualProgress()
+        val keyLabel = keyLabelOverride
+            ?: valueTag?.takeIf { it.isNotEmpty() && it != DeckKeys.NONE && it != "group" }?.let(elementController::keyName)
         surfaceRenderer.drawButtonSurface(canvas, w, h, displayRadius(radius), density, glassTint, opacity, press, lit)
         surfaceRenderer.drawButtonContent(
-            canvas, w, h, density, text, valueTag, crownIconId(), textSizePercent, opacity, press, crownContentMode()
+            canvas, w, h, density, text, valueTag, crownIconId(), textSizePercent, opacity, press,
+            resolvedContentMode(valueTag), keyLabel,
         )
     }
 
@@ -983,7 +1006,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         return CORNER_NONE
     }
 
-    protected open fun allowsFullCanvasResize(): Boolean = elementType == ELEMENT_TYPE_WHEEL_PAD
+    internal open fun allowsFullCanvasResize(): Boolean = elementType == ELEMENT_TYPE_WHEEL_PAD
 
     open fun isAspectRatioLockedDefault(): Boolean {
         return elementType == ELEMENT_TYPE_ANALOG_STICK ||

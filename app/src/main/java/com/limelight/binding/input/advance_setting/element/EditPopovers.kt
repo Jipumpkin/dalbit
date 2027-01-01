@@ -70,12 +70,29 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
 
     fun size(element: Element, close: () -> Unit): Window = window(R.string.deck_size_title, 340, close) { ui ->
         val edits = ElementEdits(editor, element)
-        addView(ui.slider(str(R.string.crown_ctx_size), { element.leastWidth(element.getElementWidth(), element.getElementHeight()) },
+        val sizeLabel = if (element is InvisibleAnalogStick) R.string.deck_in_touch_area_size else R.string.crown_ctx_size
+        addView(ui.slider(str(sizeLabel), { element.leastWidth(element.getElementWidth(), element.getElementHeight()) },
             // As far as a button mostly goes, so a finger can hit a size; the handles take it further
-            { minOf(element.getSliderWidthLimit(element.getElementWidth(), element.getElementHeight()), maxOf(ui.dp(320), element.getElementWidth())) },
+            {
+                val limit = element.getSliderWidthLimit(element.getElementWidth(), element.getElementHeight())
+                if (element.allowsFullCanvasResize()) limit else minOf(limit, maxOf(ui.dp(320), element.getElementWidth()))
+            },
             { element.getElementWidth() }, { "${element.getElementWidth()} × ${element.getElementHeight()}" }, onRest = { edits.rest() }) {
             edits.during { element.resizeFromWidth(it, edits.startWidth, edits.startHeight) }
+            ui.sync()
         }, wide())
+        if (element is InvisibleAnalogStick) {
+            addView(ui.slider(
+                str(R.string.deck_in_stick_size),
+                { 20 },
+                { ((minOf(element.getElementWidth(), element.getElementHeight()) / 2) * 2).coerceAtLeast(20) },
+                { element.stickRadius * 2 },
+                { "${element.stickRadius * 2}" },
+                onRest = { edits.rest() }
+            ) {
+                edits.during { element.setElementRadius(it / 2) }
+            }, wide())
+        }
         addView(ui.card(listOf(TintRow(str(R.string.crown_popover_aspect_lock)).apply {
             switchState = { element.isAspectRatioLocked() }
             onSwitch = { edits.once { element.setAspectRatioLocked(it) } }
@@ -100,9 +117,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
                 val view = ui.pressable(Mark(icon), 0x14FFFFFF, 14f, true) {
                     edits.once {
                         element.setCrownIcon(icon)
-                        if (element.crownContentMode() == Element.CROWN_CONTENT_MODE_AUTO) {
-                            element.setCrownContentMode(Element.CROWN_CONTENT_MODE_ICON_TEXT)
-                        }
+                        element.setCrownContentMode(Element.CROWN_CONTENT_MODE_ICON)
                     }
                 }
                 val ground = view.background as TintPressDrawable
@@ -219,10 +234,7 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
     }
 
     /** Which of [MODES] [element] is in. */
-    private fun modeOf(element: Element): Int = when (element.crownContentMode()) {
-        Element.CROWN_CONTENT_MODE_AUTO -> 2
-        else -> MODES.indexOfFirst { it.first == element.crownContentMode() }
-    }
+    private fun modeOf(element: Element): Int = MODES.indexOfFirst { it.first == element.resolvedContentMode() }
 
     /** Which of the three corner shapes [element] is nearest to. */
     private fun cornersOf(element: Element): Int {
@@ -290,8 +302,8 @@ class EditPopovers(private val context: Context, private val editor: ElementCont
         val CORNERS = listOf(R.string.crown_radius_sharp, R.string.crown_radius_pill, R.string.crown_radius_round)
         val MODES = listOf(
             Element.CROWN_CONTENT_MODE_TEXT to R.string.crown_content_mode_text,
+            Element.CROWN_CONTENT_MODE_KEY to R.string.crown_content_mode_key,
             Element.CROWN_CONTENT_MODE_ICON to R.string.crown_content_mode_icon,
-            Element.CROWN_CONTENT_MODE_ICON_TEXT to R.string.crown_content_mode_icon_text,
         )
     }
 }

@@ -511,12 +511,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val before = historyManager.captureConfigSnapshot(dbHelper, currentConfigId)
         val canvasW = elementsLayout.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
         val canvasH = elementsLayout.height.takeIf { it > 0 } ?: context.resources.displayMetrics.heightPixels
+        val insets = editGridView.computeSafeInsets()
         val created = CrownTemplateBundles.applyBundle(
             type = bundleType,
             context = context,
             screenWidth = canvasW,
             screenHeight = canvasH,
-            density = context.resources.displayMetrics.density
+            density = context.resources.displayMetrics.density,
+            safeInsets = CrownBundleLayout.SafeInsets(insets.left, insets.top, insets.right, insets.bottom)
         ) { cv -> addElement(cv) }
         if (created.isEmpty()) {
             showToast(context.getString(R.string.crown_bundle_canvas_too_small))
@@ -1965,40 +1967,25 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     private fun applySmartBindIcon(element: Element, valueTag: String, label: String) {
-        if (element.crownIconId() != null) return
-        val icon = when (valueTag) {
-            "m1" -> CrownSurfaceRenderer.ICON_MOUSE_LEFT
-            "m2" -> CrownSurfaceRenderer.ICON_MOUSE_MIDDLE
-            "m3" -> CrownSurfaceRenderer.ICON_MOUSE_RIGHT
-            "SU" -> CrownSurfaceRenderer.ICON_SCROLL_UP
-            "SD" -> CrownSurfaceRenderer.ICON_SCROLL_DOWN
-            "g4096" -> CrownSurfaceRenderer.ICON_BUTTON_A
-            "g8192" -> CrownSurfaceRenderer.ICON_BUTTON_B
-            "g16384" -> CrownSurfaceRenderer.ICON_BUTTON_X
-            "g32768" -> CrownSurfaceRenderer.ICON_BUTTON_Y
-            "g256" -> CrownSurfaceRenderer.ICON_BUMPER_L
-            "g512" -> CrownSurfaceRenderer.ICON_BUMPER_R
-            "lt" -> CrownSurfaceRenderer.ICON_TRIGGER_L
-            "rt" -> CrownSurfaceRenderer.ICON_TRIGGER_R
-            "PKS", "AKS" -> CrownSurfaceRenderer.ICON_KEYBOARD
-            "OGM" -> CrownSurfaceRenderer.ICON_MENU
-            "PZM" -> CrownSurfaceRenderer.ICON_ZOOM
-            "EMS" -> CrownSurfaceRenderer.ICON_EDIT
-            else -> when (label.lowercase()) {
-                "space" -> CrownSurfaceRenderer.ICON_JUMP
-                "shift", "shift_l", "shift_r" -> CrownSurfaceRenderer.ICON_SPRINT
-                "tab" -> CrownSurfaceRenderer.ICON_BACKPACK
-                "esc" -> CrownSurfaceRenderer.ICON_MENU
-                "r" -> CrownSurfaceRenderer.ICON_RELOAD
-                "c" -> CrownSurfaceRenderer.ICON_CROUCH
-                "f" -> CrownSurfaceRenderer.ICON_INTERACT
-                else -> null
+        val currentMode = element.crownContentMode()
+        if (DeckKeys.isGamepad(valueTag)) {
+            val icon = CrownSurfaceRenderer.inferIconFromTag(valueTag, label)
+            if (icon != null) element.setCrownIcon(icon)
+            if (currentMode != Element.CROWN_CONTENT_MODE_TEXT) {
+                element.setCrownContentMode(Element.CROWN_CONTENT_MODE_ICON)
             }
-        } ?: return
-        element.setCrownIcon(icon)
-        if (element.crownContentMode() == Element.CROWN_CONTENT_MODE_AUTO) {
-            element.setCrownContentMode(Element.CROWN_CONTENT_MODE_ICON_TEXT)
+            return
         }
+        if (DeckKeys.isKeyboard(valueTag)) {
+            element.setCrownIcon(null)
+            if (currentMode != Element.CROWN_CONTENT_MODE_TEXT) {
+                element.setCrownContentMode(Element.CROWN_CONTENT_MODE_KEY)
+            }
+            return
+        }
+        if (element.crownIconId() != null) return
+        val icon = CrownSurfaceRenderer.inferIconFromTag(valueTag, label) ?: return
+        element.setCrownIcon(icon)
     }
 
     private fun advanceTapBindSelection(current: Element) {
@@ -2377,7 +2364,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         for (el in multiSelection) {
             if (!CrownBatchOps.quickFillEligible(el.elementType)) continue
-            if (mode != Element.CROWN_CONTENT_MODE_TEXT && el.crownIconId() == null) {
+            if (mode == Element.CROWN_CONTENT_MODE_ICON && el.crownIconId() == null) {
                 val tag = el.getPrimaryKeyValue()
                 if (tag != null) applySmartBindIcon(el, tag, "")
                 if (el.crownIconId() == null) {

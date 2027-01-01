@@ -829,7 +829,7 @@ class CrownFloatingToolbarController(
             onClick = withSelected { elementController.duplicateElement(it) })
         contextualBar.text(str(R.string.crown_ctx_delete), R.drawable.gl_ic_trash, Tint.DANGER_TEXT,
             onClick = withSelected { it.askToDelete() })
-        contextualBar.mark(R.drawable.gl_ic_more_h, str(R.string.crown_ctx_more),
+        contextualBar.mark(R.drawable.gl_ic_edit, str(R.string.crown_ctx_more),
             onClick = withSelected { elementController.toggleSettings(it) })
         contextualBar.elevation = ui.dp(8).toFloat()
         contextualBar.visibility = View.GONE

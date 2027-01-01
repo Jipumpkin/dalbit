@@ -55,7 +55,7 @@ class RoundCornersTest {
             // Takes along what the library gives for a circle
             Known("WindowGlass.kt", "Outline.Rounded(outline.roundRect.translate(", 1, "moves the circle that the library made"),
             // Drawings
-            Known("CrownSurfaceRenderer.kt", "iconPaint", 13, "icons on the game buttons"),
+            Known("CrownSurfaceRenderer.kt", "iconPaint", 10, "icons on the game buttons"),
             Known("Battery.kt", "drawRoundRect(", 5, "the battery icon"),
             Known("DalbitLoaderView.kt", "pixelPath.addRoundRect(", 1, "the pixels of the logo"),
             Known("DalbitLoaderView.kt", "path.arcTo(", 8, "the outer corners of the morphed logo"),

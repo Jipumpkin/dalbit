@@ -504,7 +504,8 @@ class DeckPanel(private val context: Context, private val manager: ControllerMan
                 choices.addView(cards[1], matchWidth())
                 val at = if (start < 2) start else start - 2
                 val card = cards[if (start < 2) 0 else 1]
-                ui.firstFocus = if (ui.widthDp >= 600f) (card.getChildAt(at / 2) as ViewGroup).getChildAt(at % 2) else card.getChildAt(at)
+                val cardRows = if (start < 2) 2 else rows.size - 2
+                ui.firstFocus = if (ui.widthDp >= 600f && cardRows > 1) (card.getChildAt(at / 2) as ViewGroup).getChildAt(at % 2) else card.getChildAt(at)
             }
             fill()
             val body = ui.column(if (ui.compact) 8 else 12).apply {

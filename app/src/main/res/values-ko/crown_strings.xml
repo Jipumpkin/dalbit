@@ -126,7 +126,7 @@
     <string name="crown_ctx_brush">스타일 복사</string>
     <string name="crown_ctx_copy">복제</string>
     <string name="crown_ctx_delete">삭제</string>
-    <string name="crown_ctx_more">더 보기</string>
+    <string name="crown_ctx_more">수정</string>
     <string name="crown_back">‹ 뒤로</string>
     <string name="crown_popover_aspect_lock">비율 고정</string>
     <string name="crown_popover_radius">모서리</string>
@@ -137,9 +137,9 @@
     <string name="crown_idle_fade_switch">사용 안 할 때 흐리게</string>
     <string name="crown_safe_area_switch">안전 영역 경고</string>
     <string name="crown_icon_title">아이콘과 내용</string>
-    <string name="crown_content_mode_text">글자</string>
+    <string name="crown_content_mode_text">이름</string>
+    <string name="crown_content_mode_key">키</string>
     <string name="crown_content_mode_icon">아이콘</string>
-    <string name="crown_content_mode_icon_text">아이콘+키</string>
     <string name="crown_multi_layout_row">가로줄</string>
     <string name="crown_multi_layout_col">세로줄</string>
     <string name="crown_multi_layout_grid">격자</string>
@@ -175,6 +175,7 @@
     <string name="deck_in_kind">종류</string>
     <string name="deck_in_basic">기본 설정</string>
     <string name="deck_in_name">이름</string>
+    <string name="deck_in_name_hint">비어 있음</string>
     <string name="deck_in_key">보낼 키</string>
     <string name="deck_in_width">너비</string>
     <string name="deck_in_height">높이</string>
@@ -223,6 +224,8 @@
     <string name="deck_in_together">함께 누를 키</string>
     <string name="deck_in_ways">방향마다 보낼 키</string>
     <string name="deck_in_radius">반지름</string>
+    <string name="deck_in_touch_area_size">터치 영역</string>
+    <string name="deck_in_stick_size">스틱 크기</string>
     <string name="deck_in_dead_zone">데드존</string>
     <string name="deck_in_middle">스틱 누름</string>
     <string name="deck_in_from_touch">누른 곳이 가운데</string>
@@ -235,9 +238,11 @@
     <string name="deck_in_follow_center">중심 따라오기</string>
     <string name="deck_in_follow_center_hint">누른 자리에 나타나고, 끝까지 밀어 더 움직이면 영역 안에서 손가락을 따라 이동합니다</string>
     <string name="deck_in_follow_gain">이동 감도</string>
+    <string name="deck_in_follow_gain_hint">손가락이 스틱 끝을 넘었을 때 중심이 따라오는 비율입니다. 높을수록 빠르게 따라옵니다.</string>
     <string name="deck_in_follow_at">시작 위치</string>
-    <string name="deck_in_touch_area">너비와 높이는 손가락을 받는 넓이이고, 반지름은 스틱이 움직이는 거리입니다</string>
-    <string name="deck_in_follow_touch_area">너비와 높이는 스틱이 나타나고 따라 움직이는 영역이고, 반지름은 스틱 크기입니다</string>
+    <string name="deck_in_follow_at_hint">중심이 따라오기 시작하는 거리입니다. 100%는 스틱 끝, 낮을수록 더 안쪽에서 시작합니다.</string>
+    <string name="deck_in_touch_area">너비와 높이는 손가락을 받는 영역이고, 스틱 크기는 내부 스틱의 크기입니다</string>
+    <string name="deck_in_follow_touch_area">너비와 높이는 스틱이 나타나고 따라 움직이는 영역이고, 스틱 크기는 내부 스틱의 크기입니다</string>
     <string name="deck_in_shown">보여 줄 내용</string>
     <string name="deck_in_shown_text">글</string>
     <string name="deck_in_shown_hint">##이름## 자리에 값이, HH:MM:SS 자리에 시각이 나옵니다. 쓸 수 있는 이름: %1$s</string>
@@ -544,6 +549,7 @@
     <string name="deck_add_pad_desc">상하좌우 4방향 입력</string>
     <string name="deck_add_aim_desc">누른 채 끌면 마우스 조준</string>
     <string name="deck_add_trackpad_desc">커서 이동 · 탭으로 클릭</string>
+    <string name="deck_add_stick_trackpad_desc">시점 이동(우스틱) · 탭으로 우스틱 클릭</string>
     <string name="deck_add_touch_view_desc">끌어서 시점 회전 · 터치 게임용</string>
     <string name="deck_add_circle_menu_desc">원형 확장 메뉴 · 2~16칸 · 홀드/토글</string>
     <string name="deck_add_wheel_desc">원형 메뉴 · 2~16칸 변경 가능</string>

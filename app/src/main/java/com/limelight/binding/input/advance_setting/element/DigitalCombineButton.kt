@@ -32,16 +32,14 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
 
         @JvmStatic
         fun getInitialInfo(context: Context): ContentValues {
-            val values = getInitialInfo()
-            values.put(COLUMN_STRING_ELEMENT_TEXT, context.getString(R.string.crown_combo_default))
-            return values
+            return getInitialInfo()
         }
 
         @JvmStatic
         fun getInitialInfo(): ContentValues {
             val contentValues = ContentValues()
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON)
-            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "Combo")
+            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE_1, "k29")
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE_2, "null")
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE_3, "null")
@@ -176,7 +174,11 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
     }
 
     override fun onElementDraw(canvas: Canvas) {
-        drawButton(canvas, radius, text, value1, textSizePercent)
+        val comboKeyLabel = listOf(value1, value2, value3, value4, value5)
+            .filter { !it.isNullOrEmpty() && it != "null" }
+            .joinToString("+") { elementController.keyName(it) }
+            .takeIf { it.isNotEmpty() }
+        drawButton(canvas, radius, text, value1, textSizePercent, keyLabelOverride = comboKeyLabel)
         surfaceRenderer.drawCombineBadge(
             canvas, width.toFloat(), height.toFloat(), resources.displayMetrics.density,
             surfaceRenderer.inkColor(getPressVisualProgress(), opacity)
@@ -358,7 +360,6 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
 
     override fun bindPrimaryKey(valueTag: String, label: String) {
         setElementValue1(valueTag)
-        setElementText(label)
         updatePage()
         save()
     }

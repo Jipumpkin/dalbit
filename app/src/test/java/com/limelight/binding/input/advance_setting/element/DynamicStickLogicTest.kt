@@ -149,6 +149,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 400f, areaHeight = 300f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertEquals(400f - pad, clampedRight.centerX, eps)
         assertEquals(150f, clampedRight.centerY, eps)
@@ -160,6 +162,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 400f, areaHeight = 300f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertEquals(pad, clampedTopLeft.centerX, eps)
         assertEquals(pad, clampedTopLeft.centerY, eps)
@@ -209,6 +213,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 400f, areaHeight = 400f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertEquals(100f, dragOutward.centerX, eps)
         assertEquals(-1f, dragOutward.outputX, eps)
@@ -219,6 +225,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 400f, areaHeight = 400f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertEquals(200f, dragInward.centerX, eps)
 
@@ -228,6 +236,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 400f, areaHeight = 400f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertEquals(100f, dragBackLeft.centerX, eps)
     }
@@ -242,6 +252,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 500f, areaHeight = 500f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertFalse(edge.update(enabled = true, ratio = s1.deflectionRatio))
         assertFalse(edge.isActive)
@@ -253,6 +265,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 500f, areaHeight = 500f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertEquals(280f, s2.centerX, eps)
         assertTrue(edge.update(enabled = true, ratio = s2.deflectionRatio))
@@ -265,6 +279,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 500f, areaHeight = 500f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertEquals(280f, s3.centerX, eps)
         assertFalse(edge.update(enabled = true, ratio = s3.deflectionRatio))
@@ -277,6 +293,8 @@ class DynamicStickLogicTest {
             outerRadius = 100f, travel = 80f,
             areaWidth = 500f, areaHeight = 500f,
             followEnabled = true,
+            followGainPercent = 100,
+            followAtPercent = 100,
         )
         assertTrue(edge.update(enabled = true, ratio = s4.deflectionRatio))
         assertFalse(edge.isActive)
@@ -293,7 +311,7 @@ class DynamicStickLogicTest {
         )
         assertFalse(DynamicStickLogic.readEnabled(legacy[Element.CROWN_EXTRA_STICK_FOLLOW]))
         assertEquals(
-            100,
+            DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT,
             DynamicStickLogic.readPercent(
                 legacy[Element.CROWN_EXTRA_STICK_FOLLOW_GAIN],
                 DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT,
@@ -302,7 +320,7 @@ class DynamicStickLogicTest {
             )
         )
         assertEquals(
-            100,
+            DynamicStickLogic.DEFAULT_FOLLOW_AT_PERCENT,
             DynamicStickLogic.readPercent(
                 legacy[Element.CROWN_EXTRA_STICK_FOLLOW_AT],
                 DynamicStickLogic.DEFAULT_FOLLOW_AT_PERCENT,
@@ -359,12 +377,40 @@ class DynamicStickLogicTest {
             )
         )
         assertEquals(
-            100,
+            DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT,
             DynamicStickLogic.readPercent(
                 "oops", DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT,
                 DynamicStickLogic.MIN_FOLLOW_GAIN_PERCENT, DynamicStickLogic.MAX_FOLLOW_GAIN_PERCENT,
             )
         )
+    }
+
+    @Test fun defaultFollowValuesUse60GainAnd110Start() {
+        assertEquals(60, DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT)
+        assertEquals(110, DynamicStickLogic.DEFAULT_FOLLOW_AT_PERCENT)
+
+        // At 105% of travel (84px for travel=80), center does not move yet and output stays at 1.0
+        val bufferZone = DynamicStickLogic.step(
+            pointerX = 284f, pointerY = 200f,
+            currentCenterX = 200f, currentCenterY = 200f,
+            outerRadius = 100f, travel = 80f,
+            areaWidth = 500f, areaHeight = 500f,
+            followEnabled = true,
+        )
+        assertEquals(200f, bufferZone.centerX, eps)
+        assertEquals(1f, bufferZone.outputX, eps)
+
+        // Past 110% of travel (threshold = 88px; pointer at 308px -> excess = 20px),
+        // center shifts by 60% of excess = +12px
+        val pastThreshold = DynamicStickLogic.step(
+            pointerX = 308f, pointerY = 200f,
+            currentCenterX = 200f, currentCenterY = 200f,
+            outerRadius = 100f, travel = 80f,
+            areaWidth = 500f, areaHeight = 500f,
+            followEnabled = true,
+        )
+        assertEquals(212f, pastThreshold.centerX, eps)
+        assertEquals(1f, pastThreshold.outputX, eps)
     }
 
     @Test fun zeroTravelNeverProducesNaN() {

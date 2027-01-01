@@ -316,7 +316,6 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
 
     override fun bindPrimaryKey(valueTag: String, label: String) {
         setElementValue(valueTag)
-        setElementText(label)
         updatePage()
         save()
     }
@@ -328,7 +327,7 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
         fun getInitialInfo(): ContentValues {
             val contentValues = ContentValues()
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_DIGITAL_COMMON_BUTTON)
-            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "A")
+            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE, "k29")
             contentValues.put(COLUMN_INT_ELEMENT_WIDTH, 100)
             contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, 100)

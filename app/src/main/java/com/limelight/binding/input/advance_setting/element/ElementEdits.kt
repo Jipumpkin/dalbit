@@ -22,7 +22,7 @@ class ElementEdits(private val editor: ElementController, val element: Element) 
     private var places: Map<Element, List<Int>> = emptyMap()
 
     private fun place(of: Element) =
-        listOf(of.getElementCentralX(), of.getElementCentralY(), of.getElementWidth(), of.getElementHeight())
+        listOf(of.getElementCentralX(), of.getElementCentralY(), of.getElementWidth(), of.getElementHeight(), of.stickRadius)
 
     /** Part of a change that goes on until [rest]. */
     fun during(change: () -> Unit) {

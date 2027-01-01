@@ -297,17 +297,22 @@ object CrownLayoutSlot {
         topInsetPx: Int = 0,
         bottomInsetPx: Int = 0,
         density: Float = 2f,
+        leftInsetPx: Int = 0,
+        rightInsetPx: Int = 0,
     ): Zone {
         val safeDensity = density.coerceAtLeast(0.5f)
         val videoBottom = topInsetPx + (canvasW * 9f / 16f).roundToInt()
         val gap = (12f * safeDensity).roundToInt()
         val padX = (12f * safeDensity).roundToInt().coerceAtMost(canvasW / 12)
         val padBottom = maxOf(bottomInsetPx, (12f * safeDensity).roundToInt())
-        val minTop = (canvasH * 0.36f).roundToInt()
+        val left = maxOf(leftInsetPx, padX).coerceAtMost((canvasW - 1).coerceAtLeast(0))
+        val right = (canvasW - maxOf(rightInsetPx, padX)).coerceAtLeast(left + 1)
+        val minTop = maxOf(topInsetPx, (canvasH * 0.36f).roundToInt())
         val maxTop = (canvasH * 0.54f).roundToInt()
         val top = (videoBottom + gap).coerceIn(minTop, maxOf(minTop, maxTop))
-        val bottom = (canvasH - padBottom).coerceAtLeast(top + (120f * safeDensity).roundToInt()).coerceAtMost(canvasH)
-        return Zone(padX, top, (canvasW - padX).coerceAtLeast(padX + 1), bottom)
+        val bottomLimit = (canvasH - bottomInsetPx).coerceAtLeast(top + 1).coerceAtMost(canvasH)
+        val bottom = (canvasH - padBottom).coerceAtLeast(top + (120f * safeDensity).roundToInt()).coerceAtMost(bottomLimit)
+        return Zone(left, top, right, bottom)
     }
 
     /**

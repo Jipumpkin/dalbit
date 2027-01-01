@@ -55,7 +55,7 @@ class EditPanel(private val context: Context, private val editor: ElementControl
             addView(ui.section(str(R.string.crown_edit_section_bundles)))
             addView(ui.grid(CrownTemplateBundles.BundleType.entries.map { type ->
                 ui.tile(str(type.shortRes), R.drawable.gl_ic_plus, str(type.labelRes)) { editor.applyTemplateBundle(type) }
-            }, 2))
+            }, minOf(2, CrownTemplateBundles.BundleType.entries.size).coerceAtLeast(1)))
             for (category in categories()) {
                 addView(ui.section(str(category.title)))
                 addView(ui.card(category.items.map { item ->
@@ -204,6 +204,9 @@ class EditPanel(private val context: Context, private val editor: ElementControl
             listOf(
                 KindItem(R.string.deck_add_stick, R.string.deck_add_stick_desc, R.drawable.gl_ic_gamepad) { AnalogStick.getInitialInfo() },
                 KindItem(R.string.deck_add_hidden_stick, R.string.deck_add_hidden_stick_desc, R.drawable.gl_ic_eye_off) { InvisibleAnalogStick.getInitialInfo() },
+                KindItem(R.string.deck_add_trackpad, R.string.deck_add_stick_trackpad_desc, R.drawable.gl_ic_hand) {
+                    DigitalMovableButton.getInitialInfo(DigitalMovableButton.MODE_TRACKPAD, DigitalMovableButton.OUTPUT_RIGHT_STICK)
+                },
                 KindItem(R.string.deck_add_pad, R.string.deck_add_pad_desc, R.drawable.gl_ic_move) { DigitalPad.getInitialInfo() },
             )
         ),

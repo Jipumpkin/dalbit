@@ -43,7 +43,7 @@
     <string name="crown_ctx_brush">Brush</string>
     <string name="crown_ctx_copy">Copy</string>
     <string name="crown_ctx_delete">Delete</string>
-    <string name="crown_ctx_more">More</string>
+    <string name="crown_ctx_more">Edit</string>
     <string name="crown_back">‹ Back</string>
     <string name="crown_popover_aspect_lock">Lock Aspect</string>
     <string name="crown_popover_radius">Corner</string>
@@ -54,9 +54,9 @@
     <string name="crown_idle_fade_switch">Idle auto-fade</string>
     <string name="crown_safe_area_switch">Safe area warnings</string>
     <string name="crown_icon_title">Icon &amp; Content</string>
-    <string name="crown_content_mode_text">Text</string>
+    <string name="crown_content_mode_text">Name</string>
+    <string name="crown_content_mode_key">Key</string>
     <string name="crown_content_mode_icon">Icon</string>
-    <string name="crown_content_mode_icon_text">Icon+Key</string>
     <string name="crown_multi_layout_row">Row</string>
     <string name="crown_multi_layout_col">Column</string>
     <string name="crown_multi_layout_grid">Grid</string>
@@ -92,6 +92,7 @@
     <string name="deck_in_kind">Kind</string>
     <string name="deck_in_basic">Basics</string>
     <string name="deck_in_name">Name</string>
+    <string name="deck_in_name_hint">None</string>
     <string name="deck_in_key">Key</string>
     <string name="deck_in_width">Width</string>
     <string name="deck_in_height">Height</string>
@@ -140,6 +141,8 @@
     <string name="deck_in_together">Keys pressed together</string>
     <string name="deck_in_ways">Key for each direction</string>
     <string name="deck_in_radius">Radius</string>
+    <string name="deck_in_touch_area_size">Touch area</string>
+    <string name="deck_in_stick_size">Stick size</string>
     <string name="deck_in_dead_zone">Dead zone</string>
     <string name="deck_in_middle">Stick press</string>
     <string name="deck_in_from_touch">Center where touched</string>
@@ -152,9 +155,11 @@
     <string name="deck_in_follow_center">Follow finger</string>
     <string name="deck_in_follow_center_hint">Spawns where touched and shifts inside the area when pushed past the rim</string>
     <string name="deck_in_follow_gain">Follow speed</string>
+    <string name="deck_in_follow_gain_hint">How much the stick center follows past the rim. Higher values follow faster.</string>
     <string name="deck_in_follow_at">Follow start</string>
-    <string name="deck_in_touch_area">Width and height are the area that takes touches; the radius is how far the stick goes</string>
-    <string name="deck_in_follow_touch_area">Width and height set the active area where the stick appears and moves; radius sets the stick size</string>
+    <string name="deck_in_follow_at_hint">Distance where following begins. 100% is the rim; lower values start earlier.</string>
+    <string name="deck_in_touch_area">Width and height set the touch area; stick size sets the inner stick diameter</string>
+    <string name="deck_in_follow_touch_area">Width and height set the active area where the stick appears and moves; stick size sets the inner stick diameter</string>
     <string name="deck_in_shown">What it shows</string>
     <string name="deck_in_shown_text">Text</string>
     <string name="deck_in_shown_hint">##Name## is replaced by its value, and HH:MM:SS by the time. Names: %1$s</string>
@@ -558,6 +563,7 @@
     <string name="deck_add_pad_desc">Four-way directional pad</string>
     <string name="deck_add_aim_desc">Hold and drag to aim</string>
     <string name="deck_add_trackpad_desc">Move cursor · tap to click</string>
+    <string name="deck_add_stick_trackpad_desc">Look (right stick) · tap to click R3</string>
     <string name="deck_add_touch_view_desc">Drag to turn camera in touch games</string>
     <string name="deck_add_circle_menu_desc">Circular menu · 2–16 slices · Hold/Toggle</string>
     <string name="deck_add_wheel_desc">Circular menu · 2–16 slices</string>

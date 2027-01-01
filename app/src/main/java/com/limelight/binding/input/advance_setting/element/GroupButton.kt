@@ -45,7 +45,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         fun getInitialInfo(): ContentValues {
             val contentValues = ContentValues()
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_GROUP_BUTTON)
-            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "GROUP")
+            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, "")
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE, "-1")
             contentValues.put(COLUMN_INT_CHILD_VISIBILITY, View.VISIBLE)
             contentValues.put(COLUMN_INT_ELEMENT_WIDTH, 100)

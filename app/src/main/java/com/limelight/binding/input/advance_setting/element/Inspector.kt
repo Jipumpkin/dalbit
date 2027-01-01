@@ -496,7 +496,7 @@ class Inspector(private val context: Context, private val editor: ElementControl
     // --- What most buttons have ---
 
     /** With the ratio kept, each of the two takes the other along. */
-    fun size(fullRange: () -> Boolean = { false }) {
+    fun size(fullRange: () -> Boolean = { element.allowsFullCanvasResize() }) {
         number(R.string.deck_in_width, ::leastWide, { if (fullRange()) mostWide() else reach(mostWide(), element.getElementWidth()) },
             { element.getElementWidth() }, most = ::mostWide) {
             if (element.isAspectRatioLocked()) element.resizeFromWidth(it, edits.startWidth, edits.startHeight)
@@ -533,10 +533,10 @@ class Inspector(private val context: Context, private val editor: ElementControl
     fun icon() {
         if (!element.supportsCrownIcon()) return
         choose(str(R.string.crown_ctx_icon), {
-            str(when (element.crownContentMode()) {
+            str(when (element.resolvedContentMode()) {
                 Element.CROWN_CONTENT_MODE_TEXT -> R.string.crown_content_mode_text
                 Element.CROWN_CONTENT_MODE_ICON -> R.string.crown_content_mode_icon
-                else -> R.string.crown_content_mode_icon_text
+                else -> R.string.crown_content_mode_key
             })
         }) {
             flush()
@@ -564,7 +564,7 @@ class Inspector(private val context: Context, private val editor: ElementControl
         action(R.string.deck_in_style_all, R.drawable.gl_ic_copy) { editor.applyStyleToAll(element, false) }
     }
 
-    fun name(get: () -> String?, set: (String) -> Unit) = words(R.string.deck_in_name, get, set = set)
+    fun name(get: () -> String?, set: (String) -> Unit) = words(R.string.deck_in_name, get, hint = { str(R.string.deck_in_name_hint) }, set = set)
 
     /** The card that starts the page of a button with one key. */
     fun basics(name: () -> String?, setName: (String) -> Unit, key: () -> String?, usable: () -> Boolean = { true }) = card(R.string.deck_in_basic) {

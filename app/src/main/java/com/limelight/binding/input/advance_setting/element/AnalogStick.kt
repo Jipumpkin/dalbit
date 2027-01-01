@@ -388,7 +388,8 @@ class AnalogStick(attributesMap: Map<String, Any>,
         surfaceRenderer.drawStickCap(canvas, knobX, knobY, capRadius, density, opacity, capScale)
         surfaceRenderer.drawStickKnobContent(
             canvas, knobX, knobY, capRadius * capScale, density,
-            text?.takeIf { it.isNotEmpty() } ?: if (digitalMode) null else value, crownIconId(), crownContentMode(), 38, opacity
+            text, crownIconId(), resolvedContentMode(null), 38, opacity,
+            keyLabel = if (digitalMode) null else value,
         )
 
         val mode = elementController.getMode()

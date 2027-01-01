@@ -15,6 +15,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.view.MotionEvent
 
+import com.google.gson.Gson
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 
@@ -69,13 +70,15 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_THICK, 3)
             contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultNormalColor)
             contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultPressedColor)
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0x00FFFFFF)
+            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultBackgroundColor)
+            val extras = LinkedHashMap<String, Any>()
+            extras[CROWN_EXTRA_GLASS_OPACITY] = 100
+            extras[CROWN_EXTRA_GROUND_OPACITY] = 100
+            extras[CROWN_EXTRA_STICK_FOLLOW] = true
             if (digital) {
-                contentValues.put(
-                    COLUMN_STRING_EXTRA_ATTRIBUTES,
-                    """{"$CROWN_EXTRA_STICK_INPUT_MODE":"${DynamicStickLogic.INPUT_MODE_DIGITAL}"}"""
-                )
+                extras[CROWN_EXTRA_STICK_INPUT_MODE] = DynamicStickLogic.INPUT_MODE_DIGITAL
             }
+            contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(extras))
             return contentValues
         }
     }
@@ -183,7 +186,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private var backgroundColor = 0
     private var digitalMode: Boolean = false
     private var groundOpacityExplicit: Boolean = false
-    private var groundOpacityPercent: Int = 35
+    private var groundOpacityPercent: Int = 100
     private var upIsPressed = false
     private var downIsPressed = false
     private var leftIsPressed = false
@@ -281,7 +284,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             groundOpacityPercent = getOverallOpacityPercent().coerceIn(5, 100)
         } else {
             groundOpacityExplicit = false
-            groundOpacityPercent = 35
+            groundOpacityPercent = 100
         }
         followGainPercent = DynamicStickLogic.normalizeFollowGain(
             crownExtraInt(CROWN_EXTRA_STICK_FOLLOW_GAIN, DynamicStickLogic.DEFAULT_FOLLOW_GAIN_PERCENT)
@@ -376,12 +379,14 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
                     { followGainPercent },
                     { "$it%" }
                 ) { setFollowGainPercent(it) }
+                note { context.getString(R.string.deck_in_follow_gain_hint) }
                 number(
                     R.string.deck_in_follow_at,
                     DynamicStickLogic.MIN_FOLLOW_AT_PERCENT..DynamicStickLogic.MAX_FOLLOW_AT_PERCENT,
                     { followAtPercent },
                     { "$it%" }
                 ) { setFollowAtPercent(it) }
+                note { context.getString(R.string.deck_in_follow_at_hint) }
             }
             switch(R.string.deck_in_edge_click, R.string.deck_in_edge_click_hint, { edgeClickEnabled }) { setEdgeClickEnabled(it) }
             whenever({ edgeClickEnabled }) {
@@ -403,15 +408,20 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         }
         card(R.string.deck_size_title, beside = true) {
             note { context.getString(if (followCenterEnabled) R.string.deck_in_follow_touch_area else R.string.deck_in_touch_area) }
-            size(fullRange = { followCenterEnabled })
-            number(R.string.deck_in_radius, { 10 }, { minOf(getElementWidth(), getElementHeight()) / 2 }, { radius }) { setElementRadius(it) }
+            size(fullRange = { true })
+            number(
+                R.string.deck_in_stick_size,
+                { 20 },
+                { ((minOf(getElementWidth(), getElementHeight()) / 2) * 2).coerceAtLeast(20) },
+                { radius * 2 }
+            ) { setElementRadius(it / 2) }
             number(R.string.deck_in_dead_zone, 0..100, { deadZoneRadius }, { "$it%" }) { setElementDeadZoneRadius(it) }
             opacity()
             glass()
             ground({ backgroundColor }, CrownMaterialTheme.FROSTED_GLASS.defaultBackgroundColor) {
                 backgroundColor = it
                 if (Color.alpha(it) > 0 && !groundOpacityExplicit) {
-                    groundOpacityPercent = 35
+                    groundOpacityPercent = 100
                     groundOpacityExplicit = true
                 }
                 updatePage()
@@ -530,7 +540,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         rightValueSendHandler = elementController.getSendEventHandler(rightValue)
     }
 
-    override fun allowsFullCanvasResize(): Boolean = followCenterEnabled
+    override fun allowsFullCanvasResize(): Boolean = true
 
     override fun isAspectRatioLockedDefault(): Boolean = !followCenterEnabled
 
@@ -894,9 +904,11 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     }
 
     fun setElementRadius(radius: Int) {
-        this.radius = radius.coerceAtMost(minOf(getElementWidth(), getElementHeight()) / 2)
+        val maxR = (minOf(getElementWidth(), getElementHeight()) / 2).coerceAtLeast(10)
+        this.radius = radius.coerceIn(10, maxR)
         updateStickGeometry()
         invalidate()
+        updatePage()
     }
 
     fun setElementDeadZoneRadius(deadZoneRadius: Int) {
