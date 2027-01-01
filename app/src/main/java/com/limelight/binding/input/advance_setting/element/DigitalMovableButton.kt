@@ -621,7 +621,10 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                 }
             }
             whenever({ isTrackpadMode && trackpadOutput != OUTPUT_MOUSE }) {
-                note { context.getString(R.string.movable_output_stick_hint) }
+                note(
+                    { context.getString(R.string.movable_output_stick_hint) },
+                    { context.getString(R.string.movable_output_stick_detail) },
+                )
                 number(R.string.deck_in_min_tilt, 0..MAX_STICK_MIN_PERCENT, { stickMinPercent }, { "$it%" }) { stickMinPercent = it }
                 note { context.getString(R.string.movable_stick_min_hint) }
             }

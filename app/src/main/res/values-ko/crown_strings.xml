@@ -475,7 +475,8 @@
     <string name="movable_output_mouse">마우스</string>
     <string name="movable_output_right_stick">오른쪽 스틱</string>
     <string name="movable_output_left_stick">왼쪽 스틱</string>
-    <string name="movable_output_stick_hint">게임패드 스틱으로 돌리는 시점을 손가락으로 화면을 직접 밀어 움직이는 것처럼 조작합니다.\n손가락을 빨리 끌수록 스틱이 더 많이 기울고 멈추면 가운데로 돌아와, 스틱 기반 게임에서도 터치나 트랙패드처럼 자연스럽게 시점을 돌릴 수 있습니다.\n가볍게 탭하면 위에서 고른 키를 누릅니다.</string>
+    <string name="movable_output_stick_hint">스틱으로 돌리는 시점을 손가락으로 화면을 직접 밀어 움직이는 것처럼 조작합니다.</string>
+    <string name="movable_output_stick_detail">손가락을 빨리 끌수록 스틱이 더 많이 기울고 멈추면 가운데로 돌아와, 스틱 기반 게임에서도 터치나 트랙패드처럼 자연스럽게 시점을 돌릴 수 있습니다.\n가볍게 탭하면 위에서 고른 키를 누릅니다.</string>
     <string name="movable_stick_min_hint">천천히 끌 때 반응이 없으면 올리세요.\n게임의 스틱 데드존을 건너뜁니다.</string>
     <string name="deck_button_glass_title">버튼 유리</string>
     <string name="deck_button_glass_summary">Control Deck 버튼 뒤로 게임이 보이는 모습을 정합니다. 맑은 유리는 뒤의 게임이 또렷하게 보이고, 흐린 유리는 흐려 보입니다. 흐린 유리는 배터리를 더 씁니다. 다음 스트리밍부터 적용됩니다.</string>

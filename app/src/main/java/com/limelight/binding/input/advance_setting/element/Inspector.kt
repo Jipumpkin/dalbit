@@ -319,6 +319,35 @@ class Inspector(private val context: Context, private val editor: ElementControl
         ui.keep { view.text = text() }
     }
 
+    /** A short summary line that expands on tap to reveal the full explanation underneath. */
+    fun note(summary: () -> CharSequence, detail: () -> CharSequence) {
+        var expanded = false
+        val lead = ui.text("", 12f, Tint.TEXT2).apply { setLineSpacing(0f, 1.25f) }
+        val arrow = ui.icon(R.drawable.gl_ic_chev_down, 14, Tint.TEXT3)
+        val body = ui.text("", 12f, Tint.TEXT3).apply {
+            setLineSpacing(0f, 1.25f)
+            setPadding(0, ui.dp(2), 0, ui.dp(4))
+            visibility = View.GONE
+        }
+        val side = ui.dp(8)
+        val head = ui.pressable(ui.line(6).apply {
+            minimumHeight = ui.dp(40)
+            setPadding(side, ui.dp(4), side, ui.dp(4))
+            addView(lead, share())
+            addView(arrow)
+        }, 0, 12f, false) {
+            expanded = !expanded
+            arrow.animate().rotation(if (expanded) 180f else 0f).setDuration(180).start()
+            body.visibility = if (expanded) View.VISIBLE else View.GONE
+        }
+        ui.keep {
+            lead.text = summary()
+            body.text = detail()
+        }
+        rows.addView(head, wide().apply { leftMargin = -side; rightMargin = -side })
+        rows.addView(body, wide())
+    }
+
     private fun labelled(label: CharSequence, view: View) {
         rows.addView(ui.line(10).apply {
             addView(ui.text(label, 14f), LinearLayout.LayoutParams(ui.dp(LABEL), ViewGroup.LayoutParams.WRAP_CONTENT))
